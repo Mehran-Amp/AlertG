@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/alert_engine/models/alert_rule.dart';
 import '../../features/exchanges/stocks/iran_domestic_exchange.dart';
 import '../../features/settings/models/app_settings.dart';
@@ -549,20 +548,14 @@ class NativeWidgetSyncService {
 
       final jsonStr = jsonEncode(payload);
 
-      // 1. Persist directly to SharedPreferences so it's always saved even in background isolates
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('widget_alerts_json', jsonStr);
-      } catch (_) {}
-
-      // 2. Notify via AlarmerNativePlugin (works in all isolates: UI + Background Service + FCM)
+      // 1. Notify via AlarmerNativePlugin (works in all isolates: UI + Background Service + FCM)
       try {
         await _appLifecycleChannel.invokeMethod('updateWidgetList', {
           'json': jsonStr,
         });
       } catch (_) {}
 
-      // 3. Also notify MainActivity widget channel if UI activity is attached
+      // 2. Also notify MainActivity widget channel if UI activity is attached
       try {
         await _widgetChannel.invokeMethod('updateWidgetList', {
           'json': jsonStr,
