@@ -230,7 +230,7 @@ void main() {
       await tester.tap(find.byKey(const Key('alert_status_dot')));
       await tester.pump();
       expect(
-        find.text('نماد در منبع داده یافت نشد. لطفاً هشدار را بررسی کنید.'),
+        find.text('این نماد در بازار یافت نشد یا منقضی شده است.'),
         findsOneWidget,
       );
     });
@@ -262,7 +262,7 @@ void main() {
 
       final lineFinder = find.byKey(const Key('watchlist_card_last_checked'));
       expect(lineFinder, findsOneWidget);
-      expect(tester.widget<Text>(lineFinder).data, 'Last checked: 5m ago');
+      expect(tester.widget<Text>(lineFinder).data, 'Checked 5 min ago');
       expect(find.byIcon(Icons.hourglass_bottom_rounded), findsOneWidget);
 
       final expandedHeight =
@@ -304,7 +304,7 @@ void main() {
       expect(lineFinder, findsOneWidget);
       expect(
         tester.widget<Text>(lineFinder).data,
-        'آخرین بررسی: ۳ دقیقه پیش',
+        'آخرین بررسی ۳ دقیقه پیش',
       );
       expect(
         tester.getSize(_cardDismissibleFinder(serverCheckedBourse)).height,
