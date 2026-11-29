@@ -271,6 +271,59 @@ Rollback: each phase is one PR; revert the PR. The model fields are optional, so
 
 ---
 
+## Remaining roadmap (written 2026-11-29)
+
+Work order rule: the owner hands the programmer **one micro-phase at a time**. The programmer stops after each one, sends the PR number and the test output, and waits. One PR per micro-phase, never a direct push to main.
+Done and verified so far: 18c-18e (docs), 19 (not yet), 21, 22, 23a, 23d, 24a-e, 25, 26a-c, 26e, 29a-f (card on `WatchlistPage`), 30a-b (duplicate-id fix live on server360).
+
+### Phase 31 - market state on the alert card and in "Check now" (owner approved option A: server provides the state)
+Why: the dot shows green "live" while the market is closed (no market state source in the app), and "Check now" says "no internet" for every Bourse card, because `_evaluateSingleRule` returns false for `tsetmc` (IB-17b guard) and `_manualCheck` treats any false as offline.
+- **31a (server, shared file approved):** `AlertPublic` gets `market_open`, `market_state`, `market_next_open_fa`, filled in `_to_alert_public` from `calendar.get_symbol_market_detail`; any exception leaves them `None`. Tests: crypto always open, forex weekend closed, US stocks outside hours closed, `tsetmc` closed Thu/Fri and outside 08:30-19:00 Tehran, unknown symbol gives `None`; injected clock. Acceptance: `IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests` no failures; a sample JSON in the PR.
+- **31b (app, data):** optional `serverMarketOpen`, `serverMarketState`, `serverMarketNextOpenFa` in `AlertRule`, filled from the same GET as 29c-A. Old JSON parses. Tests like 29c.
+- **31c (app, dot):** `statusFor` gets state `closed` (grey-blue, "بازار بسته") and `live` only when the market is open; `stale` only when open and the server check is older than 10 minutes. Tests per state and boundary; the pin tests of `watchlist_alert_card_pin_test.dart` stay green.
+- **31d (app, Check now):** `checkRuleNow` returns an outcome (ok, marketClosed, serverManaged, unavailable, offline) instead of a bool. Messages: closed market: "بازار بسته است؛ آخرین قیمت نگه داشته شد" (plus next open time when known); `tsetmc`: "بررسی این هشدار توسط سرور انجام می‌شود" and refresh the server status; "عدم دسترسی به اینترنت" only for a real network failure. Applies to every market (forex, stocks, crypto, Bourse). Tests for each outcome with fakes; no change to the evaluation of other markets.
+
+### Phase 32 - server hygiene
+- **32a:** `pytest.ini`: `tmp_path_retention_count = 0` and `tmp_path_retention_policy = failed` (owner says "approve pytest-tmp").
+- **32b:** cron (weekly) that deletes `~/tmp/pytest-*` and `~/tmp/tse_forward_*` older than 7 days; the exact patterns only.
+- **32c:** find out why the disk alert of 26c did not warn before the quota error (`df` does not show the shared-hosting quota); make it read the real quota or `du ~`. Test with a fake `du` output.
+- **32d (owner):** decide whether `~/venv_verify` (130 MB) and `~/.trash` (18 MB) can go.
+- Acceptance: `du -sh ~` stays under 2.2 GB for a week; no "Disk quota exceeded" in `server.log`.
+
+### Phase 33 - dead code
+- **33a:** after phase 31, delete `AlertRow`, `AlertListPage`, and their tests (`alert_row_pin_test.dart`, the 29d/29f tests that target them) in one PR, after confirming with `grep` that nothing mounts them. The live card is `WatchlistPage._buildAlertCard`.
+- **33b (optional):** extract the live card into its own widget so it can be tested without pumping the whole page. Own plan and approval first.
+
+### Phase 34 - alert lifecycle for removed instruments
+- **34a:** the "اخزا۲۱۰۴" case: when the server flags `needs_attention` because the instrument left the feed, the card offers "حذف" and "انتخاب نماد جدید" (own button, own tests).
+- **34b (server):** after N days flagged, auto-pause such alerts and tell the user once.
+
+### Phase 35 - review of the gold/forex work (owner says "approve review3")
+- The programmer's gold/forex/crypto-Iran commits were pushed directly. Review `app/markets/iran.py` (542 lines), `IranDomesticExchange` (removed `USDT_NOBITEX`, `USDT_WALLEX`, `GOLD_NOBITEX`, ...), and the 24/7 Bonbast claim. Questions: how many saved alerts used the removed symbols and what the user sees; Bonbast "last update" shown on the card; the substring rules in `calendar.is_market_open` (`GOLD`, `COIN`, `TMN`) inside the `iran_market` branch.
+
+### Phase 27 - phone check (owner, market open: Sat-Wed 08:30-19:00 Tehran = 06:00-16:30 server time)
+- Duplicate-notification test: one "above" alert on "عیار" below the current price; report "phone X, Telegram Y", delete the alert.
+- 10 palettes, RTL and LTR, the card (dot, last-checked line, closed state after 31), the hub tabs, a queue alert on a real symbol, edit of an old saved alert, a closed-market "Check now".
+
+### Phase 28 - release readiness (owner, before any public or store release)
+- **28a:** secrets rotation (Phase 19 above).
+- **28b:** decision on IB-17b: keep "the app never evaluates `tsetmc` locally", or add a notice when the server is unreachable.
+- **28c:** TSETMC data licence check with an official source.
+- **28d:** Crypto V2 soak report, and the 14-day cleanup of the old fallback code (crypto project).
+- **28e:** `main` branch protection (23c), then no more direct pushes.
+
+### Phase 23 remainder (owner/assistant)
+- **23b:** close PR #21 and #22; delete the stale branches (`feature/iran-*`, `docs/*`, `feat/phase24-*`, `feat/phase25-*`, `feat/phase26-*`, `fix/*`, `chore/*`) after checking each is contained in main.
+- **23c:** protect `main` (Require a pull request before merging).
+
+### Optional (any order, own PR each)
+- Card ideas 3-6: "distance to target" in plain units, snooze 1 hour, sort by nearest to target, last trigger history.
+- 26d: spare bridge on a second Iranian host.
+- Admin-only `GET /api/alerts/{user_id}/duplicates` to prove the duplicate-id bug stays fixed; review cross-user eviction by `id` in `/api/alerts/sync` before having several real users.
+- Persist a "debug" switch in the app that logs "server status merged: n alerts, m needs_attention".
+
+---
+
 ## Final report (send this to the project owner / Claude)
 
 Copy, fill and send:
