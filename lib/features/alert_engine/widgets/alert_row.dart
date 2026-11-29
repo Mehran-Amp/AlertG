@@ -12,6 +12,7 @@ import '../../iran_bourse/alerts/bourse_alert_text.dart';
 import '../../iran_bourse/utils/bourse_format.dart';
 import '../../settings/services/settings_service.dart';
 import '../models/alert_rule.dart';
+import 'alert_last_checked_helper.dart';
 import 'alert_status_dot.dart';
 import 'cooldown_timer.dart';
 
@@ -34,6 +35,7 @@ class AlertRow extends StatelessWidget {
   final VoidCallback onExport;
   final VoidCallback? onManualCheck;
   final bool isChecking;
+  final DateTime Function()? clock;
 
   const AlertRow({
     super.key,
@@ -46,6 +48,7 @@ class AlertRow extends StatelessWidget {
     required this.onExport,
     this.onManualCheck,
     this.isChecking = false,
+    this.clock,
   });
 
   @override
@@ -53,6 +56,12 @@ class AlertRow extends StatelessWidget {
     final theme = Theme.of(context);
     final lang = context.watch<SettingsService>().settings.language;
     final conditionDescription = _buildConditionDescription(rule, lang);
+    final now = (clock ?? DateTime.now)();
+    final lastCheckedLabel = formatAlertLastCheckedLine(
+      rule,
+      lang: lang,
+      now: now,
+    );
 
     // Calculate progress ratio toward target (0.0 to 1.0)
     final progress = _calculateProgressRatio();
@@ -198,6 +207,7 @@ class AlertRow extends StatelessWidget {
                               AlertStatusDot(
                                 rule: rule,
                                 lang: lang,
+                                now: now,
                               ),
                               const SizedBox(width: AppTokens.space4),
                               Flexible(
@@ -544,6 +554,22 @@ class AlertRow extends StatelessWidget {
                     child: CooldownTimer(
                       cooldownUntil: rule.cooldownUntil!,
                       onRearmPressed: onRearm,
+                    ),
+                  ),
+
+                if (lastCheckedLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(
+                      lastCheckedLabel,
+                      key: const Key('alert_row_last_checked'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.52),
+                      ),
                     ),
                   ),
               ],

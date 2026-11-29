@@ -255,6 +255,11 @@ class AppStrings {
       'alert_status_live': 'فعال و آنلاین',
       'alert_status_attention_unknown_symbol': 'این نماد در بازار یافت نشد یا منقضی شده است.',
       'alert_status_attention_default': 'این هشدار نیاز به بررسی دارد.',
+      'alert_last_checked_just_now': 'آخرین بررسی لحظاتی پیش',
+      'alert_last_checked_seconds': 'آخرین بررسی {n} ثانیه پیش',
+      'alert_last_checked_minutes': 'آخرین بررسی {n} دقیقه پیش',
+      'alert_last_checked_hours': 'آخرین بررسی {n} ساعت پیش',
+      'alert_last_checked_days': 'آخرین بررسی {n} روز پیش',
     },
 
     // 2. ENGLISH (English - LTR)
@@ -502,6 +507,11 @@ class AppStrings {
       'alert_status_live': 'Active & live',
       'alert_status_attention_unknown_symbol': 'This symbol was not found or has matured/delisted.',
       'alert_status_attention_default': 'This alert needs your attention.',
+      'alert_last_checked_just_now': 'Checked just now',
+      'alert_last_checked_seconds': 'Checked {n} s ago',
+      'alert_last_checked_minutes': 'Checked {n} min ago',
+      'alert_last_checked_hours': 'Checked {n} h ago',
+      'alert_last_checked_days': 'Checked {n} d ago',
     },
 
     // 3. KURDISH SORANI (کوردی سۆرانی - RTL)
