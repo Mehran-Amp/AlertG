@@ -266,14 +266,25 @@ class AlertRow extends StatelessWidget {
                     const SizedBox(width: AppTokens.space8),
 
                     // Right Column: Live Price & Percent (Percent UNDER Price!)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildPriceWidget(theme, lang),
-                        const SizedBox(height: 3),
-                        _buildPercentBadge(theme),
-                      ],
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 96),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: _buildPriceWidget(theme, lang),
+                          ),
+                          const SizedBox(height: 3),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: _buildPercentBadge(theme),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
