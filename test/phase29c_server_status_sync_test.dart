@@ -140,6 +140,8 @@ void main() {
     test('restoreUserAlertsFromCloud populates server status fields across all markets and maps last_checked_at == 0 to null', () async {
       final repoDir = testDir.createTempSync('restore_29c_');
       final repo = JsonAlertRuleRepository(repoDir.path);
+      // Prevent repo.load() from firing unawaited background POST /api/alerts/sync during GET-only tests.
+      ServerAlertService.registerLoadFailedProvider(() => true);
 
       final cryptoRaw = _baseRule(
         uuid: 'crypto-1',
@@ -238,6 +240,7 @@ void main() {
     test('refreshServerAlertStatuses fills fields for all markets, keeps currentVolume tsetmc-only, and maps 0 => null', () async {
       final repoDir = testDir.createTempSync('refresh_29c_');
       final repo = JsonAlertRuleRepository(repoDir.path);
+      ServerAlertService.registerLoadFailedProvider(() => true);
 
       await repo.saveRule(
         _baseRule(
@@ -348,6 +351,7 @@ void main() {
     test('two refreshes within 60 seconds issue only one GET; at >= 60s issues a second GET', () async {
       final repoDir = testDir.createTempSync('throttle_29c_');
       final repo = JsonAlertRuleRepository(repoDir.path);
+      ServerAlertService.registerLoadFailedProvider(() => true);
 
       await repo.saveRule(
         _baseRule(
@@ -362,6 +366,7 @@ void main() {
 
       int getCalls = 0;
       ServerAlertService.httpClientForTesting = MockClient((request) async {
+        expect(request.method, 'GET');
         getCalls++;
         return http.Response(
           jsonEncode([
@@ -407,6 +412,7 @@ void main() {
     test('refreshServerAlertStatuses fails silently on network or HTTP error', () async {
       final repoDir = testDir.createTempSync('error_29c_');
       final repo = JsonAlertRuleRepository(repoDir.path);
+      ServerAlertService.registerLoadFailedProvider(() => true);
       final originalChecked = DateTime.utc(2026, 11, 29, 11, 0, 0);
 
       await repo.saveRule(
