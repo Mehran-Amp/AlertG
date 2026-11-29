@@ -143,6 +143,15 @@ class AlertRule extends Equatable {
   /// Timestamp when this rule was last triggered
   final DateTime? lastTriggeredAt;
 
+  /// Server-reported flag indicating the rule/symbol needs owner attention (Phase 29c).
+  final bool? serverNeedsAttention;
+
+  /// Server-reported reason for [serverNeedsAttention] (Phase 29c).
+  final String? serverNeedsAttentionReason;
+
+  /// Server-reported UTC timestamp when the server last evaluated this rule (Phase 29c).
+  final DateTime? serverLastCheckedAt;
+
   /// Timestamp when the rule was created
   final DateTime createdAt;
 
@@ -269,6 +278,9 @@ class AlertRule extends Equatable {
     this.triggerCount = 0,
     this.lastCheckedAt,
     this.lastTriggeredAt,
+    this.serverNeedsAttention,
+    this.serverNeedsAttentionReason,
+    this.serverLastCheckedAt,
     required this.createdAt,
   });
 
@@ -403,6 +415,12 @@ class AlertRule extends Equatable {
     double? currentVolume,
     DateTime? lastCheckedAt,
     DateTime? lastTriggeredAt,
+    bool? serverNeedsAttention,
+    bool clearServerNeedsAttention = false,
+    String? serverNeedsAttentionReason,
+    bool clearServerNeedsAttentionReason = false,
+    DateTime? serverLastCheckedAt,
+    bool clearServerLastCheckedAt = false,
   }) {
     return AlertRule(
       uuid: uuid,
@@ -444,6 +462,15 @@ class AlertRule extends Equatable {
       triggerCount: triggerCount ?? this.triggerCount,
       lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
       lastTriggeredAt: lastTriggeredAt ?? this.lastTriggeredAt,
+      serverNeedsAttention: clearServerNeedsAttention
+          ? null
+          : (serverNeedsAttention ?? this.serverNeedsAttention),
+      serverNeedsAttentionReason: clearServerNeedsAttentionReason
+          ? null
+          : (serverNeedsAttentionReason ?? this.serverNeedsAttentionReason),
+      serverLastCheckedAt: clearServerLastCheckedAt
+          ? null
+          : (serverLastCheckedAt ?? this.serverLastCheckedAt),
       createdAt: createdAt,
     );
   }
@@ -488,6 +515,12 @@ class AlertRule extends Equatable {
         'triggerCount': triggerCount,
         'lastCheckedAt': lastCheckedAt?.toIso8601String(),
         'lastTriggeredAt': lastTriggeredAt?.toIso8601String(),
+        if (serverNeedsAttention != null)
+          'serverNeedsAttention': serverNeedsAttention,
+        if (serverNeedsAttentionReason != null)
+          'serverNeedsAttentionReason': serverNeedsAttentionReason,
+        if (serverLastCheckedAt != null)
+          'serverLastCheckedAt': serverLastCheckedAt!.toIso8601String(),
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -545,6 +578,15 @@ class AlertRule extends Equatable {
         lastTriggeredAt: json['lastTriggeredAt'] != null
             ? DateTime.tryParse(json['lastTriggeredAt'] as String)
             : null,
+        serverNeedsAttention: json['serverNeedsAttention'] is bool
+            ? json['serverNeedsAttention'] as bool
+            : null,
+        serverNeedsAttentionReason: json['serverNeedsAttentionReason'] is String
+            ? repairMojibake(json['serverNeedsAttentionReason'] as String)
+            : null,
+        serverLastCheckedAt: json['serverLastCheckedAt'] is String
+            ? DateTime.tryParse(json['serverLastCheckedAt'] as String)
+            : null,
         createdAt: json['createdAt'] != null
             ? DateTime.parse(json['createdAt'] as String)
             : DateTime.now(),
@@ -591,6 +633,9 @@ class AlertRule extends Equatable {
         triggerCount,
         lastCheckedAt,
         lastTriggeredAt,
+        serverNeedsAttention,
+        serverNeedsAttentionReason,
+        serverLastCheckedAt,
         createdAt,
       ];
 }

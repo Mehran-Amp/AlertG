@@ -335,13 +335,14 @@ class _WatchlistPageState extends State<WatchlistPage> {
       }
 
       int successCount = 0;
-      final hasBourseRules = activeRules.any((r) => r.exchangeId.toLowerCase() == 'tsetmc');
       for (final rule in activeRules) {
         final ok = await scheduler.checkRuleNow(rule);
         if (ok) successCount++;
       }
-      if (hasBourseRules) {
-        successCount += await ServerAlertService.refreshBourseAlertVolumes(repository);
+      final serverUpdated =
+          await ServerAlertService.refreshServerAlertStatuses(repository);
+      if (serverUpdated > 0) {
+        successCount = (successCount + serverUpdated).clamp(0, activeRules.length);
       }
 
       if (context.mounted) {

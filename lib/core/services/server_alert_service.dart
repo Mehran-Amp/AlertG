@@ -36,9 +36,18 @@ class ServerAlertService {
   static List<AlertRule>? _pendingRules;
   static String? _pendingUserId;
 
-  /// Injected HTTP client for tests. When null, `http.post` is used.
+  /// Injected HTTP client for tests. When null, `http.post` / `http.get` is used.
   @visibleForTesting
   static http.Client? httpClientForTesting;
+
+  /// Injectable clock for tests (used by 60s server status refresh throttle).
+  @visibleForTesting
+  static DateTime Function()? clockForTesting;
+
+  /// Minimum interval between two GET /api/alerts/{user_id} status refreshes (Phase 29c).
+  static const Duration serverStatusRefreshMinInterval = Duration(seconds: 60);
+  static DateTime? _lastServerStatusRefreshAt;
+  static bool _serverStatusRefreshInFlight = false;
 
   /// Read-only view of the retry backoff index (for tests).
   @visibleForTesting
@@ -159,6 +168,41 @@ class ServerAlertService {
     _rulesProvider = null;
     _loadFailedProvider = null;
     httpClientForTesting = null;
+    clockForTesting = null;
+    _lastServerStatusRefreshAt = null;
+    _serverStatusRefreshInFlight = false;
+  }
+
+  /// Test-only hook: reset 60s server status refresh throttle state.
+  @visibleForTesting
+  static void resetServerStatusRefreshForTesting() {
+    _lastServerStatusRefreshAt = null;
+    _serverStatusRefreshInFlight = false;
+    clockForTesting = null;
+  }
+
+  static bool? _parseServerNeedsAttention(Map<String, dynamic> item) {
+    final raw = item['needs_attention'];
+    return raw is bool ? raw : null;
+  }
+
+  static String? _parseServerNeedsAttentionReason(Map<String, dynamic> item) {
+    final raw = item['needs_attention_reason'];
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// Converts server `last_checked_at` epoch seconds to UTC [DateTime].
+  /// `0` / `0.0` / negative / non-finite / null all mean "never checked" => `null`.
+  static DateTime? _parseServerLastCheckedAt(dynamic raw) {
+    if (raw is! num) return null;
+    final secs = raw.toDouble();
+    if (!secs.isFinite || secs <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(
+      (secs * 1000).round(),
+      isUtc: true,
+    );
   }
 
 
@@ -650,7 +694,11 @@ class ServerAlertService {
           if (fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
       );
-      final response = await http.get(url, headers: _buildHeaders()).timeout(const Duration(seconds: 8));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.get(url, headers: _buildHeaders())
+              : http.get(url, headers: _buildHeaders()))
+          .timeout(const Duration(seconds: 8));
       debugPrint('🔍 [Restore] GET $url');
       debugPrint('🔍 [Restore] status: ${response.statusCode}');
       debugPrint('🔍 [Restore] body: ${response.body.substring(0, response.body.length > 200 ? 200 : response.body.length)}');
@@ -676,15 +724,26 @@ class ServerAlertService {
             if (item is Map<String, dynamic>) {
               try {
                 final serverCurrentVol = (item['current_volume'] as num?)?.toDouble();
+                final serverNeedsAttention = _parseServerNeedsAttention(item);
+                final serverNeedsAttentionReason = _parseServerNeedsAttentionReason(item);
+                final serverLastCheckedAt = _parseServerLastCheckedAt(item['last_checked_at']);
                 if (item['raw_rule'] is Map) {
                   final rawMap = Map<String, dynamic>.from(item['raw_rule'] as Map);
                   var rule = AlertRule.fromJson(rawMap);
                   if (rule.exchangeId.trim().toLowerCase() == 'coinex') {
                     continue;
                   }
-                  if (serverCurrentVol != null && serverCurrentVol >= 0) {
-                    rule = rule.copyWith(currentVolume: serverCurrentVol);
-                  }
+                  rule = rule.copyWith(
+                    currentVolume: (serverCurrentVol != null && serverCurrentVol >= 0)
+                        ? serverCurrentVol
+                        : null,
+                    serverNeedsAttention: serverNeedsAttention,
+                    clearServerNeedsAttention: serverNeedsAttention == null,
+                    serverNeedsAttentionReason: serverNeedsAttentionReason,
+                    clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
+                    serverLastCheckedAt: serverLastCheckedAt,
+                    clearServerLastCheckedAt: serverLastCheckedAt == null,
+                  );
                   await repo.saveRule(rule, syncToServer: false);
                   imported++;
                   continue;
@@ -780,6 +839,9 @@ class ServerAlertService {
                   ttsEnabled: ttsEnabled,
                   preferServerProxy: item['prefer_server_proxy'] as bool? ?? false,
                   isActive: isActive,
+                  serverNeedsAttention: serverNeedsAttention,
+                  serverNeedsAttentionReason: serverNeedsAttentionReason,
+                  serverLastCheckedAt: serverLastCheckedAt,
                   createdAt: DateTime.now(),
                 );
 
@@ -983,46 +1045,92 @@ class ServerAlertService {
     return [];
   }
 
-  /// Refreshes live `current_volume` (Phase 25) for local Iran Bourse (`tsetmc`) rules
-  /// from `GET /api/alerts/{userId}` without triggering local evaluation or server re-sync.
-  static Future<int> refreshBourseAlertVolumes(
+  /// Refreshes server-side status metadata (`needs_attention`, `needs_attention_reason`,
+  /// `last_checked_at`) for all markets and live `current_volume` (Phase 25) for
+  /// Iran Bourse (`tsetmc`) rules from a single `GET /api/alerts/{userId}` call.
+  ///
+  /// Enforces a minimum 60-second interval between GET requests, never triggers
+  /// local evaluation or server re-sync, and swallows all errors silently.
+  static Future<int> refreshServerAlertStatuses(
     JsonAlertRuleRepository repository, {
     String? userId,
+    DateTime Function()? now,
   }) async {
+    final currentTime = (now ?? clockForTesting ?? DateTime.now)();
+    if (_serverStatusRefreshInFlight) return 0;
+    if (_lastServerStatusRefreshAt != null &&
+        currentTime.difference(_lastServerStatusRefreshAt!) <
+            serverStatusRefreshMinInterval) {
+      return 0;
+    }
+
+    _serverStatusRefreshInFlight = true;
     try {
       final effUser = (userId ?? await getEffectiveUserId()).trim().toLowerCase();
       if (effUser.isEmpty) return 0;
+
+      // Stamp before firing GET so rapid retries or failures still respect the 60s floor.
+      _lastServerStatusRefreshAt = currentTime;
+
       final fcmToken = await FCMNotificationService.getFCMToken();
       final url = Uri.parse('$effectiveBaseUrl/api/alerts/$effUser').replace(
         queryParameters: {
           if (fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
       );
-      final response = await http.get(url, headers: _buildHeaders()).timeout(const Duration(seconds: 8));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.get(url, headers: _buildHeaders())
+              : http.get(url, headers: _buildHeaders()))
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) return 0;
       final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! List) return 0;
 
-      final volById = <String, double>{};
+      final serverItemById = <String, Map<String, dynamic>>{};
       for (final item in decoded) {
         if (item is Map<String, dynamic>) {
           final id = item['id'] as String?;
-          final vol = (item['current_volume'] as num?)?.toDouble();
-          if (id != null && id.isNotEmpty && vol != null && vol >= 0) {
-            volById[id] = vol;
+          if (id != null && id.isNotEmpty) {
+            serverItemById[id] = item;
           }
         }
       }
-      if (volById.isEmpty) return 0;
+      if (serverItemById.isEmpty) return 0;
 
       int updated = 0;
       for (final rule in repository.allRules) {
-        if (rule.exchangeId.toLowerCase() != 'tsetmc') continue;
-        final liveVol = volById[rule.uuid];
-        if (liveVol != null) {
+        final item = serverItemById[rule.uuid];
+        if (item == null) continue;
+
+        final serverNeedsAttention = _parseServerNeedsAttention(item);
+        final serverNeedsAttentionReason = _parseServerNeedsAttentionReason(item);
+        final serverLastCheckedAt = _parseServerLastCheckedAt(item['last_checked_at']);
+        final isTsetmc = rule.exchangeId.toLowerCase() == 'tsetmc';
+        final rawVol = isTsetmc ? (item['current_volume'] as num?)?.toDouble() : null;
+        final liveVol = (rawVol != null && rawVol >= 0) ? rawVol : null;
+
+        final nextRule = rule.copyWith(
+          currentVolume: liveVol,
+          serverNeedsAttention: serverNeedsAttention,
+          clearServerNeedsAttention: serverNeedsAttention == null,
+          serverNeedsAttentionReason: serverNeedsAttentionReason,
+          clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
+          serverLastCheckedAt: serverLastCheckedAt,
+          clearServerLastCheckedAt: serverLastCheckedAt == null,
+        );
+        if (nextRule != rule) {
           await repository.updateRule(
             rule.uuid,
-            (current) => current.copyWith(currentVolume: liveVol),
+            (current) => current.copyWith(
+              currentVolume: liveVol,
+              serverNeedsAttention: serverNeedsAttention,
+              clearServerNeedsAttention: serverNeedsAttention == null,
+              serverNeedsAttentionReason: serverNeedsAttentionReason,
+              clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
+              serverLastCheckedAt: serverLastCheckedAt,
+              clearServerLastCheckedAt: serverLastCheckedAt == null,
+            ),
             syncToServer: false,
           );
           updated++;
@@ -1030,10 +1138,19 @@ class ServerAlertService {
       }
       return updated;
     } catch (e) {
-      debugPrint('⚠️ [Phase25] Bourse volume refresh failed: $e');
+      debugPrint('⚠️ [Phase29c] Server alert status refresh failed: $e');
       return 0;
+    } finally {
+      _serverStatusRefreshInFlight = false;
     }
   }
+
+  /// Backwards-compatible alias for [refreshServerAlertStatuses].
+  static Future<int> refreshBourseAlertVolumes(
+    JsonAlertRuleRepository repository, {
+    String? userId,
+  }) =>
+      refreshServerAlertStatuses(repository, userId: userId);
 
   /// Delete an alert from the Python server by ID
   static Future<bool> deleteAlertFromServer(String alertId) async {
