@@ -32,18 +32,16 @@ class _ConfigurableFakeExchange extends Exchange {
   final String id;
 
   @override
-  final String name;
+  String get name => 'Fake Exchange';
 
   @override
-  final String defaultCounterCurrency;
+  String get defaultCounterCurrency => 'USDT';
 
   int fetchCalls = 0;
   Future<MarketTicker> Function(CurrencyPair pair) onFetchTicker;
 
   _ConfigurableFakeExchange({
     required this.id,
-    this.name = 'Fake Exchange',
-    this.defaultCounterCurrency = 'USDT',
     required this.onFetchTicker,
   });
 
@@ -56,7 +54,7 @@ class _ConfigurableFakeExchange extends Exchange {
     return PriceSnapshot(
       price: t.lastPrice,
       volume: t.volume24h,
-      timestamp: t.timestamp,
+      fetchedAt: t.timestamp,
     );
   }
 
