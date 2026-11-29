@@ -340,8 +340,8 @@ class ServerAlertService {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final sFile = File('${dir.path}/settings.json');
-      if (await sFile.exists()) {
-        final sData = jsonDecode(await sFile.readAsString());
+      if (sFile.existsSync()) {
+        final sData = jsonDecode(sFile.readAsStringSync());
         final savedEmail = sData['userEmail'] as String?;
         if (savedEmail != null && savedEmail.trim().isNotEmpty) {
           return savedEmail.trim().toLowerCase();

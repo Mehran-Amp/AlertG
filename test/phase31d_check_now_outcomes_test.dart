@@ -484,11 +484,9 @@ void main() {
   });
 
   group('Phase 31d — WatchlistPage _manualCheck SnackBar messages for all 5 CheckOutcome states', () {
-    testWidgets('displays distinct SnackBar messages for ok, marketClosed (with nextOpenFa), serverManaged, unavailable, and offline',
-        (tester) async {
+    testWidgets('1. CheckOutcome.ok displays check_price_done SnackBar', (tester) async {
       _setPhoneViewport(tester);
 
-      // 1. CheckOutcome.ok
       final okRegistry = ExchangeRegistry()
         ..register(
           _ConfigurableFakeExchange(
@@ -520,8 +518,11 @@ void main() {
         find.text('${AppStrings.get('check_price_done', 'fa')}${okRule.pair.displayName}'),
         findsOneWidget,
       );
+    });
 
-      // 2. CheckOutcome.marketClosed (with serverMarketNextOpenFa)
+    testWidgets('2. CheckOutcome.marketClosed displays closed market SnackBar with serverMarketNextOpenFa', (tester) async {
+      _setPhoneViewport(tester);
+
       final closedRule = _makeRule(
         uuid: 'ui-closed',
         exchangeId: ExchangeRegistry.globalStocksId,
@@ -546,8 +547,11 @@ void main() {
         find.text('بازار بسته است؛ آخرین قیمت نگه داشته شد (دوشنبه ۰۰:۳۰ بامداد)'),
         findsOneWidget,
       );
+    });
 
-      // 3. CheckOutcome.serverManaged (Bourse / tsetmc)
+    testWidgets('3. CheckOutcome.serverManaged (Bourse / tsetmc) displays server-managed SnackBar', (tester) async {
+      _setPhoneViewport(tester);
+
       ServerAlertService.httpClientForTesting = MockClient((request) async {
         return http.Response('[]', 200);
       });
@@ -572,8 +576,11 @@ void main() {
         find.text('بررسی این هشدار توسط سرور انجام می‌شود'),
         findsOneWidget,
       );
+    });
 
-      // 4. CheckOutcome.unavailable (price <= 0 without network exception)
+    testWidgets('4. CheckOutcome.unavailable displays price unavailable SnackBar (not offline)', (tester) async {
+      _setPhoneViewport(tester);
+
       final unavailRegistry = ExchangeRegistry()
         ..register(
           _ConfigurableFakeExchange(
@@ -609,8 +616,12 @@ void main() {
         find.text('قیمت دریافت نشد؛ بعداً دوباره تلاش کنید'),
         findsOneWidget,
       );
+      expect(find.text(AppStrings.get('offline_error', 'fa')), findsNothing);
+    });
 
-      // 5. CheckOutcome.offline (SocketException / TimeoutException ONLY)
+    testWidgets('5. CheckOutcome.offline displays offline_error SnackBar only on SocketException/TimeoutException', (tester) async {
+      _setPhoneViewport(tester);
+
       final offlineRegistry = ExchangeRegistry()
         ..register(
           _ConfigurableFakeExchange(

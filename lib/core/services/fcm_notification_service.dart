@@ -411,7 +411,7 @@ class FCMNotificationService {
   static Future<void> _saveTokenToDisk(String token) async {
     try {
       if (_storageDir != null) {
-        await File('$_storageDir/device_token.txt').writeAsString(token, flush: true);
+        File('$_storageDir/device_token.txt').writeAsStringSync(token, flush: true);
       }
     } catch (e, st) {
       await ServiceLogger.logError('fcm.saveTokenToDisk', e, st);
@@ -422,8 +422,8 @@ class FCMNotificationService {
     try {
       if (_storageDir != null) {
         final file = File('$_storageDir/device_token.txt');
-        if (await file.exists()) {
-          final content = (await file.readAsString()).trim();
+        if (file.existsSync()) {
+          final content = file.readAsStringSync().trim();
           if (content.isNotEmpty) return content;
         }
       }
