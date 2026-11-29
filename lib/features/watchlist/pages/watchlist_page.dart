@@ -1154,7 +1154,7 @@ class _WatchlistPageState extends State<WatchlistPage> {
                                     ),
                                     const SizedBox(width: 3),
                                     Text(
-                                      _formatNextCheckTime(rule, cardLang),
+                                      _formatNextCheckTime(rule, cardLang, now: now),
                                       style: TextStyle(
                                         fontSize: 9,
                                         fontWeight: FontWeight.w500,
@@ -1210,16 +1210,21 @@ class _WatchlistPageState extends State<WatchlistPage> {
                         ),
                         if (lastCheckedLabel != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 4),
+                            padding: const EdgeInsets.only(top: 6, bottom: 2),
                             child: Text(
                               lastCheckedLabel,
                               key: const Key('watchlist_card_last_checked'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                              strutStyle: const StrutStyle(
+                                fontSize: 10.0,
+                                height: 1.2,
+                                forceStrutHeight: true,
+                              ),
                               style: TextStyle(
-                                fontSize: 9.5,
+                                fontSize: 10.0,
                                 fontWeight: FontWeight.w500,
-                                height: 1.15,
+                                height: 1.2,
                                 color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                               ),
                             ),
@@ -1407,17 +1412,18 @@ class _WatchlistPageState extends State<WatchlistPage> {
     );
   }
 
-  String _formatNextCheckTime(AlertRule rule, String lang) {
+  String _formatNextCheckTime(AlertRule rule, String lang, {DateTime? now}) {
     final isFa = AppStrings.isRtl(lang);
     if (!rule.isActive) {
       return isFa ? 'غیرفعال' : 'Inactive';
     }
 
-    final now = DateTime.now();
+    final currentNow = now ?? DateTime.now();
     final lastTime = rule.lastCheckedAt ?? rule.createdAt;
     
     // Smooth cyclic interval calculation matching central server scheduler
-    final elapsedSecs = now.difference(lastTime).inSeconds;
+    final rawElapsed = currentNow.difference(lastTime).inSeconds;
+    final elapsedSecs = rawElapsed < 0 ? 0 : rawElapsed;
     final interval = rule.checkIntervalSeconds > 0 ? rule.checkIntervalSeconds : 10;
     
     final mod = elapsedSecs % interval;
