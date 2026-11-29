@@ -121,7 +121,7 @@ Widget _wrapWatchlistPage(
 }
 
 void _setPhoneViewport(WidgetTester tester) {
-  tester.view.physicalSize = const Size(430, 800);
+  tester.view.physicalSize = const Size(440, 800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
