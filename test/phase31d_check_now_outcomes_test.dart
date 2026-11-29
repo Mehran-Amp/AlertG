@@ -351,9 +351,14 @@ void main() {
       );
       registry.register(fakeStocksAdapter);
 
-      int httpCalls = 0;
+      int priceHttpCalls = 0;
+      int statusRefreshCalls = 0;
       ServerAlertService.httpClientForTesting = MockClient((request) async {
-        httpCalls++;
+        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+          statusRefreshCalls++;
+          return http.Response('[]', 200);
+        }
+        priceHttpCalls++;
         return http.Response('{}', 500);
       });
 
@@ -366,7 +371,8 @@ void main() {
       expect(await scheduler.checkRuleNow(closedStockRule), CheckOutcome.marketClosed);
       expect(await scheduler.checkRuleNow(closedForexRule), CheckOutcome.marketClosed);
       expect(fakeStocksAdapter.fetchCalls, 0);
-      expect(httpCalls, 0);
+      expect(priceHttpCalls, 0);
+      expect(statusRefreshCalls, 2);
     });
 
     test('3. Valid positive price returns CheckOutcome.ok and updates lastCheckedPrice', () async {
@@ -483,6 +489,185 @@ void main() {
     });
   });
 
+  group('Phase 31e — Stale serverMarketOpen == false refresh before returning marketClosed', () {
+    test('1. Stale closed status (false in repository, server returns market_open: true) refreshes rule and proceeds to fetch price => CheckOutcome.ok', () async {
+      final staleClosedStock = _makeRule(
+        uuid: 'stock-stale-closed-31e',
+        exchangeId: ExchangeRegistry.globalStocksId,
+        baseCurrency: 'AAPL',
+        counterCurrency: 'USD',
+        marketSymbol: 'AAPL',
+        targetPrice: 300.0,
+        basePrice: 220.0,
+        lastCheckedPrice: 225.0,
+        serverMarketOpen: false,
+        serverMarketState: 'CLOSED',
+        serverMarketNextOpenFa: 'دوشنبه ساعت ۱۷:۰۰ به وقت تهران',
+      );
+      final repo = _InMemoryAlertRuleRepository([staleClosedStock]);
+      final registry = ExchangeRegistry();
+      final fakeStocksAdapter = _ConfigurableFakeExchange(
+        id: ExchangeRegistry.globalStocksId,
+        onFetchTicker: (pair) async => MarketTicker(
+          exchangeId: ExchangeRegistry.globalStocksId,
+          pair: pair,
+          lastPrice: 234.50,
+          volume24h: 10000.0,
+          timestamp: _fixedNow,
+        ),
+      );
+      registry.register(fakeStocksAdapter);
+
+      int refreshGets = 0;
+      ServerAlertService.httpClientForTesting = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+          refreshGets++;
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'stock-stale-closed-31e',
+                'exchange': ExchangeRegistry.globalStocksId,
+                'needs_attention': false,
+                'last_checked_at': 1795950000.0,
+                'market_open': true,
+                'market_state': 'OPEN',
+                'market_next_open_fa': null,
+              },
+            ]),
+            200,
+          );
+        }
+        return http.Response('{}', 500);
+      });
+
+      final scheduler = SchedulerService(
+        alertRuleRepository: repo,
+        exchangeRegistry: registry,
+        notificationService: _NoopNotificationService(),
+      );
+
+      final outcome = await scheduler.checkRuleNow(staleClosedStock);
+      expect(outcome, CheckOutcome.ok);
+      expect(refreshGets, 1);
+      expect(fakeStocksAdapter.fetchCalls, 1);
+      final updated = repo.allRules.single;
+      expect(updated.serverMarketOpen, isTrue);
+      expect(updated.serverMarketState, 'OPEN');
+      expect(updated.serverMarketNextOpenFa, isNull);
+      expect(updated.lastCheckedPrice, 234.50);
+    });
+
+    test('2. Still closed on server (false in repository, server returns market_open: false) => CheckOutcome.marketClosed with zero price fetches', () async {
+      final stillClosedForex = _makeRule(
+        uuid: 'forex-still-closed-31e',
+        exchangeId: ExchangeRegistry.globalStocksId,
+        baseCurrency: 'EUR/USD',
+        counterCurrency: 'USD',
+        marketSymbol: 'EURUSD=X',
+        targetPrice: 1.20,
+        basePrice: 1.05,
+        lastCheckedPrice: 1.08,
+        serverMarketOpen: false,
+        serverMarketState: 'WEEKEND_CLOSED',
+        serverMarketNextOpenFa: 'دوشنبه ۰۰:۳۰ بامداد',
+      );
+      final repo = _InMemoryAlertRuleRepository([stillClosedForex]);
+      final registry = ExchangeRegistry();
+      final fakeStocksAdapter = _ConfigurableFakeExchange(
+        id: ExchangeRegistry.globalStocksId,
+        onFetchTicker: (pair) async => MarketTicker(
+          exchangeId: ExchangeRegistry.globalStocksId,
+          pair: pair,
+          lastPrice: 1.09,
+          volume24h: 0.0,
+          timestamp: _fixedNow,
+        ),
+      );
+      registry.register(fakeStocksAdapter);
+
+      int refreshGets = 0;
+      ServerAlertService.httpClientForTesting = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+          refreshGets++;
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'forex-still-closed-31e',
+                'exchange': ExchangeRegistry.globalStocksId,
+                'needs_attention': false,
+                'last_checked_at': 1795950000.0,
+                'market_open': false,
+                'market_state': 'WEEKEND_CLOSED',
+                'market_next_open_fa': 'دوشنبه ۰۰:۳۰ بامداد',
+              },
+            ]),
+            200,
+          );
+        }
+        return http.Response('{}', 500);
+      });
+
+      final scheduler = SchedulerService(
+        alertRuleRepository: repo,
+        exchangeRegistry: registry,
+        notificationService: _NoopNotificationService(),
+      );
+
+      final outcome = await scheduler.checkRuleNow(stillClosedForex);
+      expect(outcome, CheckOutcome.marketClosed);
+      expect(refreshGets, 1);
+      expect(fakeStocksAdapter.fetchCalls, 0);
+      expect(repo.allRules.single.lastCheckedPrice, 1.08);
+    });
+
+    test('3. Refresh fails with network error => keeps previous false and returns CheckOutcome.marketClosed with zero price fetches', () async {
+      final closedStock = _makeRule(
+        uuid: 'stock-refresh-fail-31e',
+        exchangeId: ExchangeRegistry.globalStocksId,
+        baseCurrency: 'NVDA',
+        counterCurrency: 'USD',
+        marketSymbol: 'NVDA',
+        targetPrice: 180.0,
+        basePrice: 130.0,
+        lastCheckedPrice: 135.0,
+        serverMarketOpen: false,
+        serverMarketState: 'CLOSED',
+      );
+      final repo = _InMemoryAlertRuleRepository([closedStock]);
+      final registry = ExchangeRegistry();
+      final fakeStocksAdapter = _ConfigurableFakeExchange(
+        id: ExchangeRegistry.globalStocksId,
+        onFetchTicker: (pair) async => MarketTicker(
+          exchangeId: ExchangeRegistry.globalStocksId,
+          pair: pair,
+          lastPrice: 140.0,
+          volume24h: 0.0,
+          timestamp: _fixedNow,
+        ),
+      );
+      registry.register(fakeStocksAdapter);
+
+      int refreshAttempts = 0;
+      ServerAlertService.httpClientForTesting = MockClient((request) async {
+        refreshAttempts++;
+        throw const SocketException('Server unreachable during status refresh');
+      });
+
+      final scheduler = SchedulerService(
+        alertRuleRepository: repo,
+        exchangeRegistry: registry,
+        notificationService: _NoopNotificationService(),
+      );
+
+      final outcome = await scheduler.checkRuleNow(closedStock);
+      expect(outcome, CheckOutcome.marketClosed);
+      expect(refreshAttempts, 1);
+      expect(fakeStocksAdapter.fetchCalls, 0);
+      expect(repo.allRules.single.serverMarketOpen, isFalse);
+      expect(repo.allRules.single.lastCheckedPrice, 135.0);
+    });
+  });
+
   group('Phase 31d — WatchlistPage _manualCheck SnackBar messages for all 5 CheckOutcome states', () {
     testWidgets('1. CheckOutcome.ok displays check_price_done SnackBar', (tester) async {
       _setPhoneViewport(tester);
@@ -523,6 +708,9 @@ void main() {
     testWidgets('2. CheckOutcome.marketClosed displays closed market SnackBar with serverMarketNextOpenFa', (tester) async {
       _setPhoneViewport(tester);
 
+      ServerAlertService.httpClientForTesting = MockClient((request) async {
+        return http.Response('[]', 200);
+      });
       final closedRule = _makeRule(
         uuid: 'ui-closed',
         exchangeId: ExchangeRegistry.globalStocksId,

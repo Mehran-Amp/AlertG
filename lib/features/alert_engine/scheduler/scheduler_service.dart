@@ -369,12 +369,14 @@ class SchedulerService {
     return committed;
   }
 
-  /// Trigger an immediate manual check for a specific rule (Phase 31d).
+  /// Trigger an immediate manual check for a specific rule (Phase 31d / 31e).
   ///
   /// 1. For Bourse (`tsetmc`): returns [CheckOutcome.serverManaged] without local
   ///    price evaluation (preserving IB-17b) and triggers a server status refresh.
-  /// 2. If `rule.serverMarketOpen == false`: returns [CheckOutcome.marketClosed]
-  ///    immediately without making any price request.
+  /// 2. If `rule.serverMarketOpen == false`: refreshes server alert statuses once
+  ///    and re-reads the rule from the repository. If newly opened, proceeds to
+  ///    fetch price; if still `false` (or refresh failed), returns
+  ///    [CheckOutcome.marketClosed] without making any price request.
   /// 3. If a [SocketException] or [TimeoutException] occurs: returns [CheckOutcome.offline].
   /// 4. If price is `null` or `<= 0` without a network/timeout exception: returns
   ///    [CheckOutcome.unavailable].
@@ -385,15 +387,25 @@ class SchedulerService {
       return CheckOutcome.serverManaged;
     }
 
-    if (rule.serverMarketOpen == false) {
-      return CheckOutcome.marketClosed;
+    var effectiveRule = rule;
+    if (effectiveRule.serverMarketOpen == false) {
+      await ServerAlertService.refreshServerAlertStatuses(_alertRuleRepository);
+      for (final candidate in _alertRuleRepository.allRules) {
+        if (candidate.uuid == effectiveRule.uuid) {
+          effectiveRule = candidate;
+          break;
+        }
+      }
+      if (effectiveRule.serverMarketOpen == false) {
+        return CheckOutcome.marketClosed;
+      }
     }
 
     final now = DateTime.now();
     final MarketTicker? ticker;
     try {
       ticker = await _getLiveTicker(
-        rule,
+        effectiveRule,
         now,
         rethrowNetworkErrors: true,
         bypassCache: true,
@@ -403,13 +415,13 @@ class SchedulerService {
     } on TimeoutException {
       return CheckOutcome.offline;
     } catch (e, st) {
-      debugPrint('❌ [Scheduler.checkRuleNow] ${rule.uuid} (${rule.marketSymbol}): $e\n$st');
+      debugPrint('❌ [Scheduler.checkRuleNow] ${effectiveRule.uuid} (${effectiveRule.marketSymbol}): $e\n$st');
       return CheckOutcome.unavailable;
     }
 
     if (ticker == null || ticker.lastPrice <= 0) {
       await _alertRuleRepository.updateRule(
-        rule.uuid,
+        effectiveRule.uuid,
         (current) => current.copyWith(lastCheckedAt: now),
         syncToServer: false,
       );
@@ -417,9 +429,9 @@ class SchedulerService {
     }
 
     try {
-      await _applyValidTickerToRule(rule, ticker, now);
+      await _applyValidTickerToRule(effectiveRule, ticker, now);
     } catch (e, st) {
-      debugPrint('❌ [Scheduler.checkRuleNow] apply error ${rule.uuid}: $e\n$st');
+      debugPrint('❌ [Scheduler.checkRuleNow] apply error ${effectiveRule.uuid}: $e\n$st');
     }
     return CheckOutcome.ok;
   }
