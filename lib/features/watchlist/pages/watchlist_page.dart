@@ -12,6 +12,8 @@ import '../../../core/utils/format_utils.dart';
 import '../../alert_engine/models/alert_rule.dart';
 import '../../alert_engine/repositories/json_alert_rule_repository.dart';
 import '../../alert_engine/scheduler/scheduler_service.dart';
+import '../../alert_engine/widgets/alert_last_checked_helper.dart';
+import '../../alert_engine/widgets/alert_status_dot.dart';
 import '../../exchanges/registry/exchange_registry.dart';
 import '../../settings/services/settings_service.dart';
 import '../../widgets/server_status_button.dart';
@@ -224,7 +226,9 @@ TargetProgressState computeTargetProgressState(AlertRule rule) {
 }
 
 class WatchlistPage extends StatefulWidget {
-  const WatchlistPage({super.key});
+  final DateTime Function()? clock;
+
+  const WatchlistPage({super.key, this.clock});
 
   @override
   State<WatchlistPage> createState() => _WatchlistPageState();
@@ -701,6 +705,12 @@ class _WatchlistPageState extends State<WatchlistPage> {
 
     // Compute Target Progress State (TradingView Green/Red two-layer bar)
     final progState = computeTargetProgressState(rule);
+    final now = (widget.clock ?? DateTime.now)();
+    final lastCheckedLabel = formatAlertLastCheckedLine(
+      rule,
+      lang: lang,
+      now: now,
+    );
 
     return Dismissible(
       key: Key(rule.uuid),
@@ -784,8 +794,8 @@ class _WatchlistPageState extends State<WatchlistPage> {
           borderRadius: BorderRadius.circular(18),
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: SizedBox(
-              height: 123,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 123),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.0),
                 decoration: BoxDecoration(
@@ -850,6 +860,12 @@ class _WatchlistPageState extends State<WatchlistPage> {
                                 children: [
                                   Row(
                                     children: [
+                                      AlertStatusDot(
+                                        rule: rule,
+                                        lang: lang,
+                                        now: now,
+                                      ),
+                                      const SizedBox(width: AppTokens.space4),
                                       Flexible(
                                         child: Text(
                                           rule.pair.displayName,
@@ -1192,6 +1208,22 @@ class _WatchlistPageState extends State<WatchlistPage> {
                             ],
                           ),
                         ),
+                        if (lastCheckedLabel != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              lastCheckedLabel,
+                              key: const Key('watchlist_card_last_checked'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.15,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ),
                       ],
                     );
                   },
