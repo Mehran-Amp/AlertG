@@ -84,15 +84,47 @@ def _trigger_signature(x) -> tuple:
 trigger_signature = _trigger_signature
 
 
-def _to_alert_public(alert: Alert) -> AlertPublic:
-    """Serialize an Alert to AlertPublic and attach live Bourse current_volume (Phase 25a)."""
+def _to_alert_public(alert: Alert, now_dt: Optional[datetime] = None) -> AlertPublic:
+    """Serialize an Alert to AlertPublic and attach live Bourse current_volume (Phase 25a) and market status (Phase 31a)."""
     data = alert.model_dump() if hasattr(alert, "model_dump") else alert.dict()
     data.pop("fcm_token", None)
-    if (data.get("exchange") or "").strip().lower() == "tsetmc":
+    ex_raw = (data.get("exchange") or "").strip()
+    ex_lower = ex_raw.lower()
+    sym_raw = (data.get("symbol") or "").strip()
+    if ex_lower == "tsetmc":
         from app.markets.iran_bourse.alert_rules import current_volume_for_alert
         data["current_volume"] = current_volume_for_alert(alert)
     else:
         data["current_volume"] = None
+
+    market_open: Optional[bool] = None
+    market_state: Optional[str] = None
+    market_next_open_fa: Optional[str] = None
+    try:
+        if ex_raw and sym_raw and EXCHANGE_RE.match(ex_lower) and SYMBOL_RE.match(sym_raw):
+            from app.engine.calendar import get_symbol_market_detail
+            try:
+                detail = get_symbol_market_detail(ex_lower, sym_raw, now_dt=now_dt)
+            except TypeError:
+                detail = get_symbol_market_detail(ex_lower, sym_raw)
+            if isinstance(detail, dict):
+                is_open_val = detail.get("is_open")
+                state_val = detail.get("state")
+                next_open_val = detail.get("next_open_fa")
+                if isinstance(is_open_val, bool):
+                    market_open = is_open_val
+                if isinstance(state_val, str) and state_val:
+                    market_state = state_val
+                if isinstance(next_open_val, str) and next_open_val:
+                    market_next_open_fa = next_open_val
+    except Exception:
+        market_open = None
+        market_state = None
+        market_next_open_fa = None
+
+    data["market_open"] = market_open
+    data["market_state"] = market_state
+    data["market_next_open_fa"] = market_next_open_fa
     return AlertPublic(**data)
 
 @router.post("/api/alerts", response_model=AlertPublic, dependencies=API_DEP)

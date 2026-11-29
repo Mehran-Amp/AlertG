@@ -545,6 +545,24 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
             "delay": "بلادرنگ (Real-Time)"
         }
 
+    if cat == 'iran_bourse':
+        ib_open, ib_state = is_iran_bourse_open(now_dt)
+        return {
+            "symbol": s_upper,
+            "category": "iran_bourse",
+            "category_fa": "بورس ایران (TSETMC)",
+            "is_open": ib_open,
+            "status": "open" if ib_open else "closed",
+            "status_fa": "باز" if ib_open else "بسته",
+            "state": ib_state,
+            "state_fa": "باز" if ib_open else "بسته",
+            "schedule": "Saturday-Wednesday 08:30-19:00 IRST",
+            "schedule_fa": "شنبه تا چهارشنبه ۰۸:۳۰ تا ۱۹:۰۰",
+            "next_open_fa": "جلسه معاملاتی فعال است" if ib_open else "جلسه بعدی: ساعت ۰۸:۳۰ روز کاری بعد",
+            "source": "TSETMC gateway",
+            "delay": "بلادرنگ (Real-Time)"
+        }
+
     return {
         "symbol": s_upper,
         "category": cat,

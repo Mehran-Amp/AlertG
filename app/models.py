@@ -130,6 +130,9 @@ class AlertPublic(BaseModel):
     needs_attention: Optional[bool] = None
     needs_attention_reason: Optional[str] = None
     attention_notified_at: Optional[float] = None
+    market_open: Optional[bool] = None
+    market_state: Optional[str] = None
+    market_next_open_fa: Optional[str] = None
 
 class UserTelegramUpdateRequest(BaseModel):
     chat_id: Optional[str] = None
