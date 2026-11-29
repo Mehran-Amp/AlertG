@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:provider/provider.dart';
 import '../../core/localization/app_strings.dart';
@@ -8,10 +9,13 @@ import '../../core/services/device_health_service.dart';
 import '../../core/services/server_alert_service.dart';
 import '../../core/services/service_logger.dart';
 import '../../core/utils/app_lifecycle_helper.dart';
+import '../../features/alert_engine/repositories/json_alert_rule_repository.dart';
+import '../../features/exchanges/registry/exchange_registry.dart';
 import '../../features/notifications/pages/notification_history_page.dart';
 import '../../features/settings/pages/settings_page.dart';
 import '../../features/settings/services/settings_service.dart';
 import '../../features/settings/widgets/first_launch_onboarding_wizard.dart';
+import '../../features/watchlist/pages/create_alert_flow.dart';
 import '../../features/watchlist/pages/watchlist_page.dart';
 
 /// App-wide Navigation Shell with custom floating center tab.
@@ -26,6 +30,9 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  static const _widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+  bool _isOpeningCreateAlert = false;
+
   int _currentIndex = 1;
   final List<int> _tabHistory = [1];
 
@@ -38,17 +45,61 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);          // ← این خط جدید
+    WidgetsBinding.instance.addObserver(this);
+    if (!kIsWeb) {
+      _widgetChannel.setMethodCallHandler((call) async {
+        if (call.method == 'openCreateAlert') {
+          _openCreateAlertFromWidget();
+        }
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FirstLaunchOnboardingWizard.showIfNeeded(context);
+        _consumePendingWidgetAction();
       }
     });
   }
 
-  
+  Future<void> _consumePendingWidgetAction() async {
+    if (kIsWeb) return;
+    try {
+      final action = await _widgetChannel.invokeMethod<String>('consumePendingWidgetAction');
+      if (action == 'open_create_alert' && mounted) {
+        _openCreateAlertFromWidget();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openCreateAlertFromWidget() async {
+    if (!mounted || _isOpeningCreateAlert) return;
+    _isOpeningCreateAlert = true;
+    try {
+      if (_currentIndex != 1) {
+        setState(() {
+          _currentIndex = 1;
+          _tabHistory.remove(1);
+          _tabHistory.add(1);
+        });
+      }
+      final registry = context.read<ExchangeRegistry>();
+      final repository = context.read<JsonAlertRuleRepository>();
+      await CreateAlertFlow.open(
+        context,
+        registry: registry,
+        repository: repository,
+      );
+    } catch (_) {
+    } finally {
+      _isOpeningCreateAlert = false;
+    }
+  }
+
   @override
   void dispose() {
+    if (!kIsWeb) {
+      _widgetChannel.setMethodCallHandler(null);
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -60,6 +111,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _retryServerSyncOnResume();
       _flushPendingAcksOnResume();
       _checkServiceAndHeartbeatOnResume();
+      _consumePendingWidgetAction();
     }
   }
 

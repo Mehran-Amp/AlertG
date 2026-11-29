@@ -17,14 +17,18 @@ import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
  * Native Android Home Screen AppWidget Provider for Alarmer Pro.
- * - Fixed Obsidian Dark Luxury aesthetic
- * - 2-Line Rich Financial Cards with readable Persian/English names, exchange & target price, and proximity bar
- * - Silent Background Refresh ('⟳') that fetches live prices directly from the server without opening the app
- * - Quick Add ('＋') and Header Brand / Card tap to open the app
+ * - Fixed Obsidian Dark Luxury aesthetic, zero redundant bottom footer
+ * - Compact 2-Line Rich Financial Cards with inline source tag, compact price, state-aware proximity bar & %
+ * - Fast Parallel Silent Background Refresh ('⟳') with symbol deduplication (never opens the app)
+ * - Direct Deep-Link Quick Add ('＋') that opens CreateAlertFlow immediately
  */
 class AlarmerAppWidgetProvider : AppWidgetProvider() {
 
@@ -32,7 +36,6 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_REFRESH_WIDGET -> {
-                // Silent background refresh WITHOUT launching MainActivity!
                 setRefreshingState(context, true)
                 val pendingResult = goAsync()
                 Thread {
@@ -66,6 +69,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_REFRESH_WIDGET = "com.example.bitcoin_checker.ACTION_REFRESH_WIDGET"
         const val ACTION_WIDGET_DATA_UPDATED = "com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED"
+        const val ACTION_OPEN_CREATE_ALERT = "com.example.bitcoin_checker.ACTION_OPEN_CREATE_ALERT"
+        const val EXTRA_OPEN_CREATE_ALERT = "open_create_alert"
 
         private fun setRefreshingState(context: Context, refreshing: Boolean) {
             try {
@@ -86,8 +91,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         }
 
         /**
-         * Silently fetches latest prices from server API for all widget items in background
-         * and updates FlutterSharedPreferences without opening the app.
+         * Silently fetches latest prices from server API in PARALLEL with symbol deduplication
+         * so even 10+ alerts refresh in ~1 second well within BroadcastReceiver goAsync limits.
          */
         private fun refreshPricesInBackground(context: Context) {
             val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
@@ -97,8 +102,44 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             val root = JSONObject(jsonStr)
             val serverUrl = root.optString("serverUrl", "https://aisocialfeed.com").trimEnd('/')
             val items = root.optJSONArray("items") ?: return
+            if (items.length() == 0) return
 
-            var updatedAny = false
+            // Collect unique (apiExchange, rawSymbol) pairs for deduplicated parallel fetching
+            val uniquePairs = LinkedHashSet<Pair<String, String>>()
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT)
+                val rawSymbol = item.optString("rawSymbol", "")
+                if (rawExchange.isEmpty() || rawSymbol.isEmpty()) continue
+                val apiExchange = when (rawExchange) {
+                    "iran_domestic" -> "iran_market"
+                    "iran_bourse" -> "tse"
+                    else -> rawExchange
+                }
+                uniquePairs.add(Pair(apiExchange, rawSymbol))
+            }
+
+            val fetchedPrices = ConcurrentHashMap<String, Double>()
+            if (uniquePairs.isNotEmpty()) {
+                val poolSize = uniquePairs.size.coerceIn(1, 6)
+                val executor = Executors.newFixedThreadPool(poolSize)
+                try {
+                    val tasks = uniquePairs.map { (apiExchange, rawSymbol) ->
+                        Callable {
+                            val live = fetchLivePriceFromServer(serverUrl, apiExchange, rawSymbol)
+                            if (live != null && live > 0.0) {
+                                fetchedPrices["$apiExchange|$rawSymbol"] = live
+                            }
+                            live
+                        }
+                    }
+                    executor.invokeAll(tasks, 6, TimeUnit.SECONDS)
+                } catch (_: Exception) {
+                } finally {
+                    executor.shutdownNow()
+                }
+            }
+
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
                 val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT)
@@ -111,55 +152,64 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     else -> rawExchange
                 }
 
-                val livePrice = fetchLivePriceFromServer(serverUrl, apiExchange, rawSymbol)
-                if (livePrice != null && livePrice > 0.0) {
-                    updatedAny = true
-                    val isIranAsset = item.optBoolean("isIranAsset", apiExchange in listOf("iran_market", "tse", "tabdeal", "kifpool"))
-                    val counterCurrency = item.optString("counterCurrency", if (isIranAsset) "TMN" else "USDT")
-                    item.put("price", formatPriceForWidget(livePrice, counterCurrency, isIranAsset))
+                val livePrice = fetchedPrices["$apiExchange|$rawSymbol"] ?: continue
+                val isIranAsset = item.optBoolean(
+                    "isIranAsset",
+                    apiExchange in listOf("iran_market", "tse", "tabdeal", "kifpool")
+                )
+                val counterCurrency = item.optString("counterCurrency", if (isIranAsset) "TMN" else "USDT")
+                item.put("price", formatPriceForWidget(livePrice, counterCurrency, isIranAsset))
 
-                    val isDone = item.optBoolean("isDone", false)
-                    if (!isDone) {
-                        val basePrice = item.optDouble("basePrice", 0.0)
-                        val targetPrice = item.optDouble("targetPrice", 0.0)
-                        val percentRule = item.optDouble("percent", 0.0)
-                        val conditionType = item.optString("conditionType", "priceThreshold")
-                        val direction = item.optString("direction", "above")
+                val isDone = item.optBoolean("isDone", false)
+                if (!isDone) {
+                    val basePrice = item.optDouble("basePrice", 0.0)
+                    val targetPrice = item.optDouble("targetPrice", 0.0)
+                    val percentRule = item.optDouble("percent", 0.0)
+                    val conditionType = item.optString("conditionType", "priceThreshold")
+                    val direction = item.optString("direction", "above")
 
-                        var diffPct = 0.0
-                        if (basePrice > 0.0 && abs(livePrice - basePrice) > 0.0001) {
-                            diffPct = ((livePrice - basePrice) / basePrice) * 100.0
-                        } else if (conditionType == "priceThreshold" && targetPrice > 0.0) {
-                            diffPct = ((targetPrice - livePrice) / livePrice) * 100.0
-                        } else if (percentRule > 0.0) {
-                            diffPct = if (direction == "below") -percentRule else percentRule
+                    var diffPct = 0.0
+                    var isNearTarget = false
+                    var proximity = 35
+
+                    if (conditionType == "priceThreshold" && targetPrice > 0.0) {
+                        // Unified target-aligned badge: signed remaining distance to target
+                        diffPct = ((targetPrice - livePrice) / livePrice) * 100.0
+                        val absDistPct = abs(diffPct)
+                        proximity = if (basePrice > 0.0 && abs(targetPrice - basePrice) > 0.0001) {
+                            val totalDist = abs(targetPrice - basePrice)
+                            val remDist = abs(targetPrice - livePrice)
+                            (((totalDist - remDist) / totalDist) * 100.0).toInt().coerceIn(6, 99)
+                        } else {
+                            (100.0 - (absDistPct * 10.0)).toInt().coerceIn(10, 99)
                         }
-
-                        val isUp = diffPct >= 0.0
-                        item.put("isPositive", isUp)
-                        item.put("isNegative", !isUp)
-
-                        // Calculate distance to target & proximity (0..100)
-                        var isNearTarget = false
-                        if (targetPrice > 0.0) {
-                            val distPct = (abs(targetPrice - livePrice) / livePrice) * 100.0
-                            isNearTarget = distPct <= 1.0
-                            val prox = if (basePrice > 0.0 && abs(targetPrice - basePrice) > 0.0001) {
-                                val totalDist = abs(targetPrice - basePrice)
-                                val remDist = abs(targetPrice - livePrice)
-                                (((totalDist - remDist) / totalDist) * 100.0).toInt().coerceIn(8, 99)
-                            } else {
-                                (100.0 - (distPct * 12.0)).toInt().coerceIn(10, 99)
-                            }
-                            item.put("proximity", prox)
+                        isNearTarget = absDistPct <= 1.0 || proximity >= 85
+                    } else if (basePrice > 0.0 && abs(livePrice - basePrice) > 0.0001) {
+                        diffPct = ((livePrice - basePrice) / basePrice) * 100.0
+                        if (percentRule > 0.0) {
+                            val ratio = (abs(diffPct) / percentRule) * 100.0
+                            proximity = ratio.toInt().coerceIn(8, 99)
+                            isNearTarget = proximity >= 85
                         }
-                        item.put("isNearTarget", isNearTarget)
-
-                        val sign = if (isUp) "+" else ""
-                        val arrow = if (isUp) "▲" else "▼"
-                        val pctStr = String.format(Locale.US, "%s%.2f%% %s", sign, diffPct, arrow)
-                        item.put("badge", if (isNearTarget) "🔥 $pctStr" else pctStr)
+                    } else if (percentRule > 0.0) {
+                        diffPct = if (direction == "below") -percentRule else percentRule
                     }
+
+                    val isUp = if (conditionType == "priceThreshold" && targetPrice > 0.0) {
+                        targetPrice >= livePrice
+                    } else {
+                        diffPct >= 0.0
+                    }
+
+                    item.put("isPositive", isUp)
+                    item.put("isNegative", !isUp)
+                    item.put("proximity", proximity)
+                    item.put("isNearTarget", isNearTarget)
+
+                    val sign = if (diffPct >= 0.0) "+" else ""
+                    val arrow = if (diffPct >= 0.0) "▲" else "▼"
+                    val pctStr = String.format(Locale.US, "%s%.2f%% %s", sign, diffPct, arrow)
+                    item.put("badge", if (isNearTarget) "🔥 $pctStr" else pctStr)
                 }
             }
 
@@ -174,9 +224,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             root.put("subtitle", subtitle)
             root.put("lastUpdated", timeNow)
 
-            if (updatedAny || items.length() >= 0) {
-                prefs.edit().putString("flutter.widget_alerts_json", root.toString()).apply()
-            }
+            prefs.edit().putString("flutter.widget_alerts_json", root.toString()).apply()
         }
 
         private fun fetchLivePriceFromServer(serverUrl: String, exchange: String, symbol: String): Double? {
@@ -186,8 +234,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 val url = URL("$serverUrl/api/price/$exchange/$encodedSym")
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 4500
-                    readTimeout = 4500
+                    connectTimeout = 3500
+                    readTimeout = 3500
                     setRequestProperty("Accept", "application/json")
                 }
                 if (conn.responseCode == 200) {
@@ -213,7 +261,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             val isToman = isIranAsset || upperCurr == "TMN" || upperCurr == "IRT" || upperCurr.contains("تومان")
             return if (isToman) {
                 val df = DecimalFormat("#,###")
-                "${df.format(price.toLong())} تومان"
+                "${df.format(price.toLong())} ت"
             } else {
                 val prefix = if (upperCurr == "USD" || upperCurr == "USDT" || upperCurr == "USDC") "$" else ""
                 val formatted = when {
@@ -246,9 +294,24 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 )
                 views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
 
-                // 2. Open App Intent on Header Brand, Quick Add ('＋'), Footer, and Empty State
+                // 2. Quick Add Button ('＋') -> Deep-links directly to Create Alert screen
+                val addAlertIntent = Intent(context, MainActivity::class.java).apply {
+                    action = ACTION_OPEN_CREATE_ALERT
+                    putExtra(EXTRA_OPEN_CREATE_ALERT, true)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
+                val addAlertPendingIntent = PendingIntent.getActivity(
+                    context,
+                    4,
+                    addAlertIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.widget_add_btn, addAlertPendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_empty_text, addAlertPendingIntent)
+
+                // 3. Open App Intent on Header Brand
                 val openAppIntent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
                 val openAppPendingIntent = PendingIntent.getActivity(
                     context,
@@ -257,9 +320,6 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.widget_header_brand, openAppPendingIntent)
-                views.setOnClickPendingIntent(R.id.widget_add_btn, openAppPendingIntent)
-                views.setOnClickPendingIntent(R.id.widget_footer_text, openAppPendingIntent)
-                views.setOnClickPendingIntent(R.id.widget_empty_text, openAppPendingIntent)
 
                 // Read SharedPreferences state
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
@@ -275,7 +335,6 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                         val activeCount = root.optInt("activeCount", 0)
                         val headerTitle = root.optString("title", "Alarmer Pro")
                         val subtitle = root.optString("subtitle", "$activeCount آلارم فعال")
-                        val footerText = root.optString("footerText", "برای مدیریت آلارم‌ها ضربه بزنید")
                         val refreshText = root.optString("refreshText", "⟳ بروزرسانی")
 
                         views.setTextViewText(R.id.widget_header_title, headerTitle)
@@ -286,9 +345,6 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
 
                         views.setTextViewText(R.id.widget_refresh_btn, refreshText)
                         views.setTextColor(R.id.widget_refresh_btn, 0xFF10B981.toInt())
-
-                        views.setTextViewText(R.id.widget_footer_text, footerText)
-                        views.setTextColor(R.id.widget_footer_text, 0xFF64748B.toInt())
                     } catch (_: Exception) {}
                 }
 
@@ -302,7 +358,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
 
                 // Item click template (tapping any row opens MainActivity)
                 val itemClickIntent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 }
                 val itemClickPendingIntent = PendingIntent.getActivity(
                     context,

@@ -24,18 +24,48 @@ class MainActivity : FlutterActivity() {
     // channel — otherwise it overwrites the plugin handler and playAlarm/speak
     // throw MissingPluginException.
     private val WIDGET_CHANNEL = "com.example.bitcoin_checker/widget"
+    private var widgetMethodChannel: MethodChannel? = null
+    private var pendingWidgetAction: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // TTS init is handled by AlarmerNativePlugin.onAttachedToEngine,
         // which runs on every FlutterEngine (UI + background isolates).
+        captureWidgetIntent(intent, dispatchNow = false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureWidgetIntent(intent, dispatchNow = true)
+    }
+
+    private fun captureWidgetIntent(intent: Intent?, dispatchNow: Boolean) {
+        if (intent == null) return
+        val isOpenCreate =
+            intent.action == AlarmerAppWidgetProvider.ACTION_OPEN_CREATE_ALERT ||
+                intent.getBooleanExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, false)
+        if (isOpenCreate) {
+            pendingWidgetAction = "open_create_alert"
+            if (dispatchNow) {
+                try {
+                    widgetMethodChannel?.invokeMethod("openCreateAlert", null)
+                } catch (_: Exception) {}
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL).setMethodCallHandler { call, result ->
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL)
+        widgetMethodChannel = channel
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
-
+                "consumePendingWidgetAction" -> {
+                    val action = pendingWidgetAction
+                    pendingWidgetAction = null
+                    result.success(action)
+                }
                 "sendToBackground" -> {
                     val moved = moveTaskToBack(true)
                     result.success(moved)

@@ -7,9 +7,11 @@ import '../../features/settings/models/app_settings.dart';
 import '../utils/format_utils.dart';
 import 'server_alert_service.dart';
 
-/// Resolved presentation model for a single 2-line rich financial row in the Home Widget.
+/// Resolved presentation model for a single compact 2-line financial row in the Home Widget.
 class WidgetAlertItemViewModel {
   final String symbolTitle;
+  final String sourceLabel;
+  final String targetText;
   final String subtitle;
   final String formattedPrice;
   final String badgeText;
@@ -22,6 +24,8 @@ class WidgetAlertItemViewModel {
 
   const WidgetAlertItemViewModel({
     required this.symbolTitle,
+    required this.sourceLabel,
+    required this.targetText,
     required this.subtitle,
     required this.formattedPrice,
     required this.badgeText,
@@ -35,9 +39,9 @@ class WidgetAlertItemViewModel {
 }
 
 /// Service that serializes active alerts to the Native Android Home Screen Widget
-/// with a fixed Obsidian Dark Luxury aesthetic, 2-line rich financial cards,
-/// readable Persian names for Iranian markets & clean English pairs for global crypto,
-/// target proximity micro-bar, and background silent refresh metadata.
+/// with a fixed Obsidian Dark Luxury aesthetic, compact 2-line rich financial cards,
+/// inline source tag, readable Persian names for Iranian markets & English pairs for global crypto,
+/// unified target distance badge + state-aware proximity micro-bar, and parallel background refresh metadata.
 class NativeWidgetSyncService {
   static const _appLifecycleChannel =
       MethodChannel('com.example.bitcoin_checker/app_lifecycle');
@@ -145,7 +149,6 @@ class NativeWidgetSyncService {
       return _conciseIranNames[baseUpper]!;
     }
 
-    // Lookup in IranDomesticExchange.predefinedAssets
     for (final asset in IranDomesticExchange.predefinedAssets) {
       final code = (asset['symbol']?.toString() ?? '').toUpperCase();
       if (code.isNotEmpty && (code == symUpper || code == baseUpper)) {
@@ -188,7 +191,6 @@ class NativeWidgetSyncService {
       return rule.baseCurrency.trim();
     }
 
-    // Global Crypto / International Markets -> Clean English Symbol
     final base = rule.baseCurrency.trim();
     final counter = rule.counterCurrency.trim().toUpperCase();
     if (counter.isEmpty ||
@@ -197,27 +199,29 @@ class NativeWidgetSyncService {
         ex == 'macro') {
       return base;
     }
-    return '$base / $counter';
+    return '$base/$counter';
   }
 
-  /// Resolves the exchange/market source label + target price condition summary for Line 2.
-  static String resolveSubtitleAndTarget(AlertRule rule, bool isIran) {
+  /// Resolves the concise exchange/market source tag shown inline next to symbol on Line 1.
+  static String resolveSourceLabel(AlertRule rule) {
     final ex = rule.exchangeId.toLowerCase().trim();
     final symUpper = rule.marketSymbol.toUpperCase().trim();
     final baseUpper = rule.baseCurrency.toUpperCase().trim();
 
-    String sourceLabel;
     if (symUpper.endsWith('_TABDEAL') ||
         baseUpper.endsWith('_TABDEAL') ||
         ex == 'tabdeal') {
-      sourceLabel = 'تبدیل';
-    } else if (symUpper.endsWith('_KIFPOOL') ||
+      return 'تبدیل';
+    }
+    if (symUpper.endsWith('_KIFPOOL') ||
         baseUpper.endsWith('_KIFPOOL') ||
         ex == 'kifpool') {
-      sourceLabel = 'کیف پول من';
-    } else if (ex == 'iran_bourse' || ex == 'tse') {
-      sourceLabel = 'بورس تهران';
-    } else if (ex == 'iran_market' || ex == 'iran_domestic') {
+      return 'کیف پول من';
+    }
+    if (ex == 'iran_bourse' || ex == 'tse') {
+      return 'بورس تهران';
+    }
+    if (ex == 'iran_market' || ex == 'iran_domestic') {
       String? cat;
       for (final asset in IranDomesticExchange.predefinedAssets) {
         final code = (asset['symbol']?.toString() ?? '').toUpperCase();
@@ -230,74 +234,57 @@ class NativeWidgetSyncService {
           cat == 'LeveragedFunds' ||
           cat == 'IndexFunds' ||
           cat == 'TopStocks') {
-        sourceLabel = 'بورس تهران';
-      } else {
-        sourceLabel = 'بازار آزاد';
+        return 'بورس تهران';
       }
-    } else {
-      switch (ex) {
-        case 'binance':
-          sourceLabel = 'Binance';
-          break;
-        case 'kucoin':
-          sourceLabel = 'KuCoin';
-          break;
-        case 'bybit':
-          sourceLabel = 'Bybit';
-          break;
-        case 'okx':
-          sourceLabel = 'OKX';
-          break;
-        case 'mexc':
-          sourceLabel = 'MEXC';
-          break;
-        case 'gateio':
-          sourceLabel = 'Gate.io';
-          break;
-        case 'bitget':
-          sourceLabel = 'Bitget';
-          break;
-        case 'bingx':
-          sourceLabel = 'BingX';
-          break;
-        case 'coinbase':
-          sourceLabel = 'Coinbase';
-          break;
-        case 'kraken':
-          sourceLabel = 'Kraken';
-          break;
-        case 'lbank':
-          sourceLabel = 'LBank';
-          break;
-        case 'xt':
-          sourceLabel = 'XT.com';
-          break;
-        case 'toobit':
-          sourceLabel = 'Toobit';
-          break;
-        case 'ourbit':
-          sourceLabel = 'Ourbit';
-          break;
-        case 'kcex':
-          sourceLabel = 'KCEX';
-          break;
-        case 'global_stocks':
-          sourceLabel = 'Wall Street';
-          break;
-        case 'forex':
-          sourceLabel = 'Forex';
-          break;
-        case 'macro':
-          sourceLabel = 'Macro';
-          break;
-        default:
-          sourceLabel = ex.isNotEmpty
-              ? '${ex[0].toUpperCase()}${ex.substring(1)}'
-              : 'Market';
-      }
+      return 'بازار آزاد';
     }
 
-    String targetSummary = '';
+    switch (ex) {
+      case 'binance':
+        return 'Binance';
+      case 'kucoin':
+        return 'KuCoin';
+      case 'bybit':
+        return 'Bybit';
+      case 'okx':
+        return 'OKX';
+      case 'mexc':
+        return 'MEXC';
+      case 'gateio':
+        return 'Gate.io';
+      case 'bitget':
+        return 'Bitget';
+      case 'bingx':
+        return 'BingX';
+      case 'coinbase':
+        return 'Coinbase';
+      case 'kraken':
+        return 'Kraken';
+      case 'lbank':
+        return 'LBank';
+      case 'xt':
+        return 'XT.com';
+      case 'toobit':
+        return 'Toobit';
+      case 'ourbit':
+        return 'Ourbit';
+      case 'kcex':
+        return 'KCEX';
+      case 'global_stocks':
+        return 'Wall St';
+      case 'forex':
+        return 'Forex';
+      case 'macro':
+        return 'Macro';
+      default:
+        return ex.isNotEmpty
+            ? '${ex[0].toUpperCase()}${ex.substring(1)}'
+            : 'Market';
+    }
+  }
+
+  /// Resolves the clean target condition text shown on Line 2.
+  static String resolveTargetText(AlertRule rule, bool isIran) {
     switch (rule.conditionType) {
       case AlertConditionType.priceThreshold:
         if (rule.direction == AlertDirection.bothSides &&
@@ -307,57 +294,66 @@ class NativeWidgetSyncService {
               rule.upperTargetPrice!, rule.counterCurrency, isIran);
           final lowStr = _formatCompactTarget(
               rule.lowerTargetPrice!, rule.counterCurrency, isIran);
-          targetSummary =
-              isIran ? 'هدف: ▲$upStr / ▼$lowStr' : 'Target: ▲$upStr / ▼$lowStr';
-        } else {
-          final tp = rule.targetPrice ??
-              rule.upperTargetPrice ??
-              rule.lowerTargetPrice ??
-              0.0;
-          if (tp > 0) {
-            final tpStr =
-                _formatCompactTarget(tp, rule.counterCurrency, isIran);
-            final dirArrow = rule.direction == AlertDirection.below ? '▼' : '▲';
-            targetSummary =
-                isIran ? 'هدف: $dirArrow $tpStr' : 'Target: $dirArrow $tpStr';
-          }
+          return isIran
+              ? 'هدف: ▲$upStr / ▼$lowStr'
+              : 'Target: ▲$upStr / ▼$lowStr';
         }
-        break;
+        final tp = rule.targetPrice ??
+            rule.upperTargetPrice ??
+            rule.lowerTargetPrice ??
+            0.0;
+        if (tp > 0) {
+          final tpStr = _formatCompactTarget(tp, rule.counterCurrency, isIran);
+          final dirArrow = rule.direction == AlertDirection.below ? '▼' : '▲';
+          return isIran ? 'هدف: $dirArrow $tpStr' : 'Target: $dirArrow $tpStr';
+        }
+        return isIran ? 'آلارم قیمت' : 'Price Alert';
       case AlertConditionType.percentChange:
         final pct = rule.percent ?? 0.0;
         if (pct > 0) {
           final dirPrefix = rule.direction == AlertDirection.bothSides
               ? '±'
               : (rule.direction == AlertDirection.below ? '-' : '+');
-          targetSummary = isIran
+          return isIran
               ? 'هدف نوسان: $dirPrefix${pct.toStringAsFixed(1)}%'
               : 'Target: $dirPrefix${pct.toStringAsFixed(1)}%';
         }
-        break;
+        return isIran ? 'نوسان درصدی' : 'Percent Alert';
       case AlertConditionType.absolutePriceChange:
         final delta = rule.deltaAbsolute ?? 0.0;
         if (delta > 0) {
           final dStr =
               _formatCompactTarget(delta, rule.counterCurrency, isIran);
-          targetSummary = isIran ? 'نوسان هدف: ±$dStr' : 'Delta: ±$dStr';
+          return isIran ? 'نوسان هدف: ±$dStr' : 'Delta: ±$dStr';
         }
-        break;
+        return isIran ? 'تغییر قیمتی' : 'Price Delta';
       case AlertConditionType.queueBuy:
-        targetSummary = isIran ? 'هشدار صف خرید' : 'Buy Queue';
-        break;
+        return isIran ? 'هشدار صف خرید' : 'Buy Queue';
       case AlertConditionType.queueSell:
-        targetSummary = isIran ? 'هشدار صف فروش' : 'Sell Queue';
-        break;
+        return isIran ? 'هشدار صف فروش' : 'Sell Queue';
       case AlertConditionType.volumeChange:
       case AlertConditionType.volumeAbove:
-        targetSummary = isIran ? 'هشدار حجم معاملات' : 'Volume Surge';
-        break;
+        return isIran ? 'هشدار حجم معاملات' : 'Volume Surge';
     }
+  }
 
-    if (targetSummary.isEmpty) {
-      return sourceLabel;
+  /// Compact price formatting for widget cards (uses 'ت' for Toman so 9-10 digit prices never truncate names).
+  static String formatWidgetPrice(
+      double price, String counterCurrency, bool isIran) {
+    if (price <= 0) return '—';
+    final upper = counterCurrency.toUpperCase().trim();
+    final isToman = isIran ||
+        upper == 'TMN' ||
+        upper == 'IRT' ||
+        counterCurrency.contains('تومان');
+    if (isToman) {
+      return '${NumberFormat('#,###', 'en_US').format(price.round())} ت';
     }
-    return '$sourceLabel • $targetSummary';
+    return FormatUtils.formatPrice(
+      price,
+      currencySymbol: counterCurrency,
+      lang: 'en',
+    );
   }
 
   static String _formatCompactTarget(
@@ -383,20 +379,17 @@ class NativeWidgetSyncService {
   }
 
   /// Computes the complete presentation view model for a single alert row
-  /// (used identically by Native Android AppWidget and In-App Widget Preview).
+  /// (100% consistent across Native Android AppWidget, Kotlin background refresh, and In-App Preview).
   static WidgetAlertItemViewModel computeRowViewModel(AlertRule rule) {
     final isIran = isIranMarketRule(rule);
     final symbolTitle = resolveReadableSymbolTitle(rule);
-    final subtitle = resolveSubtitleAndTarget(rule, isIran);
+    final sourceLabel = resolveSourceLabel(rule);
+    final targetText = resolveTargetText(rule, isIran);
+    final subtitle = '$sourceLabel • $targetText';
 
     final currentPrice = rule.lastCheckedPrice ?? rule.basePrice ?? 0.0;
-    final formattedPrice = currentPrice > 0
-        ? FormatUtils.formatPrice(
-            currentPrice,
-            currencySymbol: isIran ? 'TMN' : rule.pair.counterCurrency,
-            lang: isIran ? 'fa' : 'en',
-          )
-        : '—';
+    final formattedPrice =
+        formatWidgetPrice(currentPrice, rule.pair.counterCurrency, isIran);
 
     final isPermanentBothWayPercent =
         rule.conditionType == AlertConditionType.percentChange &&
@@ -422,49 +415,54 @@ class NativeWidgetSyncService {
     } else {
       double diffPct = 0.0;
 
-      if (base > 0 && currentPrice > 0 && (currentPrice - base).abs() > 0.0001) {
-        diffPct = ((currentPrice - base) / base) * 100.0;
-      } else if (rule.conditionType == AlertConditionType.priceThreshold &&
+      if (rule.conditionType == AlertConditionType.priceThreshold &&
           effTarget > 0 &&
           currentPrice > 0) {
+        // Unified target-aligned badge: signed remaining distance to target
         diffPct = ((effTarget - currentPrice) / currentPrice) * 100.0;
-      } else if (rule.percent != null && rule.percent! > 0) {
-        diffPct = rule.direction == AlertDirection.below
-            ? -rule.percent!
-            : rule.percent!;
-      }
-
-      // Compute proximity (0..100) & near-target warning (< 1.0% distance)
-      if (effTarget > 0 && currentPrice > 0) {
-        final distPct = ((effTarget - currentPrice).abs() / currentPrice) * 100.0;
-        isNearTarget = distPct <= 1.0;
+        final absDistPct = diffPct.abs();
         if (base > 0 && (effTarget - base).abs() > 0.0001) {
           final totalDist = (effTarget - base).abs();
           final remDist = (effTarget - currentPrice).abs();
           proximity = (((totalDist - remDist) / totalDist) * 100.0)
               .round()
-              .clamp(8, 99);
+              .clamp(6, 99);
         } else {
-          proximity = (100.0 - (distPct * 12.0)).round().clamp(10, 99);
+          proximity = (100.0 - (absDistPct * 10.0)).round().clamp(10, 99);
         }
-      } else if (rule.conditionType == AlertConditionType.percentChange &&
-          rule.percent != null &&
-          rule.percent! > 0) {
-        final progressRatio = (diffPct.abs() / rule.percent!) * 100.0;
-        proximity = progressRatio.round().clamp(10, 99);
-        isNearTarget = progressRatio >= 85.0;
+        isNearTarget = absDistPct <= 1.0 || proximity >= 85;
+        isPositive = effTarget >= currentPrice;
+      } else {
+        if (base > 0 &&
+            currentPrice > 0 &&
+            (currentPrice - base).abs() > 0.0001) {
+          diffPct = ((currentPrice - base) / base) * 100.0;
+        } else if (rule.percent != null && rule.percent! > 0) {
+          diffPct = rule.direction == AlertDirection.below
+              ? -rule.percent!
+              : rule.percent!;
+        }
+
+        if (rule.conditionType == AlertConditionType.percentChange &&
+            rule.percent != null &&
+            rule.percent! > 0) {
+          final progressRatio = (diffPct.abs() / rule.percent!) * 100.0;
+          proximity = progressRatio.round().clamp(8, 99);
+          isNearTarget = proximity >= 85;
+        }
+        isPositive = diffPct >= 0;
       }
 
-      final isUp = diffPct >= 0;
-      isPositive = isUp;
-      final sign = isUp ? '+' : '';
-      final arrow = isUp ? '▲' : '▼';
+      final sign = diffPct >= 0 ? '+' : '';
+      final arrow = diffPct >= 0 ? '▲' : '▼';
       final pctCore = '$sign${diffPct.toStringAsFixed(2)}% $arrow';
       badgeText = isNearTarget ? '🔥 $pctCore' : pctCore;
     }
 
     return WidgetAlertItemViewModel(
       symbolTitle: symbolTitle,
+      sourceLabel: sourceLabel,
+      targetText: targetText,
       subtitle: subtitle,
       formattedPrice: formattedPrice,
       badgeText: badgeText,
@@ -504,6 +502,8 @@ class NativeWidgetSyncService {
 
         return {
           'symbol': vm.symbolTitle,
+          'sourceLabel': vm.sourceLabel,
+          'targetText': vm.targetText,
           'subtitle': vm.subtitle,
           'price': vm.formattedPrice,
           'badge': vm.badgeText,
@@ -514,7 +514,7 @@ class NativeWidgetSyncService {
           'isIranAsset': vm.isIranAsset,
           'proximity': vm.proximity,
           'isActive': rule.isActive,
-          // Metadata for silent background refresh in Kotlin
+          // Metadata for parallel silent background refresh in Kotlin
           'exchangeId': rule.exchangeId,
           'rawSymbol': rawSym,
           'basePrice': rule.basePrice ?? 0.0,
@@ -526,7 +526,8 @@ class NativeWidgetSyncService {
         };
       }).toList();
 
-      final activeCount = rules.where((r) => r.isActive && !r.isTriggered).length;
+      final activeCount =
+          rules.where((r) => r.isActive && !r.isTriggered).length;
       final hitCount = rules.where((r) => r.isTriggered || !r.isActive).length;
       final timeNow = DateFormat('HH:mm').format(DateTime.now());
       final subtitle = hitCount > 0
@@ -539,7 +540,6 @@ class NativeWidgetSyncService {
         'title': 'Alarmer Pro',
         'subtitle': subtitle,
         'refreshText': '⟳ بروزرسانی',
-        'footerText': 'برای مدیریت آلارم‌ها ضربه بزنید',
         'lastUpdated': timeNow,
         'serverUrl': ServerAlertService.effectiveBaseUrl,
         'theme': _getObsidianLuxuryPalette(),
