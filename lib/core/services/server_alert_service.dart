@@ -205,6 +205,25 @@ class ServerAlertService {
     );
   }
 
+  static bool? _parseServerMarketOpen(Map<String, dynamic> item) {
+    final raw = item['market_open'];
+    return raw is bool ? raw : null;
+  }
+
+  static String? _parseServerMarketState(Map<String, dynamic> item) {
+    final raw = item['market_state'];
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static String? _parseServerMarketNextOpenFa(Map<String, dynamic> item) {
+    final raw = item['market_next_open_fa'];
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
 
 
   static bool get isServerAvailable {
@@ -727,6 +746,9 @@ class ServerAlertService {
                 final serverNeedsAttention = _parseServerNeedsAttention(item);
                 final serverNeedsAttentionReason = _parseServerNeedsAttentionReason(item);
                 final serverLastCheckedAt = _parseServerLastCheckedAt(item['last_checked_at']);
+                final serverMarketOpen = _parseServerMarketOpen(item);
+                final serverMarketState = _parseServerMarketState(item);
+                final serverMarketNextOpenFa = _parseServerMarketNextOpenFa(item);
                 if (item['raw_rule'] is Map) {
                   final rawMap = Map<String, dynamic>.from(item['raw_rule'] as Map);
                   var rule = AlertRule.fromJson(rawMap);
@@ -743,6 +765,12 @@ class ServerAlertService {
                     clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
                     serverLastCheckedAt: serverLastCheckedAt,
                     clearServerLastCheckedAt: serverLastCheckedAt == null,
+                    serverMarketOpen: serverMarketOpen,
+                    clearServerMarketOpen: serverMarketOpen == null,
+                    serverMarketState: serverMarketState,
+                    clearServerMarketState: serverMarketState == null,
+                    serverMarketNextOpenFa: serverMarketNextOpenFa,
+                    clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
                   );
                   await repo.saveRule(rule, syncToServer: false);
                   imported++;
@@ -842,6 +870,9 @@ class ServerAlertService {
                   serverNeedsAttention: serverNeedsAttention,
                   serverNeedsAttentionReason: serverNeedsAttentionReason,
                   serverLastCheckedAt: serverLastCheckedAt,
+                  serverMarketOpen: serverMarketOpen,
+                  serverMarketState: serverMarketState,
+                  serverMarketNextOpenFa: serverMarketNextOpenFa,
                   createdAt: DateTime.now(),
                 );
 
@@ -1106,6 +1137,9 @@ class ServerAlertService {
         final serverNeedsAttention = _parseServerNeedsAttention(item);
         final serverNeedsAttentionReason = _parseServerNeedsAttentionReason(item);
         final serverLastCheckedAt = _parseServerLastCheckedAt(item['last_checked_at']);
+        final serverMarketOpen = _parseServerMarketOpen(item);
+        final serverMarketState = _parseServerMarketState(item);
+        final serverMarketNextOpenFa = _parseServerMarketNextOpenFa(item);
         final isTsetmc = rule.exchangeId.toLowerCase() == 'tsetmc';
         final rawVol = isTsetmc ? (item['current_volume'] as num?)?.toDouble() : null;
         final liveVol = (rawVol != null && rawVol >= 0) ? rawVol : null;
@@ -1118,6 +1152,12 @@ class ServerAlertService {
           clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
           serverLastCheckedAt: serverLastCheckedAt,
           clearServerLastCheckedAt: serverLastCheckedAt == null,
+          serverMarketOpen: serverMarketOpen,
+          clearServerMarketOpen: serverMarketOpen == null,
+          serverMarketState: serverMarketState,
+          clearServerMarketState: serverMarketState == null,
+          serverMarketNextOpenFa: serverMarketNextOpenFa,
+          clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
         );
         if (nextRule != rule) {
           await repository.updateRule(
@@ -1130,6 +1170,12 @@ class ServerAlertService {
               clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
               serverLastCheckedAt: serverLastCheckedAt,
               clearServerLastCheckedAt: serverLastCheckedAt == null,
+              serverMarketOpen: serverMarketOpen,
+              clearServerMarketOpen: serverMarketOpen == null,
+              serverMarketState: serverMarketState,
+              clearServerMarketState: serverMarketState == null,
+              serverMarketNextOpenFa: serverMarketNextOpenFa,
+              clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
             ),
             syncToServer: false,
           );
@@ -1171,12 +1217,20 @@ class ServerAlertService {
   }
 
   /// Fetch live price via Python server proxy for filtered exchanges (Binance, MEXC, Yahoo Finance, etc.)
-  static Future<double?> fetchPriceViaServer(String exchange, String symbol) async {
+  static Future<double?> fetchPriceViaServer(
+    String exchange,
+    String symbol, {
+    bool rethrowNetworkErrors = false,
+  }) async {
     if (!isServerAvailable) return null;
     try {
       final sanitizedSym = symbol.replaceAll('/', '').replaceAll(' ', '');
       final url = Uri.parse('$effectiveBaseUrl/api/price/${exchange.toLowerCase()}/$sanitizedSym');
-      final response = await http.get(url, headers: _buildHeaders()).timeout(const Duration(seconds: 8));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.get(url, headers: _buildHeaders())
+              : http.get(url, headers: _buildHeaders()))
+          .timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
         _circuitBreakerUntil = null;
@@ -1186,7 +1240,11 @@ class ServerAlertService {
           if (p > 0) return p;
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      if (rethrowNetworkErrors && (e is SocketException || e is TimeoutException)) {
+        rethrow;
+      }
+    }
     return null;
   }
 

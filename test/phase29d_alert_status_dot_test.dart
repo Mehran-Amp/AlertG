@@ -39,6 +39,7 @@ AlertRule _makeRule({
   bool? serverNeedsAttention,
   String? serverNeedsAttentionReason,
   DateTime? serverLastCheckedAt,
+  bool? serverMarketOpen,
 }) {
   return AlertRule(
     uuid: uuid,
@@ -58,6 +59,7 @@ AlertRule _makeRule({
     serverNeedsAttention: serverNeedsAttention,
     serverNeedsAttentionReason: serverNeedsAttentionReason,
     serverLastCheckedAt: serverLastCheckedAt,
+    serverMarketOpen: serverMarketOpen,
     createdAt: DateTime.utc(2026, 11, 29, 8, 0, 0),
   );
 }
@@ -111,12 +113,13 @@ Widget _wrapAlertRow(
 void main() {
   final now = DateTime.utc(2026, 11, 29, 12, 0, 0);
 
-  group('Phase 29d — table-driven unit tests for statusFor', () {
+  group('Phase 29d / 31c — table-driven unit tests for statusFor', () {
     final cases = <({
       String name,
       bool isActive,
       bool? needsAttention,
       DateTime? lastCheckedAt,
+      bool? serverMarketOpen,
       bool? marketOpen,
       AlertCardStatus expected,
     })>[
@@ -125,6 +128,7 @@ void main() {
         isActive: true,
         needsAttention: true,
         lastCheckedAt: now.subtract(const Duration(minutes: 1)),
+        serverMarketOpen: true,
         marketOpen: true,
         expected: AlertCardStatus.attention,
       ),
@@ -133,6 +137,7 @@ void main() {
         isActive: false,
         needsAttention: true,
         lastCheckedAt: now.subtract(const Duration(hours: 2)),
+        serverMarketOpen: false,
         marketOpen: false,
         expected: AlertCardStatus.attention,
       ),
@@ -141,6 +146,7 @@ void main() {
         isActive: false,
         needsAttention: false,
         lastCheckedAt: now.subtract(const Duration(minutes: 1)),
+        serverMarketOpen: null,
         marketOpen: null,
         expected: AlertCardStatus.paused,
       ),
@@ -149,15 +155,26 @@ void main() {
         isActive: false,
         needsAttention: null,
         lastCheckedAt: now.subtract(const Duration(minutes: 30)),
+        serverMarketOpen: false,
         marketOpen: false,
         expected: AlertCardStatus.paused,
       ),
       (
-        name: 'closed when active and marketOpen == false',
+        name: 'closed when active and explicit marketOpen == false',
         isActive: true,
         needsAttention: false,
         lastCheckedAt: now.subtract(const Duration(hours: 3)),
+        serverMarketOpen: null,
         marketOpen: false,
+        expected: AlertCardStatus.closed,
+      ),
+      (
+        name: 'closed when active and rule.serverMarketOpen == false (Phase 31c)',
+        isActive: true,
+        needsAttention: false,
+        lastCheckedAt: now.subtract(const Duration(hours: 3)),
+        serverMarketOpen: false,
+        marketOpen: null,
         expected: AlertCardStatus.closed,
       ),
       (
@@ -165,48 +182,63 @@ void main() {
         isActive: true,
         needsAttention: false,
         lastCheckedAt: now.subtract(const Duration(minutes: 10, seconds: 1)),
+        serverMarketOpen: null,
         marketOpen: true,
         expected: AlertCardStatus.stale,
       ),
       (
-        name: 'boundary: exactly 10m00s is NOT stale (live)',
+        name: 'stale when active, rule.serverMarketOpen == true, age 10m01s (Phase 31c)',
+        isActive: true,
+        needsAttention: false,
+        lastCheckedAt: now.subtract(const Duration(minutes: 10, seconds: 1)),
+        serverMarketOpen: true,
+        marketOpen: null,
+        expected: AlertCardStatus.stale,
+      ),
+      (
+        name: 'boundary: exactly 10m00s with serverMarketOpen == true is NOT stale (live)',
         isActive: true,
         needsAttention: false,
         lastCheckedAt: now.subtract(const Duration(minutes: 10)),
-        marketOpen: true,
-        expected: AlertCardStatus.live,
-      ),
-      (
-        name: 'boundary: 0 = never checked (serverLastCheckedAt == null) is live',
-        isActive: true,
-        needsAttention: null,
-        lastCheckedAt: null,
-        marketOpen: true,
-        expected: AlertCardStatus.live,
-      ),
-      (
-        name: 'boundary: future serverLastCheckedAt (clock skew) is live',
-        isActive: true,
-        needsAttention: false,
-        lastCheckedAt: now.add(const Duration(minutes: 2)),
-        marketOpen: true,
-        expected: AlertCardStatus.live,
-      ),
-      (
-        name: 'live when active & marketOpen == null even if checked > 10m ago (29a gap)',
-        isActive: true,
-        needsAttention: false,
-        lastCheckedAt: now.subtract(const Duration(hours: 2)),
+        serverMarketOpen: true,
         marketOpen: null,
         expected: AlertCardStatus.live,
       ),
       (
-        name: 'live when active, marketOpen == true, checked 2 min ago',
+        name: 'boundary: 0 = never checked (serverLastCheckedAt == null) with serverMarketOpen == true is live',
+        isActive: true,
+        needsAttention: null,
+        lastCheckedAt: null,
+        serverMarketOpen: true,
+        marketOpen: null,
+        expected: AlertCardStatus.live,
+      ),
+      (
+        name: 'boundary: future serverLastCheckedAt (clock skew) with serverMarketOpen == true is live',
+        isActive: true,
+        needsAttention: false,
+        lastCheckedAt: now.add(const Duration(minutes: 2)),
+        serverMarketOpen: true,
+        marketOpen: null,
+        expected: AlertCardStatus.live,
+      ),
+      (
+        name: 'live when active, rule.serverMarketOpen == true, checked 2 min ago',
         isActive: true,
         needsAttention: false,
         lastCheckedAt: now.subtract(const Duration(minutes: 2)),
-        marketOpen: true,
+        serverMarketOpen: true,
+        marketOpen: null,
         expected: AlertCardStatus.live,
+      ),
+      (
+        name: 'unknown when active & serverMarketOpen == null & marketOpen == null (never green on null — Phase 31c)',
+        isActive: true,
+        needsAttention: false,
+        lastCheckedAt: now.subtract(const Duration(hours: 2)),
+        serverMarketOpen: null,
+        marketOpen: null,
+        expected: AlertCardStatus.unknown,
       ),
     ];
 
@@ -216,6 +248,7 @@ void main() {
           isActive: tc.isActive,
           serverNeedsAttention: tc.needsAttention,
           serverLastCheckedAt: tc.lastCheckedAt,
+          serverMarketOpen: tc.serverMarketOpen,
         );
         expect(
           statusFor(rule, now, marketOpen: tc.marketOpen),
@@ -225,8 +258,8 @@ void main() {
     }
   });
 
-  group('Phase 29d — AlertStatusDot widget tests', () {
-    testWidgets('renders each state with the expected key and token color',
+  group('Phase 29d / 31c — AlertStatusDot widget tests', () {
+    testWidgets('renders each state with the expected key, localized label, and token color',
         (tester) async {
       // 1. attention (red = AppTokens.negative)
       await tester.pumpWidget(
@@ -257,12 +290,12 @@ void main() {
       await tester.pumpWidget(
         _wrapDot(
           _makeRule(
+            serverMarketOpen: true,
             serverLastCheckedAt:
                 now.subtract(const Duration(minutes: 15)),
           ),
           language: 'en',
           now: now,
-          marketOpen: true,
         ),
       );
       final staleDot = tester.widget<Container>(
@@ -273,10 +306,9 @@ void main() {
       // 4. closed (grey-blue)
       await tester.pumpWidget(
         _wrapDot(
-          _makeRule(),
+          _makeRule(serverMarketOpen: false),
           language: 'en',
           now: now,
-          marketOpen: false,
         ),
       );
       expect(
@@ -284,14 +316,34 @@ void main() {
         findsOneWidget,
       );
 
-      // 5. live (green = AppTokens.positive)
+      // 5. live (green = AppTokens.positive) when serverMarketOpen == true
       await tester.pumpWidget(
-        _wrapDot(_makeRule(), language: 'en', now: now),
+        _wrapDot(_makeRule(serverMarketOpen: true), language: 'en', now: now),
       );
       final liveDot = tester.widget<Container>(
         find.byKey(const Key('alert_status_dot_live')),
       );
       expect((liveDot.decoration as BoxDecoration).color, AppTokens.positive);
+
+      // 6. unknown (neutral grey, never green) when serverMarketOpen == null
+      await tester.pumpWidget(
+        _wrapDot(_makeRule(serverMarketOpen: null), language: 'en', now: now),
+      );
+      final unknownDot = tester.widget<Container>(
+        find.byKey(const Key('alert_status_dot_unknown')),
+      );
+      expect(
+        (unknownDot.decoration as BoxDecoration).color,
+        isNot(AppTokens.positive),
+      );
+      expect(
+        AlertStatusDot.labelFor(AlertCardStatus.unknown, 'fa'),
+        'وضعیت بازار نامشخص',
+      );
+      expect(
+        AlertStatusDot.labelFor(AlertCardStatus.unknown, 'en'),
+        'Market status unknown',
+      );
     });
 
     testWidgets(
@@ -332,7 +384,7 @@ void main() {
     });
 
     testWidgets(
-        'AlertRow shows paused dot for inactive rule and live dot for normal active rule',
+        'AlertRow shows paused dot for inactive rule, unknown dot when serverMarketOpen is null, and live dot when serverMarketOpen is true',
         (tester) async {
       tester.view.physicalSize = const Size(430, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -347,7 +399,19 @@ void main() {
       expect(find.byKey(const Key('alert_status_dot_attention')), findsNothing);
 
       await tester.pumpWidget(
-        _wrapAlertRow(_makeRule(isActive: true), language: 'en'),
+        _wrapAlertRow(
+          _makeRule(isActive: true, serverMarketOpen: null),
+          language: 'en',
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('alert_status_dot_unknown')), findsOneWidget);
+
+      await tester.pumpWidget(
+        _wrapAlertRow(
+          _makeRule(isActive: true, serverMarketOpen: true),
+          language: 'en',
+        ),
       );
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('alert_status_dot_live')), findsOneWidget);

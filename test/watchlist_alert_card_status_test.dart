@@ -138,6 +138,7 @@ AlertRule _baseCryptoRule({
   bool? serverNeedsAttention,
   String? serverNeedsAttentionReason,
   DateTime? serverLastCheckedAt,
+  bool? serverMarketOpen,
   DateTime? lastCheckedAt,
 }) {
   return AlertRule(
@@ -160,6 +161,7 @@ AlertRule _baseCryptoRule({
     serverNeedsAttention: serverNeedsAttention,
     serverNeedsAttentionReason: serverNeedsAttentionReason,
     serverLastCheckedAt: serverLastCheckedAt,
+    serverMarketOpen: serverMarketOpen,
   );
 }
 
@@ -168,6 +170,7 @@ AlertRule _baseBourseRule({
   bool? serverNeedsAttention,
   String? serverNeedsAttentionReason,
   DateTime? serverLastCheckedAt,
+  bool? serverMarketOpen,
   DateTime? lastCheckedAt,
 }) {
   return AlertRule(
@@ -190,6 +193,7 @@ AlertRule _baseBourseRule({
     serverNeedsAttention: serverNeedsAttention,
     serverNeedsAttentionReason: serverNeedsAttentionReason,
     serverLastCheckedAt: serverLastCheckedAt,
+    serverMarketOpen: serverMarketOpen,
   );
 }
 
@@ -197,23 +201,48 @@ void main() {
   group('WatchlistPage._buildAlertCard status dot & last-checked line tests',
       () {
     testWidgets(
-        'renders live (green), paused (grey), and attention (red) status dots, and tapping attention dot shows reason SnackBar',
+        'renders unknown (grey when serverMarketOpen is null), live (green), closed, stale, paused (grey), and attention (red) status dots, and tapping attention dot shows reason SnackBar',
         (tester) async {
       _setPhoneViewport(tester);
 
-      // 1. Live dot
-      final liveRule = _baseCryptoRule();
+      // 0. Unknown dot when serverMarketOpen == null (never green on null — Phase 31c)
+      final unknownRule = _baseCryptoRule(serverMarketOpen: null);
+      await tester.pumpWidget(
+        _wrapWatchlistPage([unknownRule], language: 'en'),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('alert_status_dot_unknown')), findsOneWidget);
+      expect(find.byKey(const Key('alert_status_dot_live')), findsNothing);
+
+      // 1. Live dot when serverMarketOpen == true
+      final liveRule = _baseCryptoRule(serverMarketOpen: true);
       await tester.pumpWidget(_wrapWatchlistPage([liveRule], language: 'en'));
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('alert_status_dot_live')), findsOneWidget);
 
-      // 2. Paused dot
+      // 2. Closed dot when serverMarketOpen == false
+      final closedRule = _baseCryptoRule(serverMarketOpen: false);
+      await tester.pumpWidget(_wrapWatchlistPage([closedRule], language: 'en'));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('alert_status_dot_closed')), findsOneWidget);
+
+      // 3. Stale dot when serverMarketOpen == true and serverLastCheckedAt > 10m ago
+      final staleRule = _baseCryptoRule(
+        serverMarketOpen: true,
+        serverLastCheckedAt:
+            _fixedNow.subtract(const Duration(minutes: 10, seconds: 1)),
+      );
+      await tester.pumpWidget(_wrapWatchlistPage([staleRule], language: 'en'));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('alert_status_dot_stale')), findsOneWidget);
+
+      // 4. Paused dot
       final pausedRule = _baseCryptoRule(isActive: false);
       await tester.pumpWidget(_wrapWatchlistPage([pausedRule], language: 'en'));
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('alert_status_dot_paused')), findsOneWidget);
 
-      // 3. Attention dot + tap shows SnackBar reason
+      // 5. Attention dot + tap shows SnackBar reason
       final attentionRule = _baseCryptoRule(
         serverNeedsAttention: true,
         serverNeedsAttentionReason: 'unknown_symbol',
@@ -323,6 +352,7 @@ void main() {
         serverLastCheckedAt: _fixedNow.subtract(const Duration(minutes: 12)),
       );
       final bourseWithServer = _baseBourseRule(
+        serverMarketOpen: true,
         serverLastCheckedAt: _fixedNow.subtract(const Duration(minutes: 4)),
       );
 

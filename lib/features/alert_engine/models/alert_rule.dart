@@ -152,6 +152,15 @@ class AlertRule extends Equatable {
   /// Server-reported UTC timestamp when the server last evaluated this rule (Phase 29c).
   final DateTime? serverLastCheckedAt;
 
+  /// Server-reported flag indicating whether the symbol's market is currently open (Phase 31b).
+  final bool? serverMarketOpen;
+
+  /// Server-reported market state string, e.g. 'OPEN', 'CLOSED' (Phase 31b).
+  final String? serverMarketState;
+
+  /// Server-reported Persian description of when the market next opens (Phase 31b).
+  final String? serverMarketNextOpenFa;
+
   /// Timestamp when the rule was created
   final DateTime createdAt;
 
@@ -281,6 +290,9 @@ class AlertRule extends Equatable {
     this.serverNeedsAttention,
     this.serverNeedsAttentionReason,
     this.serverLastCheckedAt,
+    this.serverMarketOpen,
+    this.serverMarketState,
+    this.serverMarketNextOpenFa,
     required this.createdAt,
   });
 
@@ -421,6 +433,12 @@ class AlertRule extends Equatable {
     bool clearServerNeedsAttentionReason = false,
     DateTime? serverLastCheckedAt,
     bool clearServerLastCheckedAt = false,
+    bool? serverMarketOpen,
+    bool clearServerMarketOpen = false,
+    String? serverMarketState,
+    bool clearServerMarketState = false,
+    String? serverMarketNextOpenFa,
+    bool clearServerMarketNextOpenFa = false,
   }) {
     return AlertRule(
       uuid: uuid,
@@ -471,6 +489,15 @@ class AlertRule extends Equatable {
       serverLastCheckedAt: clearServerLastCheckedAt
           ? null
           : (serverLastCheckedAt ?? this.serverLastCheckedAt),
+      serverMarketOpen: clearServerMarketOpen
+          ? null
+          : (serverMarketOpen ?? this.serverMarketOpen),
+      serverMarketState: clearServerMarketState
+          ? null
+          : (serverMarketState ?? this.serverMarketState),
+      serverMarketNextOpenFa: clearServerMarketNextOpenFa
+          ? null
+          : (serverMarketNextOpenFa ?? this.serverMarketNextOpenFa),
       createdAt: createdAt,
     );
   }
@@ -521,6 +548,10 @@ class AlertRule extends Equatable {
           'serverNeedsAttentionReason': serverNeedsAttentionReason,
         if (serverLastCheckedAt != null)
           'serverLastCheckedAt': serverLastCheckedAt!.toIso8601String(),
+        if (serverMarketOpen != null) 'serverMarketOpen': serverMarketOpen,
+        if (serverMarketState != null) 'serverMarketState': serverMarketState,
+        if (serverMarketNextOpenFa != null)
+          'serverMarketNextOpenFa': serverMarketNextOpenFa,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -587,6 +618,15 @@ class AlertRule extends Equatable {
         serverLastCheckedAt: json['serverLastCheckedAt'] is String
             ? DateTime.tryParse(json['serverLastCheckedAt'] as String)
             : null,
+        serverMarketOpen: json['serverMarketOpen'] is bool
+            ? json['serverMarketOpen'] as bool
+            : null,
+        serverMarketState: json['serverMarketState'] is String
+            ? repairMojibake(json['serverMarketState'] as String)
+            : null,
+        serverMarketNextOpenFa: json['serverMarketNextOpenFa'] is String
+            ? repairMojibake(json['serverMarketNextOpenFa'] as String)
+            : null,
         createdAt: json['createdAt'] != null
             ? DateTime.parse(json['createdAt'] as String)
             : DateTime.now(),
@@ -636,6 +676,9 @@ class AlertRule extends Equatable {
         serverNeedsAttention,
         serverNeedsAttentionReason,
         serverLastCheckedAt,
+        serverMarketOpen,
+        serverMarketState,
+        serverMarketNextOpenFa,
         createdAt,
       ];
 }

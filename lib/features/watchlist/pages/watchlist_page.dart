@@ -340,8 +340,8 @@ class _WatchlistPageState extends State<WatchlistPage> {
 
       int successCount = 0;
       for (final rule in activeRules) {
-        final ok = await scheduler.checkRuleNow(rule);
-        if (ok) successCount++;
+        final outcome = await scheduler.checkRuleNow(rule);
+        if (outcome == CheckOutcome.ok) successCount++;
       }
       final serverUpdated =
           await ServerAlertService.refreshServerAlertStatuses(repository);
@@ -437,31 +437,47 @@ class _WatchlistPageState extends State<WatchlistPage> {
   Future<void> _manualCheck(AlertRule rule, SchedulerService scheduler, String lang) async {
     setState(() => _checkingRuleUuids.add(rule.uuid));
     try {
-      final success = await scheduler.checkRuleNow(rule);
+      final outcome = await scheduler.checkRuleNow(rule);
       if (mounted) {
         final theme = Theme.of(context);
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        if (success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              content: Text('${AppStrings.get('check_price_done', lang)}${rule.pair.displayName}'),
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              content: Text(AppStrings.get('offline_error', lang)),
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              duration: const Duration(seconds: 3),
-            ),
-          );
+        final String message;
+        final Duration duration;
+        switch (outcome) {
+          case CheckOutcome.ok:
+            message = '${AppStrings.get('check_price_done', lang)}${rule.pair.displayName}';
+            duration = const Duration(seconds: 2);
+            break;
+          case CheckOutcome.marketClosed:
+            final baseClosed = AppStrings.get('check_now_market_closed', lang);
+            final nextOpenFa = rule.serverMarketNextOpenFa?.trim();
+            message = (nextOpenFa != null && nextOpenFa.isNotEmpty)
+                ? '$baseClosed ($nextOpenFa)'
+                : baseClosed;
+            duration = const Duration(seconds: 3);
+            break;
+          case CheckOutcome.serverManaged:
+            message = AppStrings.get('check_now_server_managed', lang);
+            duration = const Duration(seconds: 3);
+            break;
+          case CheckOutcome.unavailable:
+            message = AppStrings.get('check_now_price_unavailable', lang);
+            duration = const Duration(seconds: 3);
+            break;
+          case CheckOutcome.offline:
+            message = AppStrings.get('offline_error', lang);
+            duration = const Duration(seconds: 3);
+            break;
         }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            content: Text(message),
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            duration: duration,
+          ),
+        );
       }
     } finally {
       if (mounted) {

@@ -4,13 +4,14 @@ import '../../../core/localization/app_strings.dart';
 import '../../../core/theme/tokens.dart';
 import '../models/alert_rule.dart';
 
-/// Trust status states for an alert card (Phase 29d).
+/// Trust status states for an alert card (Phase 29d / Phase 31c).
 enum AlertCardStatus {
   attention,
   paused,
   stale,
   closed,
   live,
+  unknown,
 }
 
 /// Threshold after which an active alert during an open market is considered stale.
@@ -18,18 +19,17 @@ const Duration kAlertStaleThreshold = Duration(minutes: 10);
 
 /// Pure state derivation for an alert card status dot.
 ///
-/// Precedence:
+/// Effective market open state is `marketOpen ?? rule.serverMarketOpen`.
+///
+/// Precedence (Phase 31c):
 /// 1. [AlertCardStatus.attention] when `rule.serverNeedsAttention == true`.
 /// 2. [AlertCardStatus.paused] when `!rule.isActive`.
-/// 3. [AlertCardStatus.closed] when `marketOpen == false`.
-/// 4. [AlertCardStatus.stale] when `marketOpen == true`, `serverLastCheckedAt != null`,
+/// 3. [AlertCardStatus.closed] when `effectiveMarketOpen == false`.
+/// 4. [AlertCardStatus.stale] when `effectiveMarketOpen == true`, `serverLastCheckedAt != null`,
 ///    and `now.difference(serverLastCheckedAt) > 10 minutes` (strictly greater:
 ///    exactly 10 minutes or never-checked `null` remains [AlertCardStatus.live]).
-/// 5. [AlertCardStatus.live] otherwise.
-///
-/// Note (Phase 29a audit gap): market open/closed is not available globally inside
-/// `WatchlistPage` / `AlertRow`, so `AlertRow` passes `marketOpen: null` and ships
-/// `attention`, `paused`, and `live` in the live UI until a market-status service exists.
+/// 5. [AlertCardStatus.live] when `effectiveMarketOpen == true` and not stale.
+/// 6. [AlertCardStatus.unknown] when `effectiveMarketOpen == null` (never green when null).
 AlertCardStatus statusFor(
   AlertRule rule,
   DateTime now, {
@@ -41,20 +41,22 @@ AlertCardStatus statusFor(
   if (!rule.isActive) {
     return AlertCardStatus.paused;
   }
-  if (marketOpen == false) {
+  final effectiveMarketOpen = marketOpen ?? rule.serverMarketOpen;
+  if (effectiveMarketOpen == false) {
     return AlertCardStatus.closed;
   }
-  if (marketOpen == true) {
+  if (effectiveMarketOpen == true) {
     final lastServerCheck = rule.serverLastCheckedAt;
     if (lastServerCheck != null &&
         now.difference(lastServerCheck) > kAlertStaleThreshold) {
       return AlertCardStatus.stale;
     }
+    return AlertCardStatus.live;
   }
-  return AlertCardStatus.live;
+  return AlertCardStatus.unknown;
 }
 
-/// Small trust status indicator dot placed next to the symbol title in `AlertRow`.
+/// Small trust status indicator dot placed next to the symbol title.
 ///
 /// Uses only [AppTokens] / [ThemeData] colors and [AppStrings] labels.
 /// Tapping the dot in [AlertCardStatus.attention] state displays the server's
@@ -89,6 +91,8 @@ class AlertStatusDot extends StatelessWidget {
         )!;
       case AlertCardStatus.live:
         return AppTokens.positive;
+      case AlertCardStatus.unknown:
+        return theme.colorScheme.onSurface.withValues(alpha: 0.35);
     }
   }
 
@@ -104,6 +108,8 @@ class AlertStatusDot extends StatelessWidget {
         return AppStrings.get('alert_status_closed', lang);
       case AlertCardStatus.live:
         return AppStrings.get('alert_status_live', lang);
+      case AlertCardStatus.unknown:
+        return AppStrings.get('alert_status_unknown', lang);
     }
   }
 

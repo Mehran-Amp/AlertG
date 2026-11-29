@@ -253,6 +253,7 @@ class AppStrings {
       'alert_status_stale': 'به‌روزرسانی با تأخیر',
       'alert_status_closed': 'بازار بسته است',
       'alert_status_live': 'فعال و آنلاین',
+      'alert_status_unknown': 'وضعیت بازار نامشخص',
       'alert_status_attention_unknown_symbol': 'این نماد در بازار یافت نشد یا منقضی شده است.',
       'alert_status_attention_default': 'این هشدار نیاز به بررسی دارد.',
       'alert_last_checked_just_now': 'آخرین بررسی لحظاتی پیش',
@@ -260,6 +261,9 @@ class AppStrings {
       'alert_last_checked_minutes': 'آخرین بررسی {n} دقیقه پیش',
       'alert_last_checked_hours': 'آخرین بررسی {n} ساعت پیش',
       'alert_last_checked_days': 'آخرین بررسی {n} روز پیش',
+      'check_now_market_closed': 'بازار بسته است؛ آخرین قیمت نگه داشته شد',
+      'check_now_server_managed': 'بررسی این هشدار توسط سرور انجام می‌شود',
+      'check_now_price_unavailable': 'قیمت دریافت نشد؛ بعداً دوباره تلاش کنید',
     },
 
     // 2. ENGLISH (English - LTR)
@@ -505,6 +509,7 @@ class AppStrings {
       'alert_status_stale': 'Check delayed',
       'alert_status_closed': 'Market closed',
       'alert_status_live': 'Active & live',
+      'alert_status_unknown': 'Market status unknown',
       'alert_status_attention_unknown_symbol': 'This symbol was not found or has matured/delisted.',
       'alert_status_attention_default': 'This alert needs your attention.',
       'alert_last_checked_just_now': 'Checked just now',
@@ -512,6 +517,9 @@ class AppStrings {
       'alert_last_checked_minutes': 'Checked {n} min ago',
       'alert_last_checked_hours': 'Checked {n} h ago',
       'alert_last_checked_days': 'Checked {n} d ago',
+      'check_now_market_closed': 'Market is closed; last price retained.',
+      'check_now_server_managed': 'This alert is checked by the server.',
+      'check_now_price_unavailable': 'Price unavailable; please try again later.',
     },
 
     // 3. KURDISH SORANI (کوردی سۆرانی - RTL)

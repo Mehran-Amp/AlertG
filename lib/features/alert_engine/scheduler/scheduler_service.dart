@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../../exchanges/base/models/market_ticker.dart';
 import '../../exchanges/registry/exchange_registry.dart';
@@ -14,6 +15,15 @@ import 'condition_evaluator.dart';
 import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/services/tts_service.dart';
+
+/// Outcome of an on-demand manual check (`checkRuleNow`) (Phase 31d).
+enum CheckOutcome {
+  ok,
+  marketClosed,
+  serverManaged,
+  unavailable,
+  offline,
+}
 
 /// Personal Price-Alert Polling Scheduler Service.
 /// Wakes up on a 1-second fine tick, checks which individual alert rules are due
@@ -75,31 +85,49 @@ class SchedulerService {
     }
   }
 
-  Future<MarketTicker?> _getLiveTicker(AlertRule rule, DateTime now) async {
+  Future<MarketTicker?> _getLiveTicker(
+    AlertRule rule,
+    DateTime now, {
+    bool rethrowNetworkErrors = false,
+    bool bypassCache = false,
+  }) async {
     final cacheKey = '${rule.exchangeId}:${rule.pair.marketSymbol}';
-    final cached = _recentTickers[cacheKey];
-    if (cached != null && now.difference(cached.$2).inSeconds < 2) {
-      return cached.$1;
+    if (!bypassCache) {
+      final cached = _recentTickers[cacheKey];
+      if (cached != null && now.difference(cached.$2).inSeconds < 2) {
+        return cached.$1;
+      }
     }
 
     final isNonCryptoMarket = rule.exchangeId == ExchangeRegistry.globalStocksId ||
         rule.exchangeId == ExchangeRegistry.iranMarketId;
+    Object? caughtNetworkError;
 
     // 1. For non-crypto markets that prefer server proxy, try server proxy first.
     // (Registered crypto adapters already execute ServerPriceGateway server-first inside fetchTicker.)
     if (isNonCryptoMarket && rule.preferServerProxy) {
-      final serverPrice = await ServerAlertService.fetchPriceViaServer(rule.exchangeId, rule.pair.marketSymbol);
-      if (serverPrice != null && serverPrice > 0) {
-        BackgroundServiceManager.updatePriceSource(isFromServer: true);
-        final t = MarketTicker(
-          exchangeId: rule.exchangeId,
-          pair: rule.pair,
-          lastPrice: serverPrice,
-          volume24h: 0.0,
-          timestamp: now,
+      try {
+        final serverPrice = await ServerAlertService.fetchPriceViaServer(
+          rule.exchangeId,
+          rule.pair.marketSymbol,
+          rethrowNetworkErrors: rethrowNetworkErrors,
         );
-        _recentTickers[cacheKey] = (t, now);
-        return t;
+        if (serverPrice != null && serverPrice > 0) {
+          BackgroundServiceManager.updatePriceSource(isFromServer: true);
+          final t = MarketTicker(
+            exchangeId: rule.exchangeId,
+            pair: rule.pair,
+            lastPrice: serverPrice,
+            volume24h: 0.0,
+            timestamp: now,
+          );
+          _recentTickers[cacheKey] = (t, now);
+          return t;
+        }
+      } catch (e) {
+        if (e is SocketException || e is TimeoutException) {
+          caughtNetworkError = e;
+        }
       }
     }
 
@@ -113,26 +141,44 @@ class SchedulerService {
           _recentTickers[cacheKey] = (localTicker, now);
           return localTicker;
         }
-      } catch (_) {
+      } catch (e) {
         // Adapter fetch failed or timed out
+        if (e is SocketException || e is TimeoutException) {
+          caughtNetworkError = e;
+        }
       }
     }
 
     // 3. Fallback: Query server proxy for non-crypto (if not already tried) or if exchange wasn't in registry
     if (isNonCryptoMarket ? !rule.preferServerProxy : exchange == null) {
-      final serverPrice = await ServerAlertService.fetchPriceViaServer(rule.exchangeId, rule.pair.marketSymbol);
-      if (serverPrice != null && serverPrice > 0) {
-        BackgroundServiceManager.updatePriceSource(isFromServer: true);
-        final t = MarketTicker(
-          exchangeId: rule.exchangeId,
-          pair: rule.pair,
-          lastPrice: serverPrice,
-          volume24h: 0.0,
-          timestamp: now,
+      try {
+        final serverPrice = await ServerAlertService.fetchPriceViaServer(
+          rule.exchangeId,
+          rule.pair.marketSymbol,
+          rethrowNetworkErrors: rethrowNetworkErrors && exchange == null,
         );
-        _recentTickers[cacheKey] = (t, now);
-        return t;
+        if (serverPrice != null && serverPrice > 0) {
+          BackgroundServiceManager.updatePriceSource(isFromServer: true);
+          final t = MarketTicker(
+            exchangeId: rule.exchangeId,
+            pair: rule.pair,
+            lastPrice: serverPrice,
+            volume24h: 0.0,
+            timestamp: now,
+          );
+          _recentTickers[cacheKey] = (t, now);
+          return t;
+        }
+      } catch (e) {
+        if (e is SocketException || e is TimeoutException) {
+          caughtNetworkError ??= e;
+        }
       }
+    }
+
+    if (rethrowNetworkErrors && caughtNetworkError != null) {
+      if (caughtNetworkError is SocketException) throw caughtNetworkError;
+      if (caughtNetworkError is TimeoutException) throw caughtNetworkError;
     }
 
     return null;
@@ -161,153 +207,221 @@ class SchedulerService {
         return false;
       }
 
-      // 2. Evaluate condition synchronously (pure functions, zero I/O)
-      final result = ConditionEvaluator.evaluate(
-        rule: rule,
-        currentPrice: ticker.lastPrice,
-        currentVolume: ticker.volume24h,
-      );
-
-      // 3. Prepare updated rule state with authentic live price and historical previous price
-      final prevPrice = (rule.lastCheckedPrice != null && (rule.lastCheckedPrice! - ticker.lastPrice).abs() > 1e-8)
-          ? rule.lastCheckedPrice
-          : (rule.previousPrice ?? rule.basePrice);
-
-      var updatedRule = rule.copyWith(
-        lastCheckedAt: now,
-        lastCheckedPrice: ticker.lastPrice,
-        previousPrice: prevPrice,
-      );
-
-      if (result.isTriggered) {
-        // Dispatch Notification with custom note and custom sound
-        final finalBody = result.message;
-
-        // Master Settings Override Logic:
-        // If master setting is OFF, it suppresses all alerts; if ON, individual alert preference is honored!
-        final settings = _settingsService?.settings;
-        final effectiveSound = (settings?.soundEnabled ?? true) && rule.soundEnabled;
-        final effectiveVibration = (settings?.vibrationEnabled ?? true) && rule.vibrationEnabled;
-        final effectiveTts = (settings?.ttsEnabled ?? true) && rule.ttsEnabled;
-        final effectiveFlash = rule.flashEnabled;
-
-        final speechText = effectiveTts
-            ? TtsService.buildAlertSpeech(
-                symbol: rule.pair.displayName,
-                baseCurrency: rule.baseCurrency,
-                counterCurrency: rule.counterCurrency,
-                price: ticker.lastPrice,
-                customNote: rule.note,
-              )
-            : null;
-
-        // Use sequential alert queue so notification + sound + vibration + voice run sequentially.
-        // The result determines whether we are allowed to commit the triggered
-        // state: if the banner could not be shown, the alert must stay active
-        // so the next interval retries it.
-        debugPrint('🔍 [Scheduler] rule.flashEnabled = ${rule.flashEnabled}, effectiveFlash = $effectiveFlash');
-        final dispatch = await _notificationService.enqueueCriticalAlert(
-          id: rule.uuid.hashCode,
-          title: result.title,
-          body: finalBody,
-          payload: rule.uuid,
-          soundName: rule.customSound ?? 'alarm_siren',
-          volume: settings?.alarmVolume ?? 1.0,
-          soundEnabled: effectiveSound,
-          vibrationEnabled: effectiveVibration,
-          flashEnabled: effectiveFlash,
-          ttsEnabled: effectiveTts,
-          speechText: speechText,
-        );
-
-        if (dispatch == AlertDispatchResult.failed) {
-          // Banner was not shown (OS notifications disabled or plugin error).
-          // Retry soon (30s), not after a full checkInterval: a 1-hour alert
-          // would otherwise be delayed by an hour. Do NOT write a
-          // NotificationLog, do NOT deactivate, do NOT start cooldown.
-          const retryDelay = Duration(seconds: 30);
-          final retryLastCheckedAt = now.subtract(
-            Duration(seconds: rule.checkIntervalSeconds) - retryDelay,
-          );
-          await _alertRuleRepository.updateRule(
-            rule.uuid,
-            (current) => current.copyWith(
-              lastCheckedAt: retryLastCheckedAt,
-              lastCheckedPrice: ticker.lastPrice,
-              previousPrice: prevPrice,
-            ),
-            syncToServer: false,
-          );
-          NativeWidgetSyncService.syncAlerts(_alertRuleRepository.allRules);
-          debugPrint('🔁 [Scheduler] alert ${rule.uuid} not shown (failed); retry in ${retryDelay.inSeconds}s');
-          return false;
-        }
-
-        // Save notification log
-        if (_notificationRepository != null) {
-          final log = NotificationLog(
-            uuid: DateTime.now().microsecondsSinceEpoch.toString(),
-            ruleUuid: rule.uuid,
-            exchangeId: rule.exchangeId,
-            marketSymbol: rule.marketSymbol,
-            title: result.title,
-            message: finalBody,
-            triggeredPrice: ticker.lastPrice,
-            previousPrice: prevPrice,
-            customNote: rule.note,
-            conditionType: rule.conditionType.name,
-            timestamp: now,
-          );
-          await _notificationRepository.saveLog(log);
-        }
-
-        // Update rule state per trigger mode
-        updatedRule = updatedRule.copyWith(
-          isActive: result.newIsActive,
-          isTriggered: result.newIsTriggered,
-          basePrice: result.newBasePrice, // New base price for subsequent % move calculations
-          baseVolume: result.newBaseVolume,
-          cooldownUntil: result.cooldownUntil,
-          lastTriggeredAt: now,
-          triggerCount: rule.triggerCount + 1,
-        );
-
-        _triggeredController.add(updatedRule);
-      }
-
-      // 4. Save updated rule via atomic updateRule (Phase 2D-1b)
-      // Only scheduler-owned fields are mutated on the fresh disk copy!
-      final committed = await _alertRuleRepository.updateRule(
-        rule.uuid,
-        (current) => current.copyWith(
-          lastCheckedAt: now,
-          lastCheckedPrice: ticker.lastPrice,
-          previousPrice: prevPrice,
-          isActive: result.isTriggered ? result.newIsActive : current.isActive,
-          isTriggered: result.isTriggered ? result.newIsTriggered : current.isTriggered,
-          cooldownUntil: result.isTriggered ? result.cooldownUntil : current.cooldownUntil,
-          lastTriggeredAt: result.isTriggered ? now : current.lastTriggeredAt,
-          triggerCount: result.isTriggered ? current.triggerCount + 1 : current.triggerCount,
-          basePrice: result.isTriggered ? result.newBasePrice : current.basePrice,
-          baseVolume: result.isTriggered ? result.newBaseVolume : current.baseVolume,
-        ),
-        syncToServer: result.isTriggered,
-      );
-      if (committed) {
-        NativeWidgetSyncService.syncAlerts(_alertRuleRepository.allRules);
-      }
-      return committed;
+      return await _applyValidTickerToRule(rule, ticker, now);
     } catch (e, st) {
       // On offline / network failure: keep the last known valid price intact in repository.
       // Log so a silent failure does not hide a real problem.
-            debugPrint('❌ [Scheduler] ${rule.uuid} (${rule.marketSymbol}): $e\n$st');
+      debugPrint('❌ [Scheduler] ${rule.uuid} (${rule.marketSymbol}): $e\n$st');
       return false;
     }
   }
 
-  /// Trigger an immediate manual check for a specific rule
-  Future<bool> checkRuleNow(AlertRule rule) async {
-    return await _evaluateSingleRule(rule, DateTime.now());
+  Future<bool> _applyValidTickerToRule(
+    AlertRule rule,
+    MarketTicker ticker,
+    DateTime now,
+  ) async {
+    // 2. Evaluate condition synchronously (pure functions, zero I/O)
+    final result = ConditionEvaluator.evaluate(
+      rule: rule,
+      currentPrice: ticker.lastPrice,
+      currentVolume: ticker.volume24h,
+    );
+
+    // 3. Prepare updated rule state with authentic live price and historical previous price
+    final prevPrice = (rule.lastCheckedPrice != null &&
+            (rule.lastCheckedPrice! - ticker.lastPrice).abs() > 1e-8)
+        ? rule.lastCheckedPrice
+        : (rule.previousPrice ?? rule.basePrice);
+
+    var updatedRule = rule.copyWith(
+      lastCheckedAt: now,
+      lastCheckedPrice: ticker.lastPrice,
+      previousPrice: prevPrice,
+    );
+
+    if (result.isTriggered) {
+      // Dispatch Notification with custom note and custom sound
+      final finalBody = result.message;
+
+      // Master Settings Override Logic:
+      // If master setting is OFF, it suppresses all alerts; if ON, individual alert preference is honored!
+      final settings = _settingsService?.settings;
+      final effectiveSound =
+          (settings?.soundEnabled ?? true) && rule.soundEnabled;
+      final effectiveVibration =
+          (settings?.vibrationEnabled ?? true) && rule.vibrationEnabled;
+      final effectiveTts = (settings?.ttsEnabled ?? true) && rule.ttsEnabled;
+      final effectiveFlash = rule.flashEnabled;
+
+      final speechText = effectiveTts
+          ? TtsService.buildAlertSpeech(
+              symbol: rule.pair.displayName,
+              baseCurrency: rule.baseCurrency,
+              counterCurrency: rule.counterCurrency,
+              price: ticker.lastPrice,
+              customNote: rule.note,
+            )
+          : null;
+
+      // Use sequential alert queue so notification + sound + vibration + voice run sequentially.
+      // The result determines whether we are allowed to commit the triggered
+      // state: if the banner could not be shown, the alert must stay active
+      // so the next interval retries it.
+      debugPrint(
+          '🔍 [Scheduler] rule.flashEnabled = ${rule.flashEnabled}, effectiveFlash = $effectiveFlash');
+      final dispatch = await _notificationService.enqueueCriticalAlert(
+        id: rule.uuid.hashCode,
+        title: result.title,
+        body: finalBody,
+        payload: rule.uuid,
+        soundName: rule.customSound ?? 'alarm_siren',
+        volume: settings?.alarmVolume ?? 1.0,
+        soundEnabled: effectiveSound,
+        vibrationEnabled: effectiveVibration,
+        flashEnabled: effectiveFlash,
+        ttsEnabled: effectiveTts,
+        speechText: speechText,
+      );
+
+      if (dispatch == AlertDispatchResult.failed) {
+        // Banner was not shown (OS notifications disabled or plugin error).
+        // Retry soon (30s), not after a full checkInterval: a 1-hour alert
+        // would otherwise be delayed by an hour. Do NOT write a
+        // NotificationLog, do NOT deactivate, do NOT start cooldown.
+        const retryDelay = Duration(seconds: 30);
+        final retryLastCheckedAt = now.subtract(
+          Duration(seconds: rule.checkIntervalSeconds) - retryDelay,
+        );
+        await _alertRuleRepository.updateRule(
+          rule.uuid,
+          (current) => current.copyWith(
+            lastCheckedAt: retryLastCheckedAt,
+            lastCheckedPrice: ticker.lastPrice,
+            previousPrice: prevPrice,
+          ),
+          syncToServer: false,
+        );
+        NativeWidgetSyncService.syncAlerts(_alertRuleRepository.allRules);
+        debugPrint(
+            '🔁 [Scheduler] alert ${rule.uuid} not shown (failed); retry in ${retryDelay.inSeconds}s');
+        return false;
+      }
+
+      // Save notification log
+      if (_notificationRepository != null) {
+        final log = NotificationLog(
+          uuid: DateTime.now().microsecondsSinceEpoch.toString(),
+          ruleUuid: rule.uuid,
+          exchangeId: rule.exchangeId,
+          marketSymbol: rule.marketSymbol,
+          title: result.title,
+          message: finalBody,
+          triggeredPrice: ticker.lastPrice,
+          previousPrice: prevPrice,
+          customNote: rule.note,
+          conditionType: rule.conditionType.name,
+          timestamp: now,
+        );
+        await _notificationRepository.saveLog(log);
+      }
+
+      // Update rule state per trigger mode
+      updatedRule = updatedRule.copyWith(
+        isActive: result.newIsActive,
+        isTriggered: result.newIsTriggered,
+        basePrice: result.newBasePrice,
+        baseVolume: result.newBaseVolume,
+        cooldownUntil: result.cooldownUntil,
+        lastTriggeredAt: now,
+        triggerCount: rule.triggerCount + 1,
+      );
+
+      _triggeredController.add(updatedRule);
+    }
+
+    // 4. Save updated rule via atomic updateRule (Phase 2D-1b)
+    // Only scheduler-owned fields are mutated on the fresh disk copy!
+    final committed = await _alertRuleRepository.updateRule(
+      rule.uuid,
+      (current) => current.copyWith(
+        lastCheckedAt: now,
+        lastCheckedPrice: ticker.lastPrice,
+        previousPrice: prevPrice,
+        isActive: result.isTriggered ? result.newIsActive : current.isActive,
+        isTriggered:
+            result.isTriggered ? result.newIsTriggered : current.isTriggered,
+        cooldownUntil:
+            result.isTriggered ? result.cooldownUntil : current.cooldownUntil,
+        lastTriggeredAt: result.isTriggered ? now : current.lastTriggeredAt,
+        triggerCount: result.isTriggered
+            ? current.triggerCount + 1
+            : current.triggerCount,
+        basePrice: result.isTriggered ? result.newBasePrice : current.basePrice,
+        baseVolume:
+            result.isTriggered ? result.newBaseVolume : current.baseVolume,
+      ),
+      syncToServer: result.isTriggered,
+    );
+    if (committed) {
+      NativeWidgetSyncService.syncAlerts(_alertRuleRepository.allRules);
+    }
+    return committed;
+  }
+
+  /// Trigger an immediate manual check for a specific rule (Phase 31d).
+  ///
+  /// 1. For Bourse (`tsetmc`): returns [CheckOutcome.serverManaged] without local
+  ///    price evaluation (preserving IB-17b) and triggers a server status refresh.
+  /// 2. If `rule.serverMarketOpen == false`: returns [CheckOutcome.marketClosed]
+  ///    immediately without making any price request.
+  /// 3. If a [SocketException] or [TimeoutException] occurs: returns [CheckOutcome.offline].
+  /// 4. If price is `null` or `<= 0` without a network/timeout exception: returns
+  ///    [CheckOutcome.unavailable].
+  /// 5. If a valid positive price is fetched and evaluated: returns [CheckOutcome.ok].
+  Future<CheckOutcome> checkRuleNow(AlertRule rule) async {
+    if (rule.exchangeId.trim().toLowerCase() == 'tsetmc') {
+      await ServerAlertService.refreshServerAlertStatuses(_alertRuleRepository);
+      return CheckOutcome.serverManaged;
+    }
+
+    if (rule.serverMarketOpen == false) {
+      return CheckOutcome.marketClosed;
+    }
+
+    final now = DateTime.now();
+    final MarketTicker? ticker;
+    try {
+      ticker = await _getLiveTicker(
+        rule,
+        now,
+        rethrowNetworkErrors: true,
+        bypassCache: true,
+      );
+    } on SocketException {
+      return CheckOutcome.offline;
+    } on TimeoutException {
+      return CheckOutcome.offline;
+    } catch (e, st) {
+      debugPrint('❌ [Scheduler.checkRuleNow] ${rule.uuid} (${rule.marketSymbol}): $e\n$st');
+      return CheckOutcome.unavailable;
+    }
+
+    if (ticker == null || ticker.lastPrice <= 0) {
+      await _alertRuleRepository.updateRule(
+        rule.uuid,
+        (current) => current.copyWith(lastCheckedAt: now),
+        syncToServer: false,
+      );
+      return CheckOutcome.unavailable;
+    }
+
+    try {
+      await _applyValidTickerToRule(rule, ticker, now);
+    } catch (e, st) {
+      debugPrint('❌ [Scheduler.checkRuleNow] apply error ${rule.uuid}: $e\n$st');
+    }
+    return CheckOutcome.ok;
   }
 
   /// Stops the scheduler
