@@ -102,6 +102,7 @@ Widget _wrapWatchlistPage(
   final isRtl = language == 'fa' || language == 'ar' || language == 'ckb';
 
   return MultiProvider(
+    key: UniqueKey(),
     providers: [
       Provider<JsonAlertRuleRepository>.value(value: repo),
       Provider<ExchangeRegistry>.value(value: registry),
