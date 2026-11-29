@@ -62,13 +62,7 @@ class _NoopNotificationService implements NotificationServiceInterface {
     bool waitForSpeech = true,
     Duration maxWait = const Duration(seconds: 6),
   }) async {
-    return const AlertDispatchResult(
-      systemNotificationShown: false,
-      inAppSoundTriggered: false,
-      inAppVibrationTriggered: false,
-      ttsCompleted: false,
-      elapsedMs: 0,
-    );
+    return AlertDispatchResult.shown;
   }
 }
 
