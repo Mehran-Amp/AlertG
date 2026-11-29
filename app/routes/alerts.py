@@ -319,9 +319,20 @@ async def sync_user_alerts(payload: dict):
     should_backup = sync_mode == 'mirror'  # SYNC-1b: only mirror can shrink
 
     async with _db_lock:
-        existing_map = {a.id: a for a in storage.ALERTS_DB if (a.user_id == user_id or a.fcm_token == fcm_token)}
-        new_alerts = []
-        added_count = 0
+        uid_lower = user_id.lower()
+        incoming_raw_ids = {item.get('id') for item in alerts_data if item.get('id')}
+        existing_map = {}
+        for a in storage.ALERTS_DB:
+            if (
+                (a.user_id or "").lower() == uid_lower
+                or (fcm_token and a.fcm_token == fcm_token)
+                or a.id in incoming_raw_ids
+            ):
+                prev = existing_map.get(a.id)
+                if prev is None or (a.last_checked_at or 0.0) >= (prev.last_checked_at or 0.0):
+                    existing_map[a.id] = a
+
+        new_alerts_by_id = {}
         sync_warnings = []
         for item in alerts_data:
             rule_id = item.get('id') or str(uuid.uuid4())
@@ -367,6 +378,9 @@ async def sync_user_alerts(payload: dict):
                 waiting_for_cross = existing.waiting_for_cross
                 last_trig = existing.last_triggered_at
                 last_chk = existing.last_checked_at
+                needs_attention = getattr(existing, "needs_attention", None)
+                needs_attention_reason = getattr(existing, "needs_attention_reason", None)
+                attention_notified_at = getattr(existing, "attention_notified_at", None)
             else:
                 last_eval_asof = None
                 last_eval_price = None
@@ -374,6 +388,9 @@ async def sync_user_alerts(payload: dict):
                 waiting_for_cross = False
                 last_trig = 0.0
                 last_chk = 0.0
+                needs_attention = None
+                needs_attention_reason = None
+                attention_notified_at = None
 
             is_act = bool(item.get('is_active', True))
             if existing and not existing.is_active and getattr(existing, 'trigger_mode', 'oneShot') == 'oneShot':
@@ -433,34 +450,54 @@ async def sync_user_alerts(payload: dict):
                 last_eval_price=last_eval_price,
                 last_eval_volume=last_eval_volume,
                 waiting_for_cross=waiting_for_cross,
-                warning=item_warning
+                warning=item_warning,
+                needs_attention=needs_attention,
+                needs_attention_reason=needs_attention_reason,
+                attention_notified_at=attention_notified_at,
             )
-            new_alerts.append(alert_obj)
-            added_count += 1
+            if rule_id in new_alerts_by_id:
+                del new_alerts_by_id[rule_id]
+            new_alerts_by_id[rule_id] = alert_obj
+
+        new_alerts = list(new_alerts_by_id.values())
+        added_count = len(new_alerts)
+        incoming_ids = set(new_alerts_by_id.keys())
 
         # SYNC-1a-fix: snapshot only inside the lock, write outside.
-        current_user_alerts = [a for a in storage.ALERTS_DB if (a.user_id or "").lower() == user_id.lower()]
+        current_user_alerts = [a for a in storage.ALERTS_DB if (a.user_id or "").lower() == uid_lower]
         if should_backup and len(current_user_alerts) > 0 and len(new_alerts) < len(current_user_alerts):
             backup_snapshot = [a.model_dump() if hasattr(a, 'model_dump') else a.dict() for a in current_user_alerts]
 
         # SYNC-1b: mirror = replace (current behavior); merge = upsert (no delete)
+        # Phase 30b: always evict any existing record with an incoming id so a single
+        # UUID can never exist twice in ALERTS_DB (e.g. user_default FCM token rotation,
+        # user_id casing differences, or guest-to-account handover).
         if sync_mode == 'mirror':
-            if user_id == 'user_default':
-                storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.fcm_token != fcm_token]
+            if uid_lower == 'user_default':
+                storage.ALERTS_DB[:] = [
+                    a for a in storage.ALERTS_DB
+                    if a.fcm_token != fcm_token and a.id not in incoming_ids
+                ]
             elif len(fcm_token) > 10:
-                storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if (a.user_id != user_id and a.fcm_token != fcm_token)]
+                storage.ALERTS_DB[:] = [
+                    a for a in storage.ALERTS_DB
+                    if (
+                        (a.user_id or "").lower() != uid_lower
+                        and a.fcm_token != fcm_token
+                        and a.id not in incoming_ids
+                    )
+                ]
             else:
-                storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.user_id != user_id]
+                storage.ALERTS_DB[:] = [
+                    a for a in storage.ALERTS_DB
+                    if (a.user_id or "").lower() != uid_lower and a.id not in incoming_ids
+                ]
 
-        # For merge: replace only alerts with matching id (same user), keep others, add new
+        # For merge: replace any existing record with a matching id, keep all others, add new
         if sync_mode == 'merge':
-            existing_ids = {a.id for a in new_alerts}
             storage.ALERTS_DB[:] = [
                 a for a in storage.ALERTS_DB
-                if not (
-                    (a.user_id or "").lower() == user_id.lower()
-                    and a.id in existing_ids
-                )
+                if a.id not in incoming_ids
             ]
         storage.ALERTS_DB.extend(new_alerts)
 
@@ -605,16 +642,29 @@ async def claim_guest_alerts(payload: dict):
         raise HTTPException(status_code=400, detail="Valid target user_id and exact fcm_token required.")
 
     claimed_count = 0
+    deduped_guest = False
     async with _db_lock:
+        existing_target_ids = {
+            a.id for a in storage.ALERTS_DB
+            if (a.user_id or "").strip().lower() == target_uid
+        }
+        kept = []
         for a in storage.ALERTS_DB:
             a_uid = (a.user_id or "").strip().lower()
             a_fcm = (a.fcm_token or "").strip()
             if a_uid == "user_default" and a_fcm and a_fcm == clean_fcm:
+                if a.id in existing_target_ids:
+                    deduped_guest = True
+                    continue
                 a.user_id = target_uid
+                existing_target_ids.add(a.id)
                 claimed_count += 1
+            kept.append(a)
+        if deduped_guest:
+            storage.ALERTS_DB[:] = kept
 
     # SYNC-3: save OUTSIDE the lock (DEADLOCK-1 lesson).
-    if claimed_count > 0:
+    if claimed_count > 0 or deduped_guest:
         await save_alerts_to_disk_async(storage.ALERTS_DB)
 
     return {"status": "success", "claimed_count": claimed_count}

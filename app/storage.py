@@ -63,6 +63,33 @@ def repair_mojibake(s: Optional[str]) -> Optional[str]:
             break
     return current
 
+def _deduplicate_alerts_by_id(alerts: List[Alert]) -> tuple[List[Alert], int]:
+    """Deduplicates Alert records sharing the same `id`.
+
+    Keeps the single freshest copy per id: higher `last_checked_at` wins, and on
+    ties the later entry in the file wins (matching `ALERTS_DB.extend` append order).
+    Preserves the relative order of surviving records.
+    """
+    best_index_by_id: Dict[str, int] = {}
+    for idx, alert in enumerate(alerts):
+        prev_idx = best_index_by_id.get(alert.id)
+        if prev_idx is None:
+            best_index_by_id[alert.id] = idx
+        else:
+            prev_chk = float(alerts[prev_idx].last_checked_at or 0.0)
+            curr_chk = float(alert.last_checked_at or 0.0)
+            if curr_chk >= prev_chk:
+                best_index_by_id[alert.id] = idx
+
+    deduped_count = len(alerts) - len(best_index_by_id)
+    if deduped_count == 0:
+        return alerts, 0
+
+    keep_indices = set(best_index_by_id.values())
+    cleaned = [a for idx, a in enumerate(alerts) if idx in keep_indices]
+    return cleaned, deduped_count
+
+
 def load_alerts_from_disk() -> List[Alert]:
     eff_db = get_db_file()
     targets = [eff_db]
@@ -119,8 +146,13 @@ def load_alerts_from_disk() -> List[Alert]:
                             repaired_count += 1
                         alerts.append(Alert(**item))
 
-                if repaired_count > 0:
-                    print(f"🛠️ [Startup Repair] Successfully repaired {repaired_count} alert(s) containing Mojibake to clean UTF-8.")
+                alerts, deduped_count = _deduplicate_alerts_by_id(alerts)
+                if deduped_count > 0:
+                    print(f"🛠️ [Startup Repair] Deduplicated {deduped_count} duplicate alert ID(s) on disk.")
+
+                if repaired_count > 0 or deduped_count > 0:
+                    if repaired_count > 0:
+                        print(f"🛠️ [Startup Repair] Successfully repaired {repaired_count} alert(s) containing Mojibake to clean UTF-8.")
                     try:
                         repaired_json = json.dumps([a.model_dump() if hasattr(a, 'model_dump') else a.dict() for a in alerts], ensure_ascii=False, indent=2)
                         tmp_target = f"{target}.tmp"
