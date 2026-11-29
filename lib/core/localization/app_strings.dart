@@ -248,6 +248,13 @@ class AppStrings {
       'alert_rule_duplicated': 'هشدار با موفقیت تکثیر شد',
       'export_rule_action': 'خروجی گرفتن (JSON)',
       'popular_cryptos': 'رمزارزهای محبوب:',
+      'alert_status_attention': 'نیاز به بررسی',
+      'alert_status_paused': 'متوقف‌شده',
+      'alert_status_stale': 'به‌روزرسانی با تأخیر',
+      'alert_status_closed': 'بازار بسته است',
+      'alert_status_live': 'فعال و آنلاین',
+      'alert_status_attention_unknown_symbol': 'این نماد در بازار یافت نشد یا منقضی شده است.',
+      'alert_status_attention_default': 'این هشدار نیاز به بررسی دارد.',
     },
 
     // 2. ENGLISH (English - LTR)
@@ -488,6 +495,13 @@ class AppStrings {
       'alert_rule_duplicated': 'Alert rule duplicated successfully',
       'export_rule_action': 'Export Rule (JSON)',
       'popular_cryptos': 'Popular Cryptocurrencies:',
+      'alert_status_attention': 'Needs attention',
+      'alert_status_paused': 'Paused',
+      'alert_status_stale': 'Check delayed',
+      'alert_status_closed': 'Market closed',
+      'alert_status_live': 'Active & live',
+      'alert_status_attention_unknown_symbol': 'This symbol was not found or has matured/delisted.',
+      'alert_status_attention_default': 'This alert needs your attention.',
     },
 
     // 3. KURDISH SORANI (کوردی سۆرانی - RTL)

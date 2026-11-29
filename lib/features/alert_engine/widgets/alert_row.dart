@@ -12,6 +12,7 @@ import '../../iran_bourse/alerts/bourse_alert_text.dart';
 import '../../iran_bourse/utils/bourse_format.dart';
 import '../../settings/services/settings_service.dart';
 import '../models/alert_rule.dart';
+import 'alert_status_dot.dart';
 import 'cooldown_timer.dart';
 
 /// Modern Redesigned Alert Row Widget:
@@ -194,6 +195,11 @@ class AlertRow extends StatelessWidget {
                         children: [
                           Row(
                             children: [
+                              AlertStatusDot(
+                                rule: rule,
+                                lang: lang,
+                              ),
+                              const SizedBox(width: AppTokens.space4),
                               Flexible(
                                 child: Text(
                                   '${rule.baseCurrency} / ${rule.counterCurrency}',
