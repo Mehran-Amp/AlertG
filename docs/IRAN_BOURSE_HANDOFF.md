@@ -229,6 +229,48 @@ Approval: 22c edits the shared `create_alert_flow.dart`. The owner approves 22c 
 
 ---
 
+## Phase 29 - alert card: trust status dot and "last checked" line (owner approved "cards-1" on 2026-11-29)
+
+Scope: ideas 1 and 2 only. `alert_row.dart` is shared by all markets, so the owner approval covers exactly these two additions; nothing else on the card changes
+(no layout moves, no new buttons). Every micro-phase is its own PR; no direct push to main.
+
+Facts found (2026-11-29):
+- The server already stores `needs_attention`, `needs_attention_reason`, `last_checked_at`, `last_eval_asof`, `last_eval_price` (`app/models.py`) and `GET /api/alerts/{user_id}` returns `AlertPublic`.
+- The Flutter `AlertRule` has `lastCheckedAt` (**local** check time) but no needs-attention field; `server_alert_service.dart` (GET around lines 648 and 971) does not read these server fields.
+- Since IB-17b the app never evaluates `tsetmc` alerts locally, so for Bourse cards the local `lastCheckedAt` is meaningless. The line must use the **server** value.
+
+### 29a Audit (no code)
+- PROMPT: "Write `docs/ALERT_CARD_AUDIT.md`: (1) the exact JSON fields `GET /api/alerts/{user_id}` returns for a crypto, a stock and a Bourse alert (take one real sample each, remove ids/keys); (2) where `server_alert_service.dart` merges the server response into `AlertRule`; (3) where market open/closed is known inside the app (a service or only the server status endpoint); (4) screenshots of one crypto, one stock and one Bourse card (light and dark). Change no code."
+- Acceptance: the file exists; it answers (1)-(4); `git diff --stat` shows only that file.
+
+### 29b Safety net first
+- PROMPT: "Add widget tests that pin the CURRENT `AlertRow` output for a crypto rule, a stock rule and a Bourse (`tsetmc`) rule: key texts, existing keys (`alert_row_volume_progress` etc.), and that no widget overflows. Tests only."
+- Acceptance: `flutter test <the new file>` green on unchanged code.
+
+### 29c Model and sync (no UI yet)
+- PROMPT: "Add optional fields to `AlertRule`: `serverNeedsAttention` (bool?), `serverNeedsAttentionReason` (String?), `serverLastCheckedAt` (DateTime?). JSON keys omitted when null, old JSON still parses. Make `server_alert_service.dart` fill them from the GET response (`needs_attention`, `needs_attention_reason`, `last_checked_at` as epoch seconds, 0 means never). Do not change any other merge logic."
+- Acceptance: tests: old JSON without the keys parses; round-trip keeps the values; a fake GET payload fills the fields; `last_checked_at == 0` gives null. `flutter analyze` has no new issue; full `flutter test` green; 29b tests unchanged and green.
+
+### 29d Status dot
+- PROMPT: "Create `lib/features/alert_engine/widgets/alert_status_dot.dart` with a pure function `AlertCardStatus statusFor(AlertRule rule, DateTime now, {bool? marketOpen})` and a small dot widget. States: `attention` (red, `serverNeedsAttention == true`, tap shows the reason in a tooltip/snackbar), `paused` (grey, `!isActive`), `stale` (amber: active, market open, last server check older than 10 minutes), `closed` (grey-blue: market closed), `live` (green). If 29a shows market open/closed is not available inside the app, ship only `attention`, `paused` and `live` and write the gap in the PR. Persian and English strings through the existing strings class, colours from `AppTokens`/theme only. Put the dot in `AlertRow` next to the title, nothing else moves."
+- Acceptance: a table-driven unit test for `statusFor` covers every state and the boundaries (exactly 10 min, 0 = never checked); widget tests show the dot for each state and none for the 29b cases that must stay identical; 29b tests still green except the intended extra dot.
+
+### 29e "Last checked" line
+- PROMPT: "Add one small text line to `AlertRow`: 'آخرین بررسی ۳ دقیقه پیش' / 'Checked 3 min ago'. Source: `serverLastCheckedAt`, else `lastCheckedAt` for local-only alerts, else hide the line. For `tsetmc` rules never use the local value. Relative time helper with an injectable clock (seconds, minutes, hours, days). No timers: the line refreshes when the list refreshes."
+- Acceptance: unit tests for the formatter (59 s, 60 s, 59 min, 23 h, 2 d, future time, null); widget tests: Bourse rule uses the server value; local-only rule uses the local value; both null hides the line.
+
+### 29f No regression across markets
+- PROMPT: "Add golden tests (3% tolerance like the existing goldens) for `AlertRow` in light and dark for crypto, stock and Bourse, with and without `needs_attention`. Add a test that a long Persian symbol name and the dot plus the line do not overflow at 320 px width."
+- Acceptance: `flutter test` green twice in a row; `flutter analyze` no new issue.
+
+### 29g Phone check (owner)
+- On the phone: 10 palettes, RTL and LTR, a Bourse alert with `needs_attention` (use the missing instrument alert if it still exists), a crypto and a stock alert, an alert while the Bourse is closed.
+- Report a table "palette x OK/problem" and the three screenshots (compare with the 29a ones).
+
+Rollback: each phase is one PR; revert the PR. The model fields are optional, so reverting 29d/29e leaves old data valid.
+
+---
+
 ## Final report (send this to the project owner / Claude)
 
 Copy, fill and send:
