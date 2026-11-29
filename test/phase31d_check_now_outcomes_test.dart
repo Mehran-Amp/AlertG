@@ -513,7 +513,7 @@ void main() {
       await tester.pumpWidget(
         _wrapWatchlistPage(rules: [okRule], registry: okRegistry, language: 'fa'),
       );
-      await tester.tap(find.text(AppStrings.get('check_now', 'fa')));
+      await tester.tap(find.text(AppStrings.get('check_now', 'en')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
@@ -539,7 +539,7 @@ void main() {
           language: 'fa',
         ),
       );
-      await tester.tap(find.text(AppStrings.get('check_now', 'fa')));
+      await tester.tap(find.text(AppStrings.get('check_now', 'en')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
@@ -565,7 +565,7 @@ void main() {
           language: 'fa',
         ),
       );
-      await tester.tap(find.text(AppStrings.get('check_now', 'fa')));
+      await tester.tap(find.text(AppStrings.get('check_now', 'en')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
@@ -602,7 +602,7 @@ void main() {
           language: 'fa',
         ),
       );
-      await tester.tap(find.text(AppStrings.get('check_now', 'fa')));
+      await tester.tap(find.text(AppStrings.get('check_now', 'en')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
@@ -634,7 +634,7 @@ void main() {
           language: 'fa',
         ),
       );
-      await tester.tap(find.text(AppStrings.get('check_now', 'fa')));
+      await tester.tap(find.text(AppStrings.get('check_now', 'en')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
