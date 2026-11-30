@@ -33,14 +33,20 @@ void main() {
     });
   });
 
+  void safeDeleteDir(Directory dir) {
+    try {
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    } catch (_) {}
+  }
+
   tearDownAll(() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(audioChannel, null);
     messenger.setMockMethodCallHandler(audioGlobalChannel, null);
     messenger.setMockMethodCallHandler(permissionChannel, null);
-    if (tempDir.existsSync()) {
-      tempDir.deleteSync(recursive: true);
-    }
+    safeDeleteDir(tempDir);
   });
 
   group('AppSettings.showIranMarkets logic & persistence', () {
@@ -92,7 +98,7 @@ void main() {
           findsOneWidget,
         );
       } finally {
-        if (runDir.existsSync()) runDir.deleteSync(recursive: true);
+        safeDeleteDir(runDir);
       }
     });
   });
@@ -145,7 +151,7 @@ void main() {
         expect(find.textContaining('Tabdeal'), findsNothing);
         expect(find.textContaining('Kifpool'), findsNothing);
       } finally {
-        if (runDir.existsSync()) runDir.deleteSync(recursive: true);
+        safeDeleteDir(runDir);
       }
     });
 
@@ -159,7 +165,7 @@ void main() {
         expect(find.textContaining('تبدیل'), findsNothing);
         expect(find.textContaining('کیف پول'), findsNothing);
       } finally {
-        if (runDir.existsSync()) runDir.deleteSync(recursive: true);
+        safeDeleteDir(runDir);
       }
     });
 
@@ -171,7 +177,7 @@ void main() {
         expect(find.byKey(const Key('market_card_iran_bourse')), findsOneWidget);
         expect(find.byKey(const Key('market_card_iran_domestic')), findsOneWidget);
       } finally {
-        if (runDir.existsSync()) runDir.deleteSync(recursive: true);
+        safeDeleteDir(runDir);
       }
     });
 
@@ -207,7 +213,7 @@ void main() {
           lessThan(tester.getTopLeft(find.text('Kifpool')).dy),
         );
       } finally {
-        if (runDir.existsSync()) runDir.deleteSync(recursive: true);
+        safeDeleteDir(runDir);
       }
     });
   });
@@ -259,7 +265,7 @@ void main() {
         // Allow pending settings.json disk writes to complete before deleting temp dir (Windows safe).
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       } finally {
-        if (runDir.existsSync()) runDir.deleteSync(recursive: true);
+        safeDeleteDir(runDir);
       }
     });
   });

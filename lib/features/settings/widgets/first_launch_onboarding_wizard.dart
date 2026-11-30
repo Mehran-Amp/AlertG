@@ -337,9 +337,13 @@ class _FirstLaunchOnboardingWizardState extends State<FirstLaunchOnboardingWizar
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  _isRtl ? 'ادامه به تنظیمات پایداری هشدارها' : 'Continue to Alert Reliability Setup',
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                Flexible(
+                  child: Text(
+                    _isRtl ? 'ادامه به تنظیمات پایداری هشدارها' : 'Continue to Alert Reliability Setup',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Icon(_isRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, size: 18),

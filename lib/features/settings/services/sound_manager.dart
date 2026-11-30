@@ -37,7 +37,8 @@ class SoundManager {
   factory SoundManager() => _instance;
   SoundManager._internal();
 
-  final AudioPlayer _player = AudioPlayer();
+  AudioPlayer? _playerInstance;
+  AudioPlayer get _player => _playerInstance ??= AudioPlayer();
   bool _isPlaying = false;
   String? _currentlyPlayingId;
 
@@ -193,7 +194,7 @@ class SoundManager {
 
   Future<void> stop() async {
     try {
-      await _player.stop();
+      await _playerInstance?.stop();
     } catch (_) {}
     _isPlaying = false;
     _currentlyPlayingId = null;

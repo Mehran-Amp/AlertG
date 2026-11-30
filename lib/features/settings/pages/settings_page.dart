@@ -1688,12 +1688,14 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     const Icon(Icons.gavel_rounded, color: Colors.amber, size: 20),
                     const SizedBox(width: 8),
-                    Text(
-                      AppStrings.get('legal_disclaimer_title', lang),
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber,
+                    Expanded(
+                      child: Text(
+                        AppStrings.get('legal_disclaimer_title', lang),
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.amber,
+                        ),
                       ),
                     ),
                   ],
