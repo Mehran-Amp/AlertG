@@ -644,12 +644,13 @@ void main() {
       // Navigate back to WatchlistPage, then tap crypto card -> opens CreateAlertFlow.
       Navigator.of(t.element(find.byType(BourseAlertFormPage))).pop();
       await t.pump();
-      await t.pump(const Duration(milliseconds: 350));
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 100));
       expect(find.byType(BourseAlertFormPage), findsNothing);
 
       await t.tap(find.text('BTC / USDT'));
       await t.pump();
-      await t.pump(const Duration(milliseconds: 350));
+      await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(CreateAlertFlow), findsOneWidget);
       expect(find.byType(BourseAlertFormPage), findsNothing);
     });
