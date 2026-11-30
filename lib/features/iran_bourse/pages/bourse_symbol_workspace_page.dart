@@ -29,6 +29,11 @@ class BourseSymbolWorkspacePage extends StatefulWidget {
   /// Saves the accepted rule on the device. Throwing means "could not save".
   final Future<void> Function(AlertRule rule) onCreated;
 
+  /// Optional existing Bourse rule to edit in place.
+  /// When provided, the workspace opens immediately with a fallback quote built
+  /// from [initialRule] while fetching live data in the background.
+  final AlertRule? initialRule;
+
   /// For tests; defaults to the app's own server connections.
   final IranBourseService? service;
   final BourseAlertApi? api;
@@ -41,6 +46,7 @@ class BourseSymbolWorkspacePage extends StatefulWidget {
     super.key,
     required this.instrumentId,
     required this.onCreated,
+    this.initialRule,
     this.title,
     this.service,
     this.api,
@@ -63,10 +69,41 @@ class _BourseSymbolWorkspacePageState extends State<BourseSymbolWorkspacePage> {
   int _requestSeq = 0;
   Timer? _timer;
 
+  static BourseQuote _fallbackQuoteFromRule(AlertRule rule) {
+    final lastOrBase = (rule.lastCheckedPrice != null && rule.lastCheckedPrice! > 0)
+        ? rule.lastCheckedPrice
+        : ((rule.basePrice != null && rule.basePrice! > 0) ? rule.basePrice : null);
+    final isChangeRule = rule.conditionType == AlertConditionType.percentChange ||
+        rule.conditionType == AlertConditionType.absolutePriceChange;
+    final prevClose = isChangeRule
+        ? ((rule.basePrice != null && rule.basePrice! > 0) ? rule.basePrice : lastOrBase)
+        : null;
+    final state = rule.serverMarketOpen == true
+        ? BourseState.live
+        : (rule.serverMarketOpen == false ? BourseState.closed : BourseState.unknown);
+    return BourseQuote(
+      symbol: rule.marketSymbol,
+      ticker: rule.baseCurrency,
+      name: rule.baseCurrency,
+      state: state,
+      price: lastOrBase,
+      prevClose: prevClose,
+      volume: rule.currentVolume,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
-    _load();
+    final initial = widget.initialRule;
+    if (initial != null) {
+      _quote = _fallbackQuoteFromRule(initial);
+      _loading = false;
+      _refreshing = true;
+      _load(isRefresh: true);
+    } else {
+      _load();
+    }
     final every = widget.autoRefresh;
     if (every != null) {
       _timer = Timer.periodic(every, (_) => _load(isRefresh: true));
@@ -81,7 +118,7 @@ class _BourseSymbolWorkspacePageState extends State<BourseSymbolWorkspacePage> {
 
   Future<void> _load({bool isRefresh = false}) async {
     final seq = ++_requestSeq;
-    if (isRefresh && mounted) {
+    if (isRefresh && !_refreshing && mounted) {
       setState(() => _refreshing = true);
     }
     final res = await _service.quote(widget.instrumentId);
@@ -115,6 +152,7 @@ class _BourseSymbolWorkspacePageState extends State<BourseSymbolWorkspacePage> {
     if (quote != null) {
       return BourseAlertFormPage(
         quote: quote,
+        initialRule: widget.initialRule,
         onCreated: widget.onCreated,
         api: widget.api,
         persianDigits: widget.persianDigits,

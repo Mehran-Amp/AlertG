@@ -15,6 +15,8 @@ import '../../alert_engine/scheduler/scheduler_service.dart';
 import '../../alert_engine/widgets/alert_last_checked_helper.dart';
 import '../../alert_engine/widgets/alert_status_dot.dart';
 import '../../exchanges/registry/exchange_registry.dart';
+import '../../iran_bourse/alerts/bourse_alert_draft.dart' show bourseExchangeId;
+import '../../iran_bourse/alerts/bourse_alert_flow.dart';
 import '../../settings/services/settings_service.dart';
 import '../../widgets/server_status_button.dart';
 import '../../market_events/widgets/market_event_banner.dart';
@@ -390,9 +392,17 @@ class _WatchlistPageState extends State<WatchlistPage> {
   }
 
   void _openEditFlow(AlertRule rule) {
-    final registry = context.read<ExchangeRegistry>();
     final repository = context.read<JsonAlertRuleRepository>();
+    if (rule.exchangeId.trim().toLowerCase() == bourseExchangeId) {
+      BourseAlertFlow.openEdit(
+        context,
+        rule: rule,
+        saveRule: (updated) => repository.saveRule(updated, syncToServer: false),
+      );
+      return;
+    }
 
+    final registry = context.read<ExchangeRegistry>();
     CreateAlertFlow.open(
       context,
       registry: registry,

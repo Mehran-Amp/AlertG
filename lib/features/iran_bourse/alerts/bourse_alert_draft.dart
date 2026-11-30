@@ -373,7 +373,12 @@ class BourseAlertDraft {
   ///
   /// The rule uses exchange `tsetmc`, the id as market symbol, the ticker as base currency
   /// and `IRR` as counter currency. `preferServerProxy` is on so any local check asks the server.
+  ///
+  /// When [existingRule] is provided (edit mode), preserves its `uuid`, `createdAt`, `isActive`,
+  /// trigger history, and server status fields while cleanly replacing condition fields so stale
+  /// fields from a previously selected condition kind are cleared.
   AlertRule toRule({
+    AlertRule? existingRule,
     int? checkIntervalSeconds,
     String language = 'fa',
     String? customSound,
@@ -420,6 +425,84 @@ class BourseAlertDraft {
     final cleanedUpperNote = isTwoWayPrice ? _cleanNote(upperNote) : null;
     final cleanedLowerNote = isTwoWayPrice ? _cleanNote(lowerNote) : null;
     final effectiveMinQueue = (isQueue && minQueueVolume != null && minQueueVolume! > 0) ? minQueueVolume : null;
+    final effectiveCheckInterval = checkIntervalSeconds ?? this.checkIntervalSeconds;
+    final effectiveBothWay = isTwoWayPrice ? bothWayBehavior : BothWayBehavior.oco;
+    final effectiveTargetPrice = (kind == BourseAlertKind.price && !isTwoWayPrice) || isVolume ? amount : null;
+    final effectiveUpperTarget = isTwoWayPrice ? upperAmount : null;
+    final effectiveLowerTarget = isTwoWayPrice ? lowerAmount : null;
+    final effectivePercent = kind == BourseAlertKind.percentChange ? amount : null;
+    final effectiveDeltaAbsolute = kind == BourseAlertKind.absoluteChange ? amount : null;
+    // Change alerts start from yesterday's close (the server's daily base);
+    // price-level, queue, and volume alerts store the last known price.
+    final freshPrice = ((kind == BourseAlertKind.percentChange || kind == BourseAlertKind.absoluteChange)
+            ? prevClose
+            : lastPrice)
+        ?.toDouble();
+    final effectiveCustomNote = isTwoWayPrice ? (cleanedNote ?? cleanedUpperNote ?? cleanedLowerNote) : cleanedNote;
+    final effectivePriceField = (isPriceBased && priceField == BoursePriceField.close) ? 'close' : null;
+    final effectiveRecurring = isTwoWayPrice
+        ? bothWayBehavior == BothWayBehavior.dualActive
+        : recurring;
+    final effectiveTriggerMode = effectiveRecurring ? TriggerMode.recurring : TriggerMode.oneShot;
+
+    if (existingRule != null) {
+      final effectiveBasePrice = (freshPrice != null && freshPrice > 0)
+          ? freshPrice
+          : existingRule.basePrice;
+      final effectiveLastCheckedPrice = (lastPrice != null && lastPrice! > 0)
+          ? lastPrice!.toDouble()
+          : (existingRule.lastCheckedPrice ?? effectiveBasePrice);
+      final effectiveVolume = isVolume ? (currentVolume ?? existingRule.currentVolume) : null;
+
+      return AlertRule(
+        uuid: existingRule.uuid,
+        baseCurrency: displayName,
+        counterCurrency: bourseCurrency,
+        marketSymbol: instrumentId,
+        exchangeId: bourseExchangeId,
+        checkIntervalSeconds: effectiveCheckInterval,
+        conditionType: type,
+        direction: effectiveDirection,
+        bothWayBehavior: effectiveBothWay,
+        triggerMode: effectiveTriggerMode,
+        targetPrice: effectiveTargetPrice,
+        upperTargetPrice: effectiveUpperTarget,
+        upperNote: cleanedUpperNote,
+        lowerTargetPrice: effectiveLowerTarget,
+        lowerNote: cleanedLowerNote,
+        percent: effectivePercent,
+        deltaAbsolute: effectiveDeltaAbsolute,
+        volumePercent: null,
+        basePrice: effectiveBasePrice,
+        lastCheckedPrice: effectiveLastCheckedPrice,
+        previousPrice: existingRule.previousPrice ?? effectiveBasePrice,
+        baseVolume: isVolume ? (existingRule.baseVolume ?? effectiveVolume) : null,
+        currentVolume: effectiveVolume,
+        customNote: effectiveCustomNote,
+        customSound: customSound,
+        language: language,
+        soundEnabled: soundEnabled,
+        ttsEnabled: ttsEnabled,
+        vibrationEnabled: vibrationEnabled,
+        flashEnabled: flashEnabled,
+        preferServerProxy: true,
+        priceField: effectivePriceField,
+        minQueueVolume: effectiveMinQueue,
+        isActive: existingRule.isActive,
+        isTriggered: false,
+        cooldownUntil: null,
+        triggerCount: existingRule.triggerCount,
+        lastCheckedAt: existingRule.lastCheckedAt,
+        lastTriggeredAt: existingRule.lastTriggeredAt,
+        serverNeedsAttention: existingRule.serverNeedsAttention,
+        serverNeedsAttentionReason: existingRule.serverNeedsAttentionReason,
+        serverLastCheckedAt: existingRule.serverLastCheckedAt,
+        serverMarketOpen: existingRule.serverMarketOpen,
+        serverMarketState: existingRule.serverMarketState,
+        serverMarketNextOpenFa: existingRule.serverMarketNextOpenFa,
+        createdAt: existingRule.createdAt,
+      );
+    }
 
     final rule = AlertRule.create(
       pair: CurrencyPair(
@@ -428,25 +511,20 @@ class BourseAlertDraft {
         marketSymbol: instrumentId,
       ),
       exchangeId: bourseExchangeId,
-      checkIntervalSeconds: checkIntervalSeconds ?? this.checkIntervalSeconds,
+      checkIntervalSeconds: effectiveCheckInterval,
       conditionType: type,
       direction: effectiveDirection,
-      bothWayBehavior: isTwoWayPrice ? bothWayBehavior : BothWayBehavior.oco,
-      targetPrice: (kind == BourseAlertKind.price && !isTwoWayPrice) || isVolume ? amount : null,
-      upperTargetPrice: isTwoWayPrice ? upperAmount : null,
+      bothWayBehavior: effectiveBothWay,
+      targetPrice: effectiveTargetPrice,
+      upperTargetPrice: effectiveUpperTarget,
       upperNote: cleanedUpperNote,
-      lowerTargetPrice: isTwoWayPrice ? lowerAmount : null,
+      lowerTargetPrice: effectiveLowerTarget,
       lowerNote: cleanedLowerNote,
-      percent: kind == BourseAlertKind.percentChange ? amount : null,
-      deltaAbsolute: kind == BourseAlertKind.absoluteChange ? amount : null,
-      // Change alerts start from yesterday's close (the server's daily base);
-      // price-level, queue, and volume alerts store the last known price.
-      currentPrice: ((kind == BourseAlertKind.percentChange || kind == BourseAlertKind.absoluteChange)
-              ? prevClose
-              : lastPrice)
-          ?.toDouble(),
+      percent: effectivePercent,
+      deltaAbsolute: effectiveDeltaAbsolute,
+      currentPrice: freshPrice,
       currentVolume: isVolume ? currentVolume : null,
-      customNote: isTwoWayPrice ? (cleanedNote ?? cleanedUpperNote ?? cleanedLowerNote) : cleanedNote,
+      customNote: effectiveCustomNote,
       customSound: customSound,
       language: language,
       soundEnabled: soundEnabled,
@@ -454,15 +532,12 @@ class BourseAlertDraft {
       vibrationEnabled: vibrationEnabled,
       flashEnabled: flashEnabled,
       preferServerProxy: true,
-      priceField: (isPriceBased && priceField == BoursePriceField.close) ? 'close' : null,
+      priceField: effectivePriceField,
       minQueueVolume: effectiveMinQueue,
     );
 
-    final effectiveRecurring = isTwoWayPrice
-        ? bothWayBehavior == BothWayBehavior.dualActive
-        : recurring;
     // AlertRule.create makes absolute-change and bothSides percent alerts recurring;
     // the Bourse default is "fire once" unless recurring / dualActive is selected.
-    return rule.copyWith(triggerMode: effectiveRecurring ? TriggerMode.recurring : TriggerMode.oneShot);
+    return rule.copyWith(triggerMode: effectiveTriggerMode);
   }
 }

@@ -58,6 +58,31 @@ class BourseAlertFlow {
     return rule != null ? true : null;
   }
 
+  /// Opens the unified Symbol + Alert workspace in edit mode for an existing Bourse [rule].
+  /// Completes with `true` when changes were saved, otherwise `null`.
+  static Future<bool?> openEdit(
+    BuildContext context, {
+    required AlertRule rule,
+    required Future<void> Function(AlertRule updatedRule) saveRule,
+    IranBourseService? service,
+    BourseAlertApi? api,
+  }) async {
+    final updated = await Navigator.of(context).push<AlertRule>(
+      MaterialPageRoute<AlertRule>(
+        settings: const RouteSettings(name: bourseFlowRootRoute),
+        builder: (_) => BourseSymbolWorkspacePage(
+          instrumentId: rule.marketSymbol,
+          title: rule.baseCurrency,
+          initialRule: rule,
+          service: service,
+          api: api,
+          onCreated: saveRule,
+        ),
+      ),
+    );
+    return updated != null ? true : null;
+  }
+
   static Future<void> _openWorkspace(
     BuildContext context,
     BourseBoardItem item,

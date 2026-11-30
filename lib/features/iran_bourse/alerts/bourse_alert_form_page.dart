@@ -63,6 +63,9 @@ class BourseAlertFormPage extends StatefulWidget {
   final BourseAlertApi? api;
   final bool persianDigits;
 
+  /// Optional existing Bourse rule to edit in place (preserves `uuid`).
+  final AlertRule? initialRule;
+
   /// Optional live quote refresh callback wired by [BourseSymbolWorkspacePage].
   final Future<void> Function()? onRefresh;
   final bool refreshing;
@@ -72,6 +75,7 @@ class BourseAlertFormPage extends StatefulWidget {
     super.key,
     required this.quote,
     required this.onCreated,
+    this.initialRule,
     this.api,
     this.persianDigits = false,
     this.onRefresh,
@@ -114,6 +118,96 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
   bool _submitting = false;
   bool _triedSubmit = false;
   String? _error;
+
+  bool get _isEditing => widget.initialRule != null;
+
+  static String _formatEditableNumber(double? value) {
+    if (value == null || value.isNaN || value.isInfinite) return '';
+    if ((value - value.roundToDouble()).abs() < 1e-9) {
+      return value.round().toString();
+    }
+    return value.toString();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialRule;
+    if (initial != null) {
+      _prefillFromRule(initial);
+    }
+  }
+
+  void _prefillFromRule(AlertRule rule) {
+    switch (rule.conditionType) {
+      case AlertConditionType.priceThreshold:
+        _kind = BourseAlertKind.price;
+        _direction = rule.direction;
+        break;
+      case AlertConditionType.percentChange:
+        _kind = BourseAlertKind.percentChange;
+        _direction = rule.direction;
+        break;
+      case AlertConditionType.absolutePriceChange:
+        _kind = BourseAlertKind.absoluteChange;
+        _direction = rule.direction;
+        break;
+      case AlertConditionType.queueBuy:
+        _kind = BourseAlertKind.queueBuy;
+        _direction = AlertDirection.above;
+        break;
+      case AlertConditionType.queueSell:
+        _kind = BourseAlertKind.queueSell;
+        _direction = AlertDirection.below;
+        break;
+      case AlertConditionType.volumeAbove:
+        _kind = BourseAlertKind.volumeAbove;
+        _direction = AlertDirection.above;
+        break;
+      case AlertConditionType.volumeChange:
+        _kind = BourseAlertKind.price;
+        _direction = rule.direction;
+        break;
+    }
+
+    _bothWayBehavior = rule.bothWayBehavior;
+    _priceField = (rule.priceField?.trim().toLowerCase() == 'close')
+        ? BoursePriceField.close
+        : BoursePriceField.last;
+    _recurring = rule.triggerMode == TriggerMode.recurring;
+
+    if (rule.checkIntervalSeconds >= 3600 && rule.checkIntervalSeconds % 3600 == 0) {
+      _intervalUnit = BourseIntervalUnit.hours;
+      _intervalValueController.text = '${rule.checkIntervalSeconds ~/ 3600}';
+    } else {
+      _intervalUnit = BourseIntervalUnit.minutes;
+      final mins = (rule.checkIntervalSeconds / 60).round().clamp(3, 10080);
+      _intervalValueController.text = '$mins';
+    }
+
+    if (_kind == BourseAlertKind.price && _direction == AlertDirection.bothSides) {
+      _upperAmount.text = _formatEditableNumber(rule.upperTargetPrice);
+      _lowerAmount.text = _formatEditableNumber(rule.lowerTargetPrice);
+      _upperNote.text = rule.upperNote ?? '';
+      _lowerNote.text = rule.lowerNote ?? '';
+    } else if (_kind == BourseAlertKind.price || _kind == BourseAlertKind.volumeAbove) {
+      _amount.text = _formatEditableNumber(rule.targetPrice);
+    } else if (_kind == BourseAlertKind.percentChange) {
+      _amount.text = _formatEditableNumber(rule.percent);
+    } else if (_kind == BourseAlertKind.absoluteChange) {
+      _amount.text = _formatEditableNumber(rule.deltaAbsolute);
+    } else if (_kind == BourseAlertKind.queueBuy || _kind == BourseAlertKind.queueSell) {
+      _minQueueVolume.text = _formatEditableNumber(rule.minQueueVolume);
+    }
+
+    _note.text = rule.customNote ?? '';
+    final sound = rule.customSound?.trim();
+    _selectedSound = (sound != null && sound.isNotEmpty) ? sound : 'alarm_siren';
+    _soundEnabled = rule.soundEnabled;
+    _vibrationEnabled = rule.vibrationEnabled;
+    _flashEnabled = rule.flashEnabled;
+    _ttsEnabled = rule.ttsEnabled;
+  }
 
   @override
   void dispose() {
@@ -238,6 +332,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
     });
 
     final rule = draft.toRule(
+      existingRule: widget.initialRule,
       customSound: _selectedSound,
       soundEnabled: _soundEnabled,
       vibrationEnabled: _vibrationEnabled,
@@ -257,11 +352,13 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
     try {
       await widget.onCreated(rule);
     } catch (_) {
-      await _api.remove(rule.uuid); // undo: never leave an alert only on the server
+      if (!_isEditing) {
+        await _api.remove(rule.uuid); // undo: never leave a brand-new alert only on the server
+      }
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = BourseStrings.alertSaveFailed;
+        _error = _isEditing ? BourseStrings.alertUpdateFailed : BourseStrings.alertSaveFailed;
       });
       return;
     }
@@ -971,9 +1068,9 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
                         width: 18,
                         child: CircularProgressIndicator(strokeWidth: 2, key: Key('bourse_form_busy')),
                       )
-                    : const Text(
-                        BourseStrings.alertSubmit,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                    : Text(
+                        _isEditing ? BourseStrings.alertUpdateSubmit : BourseStrings.alertSubmit,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                       ),
               ),
             ],
@@ -1622,7 +1719,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                draft.displayName,
+                _isEditing ? '${BourseStrings.editAlert} • ${draft.displayName}' : draft.displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: BourseText.appBarTitle(context).copyWith(fontSize: 15.5),
