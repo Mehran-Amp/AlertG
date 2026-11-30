@@ -43,6 +43,9 @@ class AppSettings {
   final String notificationCalendar;
   /// Day adjustment (-1, 0, +1) for the Hijri date (moon-sighting differences).
   final int hijriOffsetDays;
+  /// Opt-in flag to show Iran Markets (Iran Bourse + Gold/Coins/FX) when app language is not Persian ('fa').
+  /// For Persian ('fa'), Iran Markets are always enabled via [showIranMarkets].
+  final bool iranMarketsEnabledForNonPersian;
 
   const AppSettings({
     this.themePalette = AppThemePalette.lightPurpleBlue,
@@ -71,6 +74,7 @@ class AppSettings {
     this.eventsStocksEnabled = true,
     this.notificationCalendar = 'auto',
     this.hijriOffsetDays = 0,
+    this.iranMarketsEnabledForNonPersian = false,
   });
 
   /// Helper whether user is logged in with Google
@@ -78,6 +82,10 @@ class AppSettings {
 
   /// Helper whether Telegram bot integration is active
   bool get isTelegramConnected => telegramChatId != null && telegramChatId!.trim().isNotEmpty;
+
+  /// Iran Markets (Iran Bourse + Iran Gold/Coins/FX) are always visible in Persian ('fa')
+  /// and opt-in via Settings for all other languages.
+  bool get showIranMarkets => language == 'fa' || iranMarketsEnabledForNonPersian;
 
   /// Resolves effective TTS voice language code ('fa', 'en', 'ar', etc.)
   String get effectiveTtsLanguage =>
@@ -112,6 +120,7 @@ class AppSettings {
     bool? eventsStocksEnabled,
     String? notificationCalendar,
     int? hijriOffsetDays,
+    bool? iranMarketsEnabledForNonPersian,
   }) {
     return AppSettings(
       themePalette: themePalette ?? this.themePalette,
@@ -140,6 +149,7 @@ class AppSettings {
       eventsStocksEnabled: eventsStocksEnabled ?? this.eventsStocksEnabled,
       notificationCalendar: notificationCalendar ?? this.notificationCalendar,
       hijriOffsetDays: hijriOffsetDays ?? this.hijriOffsetDays,
+      iranMarketsEnabledForNonPersian: iranMarketsEnabledForNonPersian ?? this.iranMarketsEnabledForNonPersian,
     );
   }
 
@@ -170,6 +180,7 @@ class AppSettings {
         'eventsStocksEnabled': eventsStocksEnabled,
         'notificationCalendar': notificationCalendar,
         'hijriOffsetDays': hijriOffsetDays,
+        'iranMarketsEnabledForNonPersian': iranMarketsEnabledForNonPersian,
       };
 
   static String _sanitizeCalendarPref(Object? v) {
@@ -216,6 +227,7 @@ class AppSettings {
       eventsStocksEnabled: (json['eventsStocksEnabled'] as bool?) ?? true,
       notificationCalendar: _sanitizeCalendarPref(json['notificationCalendar']),
       hijriOffsetDays: ((json['hijriOffsetDays'] as num?)?.toInt() ?? 0).clamp(-1, 1).toInt(),
+      iranMarketsEnabledForNonPersian: (json['iranMarketsEnabledForNonPersian'] as bool?) ?? false,
     );
   }
 

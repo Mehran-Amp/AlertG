@@ -58,12 +58,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _checkBatteryStatus() async {
     if (defaultTargetPlatform == TargetPlatform.android) {
-      final status = await Permission.ignoreBatteryOptimizations.status;
-      if (mounted) {
-        setState(() {
-          _isBatteryExempt = status.isGranted;
-        });
-      }
+      try {
+        final status = await Permission.ignoreBatteryOptimizations.status;
+        if (mounted) {
+          setState(() {
+            _isBatteryExempt = status.isGranted;
+          });
+        }
+      } catch (_) {}
     }
   }
 
@@ -165,6 +167,75 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Opt-in switch shown only for non-Persian languages to enable/disable Iran Markets.
+  Widget _buildIranMarketsToggleTile(
+    BuildContext context,
+    SettingsService settingsService,
+    String lang,
+    ThemeData theme,
+  ) {
+    final enabled = settingsService.settings.iranMarketsEnabledForNonPersian;
+    final accent = theme.brightness == Brightness.dark
+        ? const Color(0xFFFFB300)
+        : const Color(0xFFD97706);
+    return Container(
+      key: const Key('settings_iran_markets_tile'),
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.space16, vertical: AppTokens.space12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: enabled ? accent.withValues(alpha: 0.45) : theme.dividerColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: Icon(Icons.candlestick_chart_rounded, color: accent, size: 20),
+          ),
+          const SizedBox(width: AppTokens.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppStrings.get('iran_markets_setting_title', lang),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AppStrings.get('iran_markets_setting_desc', lang),
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.35,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch.adaptive(
+            key: const Key('settings_iran_markets_switch'),
+            value: enabled,
+            activeTrackColor: accent.withValues(alpha: 0.5),
+            activeThumbColor: accent,
+            onChanged: (val) => settingsService.setIranMarketsEnabledForNonPersian(val),
+          ),
+        ],
       ),
     );
   }
@@ -1553,6 +1624,10 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: AppTokens.space12),
           _buildNotificationCalendarTile(context, settingsService, lang, theme, isFa),
+          if (lang != 'fa') ...[
+            const SizedBox(height: AppTokens.space12),
+            _buildIranMarketsToggleTile(context, settingsService, lang, theme),
+          ],
           const SizedBox(height: AppTokens.space20),
 
           // Section 7: 24/7 Background Alert Delivery Guide & Battery (بخش تنظیمات باتری و پس‌زمینه)

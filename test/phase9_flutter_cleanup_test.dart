@@ -472,8 +472,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.text('Tabdeal'), findsOneWidget);
         expect(find.text('Binance'), findsOneWidget);
+        expect(find.text('OKX'), findsOneWidget);
         expect(find.text('Bitvavo'), findsNothing);
         expect(find.text('CoinEx'), findsNothing);
 
@@ -534,7 +534,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.text('Tabdeal'), findsOneWidget);
+        expect(find.text('Binance'), findsOneWidget);
+        expect(find.text('OKX'), findsOneWidget);
         final binanceFinder = find.text('Binance');
         await tester.ensureVisible(binanceFinder);
         await tester.tap(binanceFinder);

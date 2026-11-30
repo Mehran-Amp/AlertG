@@ -73,6 +73,11 @@ class SettingsService extends ChangeNotifier {
     await update(_settings.copyWith(hijriOffsetDays: days.clamp(-1, 1).toInt()));
   }
 
+  /// Toggles visibility of Iran Markets (Tehran Bourse + Gold/Coins/FX) for non-Persian languages.
+  Future<void> setIranMarketsEnabledForNonPersian(bool enabled) async {
+    await update(_settings.copyWith(iranMarketsEnabledForNonPersian: enabled));
+  }
+
   Future<void> toggleSound(bool val) async {
     await update(_settings.copyWith(soundEnabled: val));
   }

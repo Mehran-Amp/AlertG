@@ -47,6 +47,7 @@ void main() {
   Future<Directory> pumpCreateAlertFlow(
     WidgetTester tester, {
     AlertRule? initialRule,
+    bool enableIranMarkets = true,
   }) async {
     // Tall logical viewport (540x1600) so all chooser cards and step-2 form controls render cleanly.
     tester.view.physicalSize = const Size(1080, 3200);
@@ -58,6 +59,9 @@ void main() {
     final registry = ExchangeRegistry();
     final repo = JsonAlertRuleRepository(runDir.path);
     final settings = SettingsService(runDir.path);
+    if (enableIranMarkets) {
+      await tester.runAsync(() => settings.setIranMarketsEnabledForNonPersian(true));
+    }
 
     await tester.pumpWidget(
       ChangeNotifierProvider<SettingsService>.value(

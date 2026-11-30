@@ -978,14 +978,26 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
           ),
         ),
-        body: _buildCurrentBody(theme, lang),
+        body: _buildCurrentBody(
+          theme,
+          lang,
+          showIranMarkets: settingsService.settings.showIranMarkets,
+        ),
       ),
     );
   }
 
-  Widget _buildCurrentBody(ThemeData theme, String lang) {
+  Widget _buildCurrentBody(
+    ThemeData theme,
+    String lang, {
+    required bool showIranMarkets,
+  }) {
     if (_flowType == MarketFlowType.none) {
-      return _buildMarketTypeChooser(theme, lang);
+      return _buildMarketTypeChooser(
+        theme,
+        lang,
+        showIranMarkets: showIranMarkets,
+      );
     } else if (_flowType == MarketFlowType.crypto) {
       if (_step == 1) return _buildCryptoExchangePicker(theme, lang);
       if (_step == 2) return _buildCryptoPairPicker(theme, lang);
@@ -1025,7 +1037,11 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     }
   }
 
-  Widget _buildMarketTypeChooser(ThemeData theme, String lang) {
+  Widget _buildMarketTypeChooser(
+    ThemeData theme,
+    String lang, {
+    required bool showIranMarkets,
+  }) {
     final isDark = theme.brightness == Brightness.dark;
     final bourseAccent = isDark ? const Color(0xFF00BFA5) : const Color(0xFF00796B);
     final iranGoldAccent = isDark ? const Color(0xFFFFB300) : const Color(0xFFD97706);
@@ -1046,6 +1062,83 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       } else {
         cryptoActiveCount++;
       }
+    }
+
+    // Non-Persian default mode (Iran Markets disabled): show 2 mature, spacious global cards.
+    if (!showIranMarkets) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(18, 22, 18, 28),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppStrings.get('choose_market_title', lang),
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  AppStrings.get('choose_market_desc', lang),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.64),
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+
+          _buildRichGlobalMarketCard(
+            key: const Key('market_card_crypto'),
+            theme: theme,
+            icon: Icons.currency_bitcoin_rounded,
+            accentColor: theme.colorScheme.primary,
+            title: AppStrings.get('crypto_market_title', lang),
+            description: AppStrings.get('crypto_market_desc', lang),
+            badgeText: AppStrings.get('crypto_market_badge', lang),
+            highlights: const ['Binance', 'OKX', 'Bybit', 'KuCoin'],
+            exploreText: AppStrings.get('crypto_market_explore', lang),
+            activeCount: cryptoActiveCount,
+            lang: lang,
+            onTap: () {
+              setState(() {
+                _flowType = MarketFlowType.crypto;
+                _step = 1;
+              });
+            },
+          ),
+          const SizedBox(height: 16),
+
+          _buildRichGlobalMarketCard(
+            key: const Key('market_card_macro'),
+            theme: theme,
+            icon: Icons.account_balance_rounded,
+            accentColor: theme.colorScheme.secondary,
+            title: AppStrings.get('macro_market_title', lang),
+            description: AppStrings.get('macro_market_desc', lang),
+            badgeText: AppStrings.get('macro_market_badge', lang),
+            highlights: const ['NVDA · AAPL', 'SPY · QQQ', 'Gold (XAU)', 'EUR/USD'],
+            exploreText: AppStrings.get('macro_market_explore', lang),
+            activeCount: macroActiveCount,
+            lang: lang,
+            onTap: () {
+              setState(() {
+                _flowType = MarketFlowType.macro;
+                _step = 1;
+              });
+            },
+          ),
+        ],
+      );
     }
 
     return ListView(
@@ -1088,7 +1181,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ),
         const SizedBox(height: 10),
 
-        // CARD 1: CRYPTO MARKETS (18 Exchanges: Tabdeal, Kifpool + 16 Global)
+        // CARD 1: CRYPTO MARKETS (18 Global & Regional Exchanges)
         _buildMarketCard(
           key: const Key('market_card_crypto'),
           theme: theme,
@@ -1366,27 +1459,239 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       ),
     );
   }
+  /// Mature, elevated card used when only the 2 global markets are shown (non-Persian default).
+  Widget _buildRichGlobalMarketCard({
+    required Key key,
+    required ThemeData theme,
+    required IconData icon,
+    required Color accentColor,
+    required String title,
+    required String description,
+    required String badgeText,
+    required List<String> highlights,
+    required String exploreText,
+    required int activeCount,
+    required String lang,
+    required VoidCallback onTap,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final activeSuffix = AppStrings.get('market_active_alerts_suffix', lang);
+
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        splashColor: accentColor.withValues(alpha: 0.14),
+        highlightColor: accentColor.withValues(alpha: 0.06),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                accentColor.withValues(alpha: isDark ? 0.10 : 0.07),
+                theme.colorScheme.surface,
+              ],
+            ),
+            border: Border.all(
+              color: accentColor.withValues(alpha: isDark ? 0.34 : 0.30),
+              width: 1.3,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: accentColor.withValues(alpha: isDark ? 0.08 : 0.09),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: isDark ? 0.18 : 0.14),
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(
+                        color: accentColor.withValues(alpha: isDark ? 0.38 : 0.32),
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(icon, color: accentColor, size: 28),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(alpha: isDark ? 0.16 : 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: accentColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                badgeText,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: accentColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (activeCount > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
+                            ),
+                            child: Text(
+                              '$activeCount $activeSuffix',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurface,
+                  height: 1.25,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: highlights
+                    .map(
+                      (tag) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.55 : 0.75),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.65)),
+                        ),
+                        child: Text(
+                          tag,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.16 : 0.11),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: accentColor.withValues(alpha: 0.28)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        exploreText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      isRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+                      size: 18,
+                      color: accentColor,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCryptoExchangePicker(ThemeData theme, String lang) {
-    // 18 Canonical Crypto Exchanges (Tabdeal & Kifpool pinned at #1 & #2, plus 16 international)
+    // 18 Canonical Crypto Exchanges (16 global exchanges first, Tabdeal & Kifpool at the end)
     const canonicalOrder = [
-      'tabdeal',
-      'kifpool',
       'binance',
-      'kucoin',
-      'mexc',
-      'gateio',
-      'lbank',
       'okx',
       'bybit',
-      'bitget',
+      'coinbase',
+      'kucoin',
       'kraken',
+      'bitget',
+      'mexc',
+      'gateio',
       'htx',
       'bingx',
-      'coinbase',
+      'bitfinex',
+      'lbank',
       'poloniex',
       'toobit',
       'xt',
-      'bitfinex',
+      'tabdeal',
+      'kifpool',
     ];
 
     final allExchanges = <Exchange>[];
@@ -1396,13 +1701,15 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         allExchanges.add(ex);
       }
     }
-    // Fallback if any exchange instance was not in registry
+    // Fallback if any exchange instance was not in registry, preserving canonicalOrder.
     if (allExchanges.length < 18) {
       for (final ex in ExchangeCatalog.buildCryptoExchanges()) {
         if (!allExchanges.any((e) => e.id == ex.id)) {
           allExchanges.add(ex);
         }
       }
+      final orderMap = {for (var i = 0; i < canonicalOrder.length; i++) canonicalOrder[i]: i};
+      allExchanges.sort((a, b) => (orderMap[a.id] ?? 999).compareTo(orderMap[b.id] ?? 999));
     }
 
     final q = _exchangeSearchQuery.trim().toLowerCase();
@@ -1435,7 +1742,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                   style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
                   decoration: InputDecoration(
                     hintText: lang == 'fa'
-                        ? 'جستجوی صرافی (تبدیل، کیف پول، بایننس...)'
+                        ? 'جستجوی صرافی (بایننس، OKX، بای‌بیت، کوکوین...)'
                         : AppStrings.get('search_exchange_hint', lang),
                     prefixIcon: Icon(Icons.search, size: 20, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
                     filled: true,

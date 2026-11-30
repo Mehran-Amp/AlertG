@@ -285,6 +285,22 @@ class _FirstLaunchOnboardingWizardState extends State<FirstLaunchOnboardingWizar
                                   color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                                 ),
                               ),
+                              if (lang['code'] == 'fa') ...[
+                                const SizedBox(height: 4),
+                                Directionality(
+                                  textDirection: TextDirection.rtl,
+                                  child: Text(
+                                    'شامل بورس ایران، طلا و ارز (در سایر زبان‌ها از تنظیمات قابل افزودن است)',
+                                    key: const Key('onboarding_fa_iran_markets_note'),
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      height: 1.35,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.colorScheme.primary.withValues(alpha: 0.9),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

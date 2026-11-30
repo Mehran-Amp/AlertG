@@ -89,6 +89,7 @@ void main() {
     final registry = ExchangeRegistry();
     final repo = JsonAlertRuleRepository(runDir.path);
     final settings = SettingsService(runDir.path);
+    await tester.runAsync(() => settings.setIranMarketsEnabledForNonPersian(true));
 
     await tester.pumpWidget(
       ChangeNotifierProvider<SettingsService>.value(
