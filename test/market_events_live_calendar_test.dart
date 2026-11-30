@@ -289,13 +289,15 @@ void main() {
           ),
         );
 
-        // Do NOT call pumpAndSettle on MarketEventBanner because the marquee scrolls continuously.
+        // Do NOT call pumpAndSettle on MarketEventBanner because the marquee ticks continuously.
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 150));
 
+        // Side calendar button is removed; the entire banner acts as the tap target.
+        expect(find.text('📅'), findsNothing);
         expect(find.byKey(const Key('market_event_banner_open_sheet')), findsOneWidget);
 
-        // Tap calendar button to open the upgraded Market Catalysts & Events modal sheet.
+        // Tap anywhere on the marquee banner to open the upgraded Market Catalysts & Events modal sheet.
         await tester.tap(find.byKey(const Key('market_event_banner_open_sheet')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
