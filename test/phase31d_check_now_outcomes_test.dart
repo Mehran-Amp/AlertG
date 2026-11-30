@@ -372,7 +372,8 @@ void main() {
       expect(await scheduler.checkRuleNow(closedForexRule), CheckOutcome.marketClosed);
       expect(fakeStocksAdapter.fetchCalls, 0);
       expect(priceHttpCalls, 0);
-      expect(statusRefreshCalls, 2);
+      // 60s throttle on refreshServerAlertStatuses coalesces back-to-back calls into 1 GET
+      expect(statusRefreshCalls, 1);
     });
 
     test('3. Valid positive price returns CheckOutcome.ok and updates lastCheckedPrice', () async {
