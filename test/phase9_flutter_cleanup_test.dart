@@ -466,9 +466,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        final cryptoCta = find.text('Enter International Crypto Exchanges →');
-        await tester.ensureVisible(cryptoCta);
-        await tester.tap(cryptoCta);
+        final cryptoCard = find.byKey(const Key('market_card_crypto'));
+        await tester.ensureVisible(cryptoCard);
+        await tester.tap(cryptoCard);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
@@ -528,9 +528,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        final cryptoCta = find.text('Enter International Crypto Exchanges →');
-        await tester.ensureVisible(cryptoCta);
-        await tester.tap(cryptoCta);
+        final cryptoCard = find.byKey(const Key('market_card_crypto'));
+        await tester.ensureVisible(cryptoCard);
+        await tester.tap(cryptoCard);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
