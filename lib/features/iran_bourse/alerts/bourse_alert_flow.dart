@@ -22,12 +22,14 @@ class BourseAlertFlow {
     required Future<void> Function(AlertRule rule) saveRule,
     IranBourseService? service,
     BourseAlertApi? api,
+    Map<String, int> alertCounts = const {},
   }) {
     return Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         settings: const RouteSettings(name: bourseFlowRootRoute),
         builder: (browseContext) => BourseBrowsePage(
           service: service,
+          alertCounts: alertCounts,
           onSelected: (item) => _openWorkspace(browseContext, item, saveRule, service, api),
         ),
       ),

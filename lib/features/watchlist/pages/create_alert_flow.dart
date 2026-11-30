@@ -14,7 +14,6 @@ import '../../exchanges/registry/exchange_registry.dart';
 import '../../exchanges/stocks/global_stocks_exchange.dart';
 import '../../exchanges/stocks/iran_domestic_exchange.dart';
 import '../../iran_bourse/alerts/bourse_alert_flow.dart';
-import '../../iran_bourse/pages/bourse_browse_page.dart';
 import '../../settings/services/settings_service.dart';
 import '../../settings/services/sound_manager.dart';
 import '../../../core/services/tts_service.dart';
@@ -82,7 +81,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
   final Map<String, double> _macroLivePrices = {};
 
   // Iran Flow State
-  int _iranSubTab = 0;
   Exchange? _selectedIranExchange;
   String _iranCategoryFilter = 'all';
   String _iranSearchQuery = '';
@@ -195,7 +193,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       } else if (rule.exchangeId == 'iran_market') {
         _flowType = MarketFlowType.iran;
         _step = 2;
-        _iranSubTab = 0;
         _selectedIranDomesticAsset = IranDomesticExchange.predefinedAssets.firstWhere(
           (s) => s['symbol'] == rule.baseCurrency,
           orElse: () => {
@@ -210,9 +207,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       } else if (['tabdeal', 'kifpool'].contains(rule.exchangeId)) {
         _flowType = MarketFlowType.iran;
         _step = 3;
-        // 1 now means the 'بورس تهران' hub tab (Phase 22c); the Iranian crypto exchange
-        // picker it used to mean is no longer shown, so editing must not land on Bourse.
-        _iranSubTab = 0;
         _selectedIranExchange = widget.registry.get(rule.exchangeId);
         _selectedExchange = _selectedIranExchange;
         _selectedPair = rule.pair;
@@ -1011,53 +1005,97 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     }
   }
 
+  Future<void> _openIranBourseFlow() async {
+    final bourseAlertCounts = <String, int>{};
+    for (final r in widget.repository.allRules) {
+      if (r.isActive && r.exchangeId.toLowerCase() == 'tsetmc') {
+        bourseAlertCounts[r.marketSymbol] = (bourseAlertCounts[r.marketSymbol] ?? 0) + 1;
+      }
+    }
+    final created = await BourseAlertFlow.open(
+      context,
+      alertCounts: bourseAlertCounts,
+      saveRule: (rule) => widget.repository.saveRule(rule, syncToServer: false),
+    );
+    if (created == true && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
   Widget _buildMarketTypeChooser(ThemeData theme, String lang) {
+    final isDark = theme.brightness == Brightness.dark;
+    final bourseAccent = isDark ? const Color(0xFF00BFA5) : const Color(0xFF00796B);
+    final iranGoldAccent = isDark ? const Color(0xFFFFB300) : const Color(0xFFD97706);
+
+    int cryptoActiveCount = 0;
+    int macroActiveCount = 0;
+    int bourseActiveCount = 0;
+    int iranDomesticActiveCount = 0;
+    for (final r in widget.repository.allRules) {
+      if (!r.isActive) continue;
+      final exId = r.exchangeId.toLowerCase();
+      if (exId == 'tsetmc') {
+        bourseActiveCount++;
+      } else if (exId == 'iran_market') {
+        iranDomesticActiveCount++;
+      } else if (exId == 'global_stocks') {
+        macroActiveCount++;
+      } else {
+        cryptoActiveCount++;
+      }
+    }
+
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.auto_awesome_rounded, size: 14, color: theme.colorScheme.primary),
-              const SizedBox(width: 6),
               Text(
-                AppStrings.get('choose_market_step', lang),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                AppStrings.get('choose_market_title', lang),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurface,
+                  height: 1.25,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                AppStrings.get('choose_market_desc', lang),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                  height: 1.4,
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          AppStrings.get('choose_market_title', lang),
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          AppStrings.get('choose_market_desc', lang),
-          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.65)),
-        ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
 
-        // CARD 1: INTERNATIONAL CRYPTO MARKET (Exclusively Global)
-        _buildMarketCard(
+        // SECTION 1: INTERNATIONAL MARKETS
+        _buildMarketSectionHeader(
+          key: const Key('market_section_international'),
           theme: theme,
           icon: Icons.public_rounded,
-          iconBg: theme.colorScheme.primary.withValues(alpha: 0.15),
-          iconColor: theme.colorScheme.primary,
-          borderColor: theme.colorScheme.primary.withValues(alpha: 0.35),
-          badgeText: AppStrings.get('crypto_market_badge', lang),
+          title: AppStrings.get('markets_section_international', lang),
+        ),
+        const SizedBox(height: 10),
+
+        // CARD 1: CRYPTO MARKETS (18 Exchanges: Tabdeal, Kifpool + 16 Global)
+        _buildMarketCard(
+          key: const Key('market_card_crypto'),
+          theme: theme,
+          icon: Icons.currency_bitcoin_rounded,
+          accentColor: theme.colorScheme.primary,
           title: AppStrings.get('crypto_market_title', lang),
           description: AppStrings.get('crypto_market_desc', lang),
-          tags: ['Binance', 'Bybit', 'OKX', 'KuCoin', 'MEXC', 'Gate.io'],
-          buttonText: AppStrings.get('crypto_market_cta', lang),
-          buttonColor: theme.colorScheme.primary,
+          badgeText: AppStrings.get('crypto_market_badge', lang),
+          activeCount: cryptoActiveCount,
+          lang: lang,
           onTap: () {
             setState(() {
               _flowType = MarketFlowType.crypto;
@@ -1065,22 +1103,19 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             });
           },
         ),
+        const SizedBox(height: 10),
 
-        const SizedBox(height: 18),
-
-        // CARD 2: GLOBAL STOCKS, BONDS & FOREX
+        // CARD 2: US STOCKS, GOLD & FOREX
         _buildMarketCard(
+          key: const Key('market_card_macro'),
           theme: theme,
           icon: Icons.account_balance_rounded,
-          iconBg: theme.colorScheme.secondary.withValues(alpha: 0.15),
-          iconColor: theme.colorScheme.secondary,
-          borderColor: theme.colorScheme.secondary.withValues(alpha: 0.35),
-          badgeText: AppStrings.get('macro_market_badge', lang),
+          accentColor: theme.colorScheme.secondary,
           title: AppStrings.get('macro_market_title', lang),
           description: AppStrings.get('macro_market_desc', lang),
-          tags: ['NVDA', 'Apple', 'Gold (XAU)', 'EUR/USD', 'S&P 500', 'US10Y'],
-          buttonText: AppStrings.get('macro_market_cta', lang),
-          buttonColor: theme.colorScheme.secondary,
+          badgeText: AppStrings.get('macro_market_badge', lang),
+          activeCount: macroActiveCount,
+          lang: lang,
           onTap: () {
             setState(() {
               _flowType = MarketFlowType.macro;
@@ -1088,27 +1123,47 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             });
           },
         ),
+        const SizedBox(height: 22),
 
-        const SizedBox(height: 18),
+        // SECTION 2: IRAN MARKETS
+        _buildMarketSectionHeader(
+          key: const Key('market_section_iran'),
+          theme: theme,
+          icon: Icons.location_on_rounded,
+          title: AppStrings.get('markets_section_iran', lang),
+        ),
+        const SizedBox(height: 10),
 
-        // CARD 3: IRAN DOMESTIC & TOMAN MARKET (Dedicated 2-Part Hub)
+        // CARD 3: IRAN BOURSE (TSETMC - Direct Entry)
         _buildMarketCard(
+          key: const Key('market_card_iran_bourse'),
+          theme: theme,
+          icon: Icons.candlestick_chart_rounded,
+          accentColor: bourseAccent,
+          title: AppStrings.get('iran_bourse_market_title', lang),
+          description: AppStrings.get('iran_bourse_market_desc', lang),
+          badgeText: AppStrings.get('iran_bourse_market_badge', lang),
+          activeCount: bourseActiveCount,
+          lang: lang,
+          onTap: _openIranBourseFlow,
+        ),
+        const SizedBox(height: 10),
+
+        // CARD 4: IRAN GOLD, COINS & FX (Direct Domestic Picker)
+        _buildMarketCard(
+          key: const Key('market_card_iran_domestic'),
           theme: theme,
           icon: Icons.monetization_on_rounded,
-          iconBg: const Color(0xFFFFB300).withValues(alpha: 0.15),
-          iconColor: const Color(0xFFFFB300),
-          borderColor: const Color(0xFFFFB300).withValues(alpha: 0.4),
-          badgeText: AppStrings.get('iran_market_badge', lang),
+          accentColor: iranGoldAccent,
           title: AppStrings.get('iran_market_title', lang),
           description: AppStrings.get('iran_market_desc', lang),
-          tags: ['دلار آزاد', 'طلای ۱۸ عیار', 'سکه امامی', 'تبدیل', 'کیف پول من', 'بورس تهران'],
-          buttonText: AppStrings.get('iran_market_cta', lang),
-          buttonColor: const Color(0xFFFFB300),
+          badgeText: AppStrings.get('iran_market_badge', lang),
+          activeCount: iranDomesticActiveCount,
+          lang: lang,
           onTap: () {
             setState(() {
               _flowType = MarketFlowType.iran;
               _step = 1;
-              _iranSubTab = 0;
             });
             _loadIranMarketOverview();
           },
@@ -1117,112 +1172,193 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     );
   }
 
-  Widget _buildMarketCard({
+  Widget _buildMarketSectionHeader({
+    required Key key,
     required ThemeData theme,
     required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required Color borderColor,
-    required String badgeText,
+    required String title,
+  }) {
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.58);
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: muted),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: muted,
+              letterSpacing: 0.1,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              height: 1,
+              color: theme.dividerColor.withValues(alpha: 0.55),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMarketCard({
+    required Key key,
+    required ThemeData theme,
+    required IconData icon,
+    required Color accentColor,
     required String title,
     required String description,
-    required List<String> tags,
-    required String buttonText,
-    required Color buttonColor,
+    required String badgeText,
+    required int activeCount,
+    required String lang,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: borderColor, width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: buttonColor.withValues(alpha: 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
+    final isDark = theme.brightness == Brightness.dark;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final activeSuffix = AppStrings.get('market_active_alerts_suffix', lang);
+
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        splashColor: accentColor.withValues(alpha: 0.12),
+        highlightColor: accentColor.withValues(alpha: 0.06),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: accentColor.withValues(alpha: isDark ? 0.30 : 0.28),
+              width: 1.2,
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: iconBg,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: buttonColor.withValues(alpha: 0.3)),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 26),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: theme.dividerColor),
-                  ),
-                  child: Text(
-                    badgeText,
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: buttonColor),
+            boxShadow: [
+              BoxShadow(
+                color: accentColor.withValues(alpha: isDark ? 0.06 : 0.07),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.16 : 0.12),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: accentColor.withValues(alpha: isDark ? 0.34 : 0.28),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              description,
-              style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.7), height: 1.5),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: tags
-                  .map((t) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
-                        ),
-                        child: Text(
-                          t,
-                          style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurface.withValues(alpha: 0.65)),
-                        ),
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: buttonColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: buttonColor.withValues(alpha: 0.3)),
+                alignment: Alignment.center,
+                child: Icon(icon, color: accentColor, size: 24),
               ),
-              alignment: Alignment.center,
-              child: Text(
-                buttonText,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: buttonColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.66),
+                        height: 1.38,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(alpha: isDark ? 0.14 : 0.10),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 5,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: accentColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                badgeText,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: accentColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (activeCount > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: theme.dividerColor.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Text(
+                              '$activeCount $activeSuffix',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 6),
+              Icon(
+                isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                size: 20,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.42),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2046,11 +2182,11 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
   
   // =========================================================================
-  // IRAN DOMESTIC & TOMAN MARKET HUB (UNIFIED SINGLE-LIST SCREEN)
+  // IRAN DOMESTIC GOLD, COINS & FX PICKER (DIRECT LIST, NO SEGMENTED TABS)
   // =========================================================================
   Widget _buildIranMarketPicker(ThemeData theme, String lang) {
     // Legacy TSE categories remain in IranDomesticExchange.predefinedAssets for editing old saved alerts,
-    // but are hidden from the hub picker now that 'بورس تهران' opens the live BourseAlertFlow (Phase 22c).
+    // but are hidden here because Iran Bourse now has its own direct card in the Market Chooser.
     const legacyTseCategories = {
       'Bourse',
       'GoldFunds',
@@ -2074,119 +2210,46 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
     return Column(
       children: [
-        // Model 1: Clean two-part segmented switcher ('طلا و ارز' | 'بورس تهران')
+        // Search Bar in Persian (Gold, Coins, FX, Tether, Digital Gold)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: theme.dividerColor),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildIranSegmentButton(
-                    key: const Key('iran_hub_tab_domestic'),
-                    theme: theme,
-                    icon: Icons.monetization_on_rounded,
-                    label: 'طلا و ارز',
-                    selected: _iranSubTab == 0,
-                    onTap: () {
-                      if (_iranSubTab != 0) {
-                        setState(() => _iranSubTab = 0);
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: _buildIranSegmentButton(
-                    key: const Key('iran_hub_tab_bourse'),
-                    theme: theme,
-                    icon: Icons.candlestick_chart_rounded,
-                    label: 'بورس تهران',
-                    selected: _iranSubTab == 1,
-                    onTap: () {
-                      if (_iranSubTab != 1) {
-                        setState(() => _iranSubTab = 1);
-                      }
-                    },
-                  ),
-                ),
-              ],
+          child: TextField(
+            key: const Key('iran_domestic_search'),
+            onChanged: (val) => setState(() => _iranSearchQuery = val),
+            style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
+            decoration: InputDecoration(
+              hintText: 'جستجوی نماد (دلار، طلای ۱۸، سکه، تتر تبدیل، تتر کیف پول من، طلای دیجیتال، درهم)...',
+              prefixIcon: Icon(Icons.search, size: 20, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
+              filled: true,
+              fillColor: theme.colorScheme.surface,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
             ),
           ),
         ),
 
-        if (_iranSubTab == 1)
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                final bourseAlertCounts = <String, int>{};
-                for (final r in widget.repository.allRules) {
-                  if (r.isActive && r.exchangeId.toLowerCase() == 'tsetmc') {
-                    bourseAlertCounts[r.marketSymbol] = (bourseAlertCounts[r.marketSymbol] ?? 0) + 1;
-                  }
-                }
-                return BourseBrowsePage(
-                  embedded: true,
-                  alertCounts: bourseAlertCounts,
-                  onSelected: (item) async {
-                    final created = await BourseAlertFlow.openDetail(
-                      context,
-                      item: item,
-                      saveRule: (rule) => widget.repository.saveRule(rule, syncToServer: false),
-                    );
-                    if (created == true && mounted) {
-                      Navigator.of(context).pop(true);
-                    }
-                  },
-                );
-              },
-            ),
-          )
-        else ...[
-          // Search Bar in Persian (Gold, Coins, FX, Tether, Digital Gold)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              onChanged: (val) => setState(() => _iranSearchQuery = val),
-              style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
-              decoration: InputDecoration(
-                hintText: 'جستجوی نماد (دلار، طلای ۱۸، سکه، تتر تبدیل، تتر کیف پول من، طلای دیجیتال، درهم)...',
-                prefixIcon: Icon(Icons.search, size: 20, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-                filled: true,
-                fillColor: theme.colorScheme.surface,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
-              ),
-            ),
+        // Category Filter Chips in Persian (domestic non-TSE categories only)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              _buildIranChip(AppStrings.get('iran_cat_all', lang), 'all', theme),
+              _buildIranChip(AppStrings.get('iran_cat_gold', lang), 'Gold', theme),
+              _buildIranChip(AppStrings.get('iran_cat_coins', lang), 'Coins', theme),
+              _buildIranChip(AppStrings.get('iran_cat_currencies', lang), 'Currencies', theme),
+              _buildIranChip(AppStrings.get('iran_cat_tether', lang), 'Tether', theme),
+              _buildIranChip(AppStrings.get('iran_cat_digital_gold', lang), 'DigitalGold', theme),
+            ],
           ),
+        ),
 
-          // Category Filter Chips in Persian (domestic non-TSE categories only)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _buildIranChip(AppStrings.get('iran_cat_all', lang), 'all', theme),
-                _buildIranChip(AppStrings.get('iran_cat_gold', lang), 'Gold', theme),
-                _buildIranChip(AppStrings.get('iran_cat_coins', lang), 'Coins', theme),
-                _buildIranChip(AppStrings.get('iran_cat_currencies', lang), 'Currencies', theme),
-                _buildIranChip(AppStrings.get('iran_cat_tether', lang), 'Tether', theme),
-                _buildIranChip(AppStrings.get('iran_cat_digital_gold', lang), 'DigitalGold', theme),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              itemCount: filtered.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            itemCount: filtered.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final asset = filtered[index];
               final sym = asset['symbol'] as String;
@@ -2301,57 +2364,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             },
           ),
         ),
-        ],
       ],
-    );
-  }
-
-  Widget _buildIranSegmentButton({
-    required Key key,
-    required ThemeData theme,
-    required IconData icon,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final fg = selected
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface.withValues(alpha: 0.72);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: selected ? theme.colorScheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 17, color: fg),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: fg,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 

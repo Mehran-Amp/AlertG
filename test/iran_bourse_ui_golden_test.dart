@@ -12,9 +12,9 @@ import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
 import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
 import 'package:bitcoin_checker/features/watchlist/pages/create_alert_flow.dart';
 
-/// Phase 22f / 24e visual regression guard:
-/// Locks the unified Market Chooser (3 cards) and Iranian Hub (Model 1 two-tab switcher)
-/// in both dark and light palettes so unintended layout/theme regressions fail in `flutter test`.
+/// Visual regression guard:
+/// Locks the 4-card Market Chooser (2 sections: International + Iran) and the direct
+/// Iran Gold, Coins & FX picker in both dark and light palettes.
 ///
 /// Uses a bounded 3% pixel-diff threshold so minor OS-level font/icon anti-aliasing
 /// differences between Windows and Linux CI do not cause false positives while real
@@ -107,18 +107,22 @@ void main() {
     return runDir;
   }
 
-  Future<void> openIranHub(WidgetTester tester) async {
-    final iranCta = find.text(AppStrings.get('iran_market_cta', 'en'));
-    await tester.ensureVisible(iranCta);
+  Future<void> openIranDomestic(WidgetTester tester) async {
+    final domesticCard = find.byKey(const Key('market_card_iran_domestic'));
+    await tester.ensureVisible(domesticCard);
     await tester.pumpAndSettle();
-    await tester.tap(iranCta);
+    await tester.tap(domesticCard);
     await tester.pumpAndSettle();
   }
 
-  group('Phase 22f — Unified UI golden tests', () {
+  group('Market Chooser & Iran Domestic UI golden tests', () {
     testWidgets('market chooser (dark palette)', (WidgetTester tester) async {
       final runDir = await pumpThemedFlow(tester, palette: AppThemePalette.darkGreen);
       try {
+        expect(find.byKey(const Key('market_card_crypto')), findsOneWidget);
+        expect(find.byKey(const Key('market_card_macro')), findsOneWidget);
+        expect(find.byKey(const Key('market_card_iran_bourse')), findsOneWidget);
+        expect(find.byKey(const Key('market_card_iran_domestic')), findsOneWidget);
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/market_chooser_dark.png'),
@@ -131,6 +135,10 @@ void main() {
     testWidgets('market chooser (light palette)', (WidgetTester tester) async {
       final runDir = await pumpThemedFlow(tester, palette: AppThemePalette.lightGreen);
       try {
+        expect(find.byKey(const Key('market_card_crypto')), findsOneWidget);
+        expect(find.byKey(const Key('market_card_macro')), findsOneWidget);
+        expect(find.byKey(const Key('market_card_iran_bourse')), findsOneWidget);
+        expect(find.byKey(const Key('market_card_iran_domestic')), findsOneWidget);
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/market_chooser_light.png'),
@@ -140,12 +148,14 @@ void main() {
       }
     });
 
-    testWidgets('Iranian hub (dark palette)', (WidgetTester tester) async {
+    testWidgets('Iranian Gold, Coins & FX picker (dark palette)', (WidgetTester tester) async {
       final runDir = await pumpThemedFlow(tester, palette: AppThemePalette.darkGreen);
       try {
-        await openIranHub(tester);
-        expect(find.byKey(const Key('iran_hub_tab_domestic')), findsOneWidget);
-        expect(find.byKey(const Key('iran_hub_tab_bourse')), findsOneWidget);
+        await openIranDomestic(tester);
+        expect(find.byKey(const Key('iran_hub_tab_domestic')), findsNothing);
+        expect(find.byKey(const Key('iran_hub_tab_bourse')), findsNothing);
+        expect(find.byKey(const Key('iran_domestic_search')), findsOneWidget);
+        expect(find.text(AppStrings.get('iran_cat_gold', 'fa')), findsOneWidget);
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/iran_hub_dark.png'),
@@ -155,12 +165,14 @@ void main() {
       }
     });
 
-    testWidgets('Iranian hub (light palette)', (WidgetTester tester) async {
+    testWidgets('Iranian Gold, Coins & FX picker (light palette)', (WidgetTester tester) async {
       final runDir = await pumpThemedFlow(tester, palette: AppThemePalette.lightGreen);
       try {
-        await openIranHub(tester);
-        expect(find.byKey(const Key('iran_hub_tab_domestic')), findsOneWidget);
-        expect(find.byKey(const Key('iran_hub_tab_bourse')), findsOneWidget);
+        await openIranDomestic(tester);
+        expect(find.byKey(const Key('iran_hub_tab_domestic')), findsNothing);
+        expect(find.byKey(const Key('iran_hub_tab_bourse')), findsNothing);
+        expect(find.byKey(const Key('iran_domestic_search')), findsOneWidget);
+        expect(find.text(AppStrings.get('iran_cat_gold', 'fa')), findsOneWidget);
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/iran_hub_light.png'),

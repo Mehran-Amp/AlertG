@@ -9,16 +9,17 @@ import 'package:bitcoin_checker/core/localization/app_strings.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
 import 'package:bitcoin_checker/features/exchanges/registry/exchange_registry.dart';
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:bitcoin_checker/features/iran_bourse/pages/bourse_browse_page.dart';
 import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
 import 'package:bitcoin_checker/features/watchlist/pages/create_alert_flow.dart';
 
-/// Phase 22c safety net: verifies the unified Iranian entry (Option A) and backward compatibility.
+/// Market Chooser & Iranian entry safety net:
 ///
-/// 1. Market chooser renders 3 cards (Crypto, Macro, Iran Domestic) with no standalone 4th Bourse card.
-/// 2. Iranian hub shows the prominent 'بورس تهران' tile and hides the 4 legacy TSE chips & rows.
-/// 3. Editing a saved rule with `exchangeId == 'iran_market'` and a `TopStocks` asset still opens
-///    step 2 directly with that asset resolved.
+/// 1. Market chooser renders 4 compact cards in 2 sections (International first, then Iran).
+/// 2. Tapping Iran Gold, Coins & FX opens the domestic picker directly with no segmented tabs
+///    and hides the legacy TSE chips & rows.
+/// 3. Tapping Iran Bourse opens BourseBrowsePage directly.
+/// 4. Editing legacy saved `iran_market` (TopStocks) and `tabdeal`/`kifpool` rules remains intact.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -75,43 +76,58 @@ void main() {
     return runDir;
   }
 
-  group('Phase 22c — Unified Iranian entry & saved-rule safety net', () {
-    testWidgets('market chooser renders 3 cards (Crypto, Macro, Iran Domestic) without standalone Bourse card',
+  group('Market Chooser 4-card redesign & saved-rule safety net', () {
+    testWidgets('market chooser renders 4 compact cards in 2 sections (International first, then Iran)',
         (WidgetTester tester) async {
       final runDir = await pumpCreateAlertFlow(tester);
       try {
         // Default SettingsService language is 'en'.
+        final intlHeader = find.byKey(const Key('market_section_international'));
+        final iranHeader = find.byKey(const Key('market_section_iran'));
+        final cryptoCard = find.byKey(const Key('market_card_crypto'));
+        final macroCard = find.byKey(const Key('market_card_macro'));
+        final bourseCard = find.byKey(const Key('market_card_iran_bourse'));
+        final domesticCard = find.byKey(const Key('market_card_iran_domestic'));
+
+        expect(intlHeader, findsOneWidget);
+        expect(iranHeader, findsOneWidget);
+        expect(cryptoCard, findsOneWidget);
+        expect(macroCard, findsOneWidget);
+        expect(bourseCard, findsOneWidget);
+        expect(domesticCard, findsOneWidget);
+
         expect(find.text(AppStrings.get('crypto_market_title', 'en')), findsOneWidget);
         expect(find.text(AppStrings.get('macro_market_title', 'en')), findsOneWidget);
+        expect(find.text(AppStrings.get('iran_bourse_market_title', 'en')), findsOneWidget);
         expect(find.text(AppStrings.get('iran_market_title', 'en')), findsOneWidget);
-        expect(find.text(BourseStrings.marketCardTitle), findsNothing);
 
-        expect(find.text(AppStrings.get('crypto_market_cta', 'en')), findsOneWidget);
-        expect(find.text(AppStrings.get('macro_market_cta', 'en')), findsOneWidget);
-        expect(find.text(AppStrings.get('iran_market_cta', 'en')), findsOneWidget);
-        expect(find.text(BourseStrings.marketCardCta), findsNothing);
+        // Verify section ordering: International (Crypto, Macro) above Iran (Bourse, Gold & FX).
+        expect(tester.getTopLeft(intlHeader).dy, lessThan(tester.getTopLeft(cryptoCard).dy));
+        expect(tester.getTopLeft(cryptoCard).dy, lessThan(tester.getTopLeft(macroCard).dy));
+        expect(tester.getTopLeft(macroCard).dy, lessThan(tester.getTopLeft(iranHeader).dy));
+        expect(tester.getTopLeft(iranHeader).dy, lessThan(tester.getTopLeft(bourseCard).dy));
+        expect(tester.getTopLeft(bourseCard).dy, lessThan(tester.getTopLeft(domesticCard).dy));
       } finally {
         if (runDir.existsSync()) runDir.deleteSync(recursive: true);
       }
     });
 
-    testWidgets('Iranian hub shows 2-tab segmented switcher (Gold/FX & Tehran Bourse) and hides legacy TSE chips',
+    testWidgets('Iran Gold, Coins & FX card opens direct domestic picker without segmented tabs and hides legacy TSE chips',
         (WidgetTester tester) async {
       final runDir = await pumpCreateAlertFlow(tester);
       try {
-        final iranCta = find.text(AppStrings.get('iran_market_cta', 'en'));
-        await tester.ensureVisible(iranCta);
-        await tester.tap(iranCta);
+        final domesticCard = find.byKey(const Key('market_card_iran_domestic'));
+        await tester.ensureVisible(domesticCard);
+        await tester.tap(domesticCard);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Model 1 segmented switcher with both tabs visible.
-        expect(find.byKey(const Key('iran_hub_tab_domestic')), findsOneWidget);
-        expect(find.byKey(const Key('iran_hub_tab_bourse')), findsOneWidget);
-        expect(find.text('طلا و ارز'), findsOneWidget);
-        expect(find.text('بورس تهران'), findsOneWidget);
+        // Segmented switcher tabs are removed; domestic search renders directly.
+        expect(find.byKey(const Key('iran_hub_tab_domestic')), findsNothing);
+        expect(find.byKey(const Key('iran_hub_tab_bourse')), findsNothing);
+        expect(find.byKey(const Key('iran_domestic_search')), findsOneWidget);
 
-        // Kept non-TSE domestic chips (Iran hub is always pure Persian 'fa').
+        // Kept non-TSE domestic chips (Iran domestic picker is pure Persian 'fa').
         expect(find.text(AppStrings.get('iran_cat_all', 'fa')), findsOneWidget);
         expect(find.text(AppStrings.get('iran_cat_gold', 'fa')), findsOneWidget);
         expect(find.text(AppStrings.get('iran_cat_coins', 'fa')), findsOneWidget);
@@ -127,11 +143,21 @@ void main() {
 
         // Legacy TSE rows must not duplicate Bourse entries in the 'all' list either.
         expect(find.text('فولاد مبارکه اصفهان (فولاد)'), findsNothing);
+      } finally {
+        if (runDir.existsSync()) runDir.deleteSync(recursive: true);
+      }
+    });
 
-        // Switching to the Tehran Bourse tab mounts the embedded BourseBrowsePage.
-        await tester.tap(find.byKey(const Key('iran_hub_tab_bourse')));
+    testWidgets('Iran Bourse card opens BourseBrowsePage directly', (WidgetTester tester) async {
+      final runDir = await pumpCreateAlertFlow(tester);
+      try {
+        final bourseCard = find.byKey(const Key('market_card_iran_bourse'));
+        await tester.ensureVisible(bourseCard);
+        await tester.tap(bourseCard);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(BourseBrowsePage), findsOneWidget);
         expect(find.byKey(const Key('bourse_board_search')), findsOneWidget);
         expect(find.byKey(const Key('bourse_sort_menu')), findsOneWidget);
         expect(find.text(AppStrings.get('iran_cat_gold', 'fa')), findsNothing);
