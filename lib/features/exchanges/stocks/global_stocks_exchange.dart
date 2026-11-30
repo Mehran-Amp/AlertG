@@ -39,6 +39,7 @@ class GlobalStocksExchange implements Exchange {
       'name': 'Crypto Total Market Cap (TOTAL)',
       'nameFa': 'شاخص کل ارزش بازار کریپتو (TOTAL)',
       'cat': 'CryptoMacro',
+      'marketName': 'Crypto Macro',
       'icon': '🌐',
       'price': 2450.0, // B USD
       'unit': 'B USD',
@@ -48,6 +49,7 @@ class GlobalStocksExchange implements Exchange {
       'name': 'Crypto Market Cap Excl. BTC (TOTAL2)',
       'nameFa': 'شاخص بازار کریپتو منهای بیت‌کوین (TOTAL2)',
       'cat': 'CryptoMacro',
+      'marketName': 'Crypto Macro',
       'icon': '🔷',
       'price': 1080.0, // B USD
       'unit': 'B USD',
@@ -57,6 +59,7 @@ class GlobalStocksExchange implements Exchange {
       'name': 'Altcoin Market Cap Excl. BTC & ETH (TOTAL3)',
       'nameFa': 'شاخص آلت‌کوین‌ها منهای بیت‌کوین و اتریوم (TOTAL3)',
       'cat': 'CryptoMacro',
+      'marketName': 'Crypto Macro',
       'icon': '🚀',
       'price': 685.0, // B USD
       'unit': 'B USD',
@@ -66,6 +69,7 @@ class GlobalStocksExchange implements Exchange {
       'name': 'Bitcoin Dominance Index (BTC.D)',
       'nameFa': 'شاخص دامیننس و سهم بازار بیت‌کوین (BTC.D %)',
       'cat': 'CryptoMacro',
+      'marketName': 'Crypto Macro',
       'icon': '₿',
       'price': 58.60, // %
       'unit': '%',
@@ -75,6 +79,7 @@ class GlobalStocksExchange implements Exchange {
       'name': 'Tether Dominance Index (USDT.D)',
       'nameFa': 'شاخص دامیننس تتر و نقدینگی دلاری (USDT.D %)',
       'cat': 'CryptoMacro',
+      'marketName': 'Crypto Macro',
       'icon': '💵',
       'price': 5.15, // %
       'unit': '%',
@@ -84,6 +89,7 @@ class GlobalStocksExchange implements Exchange {
       'name': 'Ethereum Dominance Index (ETH.D)',
       'nameFa': 'شاخص دامیننس و سهم بازار اتریوم (ETH.D %)',
       'cat': 'CryptoMacro',
+      'marketName': 'Crypto Macro',
       'icon': '⟠',
       'price': 14.30, // %
       'unit': '%',
@@ -93,6 +99,7 @@ class GlobalStocksExchange implements Exchange {
       'name': 'Crypto Fear & Greed Index',
       'nameFa': 'شاخص احساسات، ترس و طمع کریپتو (0-100)',
       'cat': 'CryptoMacro',
+      'marketName': 'Crypto Macro',
       'icon': '🧭',
       'price': 68.0,
       'unit': 'pts',
@@ -100,21 +107,46 @@ class GlobalStocksExchange implements Exchange {
   ];
 
   static const Map<String, String> _catalogCategoryToUiCategory = {
-    'stock': 'Top100',
-    'forex': 'Forex',
+    'stock': 'Stocks',
+    'etf': 'ETF',
     'commodity': 'Commodities',
+    'forex': 'Forex',
     'index': 'Indices',
     'bond': 'Macro',
     'macro': 'Macro',
   };
 
   static const Map<String, String> _uiCategoryIcon = {
-    'Top100': '📈',
+    'Stocks': '📈',
+    'ETF': '📦',
+    'Commodities': '🥇',
     'Forex': '💱',
-    'Commodities': '🛢️',
     'Indices': '📊',
     'Macro': '🏛️',
+    'CryptoMacro': '🪙',
   };
+
+  /// Flagship stocks pinned to the top of the Stocks tab for fast mobile access.
+  static const List<String> _stockLeaderPriority = [
+    'NVDA', 'AAPL', 'MSFT', 'TSLA', 'AMZN', 'GOOGL', 'META', 'PLTR',
+    'AMD', 'AVGO', 'NFLX', 'BRKB', 'JPM', 'V', 'ORCL', 'WMT',
+    'COIN', 'MSTR', 'UBER', 'ARM', 'INTC', 'BABA', 'TSM',
+  ];
+
+  /// Flagship ETFs pinned to the top of the ETF tab for fast mobile access.
+  static const List<String> _etfLeaderPriority = [
+    'SPY', 'QQQ', 'VOO', 'IVV', 'VTI', 'IWM', 'GLD', 'SLV',
+    'IBIT', 'FBTC', 'ETHE', 'GBTC', 'TQQQ', 'SQQQ', 'ARKK', 'DIA', 'USO',
+  ];
+
+  /// Featured cross-market symbols shown first in the default "All" tab.
+  static const List<String> featuredAllPriority = [
+    'GOLD', 'GC=F', 'SILVER', 'SI=F', 'OIL_WTI', 'CL=F',
+    'SP500', '^GSPC', 'NASDAQ100', '^IXIC', 'DXY', 'DX-Y.NYB',
+    'EURUSD', 'EURUSD=X', 'GBPUSD', 'GBPUSD=X', 'USDJPY', 'USDJPY=X',
+    'NVDA', 'AAPL', 'MSFT', 'TSLA', 'AMZN', 'GOOGL', 'META',
+    'SPY', 'QQQ', 'GLD', 'IBIT', 'US10Y', 'VIX',
+  ];
 
   static const Map<String, String> _catalogUnitToCounterCurrency = {
     r'$': 'USD',
@@ -124,32 +156,62 @@ class GlobalStocksExchange implements Exchange {
     'Fr': 'CHF',
   };
 
-  /// Global symbols (stocks, forex, commodities, indices, bonds, macro) come ONLY from the server catalog
+  /// Global symbols (stocks, ETFs, forex, commodities, indices, bonds, macro) come from the server catalog
   /// (/api/symbols/catalog + delta sync by catalog_version), cached by [CatalogSyncService].
-  /// When the app is offline with an empty cache, CatalogSyncService seeds a minimal fallback (max 20 symbols).
-  /// Same map shape as the former const list, so existing UI code keeps working.
+  /// Local [cryptoMacroSymbols] are appended at the end so US/Global instruments always appear first.
   static List<Map<String, dynamic>> get predefinedStocks {
     final seen = <String>{};
-    final result = <Map<String, dynamic>>[];
-    for (final m in cryptoMacroSymbols) {
-      seen.add(m['symbol'] as String);
-      result.add(m);
-    }
+    final catalogResult = <Map<String, dynamic>>[];
+
     for (final item in CatalogSyncService.instance.items) {
       final uiCat = _catalogCategoryToUiCategory[item.category];
       if (uiCat == null || !item.isActive) continue; // iran_market is served by IranDomesticExchange
       final sym = item.id;
       if (sym.isEmpty || !seen.add(sym)) continue;
-      result.add({
+      catalogResult.add({
         'symbol': sym,
         'name': item.nameEn,
         'nameFa': item.nameFa,
         'cat': uiCat,
+        'marketName': item.marketName,
         'icon': _uiCategoryIcon[uiCat] ?? '📈',
         'price': item.price ?? 0.0,
-        'isTop100': item.category == 'stock',
         'unit': _catalogUnitToCounterCurrency[item.unit] ?? item.unit,
       });
+    }
+
+    // Preserve catalog order while bubbling flagship stocks and ETFs to the top of their categories.
+    final stockRank = <String, int>{
+      for (var i = 0; i < _stockLeaderPriority.length; i++) _stockLeaderPriority[i]: i,
+    };
+    final etfRank = <String, int>{
+      for (var i = 0; i < _etfLeaderPriority.length; i++) _etfLeaderPriority[i]: i,
+    };
+    int leaderScore(Map<String, dynamic> a) {
+      final cat = a['cat'] as String?;
+      final sym = (a['symbol'] as String).toUpperCase();
+      if (cat == 'Stocks') return stockRank[sym] ?? 10000;
+      if (cat == 'ETF') return etfRank[sym] ?? 10000;
+      return 10000;
+    }
+
+    final indexed = catalogResult.asMap().entries.toList()
+      ..sort((a, b) {
+        final catA = a.value['cat'] as String?;
+        final catB = b.value['cat'] as String?;
+        if (catA == catB && (catA == 'Stocks' || catA == 'ETF')) {
+          final rankDiff = leaderScore(a.value).compareTo(leaderScore(b.value));
+          if (rankDiff != 0) return rankDiff;
+        }
+        return a.key.compareTo(b.key);
+      });
+
+    final result = indexed.map((e) => e.value).toList();
+    for (final m in cryptoMacroSymbols) {
+      final sym = m['symbol'] as String;
+      if (seen.add(sym)) {
+        result.add(m);
+      }
     }
     return result;
   }

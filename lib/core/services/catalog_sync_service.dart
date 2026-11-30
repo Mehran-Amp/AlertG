@@ -53,7 +53,7 @@ class CatalogItem {
       source: json['source'] as String? ?? json['source_provider'] as String? ?? 'Yahoo Finance',
       price: (json['price'] as num?)?.toDouble(),
       singleSource: json['single_source'] as bool? ?? (cat == 'bond' ? false : true),
-      isDelayed: json['is_delayed'] as bool? ?? (cat == 'stock' || cat == 'index' || cat == 'macro'),
+      isDelayed: json['is_delayed'] as bool? ?? (cat == 'stock' || cat == 'etf' || cat == 'index' || cat == 'macro'),
     );
   }
 
@@ -83,6 +83,8 @@ class CatalogItem {
         return 'بازار ایران و طلا/ارز';
       case 'stock':
         return 'سهام جهانی';
+      case 'etf':
+        return 'صندوق ETF';
       case 'forex':
         return 'فارکس';
       case 'commodity':
@@ -418,6 +420,8 @@ class CatalogSyncService extends ChangeNotifier {
           if (item.category != 'iran_market') return false;
         } else if (categoryTab == 'stocks') {
           if (item.category != 'stock') return false;
+        } else if (categoryTab == 'etf' || categoryTab == 'etfs') {
+          if (item.category != 'etf') return false;
         } else if (categoryTab == 'forex') {
           if (item.category != 'forex') return false;
         } else if (categoryTab == 'commodities') {

@@ -16,6 +16,7 @@ import '../../exchanges/stocks/iran_domestic_exchange.dart';
 import '../../iran_bourse/alerts/bourse_alert_flow.dart';
 import '../../settings/services/settings_service.dart';
 import '../../settings/services/sound_manager.dart';
+import '../../../core/services/catalog_sync_service.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/symbol_filter_helper.dart';
@@ -77,6 +78,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
   // Macro Flow State
   String _macroCategoryFilter = 'all';
   String _macroSearchQuery = '';
+  final TextEditingController _macroSearchController = TextEditingController();
   Map<String, dynamic>? _selectedMacroAsset;
   final Map<String, double> _macroLivePrices = {};
 
@@ -244,6 +246,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     _lowerPriceController.dispose();
     _lowerNoteController.dispose();
     _customNoteController.dispose();
+    _macroSearchController.dispose();
     super.dispose();
   }
 
@@ -2014,167 +2017,351 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     );
   }
 
+  static String _normalizeSearchText(String text) {
+    return text
+        .trim()
+        .toLowerCase()
+        .replaceAll('\u200c', '')
+        .replaceAll('ي', 'ی')
+        .replaceAll('ك', 'ک')
+        .replaceAll('آ', 'ا');
+  }
+
+  static String _localizedMacroCategoryLabel(String cat, bool isFa) {
+    switch (cat) {
+      case 'Stocks':
+        return isFa ? 'سهام' : 'Stocks';
+      case 'ETF':
+        return isFa ? 'صندوق ETF' : 'ETF';
+      case 'Commodities':
+        return isFa ? 'طلا و کالا' : 'Commodities';
+      case 'Forex':
+        return isFa ? 'فارکس' : 'Forex';
+      case 'Indices':
+        return isFa ? 'شاخص جهانی' : 'Indices';
+      case 'Macro':
+        return isFa ? 'اوراق و کلان' : 'Bonds & Macro';
+      case 'CryptoMacro':
+        return isFa ? 'کلان کریپتو' : 'Crypto Macro';
+      default:
+        return cat;
+    }
+  }
+
   Widget _buildMacroAssetPicker(ThemeData theme, String lang) {
-    final allAssets = GlobalStocksExchange.predefinedStocks;
     final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
-    final filtered = allAssets.where((a) {
-      if (_macroCategoryFilter != 'all') {
-        if (_macroCategoryFilter == 'Top100') {
-          if (a['cat'] != 'Top100' && a['isTop100'] != true) return false;
-        } else if (_macroCategoryFilter == 'China') {
-          if (a['cat'] != 'China') return false;
-        } else if (a['cat'] != _macroCategoryFilter) {
-          return false;
+
+    return AnimatedBuilder(
+      animation: CatalogSyncService.instance,
+      builder: (context, _) {
+        final allAssets = GlobalStocksExchange.predefinedStocks;
+
+        // Count real symbols per UI category so empty tabs are never rendered.
+        final categoryCounts = <String, int>{};
+        for (final a in allAssets) {
+          final cat = a['cat'] as String? ?? '';
+          if (cat.isNotEmpty) {
+            categoryCounts[cat] = (categoryCounts[cat] ?? 0) + 1;
+          }
         }
-      }
-      final q = _macroSearchQuery.trim().toLowerCase();
-      if (q.isEmpty) return true;
-      final sym = (a['symbol'] as String).toLowerCase();
-      final name = (a['name'] as String).toLowerCase();
-      final nameFa = (a['nameFa'] as String).toLowerCase();
-      return sym.contains(q) || name.contains(q) || nameFa.contains(q);
-    }).toList();
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            onChanged: (val) => setState(() => _macroSearchQuery = val),
-            style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
-            decoration: InputDecoration(
-              hintText: isFa ? 'جستجوی نماد، طلا، نفت، شاخص‌ها، سهام، فارکس...' : 'Search symbol, Gold, Oil, Indices, Stocks, Forex...',
-              prefixIcon: Icon(Icons.search, size: 20, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-              filled: true,
-              fillColor: theme.colorScheme.surface,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
+        // Canonical data-driven tabs matching real catalog categories (+ local CryptoMacro).
+        final tabDefs = <({String key, String label})>[
+          (key: 'all', label: isFa ? 'همه' : 'All'),
+          (key: 'Stocks', label: isFa ? 'سهام' : 'Stocks'),
+          (key: 'ETF', label: isFa ? 'صندوق‌های ETF' : 'ETFs'),
+          (key: 'Commodities', label: isFa ? 'طلا و کالاها' : 'Gold & Commodities'),
+          (key: 'Forex', label: isFa ? 'فارکس' : 'Forex'),
+          (key: 'Indices', label: isFa ? 'شاخص‌ها' : 'Indices'),
+          (key: 'Macro', label: isFa ? 'اوراق و کلان' : 'Bonds & Macro'),
+          (key: 'CryptoMacro', label: isFa ? 'کلان کریپتو' : 'Crypto Macro'),
+        ];
+
+        final visibleTabs = tabDefs
+            .where((t) => t.key == 'all' || (categoryCounts[t.key] ?? 0) > 0)
+            .toList();
+
+        // Guard against stale selection if a category disappears (e.g., offline fallback).
+        final activeFilter = visibleTabs.any((t) => t.key == _macroCategoryFilter)
+            ? _macroCategoryFilter
+            : 'all';
+
+        final q = _normalizeSearchText(_macroSearchQuery);
+        final filtered = allAssets.where((a) {
+          if (activeFilter != 'all' && a['cat'] != activeFilter) {
+            return false;
+          }
+          if (q.isEmpty) return true;
+          final sym = _normalizeSearchText(a['symbol'] as String? ?? '');
+          final name = _normalizeSearchText(a['name'] as String? ?? '');
+          final nameFa = _normalizeSearchText(a['nameFa'] as String? ?? '');
+          final marketName = _normalizeSearchText(a['marketName'] as String? ?? '');
+          return sym.contains(q) || name.contains(q) || nameFa.contains(q) || marketName.contains(q);
+        }).toList();
+
+        // In default "All" view (without search), surface cross-market leaders first
+        // and keep CryptoMacro after US/Global instruments.
+        if (activeFilter == 'all' && q.isEmpty) {
+          final featuredRank = <String, int>{
+            for (var i = 0; i < GlobalStocksExchange.featuredAllPriority.length; i++)
+              GlobalStocksExchange.featuredAllPriority[i]: i,
+          };
+          final indexed = filtered.asMap().entries.toList()
+            ..sort((a, b) {
+              final symA = (a.value['symbol'] as String? ?? '').toUpperCase();
+              final symB = (b.value['symbol'] as String? ?? '').toUpperCase();
+              final rankA = featuredRank[symA] ?? (a.value['cat'] == 'CryptoMacro' ? 20000 : 10000);
+              final rankB = featuredRank[symB] ?? (b.value['cat'] == 'CryptoMacro' ? 20000 : 10000);
+              if (rankA != rankB) return rankA.compareTo(rankB);
+              return a.key.compareTo(b.key);
+            });
+          filtered
+            ..clear()
+            ..addAll(indexed.map((e) => e.value));
+        }
+
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                key: const Key('macro_search_field'),
+                controller: _macroSearchController,
+                onChanged: (val) => setState(() => _macroSearchQuery = val),
+                style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
+                decoration: InputDecoration(
+                  hintText: isFa
+                      ? 'جستجوی نماد (NVDA، SPY، طلا، نفت، EURUSD، S&P 500)...'
+                      : 'Search symbol (NVDA, SPY, Gold, Oil, EURUSD, S&P 500)...',
+                  prefixIcon: Icon(Icons.search, size: 20, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
+                  suffixIcon: _macroSearchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.close_rounded, size: 18, color: theme.colorScheme.onSurface.withValues(alpha: 0.55)),
+                          onPressed: () {
+                            _macroSearchController.clear();
+                            setState(() => _macroSearchQuery = '');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: theme.colorScheme.surface,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
+                ),
+              ),
             ),
-          ),
-        ),
 
-        // Category Filter Chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              _buildMacroChip(isFa ? '🌐 همه نمادها' : 'All', 'all', theme),
-              _buildMacroChip(isFa ? '🚀 هوافضا، استارلینک و فضا' : 'SpaceX & Space', 'Aerospace', theme),
-              _buildMacroChip(isFa ? '💻 تراشه‌ها و فناوری' : 'Semiconductors & Tech', 'Tech', theme),
-              _buildMacroChip(isFa ? '⛏️ ماینینگ و فین‌تک' : 'Mining & Fintech', 'FintechMining', theme),
-              _buildMacroChip(isFa ? '🪙 شاخص‌های کلان کریپتو و دامیننس' : 'Crypto Macro & Dominance', 'CryptoMacro', theme),
-              _buildMacroChip(isFa ? '🇨🇳 بازارهای چین و آسیا' : 'China & Asia', 'China', theme),
-              _buildMacroChip(isFa ? '🏆 ۱۰۰ شرکت برتر جهان' : 'Top 100 Global', 'Top100', theme),
-              _buildMacroChip(isFa ? '🏛️ اوراق و شاخص دلار' : 'Macro & DXY', 'Macro', theme),
-              _buildMacroChip(isFa ? '📊 شاخص‌های جهانی' : 'Indices', 'Indices', theme),
-              _buildMacroChip(isFa ? '🥇 طلا، نقره و انرژی' : 'Metals & Energy', 'Commodities', theme),
-              _buildMacroChip(isFa ? '💱 فارکس' : 'Forex', 'Forex', theme),
-            ],
-          ),
-        ),
+            // Data-driven Category Filter Chips (empty tabs are automatically hidden)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: visibleTabs.map((tab) {
+                  final count = tab.key == 'all' ? allAssets.length : (categoryCounts[tab.key] ?? 0);
+                  return _buildMacroChip(
+                    label: tab.label,
+                    catKey: tab.key,
+                    count: count,
+                    selected: activeFilter == tab.key,
+                    theme: theme,
+                  );
+                }).toList(),
+              ),
+            ),
 
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: filtered.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final asset = filtered[index];
-              final sym = asset['symbol'] as String;
-              final unit = (asset['unit'] as String?) ?? 'USD';
-              final livePrice = _macroLivePrices[sym];
-              final iconStr = asset['icon']?.toString() ?? '📊';
-
-              return InkWell(
-                onTap: () => _onMacroAssetChosen(asset),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: theme.dividerColor),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.secondary.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          iconStr,
-                          style: const TextStyle(fontSize: 18),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
+            Expanded(
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              asset['name'] as String,
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: theme.colorScheme.onSurface),
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 44,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.32),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 10),
                             Text(
-                              '${asset['symbol']} · ${asset['cat'] ?? ''}',
-                              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withValues(alpha: 0.55)),
-                              overflow: TextOverflow.ellipsis,
+                              isFa ? 'نمادی با این مشخصات یافت نشد' : 'No matching symbols found',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                              ),
                             ),
+                            if (_macroSearchQuery.trim().isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              TextButton.icon(
+                                onPressed: () {
+                                  _macroSearchController.clear();
+                                  setState(() => _macroSearchQuery = '');
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 16),
+                                label: Text(isFa ? 'پاک کردن جستجو' : 'Clear search'),
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            livePrice != null ? _formatSmartPrice(livePrice, unit) : '—',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              fontFamily: 'monospace',
-                              color: livePrice != null
-                                  ? theme.colorScheme.onSurface
-                                  : theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final asset = filtered[index];
+                        final sym = asset['symbol'] as String;
+                        final unit = (asset['unit'] as String?) ?? 'USD';
+                        final livePrice = _macroLivePrices[sym];
+                        final iconStr = asset['icon']?.toString() ?? '📊';
+                        final nameEn = asset['name'] as String? ?? sym;
+                        final nameFa = (asset['nameFa'] as String? ?? '').trim();
+                        final displayTitle = (isFa && nameFa.isNotEmpty) ? nameFa : nameEn;
+                        final rawMarket = (asset['marketName'] as String? ?? '').trim();
+                        final cat = asset['cat'] as String? ?? '';
+                        final subtitleTag = (rawMarket.isNotEmpty && rawMarket != 'Global')
+                            ? rawMarket
+                            : _localizedMacroCategoryLabel(cat, isFa);
+
+                        return InkWell(
+                          onTap: () => _onMacroAssetChosen(asset),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: theme.dividerColor),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.secondary.withValues(alpha: 0.12),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    iconStr,
+                                    style: const TextStyle(fontSize: 18),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        displayTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '$sym · $subtitleTag',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      livePrice != null ? _formatSmartPrice(livePrice, unit) : '—',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        fontFamily: 'monospace',
+                                        color: livePrice != null
+                                            ? theme.colorScheme.onSurface
+                                            : theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    Text(
+                                      AppStrings.get('select_cta', lang),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: theme.colorScheme.secondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
-                          Text(
-                            AppStrings.get('select_cta', lang),
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: theme.colorScheme.secondary),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildMacroChip(String label, String catKey, ThemeData theme) {
-    final isSelected = _macroCategoryFilter == catKey;
+  Widget _buildMacroChip({
+    required String label,
+    required String catKey,
+    required int count,
+    required bool selected,
+    required ThemeData theme,
+  }) {
+    final accent = theme.colorScheme.secondary;
     return Padding(
-      padding: const EdgeInsets.only(right: 6, bottom: 6),
+      padding: const EdgeInsetsDirectional.only(end: 6, bottom: 6),
       child: FilterChip(
-        selected: isSelected,
-        label: Text(label),
-        labelStyle: TextStyle(
-          fontSize: 11,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          color: isSelected ? theme.colorScheme.secondary : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+        key: Key('macro_tab_$catKey'),
+        selected: selected,
+        showCheckmark: false,
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label),
+            const SizedBox(width: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: selected
+                    ? accent.withValues(alpha: 0.18)
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? accent : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                ),
+              ),
+            ),
+          ],
         ),
-        selectedColor: theme.colorScheme.secondary.withValues(alpha: 0.15),
+        labelStyle: TextStyle(
+          fontSize: 11.5,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? accent : theme.colorScheme.onSurface.withValues(alpha: 0.78),
+        ),
+        selectedColor: accent.withValues(alpha: 0.14),
         backgroundColor: theme.colorScheme.surface,
-        side: BorderSide(color: isSelected ? theme.colorScheme.secondary : theme.dividerColor),
+        side: BorderSide(color: selected ? accent : theme.dividerColor),
         onSelected: (_) => setState(() => _macroCategoryFilter = catKey),
       ),
     );
