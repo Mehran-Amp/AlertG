@@ -3,7 +3,7 @@ import '../../../core/utils/format_utils.dart';
 import '../../iran_bourse/alerts/bourse_alert_draft.dart' show bourseExchangeId;
 import '../models/alert_rule.dart';
 
-/// Selects the authoritative timestamp to display on an `AlertRow` (Phase 29e).
+/// Selects the authoritative timestamp to display on an alert card (Phase 29e).
 ///
 /// Rules:
 /// - Prefer `rule.serverLastCheckedAt` whenever available.

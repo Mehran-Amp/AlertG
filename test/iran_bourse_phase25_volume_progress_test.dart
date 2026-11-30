@@ -1,31 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/widgets/alert_row.dart';
 import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart';
 import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
 import 'package:bitcoin_checker/features/watchlist/pages/watchlist_page.dart';
-
-class _FakeSettingsService extends SettingsService {
-  AppSettings _fakeSettings;
-
-  _FakeSettingsService({String language = 'en'})
-      : _fakeSettings = AppSettings(language: language),
-        super('');
-
-  @override
-  AppSettings get settings => _fakeSettings;
-
-  @override
-  Future<void> updateSettings(AppSettings newSettings) async {
-    _fakeSettings = newSettings;
-    notifyListeners();
-  }
-}
 
 AlertRule _makeVolumeAboveRule({
   double targetVolume = 10000000,
@@ -51,24 +29,7 @@ AlertRule _makeVolumeAboveRule({
   );
 }
 
-Widget _wrapAlertRow(AlertRule rule, {String language = 'en'}) {
-  return ChangeNotifierProvider<SettingsService>.value(
-    value: _FakeSettingsService(language: language),
-    child: MaterialApp(
-      home: Scaffold(
-        body: AlertRow(
-          rule: rule,
-          onToggle: (_) {},
-          onSwipeDelete: () {},
-          onRearm: () {},
-          onDuplicate: () {},
-          onEdit: () {},
-          onExport: () {},
-        ),
-      ),
-    ),
-  );
-}
+
 
 void main() {
   group('Phase 25b — volumeAbove real currentVolume / targetVolume progress', () {
@@ -140,38 +101,5 @@ void main() {
       expect(missingState.color, isNull);
     });
 
-    testWidgets('AlertRow renders real currentVolume / targetVolume progress bar for volumeAbove', (t) async {
-      final rule = _makeVolumeAboveRule(
-        targetVolume: 10000000,
-        currentVolume: 3500000,
-        lastCheckedPrice: 5000,
-      );
-
-      await t.pumpWidget(_wrapAlertRow(rule, language: 'en'));
-
-      final barFinder = find.byKey(const Key('alert_row_volume_progress'));
-      expect(barFinder, findsOneWidget);
-      final indicator = t.widget<LinearProgressIndicator>(barFinder);
-      expect(indicator.value, closeTo(0.35, 1e-6));
-
-      expect(find.text('35%'), findsOneWidget);
-      final ratioFinder = find.byKey(const Key('alert_row_volume_ratio'));
-      expect(ratioFinder, findsOneWidget);
-      expect(t.widget<Text>(ratioFinder).data, '3,500,000 / 10,000,000 shares');
-    });
-
-    testWidgets('AlertRow hides progress bar when volumeAbove has no currentVolume instead of dividing price', (t) async {
-      final rule = _makeVolumeAboveRule(
-        targetVolume: 10000000,
-        currentVolume: null,
-        lastCheckedPrice: 5000000, // Would falsely show 50% if price/target were used
-      );
-
-      await t.pumpWidget(_wrapAlertRow(rule, language: 'en'));
-
-      expect(find.byKey(const Key('alert_row_volume_progress')), findsNothing);
-      expect(find.byKey(const Key('alert_row_volume_ratio')), findsNothing);
-      expect(find.text('50%'), findsNothing);
-    });
   });
 }

@@ -1,31 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/alert_engine/widgets/alert_last_checked_helper.dart';
-import 'package:bitcoin_checker/features/alert_engine/widgets/alert_row.dart';
 import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart'
     show bourseExchangeId;
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-
-class _FakeSettingsService extends SettingsService {
-  AppSettings _fakeSettings;
-
-  _FakeSettingsService({String language = 'fa'})
-      : _fakeSettings = AppSettings(language: language),
-        super('');
-
-  @override
-  AppSettings get settings => _fakeSettings;
-
-  @override
-  Future<void> updateSettings(AppSettings newSettings) async {
-    _fakeSettings = newSettings;
-    notifyListeners();
-  }
-}
 
 AlertRule _makeRule({
   required String uuid,
@@ -56,32 +34,7 @@ AlertRule _makeRule({
   );
 }
 
-Widget _wrapAlertRow(
-  AlertRule rule, {
-  required String language,
-  required DateTime now,
-}) {
-  return ChangeNotifierProvider<SettingsService>.value(
-    value: _FakeSettingsService(language: language),
-    child: MaterialApp(
-      home: Directionality(
-        textDirection: language == 'fa' ? TextDirection.rtl : TextDirection.ltr,
-        child: Scaffold(
-          body: AlertRow(
-            rule: rule,
-            clock: () => now,
-            onToggle: (_) {},
-            onSwipeDelete: () {},
-            onRearm: () {},
-            onDuplicate: () {},
-            onEdit: () {},
-            onExport: () {},
-          ),
-        ),
-      ),
-    ),
-  );
-}
+
 
 void main() {
   final now = DateTime.utc(2026, 11, 29, 12, 0, 0);
@@ -177,18 +130,8 @@ void main() {
     });
   });
 
-  group('Phase 29e — AlertRow last-checked widget tests', () {
-    void setPhoneViewport(WidgetTester tester) {
-      tester.view.physicalSize = const Size(430, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-    }
-
-    testWidgets('Bourse (tsetmc) rule uses serverLastCheckedAt and ignores local lastCheckedAt',
-        (tester) async {
-      setPhoneViewport(tester);
-
+  group('Phase 29e — formatAlertLastCheckedLine authority unit tests', () {
+    test('Bourse (tsetmc) rule uses serverLastCheckedAt and ignores local lastCheckedAt', () {
       // Server checked 3 min ago, local checked 10 s ago -> MUST use server (3 min).
       final withServer = _makeRule(
         uuid: 'bourse-server-ts',
@@ -199,13 +142,12 @@ void main() {
         serverLastCheckedAt: now.subtract(const Duration(minutes: 3)),
         lastCheckedAt: now.subtract(const Duration(seconds: 10)),
       );
-      await tester.pumpWidget(_wrapAlertRow(withServer, language: 'fa', now: now));
-      expect(tester.takeException(), isNull);
-      final lineFinder = find.byKey(const Key('alert_row_last_checked'));
-      expect(lineFinder, findsOneWidget);
-      expect(tester.widget<Text>(lineFinder).data, 'آخرین بررسی ۳ دقیقه پیش');
+      expect(
+        formatAlertLastCheckedLine(withServer, lang: 'fa', now: now),
+        'آخرین بررسی ۳ دقیقه پیش',
+      );
 
-      // Bourse with serverLastCheckedAt == null and local lastCheckedAt != null -> MUST hide line!
+      // Bourse with serverLastCheckedAt == null and local lastCheckedAt != null -> MUST return null!
       final localOnlyBourse = _makeRule(
         uuid: 'bourse-local-only',
         exchangeId: bourseExchangeId,
@@ -215,15 +157,13 @@ void main() {
         serverLastCheckedAt: null,
         lastCheckedAt: now.subtract(const Duration(minutes: 2)),
       );
-      await tester.pumpWidget(_wrapAlertRow(localOnlyBourse, language: 'fa', now: now));
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('alert_row_last_checked')), findsNothing);
+      expect(
+        formatAlertLastCheckedLine(localOnlyBourse, lang: 'fa', now: now),
+        isNull,
+      );
     });
 
-    testWidgets('local-only non-Bourse rule uses local lastCheckedAt',
-        (tester) async {
-      setPhoneViewport(tester);
-
+    test('local-only non-Bourse rule uses local lastCheckedAt', () {
       final localCrypto = _makeRule(
         uuid: 'crypto-local-only',
         exchangeId: 'binance',
@@ -233,17 +173,13 @@ void main() {
         serverLastCheckedAt: null,
         lastCheckedAt: now.subtract(const Duration(minutes: 3)),
       );
-      await tester.pumpWidget(_wrapAlertRow(localCrypto, language: 'en', now: now));
-      expect(tester.takeException(), isNull);
-      final lineFinder = find.byKey(const Key('alert_row_last_checked'));
-      expect(lineFinder, findsOneWidget);
-      expect(tester.widget<Text>(lineFinder).data, 'Checked 3 min ago');
+      expect(
+        formatAlertLastCheckedLine(localCrypto, lang: 'en', now: now),
+        'Checked 3 min ago',
+      );
     });
 
-    testWidgets('both serverLastCheckedAt and lastCheckedAt null hides the line',
-        (tester) async {
-      setPhoneViewport(tester);
-
+    test('both serverLastCheckedAt and lastCheckedAt null returns null', () {
       final neverChecked = _makeRule(
         uuid: 'crypto-never-checked',
         exchangeId: 'binance',
@@ -253,9 +189,10 @@ void main() {
         serverLastCheckedAt: null,
         lastCheckedAt: null,
       );
-      await tester.pumpWidget(_wrapAlertRow(neverChecked, language: 'en', now: now));
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('alert_row_last_checked')), findsNothing);
+      expect(
+        formatAlertLastCheckedLine(neverChecked, lang: 'en', now: now),
+        isNull,
+      );
     });
   });
 }

@@ -1,33 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 
 import 'package:bitcoin_checker/core/localization/app_strings.dart';
 import 'package:bitcoin_checker/core/theme/tokens.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/widgets/alert_row.dart';
 import 'package:bitcoin_checker/features/alert_engine/widgets/alert_status_dot.dart';
 import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart'
     show bourseExchangeId;
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-
-class _FakeSettingsService extends SettingsService {
-  AppSettings _fakeSettings;
-
-  _FakeSettingsService({String language = 'en'})
-      : _fakeSettings = AppSettings(language: language),
-        super('');
-
-  @override
-  AppSettings get settings => _fakeSettings;
-
-  @override
-  Future<void> updateSettings(AppSettings newSettings) async {
-    _fakeSettings = newSettings;
-    notifyListeners();
-  }
-}
 
 AlertRule _makeRule({
   String uuid = 'dot-rule-1',
@@ -84,31 +63,7 @@ Widget _wrapDot(
   );
 }
 
-Widget _wrapAlertRow(
-  AlertRule rule, {
-  String language = 'fa',
-  VoidCallback? onEdit,
-}) {
-  return ChangeNotifierProvider<SettingsService>.value(
-    value: _FakeSettingsService(language: language),
-    child: MaterialApp(
-      home: Directionality(
-        textDirection: language == 'fa' ? TextDirection.rtl : TextDirection.ltr,
-        child: Scaffold(
-          body: AlertRow(
-            rule: rule,
-            onToggle: (_) {},
-            onSwipeDelete: () {},
-            onRearm: () {},
-            onDuplicate: () {},
-            onEdit: onEdit ?? () {},
-            onExport: () {},
-          ),
-        ),
-      ),
-    ),
-  );
-}
+
 
 void main() {
   final now = DateTime.utc(2026, 11, 29, 12, 0, 0);
@@ -346,76 +301,27 @@ void main() {
       );
     });
 
-    testWidgets(
-        'tapping attention dot inside AlertRow shows reason SnackBar without triggering onEdit',
+    testWidgets('tapping attention AlertStatusDot shows reason SnackBar',
         (tester) async {
-      tester.view.physicalSize = const Size(430, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      bool editTapped = false;
       final rule = _makeRule(
         baseCurrency: 'اخزا2104',
         serverNeedsAttention: true,
         serverNeedsAttentionReason: 'unknown_symbol',
       );
 
-      await tester.pumpWidget(
-        _wrapAlertRow(
-          rule,
-          language: 'fa',
-          onEdit: () => editTapped = true,
-        ),
-      );
+      await tester.pumpWidget(_wrapDot(rule, language: 'fa', now: now));
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('alert_status_dot_attention')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('alert_status_dot')));
       await tester.pump();
 
-      expect(editTapped, isFalse);
       expect(
         find.text(
           AppStrings.get('alert_status_attention_unknown_symbol', 'fa'),
         ),
         findsOneWidget,
       );
-    });
-
-    testWidgets(
-        'AlertRow shows paused dot for inactive rule, unknown dot when serverMarketOpen is null, and live dot when serverMarketOpen is true',
-        (tester) async {
-      tester.view.physicalSize = const Size(430, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        _wrapAlertRow(_makeRule(isActive: false), language: 'en'),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('alert_status_dot_paused')), findsOneWidget);
-      expect(find.byKey(const Key('alert_status_dot_attention')), findsNothing);
-
-      await tester.pumpWidget(
-        _wrapAlertRow(
-          _makeRule(isActive: true, serverMarketOpen: null),
-          language: 'en',
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('alert_status_dot_unknown')), findsOneWidget);
-
-      await tester.pumpWidget(
-        _wrapAlertRow(
-          _makeRule(isActive: true, serverMarketOpen: true),
-          language: 'en',
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('alert_status_dot_live')), findsOneWidget);
-      expect(find.byKey(const Key('alert_status_dot_attention')), findsNothing);
     });
   });
 }
