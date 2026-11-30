@@ -569,18 +569,68 @@ void main() {
       expect(find.byKey(const Key('bourse_refresh_failure')), findsOneWidget);
     });
 
-    testWidgets('tapping a Bourse card in WatchlistPage opens BourseAlertFormPage, while crypto card opens CreateAlertFlow', (t) async {
+    Widget wrapWatchlist(List<AlertRule> rules) {
+      ServerAlertService.registerLoadFailedProvider(() => true);
+      final repo = _InMemoryRepo(rules);
+      final registry = ExchangeRegistry();
+      final settings = _FakeSettingsService(language: 'fa');
+      final scheduler = SchedulerService(
+        alertRuleRepository: repo,
+        exchangeRegistry: registry,
+        notificationService: _NoopNotificationService(),
+        settingsService: settings,
+      );
+      return MultiProvider(
+        key: UniqueKey(),
+        providers: [
+          Provider<JsonAlertRuleRepository>.value(value: repo),
+          Provider<ExchangeRegistry>.value(value: registry),
+          Provider<SchedulerService>.value(value: scheduler),
+          ChangeNotifierProvider<SettingsService>.value(value: settings),
+        ],
+        child: MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: WatchlistPage(clock: () => DateTime.utc(2026, 11, 29, 12, 0)),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('tapping a Bourse card in WatchlistPage opens BourseAlertFormPage in edit mode', (t) async {
       t.view.physicalSize = const Size(440, 840);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
 
-      ServerAlertService.registerLoadFailedProvider(() => true);
-
       final bourseRule = _existingBourseRule(
         uuid: 'wl-bourse-1',
         targetPrice: 5950,
       );
+
+      await t.pumpWidget(wrapWatchlist([bourseRule]));
+      await t.pump();
+
+      await t.tap(find.text('فولاد / IRR'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(BourseAlertFormPage), findsOneWidget);
+      expect(find.byType(CreateAlertFlow), findsNothing);
+      expect(find.text('${BourseStrings.editAlert} • فولاد'), findsOneWidget);
+      expect(find.text(BourseStrings.alertUpdateSubmit), findsOneWidget);
+      expect(
+        t.widget<TextField>(find.byKey(const Key('bourse_form_amount'))).controller?.text,
+        '5950',
+      );
+    });
+
+    testWidgets('tapping a crypto card in WatchlistPage opens CreateAlertFlow (not BourseAlertFormPage)', (t) async {
+      t.view.physicalSize = const Size(440, 840);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+
       final cryptoRule = AlertRule(
         uuid: 'wl-crypto-1',
         baseCurrency: 'BTC',
@@ -599,58 +649,13 @@ void main() {
         createdAt: DateTime.utc(2026, 11, 29, 10, 0),
       );
 
-      final repo = _InMemoryRepo([bourseRule, cryptoRule]);
-      final registry = ExchangeRegistry();
-      final settings = _FakeSettingsService(language: 'fa');
-      final scheduler = SchedulerService(
-        alertRuleRepository: repo,
-        exchangeRegistry: registry,
-        notificationService: _NoopNotificationService(),
-        settingsService: settings,
-      );
-
-      await t.pumpWidget(
-        MultiProvider(
-          providers: [
-            Provider<JsonAlertRuleRepository>.value(value: repo),
-            Provider<ExchangeRegistry>.value(value: registry),
-            Provider<SchedulerService>.value(value: scheduler),
-            ChangeNotifierProvider<SettingsService>.value(value: settings),
-          ],
-          child: MaterialApp(
-            home: Directionality(
-              textDirection: TextDirection.rtl,
-              child: WatchlistPage(clock: () => DateTime.utc(2026, 11, 29, 12, 0)),
-            ),
-          ),
-        ),
-      );
+      await t.pumpWidget(wrapWatchlist([cryptoRule]));
       await t.pump();
-
-      // Tap Bourse alert card -> opens BourseAlertFormPage (edit mode), NOT CreateAlertFlow.
-      await t.tap(find.text('فولاد / IRR'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 350));
-
-      expect(find.byType(BourseAlertFormPage), findsOneWidget);
-      expect(find.byType(CreateAlertFlow), findsNothing);
-      expect(find.text('${BourseStrings.editAlert} • فولاد'), findsOneWidget);
-      expect(find.text(BourseStrings.alertUpdateSubmit), findsOneWidget);
-      expect(
-        t.widget<TextField>(find.byKey(const Key('bourse_form_amount'))).controller?.text,
-        '5950',
-      );
-
-      // Navigate back to WatchlistPage, then tap crypto card -> opens CreateAlertFlow.
-      Navigator.of(t.element(find.byType(BourseAlertFormPage))).pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 600));
-      await t.pump(const Duration(milliseconds: 100));
-      expect(find.byType(BourseAlertFormPage), findsNothing);
 
       await t.tap(find.text('BTC / USDT'));
       await t.pump();
-      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 350));
+
       expect(find.byType(CreateAlertFlow), findsOneWidget);
       expect(find.byType(BourseAlertFormPage), findsNothing);
     });
