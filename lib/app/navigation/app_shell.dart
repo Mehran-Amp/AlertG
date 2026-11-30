@@ -11,6 +11,7 @@ import '../../core/services/service_logger.dart';
 import '../../core/utils/app_lifecycle_helper.dart';
 import '../../features/alert_engine/repositories/json_alert_rule_repository.dart';
 import '../../features/exchanges/registry/exchange_registry.dart';
+import '../../features/market_events/services/market_events_service.dart';
 import '../../features/notifications/pages/notification_history_page.dart';
 import '../../features/settings/pages/settings_page.dart';
 import '../../features/settings/services/settings_service.dart';
@@ -57,6 +58,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (mounted) {
         FirstLaunchOnboardingWizard.showIfNeeded(context);
         _consumePendingWidgetAction();
+        final lang = context.read<SettingsService>().settings.language;
+        MarketEventsService.instance.ensureFreshForLanguage(lang);
       }
     });
   }
@@ -112,6 +115,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _flushPendingAcksOnResume();
       _checkServiceAndHeartbeatOnResume();
       _consumePendingWidgetAction();
+      if (mounted) {
+        final lang = context.read<SettingsService>().settings.language;
+        MarketEventsService.instance.ensureFreshForLanguage(lang);
+      }
     }
   }
 

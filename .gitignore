@@ -72,6 +72,8 @@ delivery_journal.json.bad
 public/assets/aistudio/
 .aistudio/
 market_events_state.json
+market_events_cache.json
+market_events_translations.json
 health_check_state.json
 health_check.log
 watchdog.log

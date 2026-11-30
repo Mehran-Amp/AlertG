@@ -4,15 +4,30 @@ import '../../../core/services/server_alert_service.dart';
 import '../../settings/models/app_settings.dart';
 import '../models/market_event.dart';
 
-class MarketEventsService {
+/// Reactive, language-aware service for fetching live Market Catalysts & Events
+/// from the backend `/api/market-events?lang=<lang>` endpoint.
+class MarketEventsService extends ChangeNotifier {
   static final MarketEventsService instance = MarketEventsService._internal();
   MarketEventsService._internal();
 
   List<MarketEvent> _cachedEvents = [];
   DateTime? _lastFetchTime;
+  String? _loadedLang;
+  String _sourceMode = 'fallback'; // 'live' | 'cache' | 'fallback'
+  String? _lastUpdatedIso;
+  bool _isLoading = false;
+  Future<List<MarketEvent>>? _inFlight;
+  String? _inFlightLang;
 
   List<MarketEvent> get cachedEvents => List.unmodifiable(_cachedEvents);
+  bool get isLoading => _isLoading;
+  String get sourceMode => _sourceMode;
+  String? get loadedLang => _loadedLang;
+  String? get lastUpdatedIso => _lastUpdatedIso;
+  DateTime? get lastFetchTime => _lastFetchTime;
+  bool get hasLiveEvents => _cachedEvents.isNotEmpty && _sourceMode != 'fallback';
 
+  /// Minimal offline placeholder used ONLY before the very first network response succeeds.
   static final List<MarketEvent> fallbackEvents = [
     const MarketEvent(
       id: 'macro_fomc_rate',
@@ -51,7 +66,7 @@ class MarketEventsService {
       id: 'stocks_nvda_earnings',
       category: 'stocks',
       market: 'NASDAQ / S&P 500',
-      title: 'NVIDIA (NVDA) Q3 Fiscal Earnings Release',
+      title: 'NVIDIA (NVDA) Quarterly Earnings Release',
       summary: 'Nvidia reports quarterly revenue, data center GPU sales, and AI infrastructure guidance.',
       impact: 'high',
       timeUtc: 'Thursday 20:00 UTC (AMC)',
@@ -60,43 +75,128 @@ class MarketEventsService {
     ),
   ];
 
-  Future<List<MarketEvent>> fetchEvents({bool forceRefresh = false}) async {
+  /// Ensures events are fetched for [lang] if never fetched, language changed, or cache > 30 mins old.
+  Future<List<MarketEvent>> ensureFreshForLanguage(String lang) {
+    return fetchEvents(lang: lang, forceRefresh: false);
+  }
+
+  /// Fetches upcoming high-impact events from backend, translated to [lang] on the server.
+  Future<List<MarketEvent>> fetchEvents({
+    String lang = 'en',
+    bool forceRefresh = false,
+  }) async {
+    final normLang = lang.trim().isEmpty ? 'en' : lang.trim().toLowerCase();
     final now = DateTime.now();
+
     if (!forceRefresh &&
         _cachedEvents.isNotEmpty &&
+        _loadedLang == normLang &&
         _lastFetchTime != null &&
-        now.difference(_lastFetchTime!).inMinutes < 60) {
+        now.difference(_lastFetchTime!).inMinutes < 30) {
       return _cachedEvents;
     }
 
+    if (_inFlight != null && _inFlightLang == normLang && !forceRefresh) {
+      return _inFlight!;
+    }
+
+    _inFlightLang = normLang;
+    final future = _doFetch(normLang, forceRefresh: forceRefresh);
+    _inFlight = future;
     try {
-      final response = await ServerAlertService.get('/api/market-events');
+      return await future;
+    } finally {
+      if (identical(_inFlight, future)) {
+        _inFlight = null;
+        _inFlightLang = null;
+      }
+    }
+  }
+
+  Future<List<MarketEvent>> _doFetch(String normLang, {required bool forceRefresh}) async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final encodedLang = Uri.encodeQueryComponent(normLang);
+      final endpoint = forceRefresh
+          ? '/api/market-events?lang=$encodedLang&refresh=true'
+          : '/api/market-events?lang=$encodedLang';
+      final response = await ServerAlertService.get(endpoint);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final rawList = data['events'] as List<dynamic>? ?? [];
+        final nowUtc = DateTime.now().toUtc();
         final parsed = rawList
-            .map((e) => MarketEvent.fromJson(e as Map<String, dynamic>))
-            .toList();
+            .whereType<Map<String, dynamic>>()
+            .map(MarketEvent.fromJson)
+            .where((ev) => !ev.isExpired(nowUtc))
+            .toList()
+          ..sort((a, b) {
+            if (a.startUtc == null && b.startUtc == null) return 0;
+            if (a.startUtc == null) return 1;
+            if (b.startUtc == null) return -1;
+            return a.startUtc!.compareTo(b.startUtc!);
+          });
 
         if (parsed.isNotEmpty) {
           _cachedEvents = parsed;
-          _lastFetchTime = now;
+          _lastFetchTime = DateTime.now();
+          _loadedLang = normLang;
+          _sourceMode = (data['source_mode'] as String?) ?? 'live';
+          _lastUpdatedIso = data['last_updated'] as String?;
           return _cachedEvents;
         }
       }
     } catch (e) {
-      debugPrint('⚠️ [MarketEventsService] Fetch error: $e. Using verified fallback events.');
+      debugPrint('⚠️ [MarketEventsService] Fetch error: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
 
     if (_cachedEvents.isEmpty) {
       _cachedEvents = List.of(fallbackEvents);
+      _sourceMode = 'fallback';
+      notifyListeners();
     }
     return _cachedEvents;
   }
 
+  /// Test helper to inject mock events cleanly without real network calls.
+  @visibleForTesting
+  void setTestEvents(
+    List<MarketEvent> events, {
+    String lang = 'en',
+    String sourceMode = 'live',
+  }) {
+    _cachedEvents = List.of(events);
+    _loadedLang = lang;
+    _lastFetchTime = DateTime.now();
+    _sourceMode = sourceMode;
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  /// Test helper to reset singleton cache between tests.
+  @visibleForTesting
+  void resetForTest() {
+    _cachedEvents = [];
+    _loadedLang = null;
+    _lastFetchTime = null;
+    _sourceMode = 'fallback';
+    _lastUpdatedIso = null;
+    _isLoading = false;
+    _inFlight = null;
+    _inFlightLang = null;
+    notifyListeners();
+  }
+
   List<MarketEvent> getFilteredEvents(AppSettings settings) {
-    final all = _cachedEvents.isNotEmpty ? _cachedEvents : fallbackEvents;
-    return all.where((ev) {
+    final nowUtc = DateTime.now().toUtc();
+    final source = _cachedEvents.isNotEmpty ? _cachedEvents : fallbackEvents;
+    return source.where((ev) {
+      if (ev.isExpired(nowUtc)) return false;
       switch (ev.category) {
         case 'crypto':
           return settings.eventsCryptoEnabled;

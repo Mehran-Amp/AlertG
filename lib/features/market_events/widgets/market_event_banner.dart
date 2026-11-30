@@ -2,16 +2,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../settings/models/app_settings.dart';
 import '../../settings/services/settings_service.dart';
 import '../models/market_event.dart';
 import '../services/market_events_service.dart';
+import '../utils/event_schedule_formatter.dart';
 import 'social_event_card.dart';
 
 /// Full-Width TV Breaking News Continuous Marquee Ticker Banner.
 /// Features:
-/// - Clean full-width horizontal ticker stream (No static badges or side share buttons)
-/// - Tapping any scrolling news item opens the FULL Event Modal Card with Image & Share Image capability
-/// - Managed and toggleable purely from Settings
+/// - Automatically syncs live events from backend for the active user language
+/// - Formats dates/times according to the user's selected calendar (Jalali/Gregorian/Hijri)
+/// - Tapping any scrolling item opens the full Market Catalysts & Events modal sheet
 class MarketEventBanner extends StatefulWidget {
   const MarketEventBanner({super.key});
 
@@ -20,68 +22,89 @@ class MarketEventBanner extends StatefulWidget {
 }
 
 class _MarketEventBannerState extends State<MarketEventBanner> {
+  String? _lastRequestedLang;
+
+  void _ensureEventsLoadedFor(String lang) {
+    if (_lastRequestedLang == lang && MarketEventsService.instance.loadedLang == lang) {
+      return;
+    }
+    _lastRequestedLang = lang;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      MarketEventsService.instance.ensureFreshForLanguage(lang);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final settingsService = context.watch<SettingsService>();
     final settings = settingsService.settings;
 
-    // If user disabled banner in Settings, render nothing
     if (!settings.showMarketEventsBanner) {
       return const SizedBox.shrink();
     }
 
-    final filtered = MarketEventsService.instance.getFilteredEvents(settings);
-    if (filtered.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    _ensureEventsLoadedFor(settings.language);
 
-    final theme = Theme.of(context);
-    final primaryAccent = filtered.first.categoryColor;
+    return AnimatedBuilder(
+      animation: MarketEventsService.instance,
+      builder: (context, _) {
+        final filtered = MarketEventsService.instance.getFilteredEvents(settings);
+        if (filtered.isEmpty) {
+          return const SizedBox.shrink();
+        }
 
-    return Container(
-      height: 36,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(
-            color: primaryAccent.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: _ContinuousMarqueeStream(
-              events: filtered,
-              theme: theme,
-              onEventTap: (event) => showMarketEventsListModalSheet(context, filtered),
+        final theme = Theme.of(context);
+        final primaryAccent = filtered.first.categoryColor;
+
+        return Container(
+          height: 36,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: primaryAccent.withValues(alpha: 0.35),
+                width: 1.0,
+              ),
             ),
           ),
-          const SizedBox(width: 6),
-          InkWell(
-            onTap: () => showMarketEventsListModalSheet(context, filtered),
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: primaryAccent.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: primaryAccent.withValues(alpha: 0.4),
-                  width: 0.8,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: _ContinuousMarqueeStream(
+                  events: filtered,
+                  settings: settings,
+                  theme: theme,
+                  onEventTap: (_) => showMarketEventsListModalSheet(context, filtered),
                 ),
               ),
-              child: const Text(
-                '📅',
-                style: TextStyle(fontSize: 12),
+              const SizedBox(width: 6),
+              InkWell(
+                key: const Key('market_event_banner_open_sheet'),
+                onTap: () => showMarketEventsListModalSheet(context, filtered),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: primaryAccent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: primaryAccent.withValues(alpha: 0.4),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: const Text(
+                    '📅',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -89,11 +112,13 @@ class _MarketEventBannerState extends State<MarketEventBanner> {
 /// Helper widget that continuously scrolls the text stream smoothly horizontally.
 class _ContinuousMarqueeStream extends StatefulWidget {
   final List<MarketEvent> events;
+  final AppSettings settings;
   final ThemeData theme;
   final Function(MarketEvent) onEventTap;
 
   const _ContinuousMarqueeStream({
     required this.events,
+    required this.settings,
     required this.theme,
     required this.onEventTap,
   });
@@ -129,20 +154,22 @@ class _ContinuousMarqueeStreamState extends State<_ContinuousMarqueeStream> {
         continue;
       }
 
-      // Smooth TV News ticker scroll speed (~30px per sec)
-      final durationMs = (maxScroll * 30).toInt();
+      final durationMs = (maxScroll * 30).toInt().clamp(1500, 120000);
 
-      await _scrollController.animateTo(
-        maxScroll,
-        duration: Duration(milliseconds: durationMs),
-        curve: Curves.linear,
-      );
+      try {
+        await _scrollController.animateTo(
+          maxScroll,
+          duration: Duration(milliseconds: durationMs),
+          curve: Curves.linear,
+        );
+      } catch (_) {
+        break;
+      }
 
       if (!mounted) break;
       await Future.delayed(const Duration(milliseconds: 200));
       if (!_scrollController.hasClients) break;
 
-      // Jump back seamlessly to 0 for infinite looping ticker
       _scrollController.jumpTo(0);
     }
   }
@@ -155,7 +182,6 @@ class _ContinuousMarqueeStreamState extends State<_ContinuousMarqueeStream> {
 
   @override
   Widget build(BuildContext context) {
-    // Duplicate event list to create a seamless infinite stream loop
     final streamEvents = [...widget.events, ...widget.events, ...widget.events];
 
     return SingleChildScrollView(
@@ -166,6 +192,7 @@ class _ContinuousMarqueeStreamState extends State<_ContinuousMarqueeStream> {
         mainAxisSize: MainAxisSize.min,
         children: streamEvents.map((event) {
           final accent = event.categoryColor;
+          final timeLabel = EventScheduleFormatter.formatCompactBanner(event, widget.settings);
           return InkWell(
             onTap: () => widget.onEventTap(event),
             borderRadius: BorderRadius.circular(6),
@@ -175,7 +202,6 @@ class _ContinuousMarqueeStreamState extends State<_ContinuousMarqueeStream> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text('🔴 ', style: TextStyle(fontSize: 8)),
-                  // Category Pill in Stream
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                     decoration: BoxDecoration(
@@ -194,7 +220,7 @@ class _ContinuousMarqueeStreamState extends State<_ContinuousMarqueeStream> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '${event.title} • ${event.timeUtc}',
+                    '${event.title} • $timeLabel',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,

@@ -14,10 +14,13 @@ from app.notifier.telegram import send_telegram_alert
 from app.notifier.outbox import enqueue_alert_push
 from app.engine.calendar import parse_event_start_utc
 
-# In-Memory Cache for Market Events (Updated every 6 hours)
+# In-Memory Cache for Market Events (Updated every 6 hours from live feeds)
 MARKET_EVENTS_CACHE: List[Dict[str, Any]] = []
 LAST_EVENTS_UPDATE: Optional[datetime] = None
+EVENTS_SOURCE_MODE: str = "fallback"  # 'live' | 'cache' | 'fallback'
 DISPATCHED_EVENT_IDS = set()
+
+EVENTS_CACHE_FILE = os.path.join(DATA_DIR, "market_events_cache.json") if DATA_DIR != "." else "market_events_cache.json"
 
 # High-Impact Filter Rules & Curated Seeds across 4 sectors:
 # 1. Macro & Forex: FOMC, CPI, NFP, GDP (USD/EUR/GBP/JPY)
@@ -624,42 +627,138 @@ async def check_and_dispatch_event_notifications(client: httpx.AsyncClient):
                 USER_DISPATCHED_EVENTS.setdefault(chat_id, set()).add(ev_id)
             save_events_state(now=now_ts)
 
+def _save_events_cache_to_disk(events: List[Dict[str, Any]], updated_at: datetime) -> None:
+    """Atomically saves verified live events to disk so transient outages still show real upcoming events."""
+    try:
+        payload = json.dumps({
+            "version": 1,
+            "updated_at": updated_at.isoformat(),
+            "events": events,
+        }, ensure_ascii=False)
+        tmp = f"{EVENTS_CACHE_FILE}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, EVENTS_CACHE_FILE)
+    except Exception as e:
+        print(f"⚠️ [MarketEvents] Save cache failed: {_scrub(e)}")
+
+
+def _load_events_cache_from_disk(now_dt: Optional[datetime] = None) -> Tuple[List[Dict[str, Any]], Optional[datetime]]:
+    """Loads non-expired cached live events from disk."""
+    if not os.path.exists(EVENTS_CACHE_FILE):
+        return [], None
+    try:
+        with open(EVENTS_CACHE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return [], None
+        now = now_dt or datetime.now(timezone.utc)
+        cutoff_ts = int((now - timedelta(hours=2)).timestamp())
+        raw_events = data.get("events") or []
+        valid: List[Dict[str, Any]] = []
+        for ev in raw_events:
+            if not isinstance(ev, dict):
+                continue
+            start_utc = ev.get("start_utc")
+            if isinstance(start_utc, int) and start_utc < cutoff_ts:
+                continue
+            valid.append(dict(ev))
+        updated_at: Optional[datetime] = None
+        raw_upd = data.get("updated_at")
+        if isinstance(raw_upd, str) and raw_upd:
+            try:
+                updated_at = datetime.fromisoformat(raw_upd)
+            except Exception:
+                updated_at = None
+        return valid, updated_at
+    except Exception as e:
+        print(f"⚠️ [MarketEvents] Load cache failed: {_scrub(e)}")
+        return [], None
+
+
 async def refresh_market_events(client: Optional[httpx.AsyncClient] = None):
     """
-    Refreshes the Market Events cache every 6 hours across Crypto, Macro, Energy, and Stocks.
-    Filters exclusively for High-Impact, market-moving events.
+    Refreshes the Market Events cache every 6 hours from live global feeds
+    (FairEconomy/ForexFactory, Nasdaq/Finnhub Earnings, DeFiLlama Unlocks),
+    persists to disk, pre-warms Persian translations if DEEPSEEK_API_KEY is set,
+    and falls back cleanly to non-expired disk cache if upstream feeds are temporarily down.
     """
-    global MARKET_EVENTS_CACHE, LAST_EVENTS_UPDATE
-    c = client or getattr(state, 'http_client', None)
-    if c is None:
-        c = httpx.AsyncClient(timeout=15.0)
+    global MARKET_EVENTS_CACHE, LAST_EVENTS_UPDATE, EVENTS_SOURCE_MODE
+    from app.engine.market_events_sources import fetch_all_live_market_events
+    from app.engine.market_events_translator import translate_events_for_language
+    import app.config as config
+
+    owns_client = client is None and getattr(state, 'http_client', None) is None
+    c = client or getattr(state, 'http_client', None) or httpx.AsyncClient(timeout=15.0)
 
     try:
         now_utc = datetime.now(timezone.utc)
-        curated_events = list(CURATED_HIGH_IMPACT_CATALOG)
+        live_events = await fetch_all_live_market_events(c, now_dt=now_utc)
 
-        for ev in curated_events:
-            ev['last_synced'] = now_utc.isoformat()
+        if live_events:
+            for ev in live_events:
+                ev['last_synced'] = now_utc.isoformat()
+            MARKET_EVENTS_CACHE = live_events
+            LAST_EVENTS_UPDATE = now_utc
+            EVENTS_SOURCE_MODE = "live"
+            _save_events_cache_to_disk(live_events, now_utc)
+            print(f"📅 [Market Events] Live sync complete. Loaded {len(MARKET_EVENTS_CACHE)} upcoming high-impact events.")
+        else:
+            disk_events, disk_updated = _load_events_cache_from_disk(now_dt=now_utc)
+            if disk_events:
+                MARKET_EVENTS_CACHE = disk_events
+                LAST_EVENTS_UPDATE = disk_updated or now_utc
+                EVENTS_SOURCE_MODE = "cache"
+                print(f"📅 [Market Events] Upstream returned 0 live events; using {len(disk_events)} non-expired cached events.")
+            elif not MARKET_EVENTS_CACHE:
+                curated_events = [dict(ev) for ev in CURATED_HIGH_IMPACT_CATALOG]
+                for ev in curated_events:
+                    ev['last_synced'] = now_utc.isoformat()
+                MARKET_EVENTS_CACHE = curated_events
+                LAST_EVENTS_UPDATE = now_utc
+                EVENTS_SOURCE_MODE = "fallback"
+                print(f"📅 [Market Events] Fallback catalog loaded ({len(MARKET_EVENTS_CACHE)} events).")
 
-        MARKET_EVENTS_CACHE = curated_events
-        LAST_EVENTS_UPDATE = now_utc
-        print(f"📅 [Market Events] 6-Hour sync complete. Loaded {len(MARKET_EVENTS_CACHE)} verified high-impact events.")
+        # Pre-warm Persian ('fa') translation cache in background if DeepSeek API key is configured
+        if config.DEEPSEEK_API_KEY and MARKET_EVENTS_CACHE:
+            try:
+                await translate_events_for_language(MARKET_EVENTS_CACHE, "fa", client=c)
+            except Exception as tr_err:
+                print(f"⚠️ [Market Events] Pre-warm FA translation skipped: {_scrub(tr_err)}")
 
-        # Dispatch Telegram notifications to subscribed users
+        # Dispatch Telegram & FCM notifications to subscribed users
         await check_and_dispatch_event_notifications(c)
     except Exception as e:
         print(f"⚠️ [Market Events Sync Error] {_scrub(e)}")
+    finally:
+        if owns_client:
+            await c.aclose()
+
 
 def get_market_events(categories: Optional[List[str]] = None, now_dt: Optional[datetime] = None) -> List[Dict[str, Any]]:
-    """Retrieves cached high-impact market events, dynamically computing start_utc at check time (Phase 2B-1 / FIX-4a)."""
+    """
+    Retrieves cached high-impact market events, dynamically computing start_utc when missing,
+    pruning expired live events (>2h old), and sorting chronologically.
+    """
     now = now_dt or datetime.now(timezone.utc)
-    raw = MARKET_EVENTS_CACHE if MARKET_EVENTS_CACHE else list(CURATED_HIGH_IMPACT_CATALOG)
+    cutoff_ts = int((now - timedelta(hours=2)).timestamp())
+    using_live_cache = bool(MARKET_EVENTS_CACHE)
+    raw = MARKET_EVENTS_CACHE if using_live_cache else list(CURATED_HIGH_IMPACT_CATALOG)
     events = []
     for e in raw:
         ev = dict(e)
-        time_val = ev.get('time_utc') if ev.get('time_utc') is not None else ev.get('start_utc')
-        ev['start_utc'] = parse_event_start_utc(time_val, now_dt=now)
+        if not isinstance(ev.get('start_utc'), int):
+            time_val = ev.get('time_utc') if ev.get('time_utc') is not None else ev.get('start_utc')
+            ev['start_utc'] = parse_event_start_utc(time_val, now_dt=now)
+        # Drop expired events when serving live/cached real schedules
+        if using_live_cache and isinstance(ev.get('start_utc'), int) and ev['start_utc'] < cutoff_ts:
+            continue
         events.append(ev)
+
+    if using_live_cache:
+        events.sort(key=lambda e: (e.get('start_utc') is None, int(e.get('start_utc') or 0)))
 
     if not categories:
         return events

@@ -50,6 +50,11 @@ FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "").strip() or "sandbox_key"
 TWELVE_DATA_API_KEY = os.getenv("TWELVE_DATA_API_KEY", "").strip() or "demo"
 FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip() or "demo_fred"
 
+# Optional DeepSeek / OpenAI-compatible LLM Translation for Market Events (server-side only, disk-cached)
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "").strip()
+DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1").strip().rstrip("/")
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat").strip() or "deepseek-chat"
+
 # Phase REGEX-1: widened to match catalog.json and sync.py, per manager decision.
 # - SYMBOL_RE: 1-32 chars (11 single-letter tickers exist: A, T, C, D, P, F, J, L, Q, O, V).
 # - EXCHANGE_RE: 2-40 chars (matches sync.py; no single-char exchange exists).

@@ -71,7 +71,7 @@ class EventReminderService {
     await _saveToDisk();
 
     // Calculate event target time and 30-minute advance trigger
-    final eventTime = parseEventDateTime(event.timeUtc);
+    final eventTime = event.startDateTimeUtc ?? parseEventDateTime(event.timeUtc);
     final nowUtc = DateTime.now().toUtc();
     final reminderTime = eventTime.subtract(const Duration(minutes: 30));
 

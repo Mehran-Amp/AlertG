@@ -10,6 +10,11 @@ class MarketEvent {
   final String timeUtc;
   final String badgeColorHex;
   final String symbol;
+  final int? startUtc; // Unix epoch seconds (UTC)
+  final String? forecast;
+  final String? previous;
+  final String? source;
+  final String? lang;
 
   const MarketEvent({
     required this.id,
@@ -21,9 +26,29 @@ class MarketEvent {
     required this.timeUtc,
     required this.badgeColorHex,
     required this.symbol,
+    this.startUtc,
+    this.forecast,
+    this.previous,
+    this.source,
+    this.lang,
   });
 
   factory MarketEvent.fromJson(Map<String, dynamic> json) {
+    final rawStart = json['start_utc'];
+    int? parsedStart;
+    if (rawStart is int) {
+      parsedStart = rawStart;
+    } else if (rawStart is num) {
+      parsedStart = rawStart.toInt();
+    } else if (rawStart is String) {
+      parsedStart = int.tryParse(rawStart.trim());
+    }
+
+    String? cleanOpt(dynamic v) {
+      final s = v?.toString().trim() ?? '';
+      return s.isEmpty ? null : s;
+    }
+
     return MarketEvent(
       id: json['id'] as String? ?? 'event_${DateTime.now().millisecondsSinceEpoch}',
       category: (json['category'] as String? ?? 'macro').toLowerCase(),
@@ -34,6 +59,11 @@ class MarketEvent {
       timeUtc: json['time_utc'] as String? ?? 'Upcoming',
       badgeColorHex: json['badge_color'] as String? ?? '#0284C7',
       symbol: json['symbol'] as String? ?? 'GLOBAL',
+      startUtc: parsedStart,
+      forecast: cleanOpt(json['forecast']),
+      previous: cleanOpt(json['previous']),
+      source: cleanOpt(json['source']),
+      lang: cleanOpt(json['lang']),
     );
   }
 
@@ -47,7 +77,26 @@ class MarketEvent {
     'time_utc': timeUtc,
     'badge_color': badgeColorHex,
     'symbol': symbol,
+    if (startUtc != null) 'start_utc': startUtc,
+    if (forecast != null) 'forecast': forecast,
+    if (previous != null) 'previous': previous,
+    if (source != null) 'source': source,
+    if (lang != null) 'lang': lang,
   };
+
+  /// Exact event timestamp in UTC, when provided by the live backend calendar.
+  DateTime? get startDateTimeUtc =>
+      startUtc != null ? DateTime.fromMillisecondsSinceEpoch(startUtc! * 1000, isUtc: true) : null;
+
+  /// Exact event timestamp converted to the user's local device timezone.
+  DateTime? get startDateTimeLocal => startDateTimeUtc?.toLocal();
+
+  /// Returns true if the event finished more than 2 hours ago.
+  bool isExpired([DateTime? nowUtc]) {
+    if (startUtc == null) return false;
+    final refSec = (nowUtc ?? DateTime.now().toUtc()).millisecondsSinceEpoch ~/ 1000;
+    return startUtc! < (refSec - 7200);
+  }
 
   Color get categoryColor {
     switch (category) {

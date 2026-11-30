@@ -5,9 +5,16 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:provider/provider.dart';
+
+import '../../../core/localization/app_strings.dart';
+import '../../../core/utils/app_lifecycle_helper.dart';
+import '../../settings/models/app_settings.dart';
+import '../../settings/services/settings_service.dart';
 import '../models/market_event.dart';
 import '../services/event_reminder_service.dart';
-import '../../../core/utils/app_lifecycle_helper.dart';
+import '../services/market_events_service.dart';
+import '../utils/event_schedule_formatter.dart';
 
 /// Full English 1:1 Square Branded Social Share Card for Market Events & Catalysts
 /// Engineered with fixed 440x440 canvas and TextScaler.noScaling to guarantee ZERO pixel overflow.
@@ -659,290 +666,521 @@ void showEventSocialShareSheet(BuildContext context, MarketEvent event) {
   );
 }
 
-/// Displays full chronological modal sheet containing all upcoming market events with individual Share Image buttons.
-void showMarketEventsListModalSheet(BuildContext context, List<MarketEvent> events) {
+/// Displays full chronological modal sheet containing upcoming live market events
+/// formatted in the user's selected calendar, with live refresh, category filters,
+/// Forecast/Previous metrics, Remind Me, and Share Image buttons.
+void showMarketEventsListModalSheet(BuildContext context, [List<MarketEvent>? initialEvents]) {
   EventReminderService.instance.init();
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
+  final settingsService = Provider.of<SettingsService?>(context, listen: false);
+  final initialLang = settingsService?.settings.language ?? 'en';
+  MarketEventsService.instance.ensureFreshForLanguage(initialLang);
 
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) {
-      return Container(
-        height: MediaQuery.of(context).size.height * 0.78,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 24,
-              offset: const Offset(0, -6),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            // Handle bar
-            const SizedBox(height: 10),
-            Container(
-              width: 38,
-              height: 4.5,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
-                borderRadius: BorderRadius.circular(3),
+    builder: (ctx) => _MarketEventsListSheetBody(
+      initialEvents: initialEvents,
+      settingsService: settingsService,
+    ),
+  );
+}
+
+class _MarketEventsListSheetBody extends StatefulWidget {
+  final List<MarketEvent>? initialEvents;
+  final SettingsService? settingsService;
+
+  const _MarketEventsListSheetBody({
+    required this.initialEvents,
+    required this.settingsService,
+  });
+
+  @override
+  State<_MarketEventsListSheetBody> createState() => _MarketEventsListSheetBodyState();
+}
+
+class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> {
+  String _selectedCategory = 'all';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final settings = widget.settingsService?.settings ?? const AppSettings();
+    final lang = settings.language;
+    final isRtl = AppStrings.isRtl(lang);
+    final isFa = lang == 'fa';
+
+    return Directionality(
+      textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+      child: AnimatedBuilder(
+        animation: MarketEventsService.instance,
+        builder: (context, _) {
+          final service = MarketEventsService.instance;
+          final liveList = service.getFilteredEvents(settings);
+          final allEvents = liveList.isNotEmpty ? liveList : (widget.initialEvents ?? const <MarketEvent>[]);
+          final visibleEvents = _selectedCategory == 'all'
+              ? allEvents
+              : allEvents.where((e) => e.category == _selectedCategory).toList();
+
+          final categories = <(String, String)>[
+            ('all', isFa ? 'همه' : 'All'),
+            ('macro', isFa ? 'ماکرو و فارکس' : 'Macro'),
+            ('crypto', isFa ? 'کریپتو' : 'Crypto'),
+            ('energy', isFa ? 'نفت و انرژی' : 'Energy'),
+            ('stocks', isFa ? 'سهام آمریکا' : 'Stocks'),
+          ];
+
+          return Container(
+            height: MediaQuery.of(context).size.height * 0.80,
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                width: 1.4,
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 24,
+                  offset: const Offset(0, -6),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-
-            // Header Row
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text('📅', style: TextStyle(fontSize: 20)),
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 38,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(3),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Market Catalysts & Events',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          ),
+                ),
+                const SizedBox(height: 12),
+
+                // Header Row
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Chronologically ordered by schedule',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      Icons.close_rounded,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                      size: 22,
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-
-            // Sequential Chronological Events List
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: events.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 14),
-                itemBuilder: (context, index) {
-                  final ev = events[index];
-                  final accent = ev.categoryColor;
-
-                  return Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: accent.withValues(alpha: 0.35),
-                        width: 1.2,
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.event_note_rounded, color: Color(0xFF6366F1), size: 21),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Header Row: Category Badge + UTC Time
-                        Row(
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: accent.withValues(alpha: 0.4), width: 0.8),
-                              ),
-                              child: Text(
-                                '${ev.categoryEmoji} ${ev.categoryLabel}',
-                                style: TextStyle(
-                                  color: accent,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            Text(
+                              isFa ? 'رویدادها و کاتالیست‌های بازار' : 'Market Catalysts & Events',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
                               ),
                             ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.access_time_rounded,
-                                    size: 12,
-                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    ev.timeUtc,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
-                                    ),
-                                  ),
-                                ],
+                            const SizedBox(height: 2),
+                            Text(
+                              service.hasLiveEvents
+                                  ? (isFa
+                                      ? 'تقویم زنده • مرتب‌شده به زمان محلی شما'
+                                      : 'Live schedule • ordered by your local time')
+                                  : (isFa
+                                      ? 'مرتب‌شده بر اساس زمان وقوع'
+                                      : 'Chronologically ordered by schedule'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-
-                        // Title
-                        Text(
-                          ev.title,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            height: 1.3,
+                      ),
+                      if (service.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-
-                        // Summary / Analysis
-                        Text(
-                          ev.summary,
-                          style: TextStyle(
-                            fontSize: 11.5,
+                        )
+                      else
+                        IconButton(
+                          key: const Key('market_events_refresh_btn'),
+                          tooltip: isFa ? 'به‌روزرسانی رویدادها' : 'Refresh events',
+                          icon: Icon(
+                            Icons.refresh_rounded,
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
-                            height: 1.4,
+                            size: 21,
+                          ),
+                          onPressed: () => service.fetchEvents(lang: lang, forceRefresh: true),
+                        ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          size: 22,
+                        ),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Category filter chips
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 34,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: categories.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, idx) {
+                      final (code, label) = categories[idx];
+                      final isSelected = _selectedCategory == code;
+                      return InkWell(
+                        onTap: () => setState(() => _selectedCategory = code),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFF6366F1)
+                                : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFF6366F1)
+                                  : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              color: isSelected
+                                  ? Colors.white
+                                  : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
-                        // Two Compact Action Buttons: Remind Me 🔔 (interactive) and Share 🖼️
-                        ValueListenableBuilder<Set<String>>(
-                          valueListenable: EventReminderService.instance.activeRemindersNotifier,
-                          builder: (context, activeIds, _) {
-                            final isReminded = activeIds.contains(ev.id);
-                            return Row(
-                              children: [
-                                // 1. Real Remind Me 🔔 / Reminder Set ✓ Button
-                                Expanded(
-                                  child: ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: isReminded
-                                          ? const Color(0xFF10B981).withValues(alpha: 0.18)
-                                          : const Color(0xFF0284C7).withValues(alpha: 0.15),
-                                      foregroundColor: isReminded
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFF38BDF8),
-                                      elevation: 0,
-                                      padding: const EdgeInsets.symmetric(vertical: 8),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        side: BorderSide(
-                                          color: isReminded
-                                              ? const Color(0xFF10B981)
-                                              : const Color(0xFF0284C7),
-                                          width: 0.8,
+                // Chronological Events List
+                Expanded(
+                  child: visibleEvents.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              isFa
+                                  ? 'رویداد مهمی در این دسته‌بندی برای روزهای آینده ثبت نشده است.'
+                                  : 'No upcoming high-impact catalysts in this category.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: visibleEvents.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final ev = visibleEvents[index];
+                            final accent = ev.categoryColor;
+                            final formattedSchedule = EventScheduleFormatter.formatFullDateTime(ev, settings);
+                            final countdown = EventScheduleFormatter.formatCountdown(ev, settings);
+
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: accent.withValues(alpha: 0.35),
+                                  width: 1.1,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Top Row: Category + Countdown Pill
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: accent.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: accent.withValues(alpha: 0.4), width: 0.8),
+                                        ),
+                                        child: Text(
+                                          '${ev.categoryEmoji} ${ev.categoryLabel}',
+                                          style: TextStyle(
+                                            color: accent,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    icon: Icon(
-                                      isReminded
-                                          ? Icons.check_circle_rounded
-                                          : Icons.notifications_active_rounded,
-                                      size: 15,
-                                    ),
-                                    label: Text(
-                                      isReminded ? 'Reminder Set ✓' : 'Remind Me 🔔',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      EventReminderService.instance.toggleReminder(context, ev);
-                                    },
+                                      if (ev.symbol.isNotEmpty) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            ev.symbol,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (countdown != null) ...[
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Align(
+                                            alignment: AlignmentDirectional.centerEnd,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: accent.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                countdown,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: accent,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(width: 10),
+                                  const SizedBox(height: 8),
 
-                                // 2. Compact Share 🖼️ Button
-                                Expanded(
-                                  child: ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: accent.withValues(alpha: 0.15),
-                                      foregroundColor: accent,
-                                      elevation: 0,
-                                      padding: const EdgeInsets.symmetric(vertical: 8),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        side: BorderSide(color: accent.withValues(alpha: 0.4), width: 0.8),
+                                  // Calendar-formatted Date & Local Time Row
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.access_time_rounded,
+                                        size: 13,
+                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                                       ),
-                                    ),
-                                    icon: const Icon(Icons.image_rounded, size: 15),
-                                    label: const Text(
-                                      'Share 🖼️',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.bold,
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          formattedSchedule,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                                          ),
+                                        ),
                                       ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+
+                                  // Title
+                                  Text(
+                                    ev.title,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      height: 1.35,
                                     ),
-                                    onPressed: () {
-                                      Navigator.pop(ctx);
-                                      showEventSocialShareSheet(context, ev);
+                                  ),
+                                  const SizedBox(height: 5),
+
+                                  // Summary
+                                  Text(
+                                    ev.summary,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                      height: 1.45,
+                                    ),
+                                  ),
+
+                                  // Forecast & Previous metrics (when available from live feeds)
+                                  if (ev.forecast != null || ev.previous != null) ...[
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: [
+                                        if (ev.forecast != null)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              isFa ? 'پیش‌بینی: ${ev.forecast}' : 'Forecast: ${ev.forecast}',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
+                                              ),
+                                            ),
+                                          ),
+                                        if (ev.previous != null)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              isFa ? 'قبلی: ${ev.previous}' : 'Previous: ${ev.previous}',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                  const SizedBox(height: 12),
+
+                                  // Action Buttons: Remind Me & Share
+                                  ValueListenableBuilder<Set<String>>(
+                                    valueListenable: EventReminderService.instance.activeRemindersNotifier,
+                                    builder: (context, activeIds, _) {
+                                      final isReminded = activeIds.contains(ev.id);
+                                      return Row(
+                                        children: [
+                                          Expanded(
+                                            child: ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: isReminded
+                                                    ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                                                    : const Color(0xFF0284C7).withValues(alpha: 0.15),
+                                                foregroundColor: isReminded
+                                                    ? const Color(0xFF10B981)
+                                                    : const Color(0xFF38BDF8),
+                                                elevation: 0,
+                                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  side: BorderSide(
+                                                    color: isReminded
+                                                        ? const Color(0xFF10B981)
+                                                        : const Color(0xFF0284C7),
+                                                    width: 0.8,
+                                                  ),
+                                                ),
+                                              ),
+                                              icon: Icon(
+                                                isReminded
+                                                    ? Icons.check_circle_rounded
+                                                    : Icons.notifications_active_rounded,
+                                                size: 15,
+                                              ),
+                                              label: Text(
+                                                isReminded
+                                                    ? (isFa ? 'یادآور فعال ✓' : 'Reminder Set ✓')
+                                                    : (isFa ? 'یادآور ۳۰ دقیقه قبل' : 'Remind Me'),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              onPressed: () {
+                                                EventReminderService.instance.toggleReminder(context, ev);
+                                              },
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: accent.withValues(alpha: 0.15),
+                                                foregroundColor: accent,
+                                                elevation: 0,
+                                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  side: BorderSide(color: accent.withValues(alpha: 0.4), width: 0.8),
+                                                ),
+                                              ),
+                                              icon: const Icon(Icons.image_rounded, size: 15),
+                                              label: Text(
+                                                isFa ? 'اشتراک‌گذاری' : 'Share',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              onPressed: () {
+                                                Navigator.pop(context);
+                                                showEventSocialShareSheet(context, ev);
+                                              },
+                                            ),
+                                          ),
+                                        ],
+                                      );
                                     },
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             );
                           },
                         ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-      );
-    },
-  );
+          );
+        },
+      ),
+    );
+  }
 }
