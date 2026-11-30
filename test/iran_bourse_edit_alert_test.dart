@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -203,6 +204,23 @@ Future<void> _tapVisible(WidgetTester t, Finder finder) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const audioChannel = MethodChannel('xyz.luan/audioplayers');
+  const audioGlobalChannel = MethodChannel('xyz.luan/audioplayers.global');
+
+  setUpAll(() {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(audioChannel, (_) async => null);
+    messenger.setMockMethodCallHandler(audioGlobalChannel, (_) async => null);
+  });
+
+  tearDownAll(() {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(audioChannel, null);
+    messenger.setMockMethodCallHandler(audioGlobalChannel, null);
+  });
+
   group('BourseAlertDraft.toRule edit mode (existingRule)', () {
     test('preserves uuid, createdAt, isActive, and server status while clearing stale condition fields', () {
       final original = _existingBourseRule(
@@ -626,8 +644,8 @@ void main() {
     });
 
     testWidgets('tapping a crypto card in WatchlistPage opens CreateAlertFlow (not BourseAlertFormPage)', (t) async {
-      t.view.physicalSize = const Size(440, 840);
-      t.view.devicePixelRatio = 1.0;
+      t.view.physicalSize = const Size(1080, 2400);
+      t.view.devicePixelRatio = 2.0;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
 
