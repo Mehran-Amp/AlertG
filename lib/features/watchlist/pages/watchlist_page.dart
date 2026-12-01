@@ -303,7 +303,7 @@ class _WatchlistPageState extends State<WatchlistPage>
       if (!hasActiveRule) return;
       await ServerAlertService.refreshServerAlertStatuses(
         repo,
-        now: ServerAlertService.clockForTesting ?? widget.clock,
+        now: widget.clock,
       );
       if (mounted) {
         setState(() {});
