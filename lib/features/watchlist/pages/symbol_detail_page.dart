@@ -389,7 +389,7 @@ class _SymbolDetailPageState extends State<SymbolDetailPage> {
                       const Icon(Icons.gavel, color: Colors.amber, size: 18),
                       const SizedBox(width: 8),
                       Text(
-                        AppStrings.get('legal_disclaimer_title', 'fa'),
+                        AppStrings.get('fa', 'legal_disclaimer_title'),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -400,7 +400,7 @@ class _SymbolDetailPageState extends State<SymbolDetailPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    AppStrings.get('legal_disclaimer_text', 'fa'),
+                    AppStrings.get('fa', 'legal_disclaimer_text'),
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.6,

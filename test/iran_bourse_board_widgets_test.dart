@@ -100,5 +100,25 @@ void main() {
       await t.tap(find.byKey(const ValueKey('bourse_board_row_$ayarId')));
       expect(taps, 1);
     });
+
+    testWidgets('shows type chip and compact volume when volume is present', (t) async {
+      const withVol = BourseBoardItem(
+        id: ayarId,
+        ticker: 'فولاد',
+        name: 'فولاد مبارکه اصفهان',
+        price: 4820,
+        priceSource: BoursePriceSource.last,
+        changePct: 2.15,
+        volume: 12500000,
+        traded: true,
+        group: BourseGroup.stocks,
+        type: 'سهام بورس',
+      );
+      await t.pumpWidget(host(const BourseBoardRow(item: withVol, session: BourseSession.open)));
+      expect(find.byKey(const Key('bourse_row_type_chip')), findsOneWidget);
+      expect(find.text('سهام بورس'), findsOneWidget);
+      expect(find.byKey(const Key('bourse_row_volume')), findsOneWidget);
+      expect(find.text('حجم امروز: 12.5 میلیون'), findsOneWidget);
+    });
   });
 }

@@ -292,39 +292,133 @@ class _BourseSearchPageState extends State<BourseSearchPage> {
   }
 
   Widget _tile(BuildContext context, BourseInstrument i) {
+    final theme = Theme.of(context);
     final d = widget.persianDigits;
-    final subtitleParts = <String>[
-      if (i.name.isNotEmpty && i.name != i.displayTicker) i.name,
-      if (i.typeLabel != null) i.typeLabel!,
-    ];
     final hasPrice = i.last != null && i.last! > 0;
     final pct = i.lastChangePct;
     final pctColor = (pct == null || pct == 0)
         ? BourseText.secondaryColor(context)
         : (pct > 0 ? AppTokens.positive : AppTokens.negative);
+    final hasDistinctName = i.name.trim().isNotEmpty && i.name.trim() != i.displayTicker.trim();
+    final typeChip = (i.typeLabel != null && i.typeLabel!.trim().isNotEmpty)
+        ? i.typeLabel!.trim()
+        : ((i.marketLabel != null && i.marketLabel!.trim().isNotEmpty) ? i.marketLabel!.trim() : null);
 
-    return ListTile(
-      key: ValueKey('bourse_item_${i.id}'),
-      title: Text(i.displayTicker),
-      subtitle: subtitleParts.isEmpty
-          ? null
-          : Text(subtitleParts.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            BourseFormat.rial(hasPrice ? i.last : null, persianDigits: d),
-            textDirection: TextDirection.ltr,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.space16, vertical: 4),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey('bourse_item_${i.id}'),
+          onTap: () => _open(i),
+          borderRadius: BorderRadius.circular(BourseText.cardRadius),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(
+              color: BourseText.cardColor(context),
+              borderRadius: BorderRadius.circular(BourseText.cardRadius),
+              border: Border.all(color: BourseText.borderColor(context)),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 3.5,
+                    decoration: BoxDecoration(
+                      color: pctColor.withValues(alpha: (pct == null || pct == 0) ? 0.35 : 0.85),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              i.displayTicker,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                                color: BourseText.primaryColor(context),
+                              ),
+                            ),
+                            if (typeChip != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  typeChip,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: BourseText.secondaryColor(context),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (hasDistinctName) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            i.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: BourseText.secondaryColor(context),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        BourseFormat.rial(hasPrice ? i.last : null, persianDigits: d),
+                        textDirection: TextDirection.ltr,
+                        style: BourseText.rowPrice(context).copyWith(fontSize: 13.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: pctColor.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          BourseFormat.signedPercent(pct, persianDigits: d),
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: pctColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-          Text(
-            BourseFormat.signedPercent(pct, persianDigits: d),
-            textDirection: TextDirection.ltr,
-            style: TextStyle(color: pctColor, fontSize: 12),
-          ),
-        ],
+        ),
       ),
-      onTap: () => _open(i),
     );
   }
 }
