@@ -1522,7 +1522,17 @@ class _WatchlistPageState extends State<WatchlistPage>
         return '$dirStr ${p.toStringAsFixed(1)}%';
 
       case AlertConditionType.absolutePriceChange:
-        return '${AppStrings.get('price_delta_summary', lang)} ${FormatUtils.formatPrice(rule.deltaAbsolute ?? 0, currencySymbol: rule.counterCurrency, lang: lang)}';
+        final deltaFormatted = FormatUtils.formatPrice(
+          rule.deltaAbsolute ?? 0,
+          currencySymbol: rule.counterCurrency,
+          lang: lang,
+        );
+        if (rule.direction == AlertDirection.above) {
+          return '${AppStrings.get('price_surge', lang)} +$deltaFormatted';
+        } else if (rule.direction == AlertDirection.below) {
+          return '${AppStrings.get('price_drop', lang)} -$deltaFormatted';
+        }
+        return '${AppStrings.get('price_fluctuation', lang)} ±$deltaFormatted';
 
       case AlertConditionType.volumeChange:
         return '${AppStrings.get('volume_surge_summary', lang)} ${(rule.volumePercent ?? 0).toStringAsFixed(1)}%';

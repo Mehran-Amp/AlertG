@@ -520,7 +520,28 @@ class ServerAlertService {
       } catch (_) {}
 
       final alertsPayload = activeRules.map((rule) {
-        final effectiveTarget = rule.targetPrice ?? rule.upperTargetPrice ?? rule.lowerTargetPrice ?? 0.0;
+        final double effectiveTarget;
+        if (rule.conditionType == AlertConditionType.absolutePriceChange &&
+            rule.deltaAbsolute != null &&
+            rule.deltaAbsolute! > 0 &&
+            rule.basePrice != null &&
+            rule.basePrice! > 0) {
+          effectiveTarget = rule.direction == AlertDirection.below
+              ? ((rule.basePrice! - rule.deltaAbsolute!) > 0
+                  ? (rule.basePrice! - rule.deltaAbsolute!)
+                  : 0.0)
+              : (rule.basePrice! + rule.deltaAbsolute!);
+        } else if (rule.conditionType == AlertConditionType.percentChange &&
+            rule.percent != null &&
+            rule.percent! > 0 &&
+            rule.basePrice != null &&
+            rule.basePrice! > 0) {
+          effectiveTarget = rule.direction == AlertDirection.below
+              ? rule.basePrice! * (1.0 - (rule.percent! / 100.0))
+              : rule.basePrice! * (1.0 + (rule.percent! / 100.0));
+        } else {
+          effectiveTarget = rule.targetPrice ?? rule.upperTargetPrice ?? rule.lowerTargetPrice ?? 0.0;
+        }
         final conditionStr = (rule.direction == AlertDirection.below)
             ? 'BELOW'
             : (rule.direction == AlertDirection.bothSides ? 'BOTHSIDES' : 'ABOVE');
@@ -1143,8 +1164,18 @@ class ServerAlertService {
         final isTsetmc = rule.exchangeId.toLowerCase() == 'tsetmc';
         final rawVol = isTsetmc ? (item['current_volume'] as num?)?.toDouble() : null;
         final liveVol = (rawVol != null && rawVol >= 0) ? rawVol : null;
+        final rawServerBase =
+            rule.conditionType == AlertConditionType.absolutePriceChange &&
+                    rule.triggerMode == TriggerMode.recurring
+                ? (item['base_price'] as num?)?.toDouble()
+                : null;
+        final syncedBasePrice =
+            (rawServerBase != null && rawServerBase.isFinite && rawServerBase > 0)
+                ? rawServerBase
+                : null;
 
         final nextRule = rule.copyWith(
+          basePrice: syncedBasePrice,
           currentVolume: liveVol,
           serverNeedsAttention: serverNeedsAttention,
           clearServerNeedsAttention: serverNeedsAttention == null,
@@ -1163,6 +1194,7 @@ class ServerAlertService {
           await repository.updateRule(
             rule.uuid,
             (current) => current.copyWith(
+              basePrice: syncedBasePrice,
               currentVolume: liveVol,
               serverNeedsAttention: serverNeedsAttention,
               clearServerNeedsAttention: serverNeedsAttention == null,

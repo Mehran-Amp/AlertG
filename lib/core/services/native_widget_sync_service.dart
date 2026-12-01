@@ -343,11 +343,14 @@ class NativeWidgetSyncService {
       case AlertConditionType.absolutePriceChange:
         final delta = rule.deltaAbsolute ?? 0.0;
         if (delta > 0) {
+          final dirPrefix = rule.direction == AlertDirection.bothSides
+              ? '±'
+              : (rule.direction == AlertDirection.below ? '-' : '+');
           final dStr =
               _formatCompactTarget(delta, rule.counterCurrency, isIran);
-          return isIran ? 'نوسان هدف: ±$dStr' : 'Delta: ±$dStr';
+          return isIran ? 'نوسان هدف: $dirPrefix$dStr' : 'Delta: $dirPrefix$dStr';
         }
-        return isIran ? 'تغییر قیمتی' : 'Price Delta';
+        return isIran ? 'تغییر قیمتی' : 'Price Change';
       case AlertConditionType.queueBuy:
         return isIran ? 'هشدار صف خرید' : 'Buy Queue';
       case AlertConditionType.queueSell:
@@ -412,11 +415,13 @@ class NativeWidgetSyncService {
     final formattedPrice =
         formatWidgetPrice(currentPrice, rule.pair.counterCurrency, isIran);
 
-    final isPermanentBothWayPercent =
-        rule.conditionType == AlertConditionType.percentChange &&
-            rule.direction == AlertDirection.bothSides;
+    final isPermanentRecurring =
+        (rule.conditionType == AlertConditionType.percentChange &&
+            rule.direction == AlertDirection.bothSides) ||
+        (rule.conditionType == AlertConditionType.absolutePriceChange &&
+            rule.triggerMode == TriggerMode.recurring);
     final isDone =
-        !isPermanentBothWayPercent && (!rule.isActive || rule.isTriggered);
+        !isPermanentRecurring && (!rule.isActive || rule.isTriggered);
 
     String badgeText;
     bool isPositive = true;
@@ -468,6 +473,20 @@ class NativeWidgetSyncService {
             rule.percent != null &&
             rule.percent! > 0) {
           final progressRatio = (diffPct.abs() / rule.percent!) * 100.0;
+          proximity = progressRatio.round().clamp(8, 99);
+          isNearTarget = proximity >= 85;
+        } else if (rule.conditionType == AlertConditionType.absolutePriceChange &&
+            rule.deltaAbsolute != null &&
+            rule.deltaAbsolute! > 0 &&
+            base > 0 &&
+            currentPrice > 0) {
+          final rawDiff = currentPrice - base;
+          final relevantMove = rule.direction == AlertDirection.above
+              ? (rawDiff > 0 ? rawDiff : 0.0)
+              : (rule.direction == AlertDirection.below
+                  ? (rawDiff < 0 ? rawDiff.abs() : 0.0)
+                  : rawDiff.abs());
+          final progressRatio = (relevantMove / rule.deltaAbsolute!) * 100.0;
           proximity = progressRatio.round().clamp(8, 99);
           isNearTarget = proximity >= 85;
         }

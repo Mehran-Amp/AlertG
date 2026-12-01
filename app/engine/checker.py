@@ -242,7 +242,9 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
         # Determine effective target parameters
         cond_type = getattr(alert, 'condition_type', 'priceThreshold') or 'priceThreshold'
         pct = getattr(alert, 'percent', None)
+        delta_abs = getattr(alert, 'delta_absolute', None)
         base_p = getattr(alert, 'base_price', None)
+        old_base_p = base_p
         upper_t = getattr(alert, 'upper_target_price', None)
         lower_t = getattr(alert, 'lower_target_price', None)
         eff_cond = (alert.condition or 'ABOVE').upper()
@@ -271,6 +273,15 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
             if cond_type == 'percentChange' and pct is not None and pct > 0 and base_p and base_p > 0:
                 eff_upper = base_p * (1.0 + pct / 100.0)
                 eff_lower = base_p * (1.0 - pct / 100.0)
+                if eff_cond in ['BOTHSIDES', 'BOTH']:
+                    eff_target = eff_upper if current_price >= base_p else eff_lower
+                elif eff_cond == 'BELOW':
+                    eff_target = eff_lower
+                else:
+                    eff_target = eff_upper
+            elif cond_type == 'absolutePriceChange' and delta_abs is not None and delta_abs > 0 and base_p and base_p > 0:
+                eff_upper = base_p + delta_abs
+                eff_lower = base_p - delta_abs
                 if eff_cond in ['BOTHSIDES', 'BOTH']:
                     eff_target = eff_upper if current_price >= base_p else eff_lower
                 elif eff_cond == 'BELOW':
@@ -366,6 +377,19 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                 alert.last_triggered_at = current_time
                 if is_one_shot:
                     alert.is_active = False
+                elif (
+                    cond_type == 'absolutePriceChange'
+                    and delta_abs is not None
+                    and delta_abs > 0
+                    and cached_meta.get('category') != 'iran_bourse'
+                ):
+                    # Roll anchor to latest triggered price so next alert fires after another +/- delta_abs move
+                    alert.base_price = current_price
+                    if eff_cond == 'BELOW':
+                        alert.target_price = max(0.0, current_price - delta_abs)
+                    else:
+                        alert.target_price = current_price + delta_abs
+                    alert.waiting_for_cross = False
                 updated = True
 
             METRICS["total_triggers"] += 1
@@ -384,8 +408,13 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                 bourse_display = trigger_display(alert, cached_meta, current_price)
                 bourse_extra = trigger_payload(alert, cached_meta)
                 display_symbol = bourse_display[0]
-            if triggered_target and triggered_target > 0:
-                diff_pct = abs(((current_price - triggered_target) / triggered_target) * 100.0)
+            pct_ref = (
+                old_base_p
+                if (cond_type == 'absolutePriceChange' and old_base_p and old_base_p > 0)
+                else triggered_target
+            )
+            if pct_ref and pct_ref > 0:
+                diff_pct = abs(((current_price - pct_ref) / pct_ref) * 100.0)
                 if diff_pct >= 0.01:
                     pct_str = f"{sign}{diff_pct:.2f}%"
                 elif diff_pct > 0:
@@ -448,11 +477,16 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
 
             # 2. Exact Telegram Notification (localized to user language)
             if effective_chat_id:
+                tg_prev_price = (
+                    old_base_p
+                    if (cond_type == 'absolutePriceChange' and old_base_p and old_base_p > 0)
+                    else (getattr(alert, 'last_eval_price', None) or getattr(alert, 'base_price', None))
+                )
                 tg_msg = format_telegram_history_card(
                     alert=alert,
                     current_price=current_price,
                     triggered_target=triggered_target,
-                    previous_price=getattr(alert, 'last_eval_price', None) or getattr(alert, 'base_price', None),
+                    previous_price=tg_prev_price,
                     cached_meta=cached_meta,
                     custom_note=triggered_note,
                     lang=user_lang,
@@ -506,6 +540,7 @@ async def check_alerts_job(skip_crypto: Optional[bool] = None):
             (a.upper_target_price is not None and a.upper_target_price > 0) or 
             (a.lower_target_price is not None and a.lower_target_price > 0) or
             (a.percent is not None and a.percent > 0 and (a.base_price or 0) > 0) or
+            (getattr(a, 'condition_type', '') == 'absolutePriceChange' and (getattr(a, 'delta_absolute', None) or 0) > 0 and (a.base_price or 0) > 0) or
             (a.exchange.lower() == 'tsetmc' and getattr(a, 'condition_type', '') in ('queueBuy', 'queueSell', 'volumeAbove'))
         ) and a.exchange.lower() not in ['timer', 'local', 'clock', 'none']
     ]
@@ -547,7 +582,8 @@ async def check_crypto_alerts_job():
             a.target_price > 0 or 
             (a.upper_target_price is not None and a.upper_target_price > 0) or 
             (a.lower_target_price is not None and a.lower_target_price > 0) or
-            (a.percent is not None and a.percent > 0 and (a.base_price or 0) > 0)
+            (a.percent is not None and a.percent > 0 and (a.base_price or 0) > 0) or
+            (getattr(a, 'condition_type', '') == 'absolutePriceChange' and (getattr(a, 'delta_absolute', None) or 0) > 0 and (a.base_price or 0) > 0)
         ) and a.exchange.lower() not in ['timer', 'local', 'clock', 'none']
         and resolve_symbol_category(a.exchange, a.symbol) == 'crypto'
     ]

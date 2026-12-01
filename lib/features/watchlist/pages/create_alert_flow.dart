@@ -105,6 +105,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
   AlertDirection _direction = AlertDirection.bothSides;
   BothWayBehavior _bothWayBehavior = BothWayBehavior.oco;
   late final TextEditingController _percentController;
+  late final TextEditingController _deltaAbsoluteController;
   late final TextEditingController _targetPriceController;
   late final TextEditingController _upperPriceController;
   late final TextEditingController _upperNoteController;
@@ -154,6 +155,11 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       final pctText = (rawPct == rawPct.roundToDouble()) ? rawPct.toInt().toString() : rawPct.toString();
       _percentController = TextEditingController(
         text: pctText,
+      );
+      _deltaAbsoluteController = TextEditingController(
+        text: rule.deltaAbsolute != null
+            ? FormatUtils.formatInputNumberForUnit(rule.deltaAbsolute!, rule.counterCurrency)
+            : '',
       );
       _targetPriceController = TextEditingController(
         text: rule.targetPrice != null
@@ -222,6 +228,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     } else {
       _unitValueController = TextEditingController(text: '3');
       _percentController = TextEditingController();
+      _deltaAbsoluteController = TextEditingController();
       _targetPriceController = TextEditingController();
       _upperPriceController = TextEditingController();
       _upperNoteController = TextEditingController();
@@ -241,6 +248,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
   void dispose() {
     _unitValueController.dispose();
     _percentController.dispose();
+    _deltaAbsoluteController.dispose();
     _targetPriceController.dispose();
     _upperPriceController.dispose();
     _upperNoteController.dispose();
@@ -354,16 +362,42 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     }
   }
 
-  String _formatInputNumber(double price, [String? quoteCurrency]) {
-    final quote = quoteCurrency ??
+  String _resolveActiveQuoteCurrency([String? quoteCurrency]) {
+    return quoteCurrency ??
         (_selectedMacroAsset != null ? (_selectedMacroAsset!['unit'] as String?) : null) ??
         _selectedPair?.counterCurrency ??
-        (_flowType == MarketFlowType.iran ? (_selectedIranDomesticAsset?['unit'] as String? ?? 'TMN') : (_selectedExchange?.defaultCounterCurrency ?? 'USD'));
+        (_flowType == MarketFlowType.iran
+            ? (_selectedIranDomesticAsset?['unit'] as String? ?? 'TMN')
+            : (_selectedExchange?.defaultCounterCurrency ?? 'USD'));
+  }
+
+  String _formatInputNumber(double price, [String? quoteCurrency]) {
+    final quote = _resolveActiveQuoteCurrency(quoteCurrency);
     return FormatUtils.formatInputNumberForUnit(price, quote);
   }
 
   String _formatSmartNumber(double price, [String? quoteCurrency]) {
     return _formatInputNumber(price, quoteCurrency);
+  }
+
+  String _resolvePriceChangeUnitLabel(String lang) {
+    final quote = _resolveActiveQuoteCurrency().trim();
+    final upper = quote.toUpperCase();
+    if (upper == 'USD' || upper == 'USDT' || upper == 'USDC' || upper == 'FDUSD') {
+      return '\$';
+    }
+    return FormatUtils.resolveCurrencyDisplayName(quote, lang: lang);
+  }
+
+  String _suggestPriceChangeHint() {
+    final p = _currentPrice;
+    if (p == null || p <= 0) return '500';
+    if (p >= 10000) return '500';
+    if (p >= 1000) return '50';
+    if (p >= 100) return '5';
+    if (p >= 10) return '1';
+    if (p >= 1) return '0.01';
+    return '0.001';
   }
 
   Future<void> _fetchLivePriceForSelectedAsset() async {
@@ -687,6 +721,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     }
 
     double? percent;
+    double? deltaAbsolute;
     double? targetPrice;
     double? upperTargetPrice;
     String? upperNote;
@@ -714,6 +749,24 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       } else {
         percent = parsed;
       }
+    } else if (_conditionType == AlertConditionType.absolutePriceChange) {
+      final rawText = FormatUtils.normalizePersianDigits(_deltaAbsoluteController.text.trim())
+          .replaceAll(',', '')
+          .replaceAll('،', '')
+          .replaceAll(' ', '');
+      final parsed = double.tryParse(rawText);
+      if (parsed == null || !parsed.isFinite || parsed <= 0) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppStrings.get('price_change_required', lang)),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+      deltaAbsolute = parsed;
     } else if (_conditionType == AlertConditionType.priceThreshold && _direction == AlertDirection.bothSides) {
       upperTargetPrice = double.tryParse(FormatUtils.normalizePersianDigits(_upperPriceController.text.trim()));
       lowerTargetPrice = double.tryParse(FormatUtils.normalizePersianDigits(_lowerPriceController.text.trim()));
@@ -750,15 +803,16 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ? _customNoteController.text.trim()
         : null;
 
-    // Ensure live current price is available for percentage calculation
+    // Ensure live current price is available for percentage / absolute price change calculation
     var liveBasePrice = _currentPrice;
     if (liveBasePrice == null || liveBasePrice <= 0) {
       liveBasePrice = await ServerAlertService.fetchPriceViaServer(exchangeId, pair.marketSymbol);
     }
 
-    // Calculate real effective target price for server (never send 0.0 or 1.0 fallback for percent change rules)
+    // Calculate real effective target price for server (never send 0.0 or 1.0 fallback for relative rules)
     double effectiveTargetPrice;
-    if (_conditionType == AlertConditionType.percentChange) {
+    if (_conditionType == AlertConditionType.percentChange ||
+        _conditionType == AlertConditionType.absolutePriceChange) {
       if (liveBasePrice == null || liveBasePrice <= 0) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -772,12 +826,21 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         );
         return;
       }
-      final p = percent ?? 2.5;
       final baseP = liveBasePrice;
-      if (_direction == AlertDirection.below) {
-        effectiveTargetPrice = baseP * (1.0 - (p / 100.0));
+      if (_conditionType == AlertConditionType.percentChange) {
+        final p = percent ?? 2.5;
+        if (_direction == AlertDirection.below) {
+          effectiveTargetPrice = baseP * (1.0 - (p / 100.0));
+        } else {
+          effectiveTargetPrice = baseP * (1.0 + (p / 100.0));
+        }
       } else {
-        effectiveTargetPrice = baseP * (1.0 + (p / 100.0));
+        final d = deltaAbsolute ?? 0.0;
+        if (_direction == AlertDirection.below) {
+          effectiveTargetPrice = (baseP - d) > 0 ? (baseP - d) : 0.0;
+        } else {
+          effectiveTargetPrice = baseP + d;
+        }
       }
     } else {
       effectiveTargetPrice = targetPrice ?? upperTargetPrice ?? lowerTargetPrice ?? liveBasePrice ?? 0.0;
@@ -786,6 +849,14 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     final realUserId = await ServerAlertService.getEffectiveUserId();
 
     if (widget.initialRule != null) {
+      final derivedTriggerMode = (_conditionType == AlertConditionType.priceThreshold && _bothWayBehavior != BothWayBehavior.dualActive ||
+              _conditionType == AlertConditionType.queueBuy ||
+              _conditionType == AlertConditionType.queueSell ||
+              _conditionType == AlertConditionType.volumeAbove ||
+              (_conditionType == AlertConditionType.percentChange &&
+                  _direction != AlertDirection.bothSides))
+          ? TriggerMode.oneShot
+          : TriggerMode.recurring;
       final updatedRule = widget.initialRule!.copyWith(
         baseCurrency: pair.baseCurrency,
         counterCurrency: pair.counterCurrency,
@@ -795,12 +866,21 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         conditionType: _conditionType,
         direction: _direction,
         bothWayBehavior: _bothWayBehavior,
+        triggerMode: derivedTriggerMode,
         percent: percent,
+        clearPercent: percent == null,
+        deltaAbsolute: deltaAbsolute,
+        clearDeltaAbsolute: deltaAbsolute == null,
         targetPrice: targetPrice,
+        clearTargetPrice: targetPrice == null,
         upperTargetPrice: upperTargetPrice,
+        clearUpperTargetPrice: upperTargetPrice == null,
         upperNote: upperNote,
+        clearUpperNote: upperNote == null,
         lowerTargetPrice: lowerTargetPrice,
+        clearLowerTargetPrice: lowerTargetPrice == null,
         lowerNote: lowerNote,
+        clearLowerNote: lowerNote == null,
         customNote: customNote,
         customSound: _selectedSound,
         language: lang,
@@ -809,9 +889,9 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
         preferServerProxy: _preferServerProxy,
-        basePrice: _currentPrice ?? widget.initialRule!.basePrice,
-        lastCheckedPrice: _currentPrice ?? widget.initialRule!.lastCheckedPrice,
-        previousPrice: (_currentPrice != null && widget.initialRule!.lastCheckedPrice != null && (_currentPrice! - widget.initialRule!.lastCheckedPrice!).abs() > 1e-8)
+        basePrice: liveBasePrice ?? widget.initialRule!.basePrice,
+        lastCheckedPrice: liveBasePrice ?? widget.initialRule!.lastCheckedPrice,
+        previousPrice: (liveBasePrice != null && widget.initialRule!.lastCheckedPrice != null && (liveBasePrice - widget.initialRule!.lastCheckedPrice!).abs() > 1e-8)
             ? widget.initialRule!.lastCheckedPrice
             : (widget.initialRule!.previousPrice ?? widget.initialRule!.basePrice),
       );
@@ -828,6 +908,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         direction: _direction.name,
         bothWayBehavior: _bothWayBehavior.name,
         percent: percent,
+        deltaAbsolute: deltaAbsolute,
         upperTargetPrice: upperTargetPrice,
         upperNote: upperNote,
         lowerTargetPrice: lowerTargetPrice,
@@ -843,6 +924,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         triggerMode: updatedRule.triggerMode == TriggerMode.recurring ? 'recurring' : 'oneShot',
         soundEnabled: _soundEnabled,
         vibrationEnabled: _vibrationEnabled,
+        flashEnabled: _flashEnabled,
         ttsEnabled: _ttsEnabled,
         sound: _selectedSound,
         rawRule: updatedRule.toJson(),
@@ -857,6 +939,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         direction: _direction,
         bothWayBehavior: _bothWayBehavior,
         percent: percent,
+        deltaAbsolute: deltaAbsolute,
         targetPrice: targetPrice,
         upperTargetPrice: upperTargetPrice,
         upperNote: upperNote,
@@ -870,7 +953,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
         preferServerProxy: _preferServerProxy,
-        currentPrice: _currentPrice,
+        currentPrice: liveBasePrice,
       );
       debugPrint('🔍 [Create] newRule.flashEnabled = ${newRule.flashEnabled}');
       await widget.repository.saveRule(newRule);      // Sync to Python Alert Engine
@@ -885,6 +968,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         direction: _direction.name,
         bothWayBehavior: _bothWayBehavior.name,
         percent: percent,
+        deltaAbsolute: deltaAbsolute,
         upperTargetPrice: upperTargetPrice,
         upperNote: upperNote,
         lowerTargetPrice: lowerTargetPrice,
@@ -3378,10 +3462,11 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             children: [
               Expanded(
                 child: InkWell(
+                  key: const Key('condition_tab_percent_change'),
                   onTap: () => setState(() => _conditionType = AlertConditionType.percentChange),
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
                     decoration: BoxDecoration(
                       color: _conditionType == AlertConditionType.percentChange
                           ? theme.colorScheme.primary.withValues(alpha: 0.15)
@@ -3394,26 +3479,68 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                       ),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      AppStrings.get('percent_change', lang),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: _conditionType == AlertConditionType.percentChange
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        AppStrings.get('percent_change', lang),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11.5,
+                          color: _conditionType == AlertConditionType.percentChange
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: InkWell(
+                  key: const Key('condition_tab_price_change'),
+                  onTap: () => setState(() => _conditionType = AlertConditionType.absolutePriceChange),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: _conditionType == AlertConditionType.absolutePriceChange
+                          ? theme.colorScheme.primary.withValues(alpha: 0.15)
+                          : theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _conditionType == AlertConditionType.absolutePriceChange
+                            ? theme.colorScheme.primary
+                            : theme.dividerColor,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        AppStrings.get('price_change', lang),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11.5,
+                          color: _conditionType == AlertConditionType.absolutePriceChange
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  key: const Key('condition_tab_price_target'),
                   onTap: () => setState(() => _conditionType = AlertConditionType.priceThreshold),
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
                     decoration: BoxDecoration(
                       color: _conditionType == AlertConditionType.priceThreshold
                           ? theme.colorScheme.primary.withValues(alpha: 0.15)
@@ -3426,14 +3553,18 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                       ),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      AppStrings.get('price_target', lang),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: _conditionType == AlertConditionType.priceThreshold
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        AppStrings.get('price_target', lang),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 11.5,
+                          color: _conditionType == AlertConditionType.priceThreshold
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
                       ),
                     ),
                   ),
@@ -3507,6 +3638,114 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
             ),
           ),
+        ],
+
+        if (_conditionType == AlertConditionType.absolutePriceChange) ...[
+          Text(
+            AppStrings.get('price_direction', lang),
+            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _buildDirectionChip(AppStrings.get('both_ways', lang), AlertDirection.bothSides, theme),
+              const SizedBox(width: 8),
+              _buildDirectionChip(AppStrings.get('above_only', lang), AlertDirection.above, theme),
+              const SizedBox(width: 8),
+              _buildDirectionChip(AppStrings.get('below_only', lang), AlertDirection.below, theme),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Builder(builder: (context) {
+            final unitLabel = _resolvePriceChangeUnitLabel(lang);
+            final hintVal = _suggestPriceChangeHint();
+            final rawDelta = FormatUtils.normalizePersianDigits(_deltaAbsoluteController.text.trim())
+                .replaceAll(',', '')
+                .replaceAll('،', '')
+                .replaceAll(' ', '');
+            final parsedDelta = double.tryParse(rawDelta);
+            final hasPreview = _currentPrice != null &&
+                _currentPrice! > 0 &&
+                parsedDelta != null &&
+                parsedDelta.isFinite &&
+                parsedDelta > 0;
+            final activeQuote = _resolveActiveQuoteCurrency();
+            final upperPreview = hasPreview ? _currentPrice! + parsedDelta : null;
+            final lowerPreview = hasPreview ? (_currentPrice! - parsedDelta) : null;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('price_change_amount_field'),
+                  controller: _deltaAbsoluteController,
+                  onChanged: (_) => setState(() {}),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace', color: theme.colorScheme.onSurface),
+                  decoration: InputDecoration(
+                    labelText: '${AppStrings.get('price_change_amount_label', lang)} ($unitLabel)',
+                    hintText: lang == 'fa'
+                        ? 'مثال: ${FormatUtils.toPersianDigits(hintVal)}'
+                        : 'e.g. $hintVal',
+                    helperText: AppStrings.get('price_change_helper', lang),
+                    helperMaxLines: 2,
+                    suffixText: unitLabel,
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
+                  ),
+                ),
+                if (hasPreview) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    key: const Key('price_change_preview_strip'),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.25)),
+                    ),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        if (_direction == AlertDirection.bothSides || _direction == AlertDirection.above)
+                          Text(
+                            '▲ ${FormatUtils.formatPrice(upperPreview!, currencySymbol: activeQuote, lang: lang)}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'monospace',
+                              color: AppTokens.positive,
+                            ),
+                          ),
+                        if (_direction == AlertDirection.bothSides && lowerPreview! > 0)
+                          Text(
+                            '|',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
+                            ),
+                          ),
+                        if ((_direction == AlertDirection.bothSides || _direction == AlertDirection.below) &&
+                            lowerPreview! > 0)
+                          Text(
+                            '▼ ${FormatUtils.formatPrice(lowerPreview, currencySymbol: activeQuote, lang: lang)}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'monospace',
+                              color: AppTokens.negative,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }),
         ],
 
         if (_conditionType == AlertConditionType.priceThreshold) ...[

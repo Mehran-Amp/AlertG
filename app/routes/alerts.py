@@ -48,6 +48,7 @@ def _trigger_signature(x) -> tuple:
         upper_target_price = _to_float(x.get('upper_target_price'))
         lower_target_price = _to_float(x.get('lower_target_price'))
         percent = _to_float(x.get('percent'))
+        delta_absolute = _to_float(x.get('delta_absolute'))
         base_price = _to_float(x.get('base_price'))
         direction = x.get('direction') or 'above'
         alert_nature = x.get('alert_nature') or 'price'
@@ -63,6 +64,7 @@ def _trigger_signature(x) -> tuple:
         upper_target_price = _to_float(getattr(x, 'upper_target_price', None))
         lower_target_price = _to_float(getattr(x, 'lower_target_price', None))
         percent = _to_float(getattr(x, 'percent', None))
+        delta_absolute = _to_float(getattr(x, 'delta_absolute', None))
         base_price = _to_float(getattr(x, 'base_price', None))
         direction = getattr(x, 'direction', None) or 'above'
         alert_nature = getattr(x, 'alert_nature', None) or 'price'
@@ -76,6 +78,7 @@ def _trigger_signature(x) -> tuple:
         upper_target_price,
         lower_target_price,
         percent,
+        delta_absolute,
         base_price,
         direction,
         alert_nature,
@@ -137,6 +140,13 @@ async def create_alert(alert_in: AlertCreate, response: Response = None):
         raise HTTPException(status_code=400, detail="Invalid exchange or symbol.")
     if not math.isfinite(alert_in.target_price):
         raise HTTPException(status_code=400, detail="Invalid target_price.")
+    if alert_in.condition_type == 'absolutePriceChange' and alert_in.exchange != 'tsetmc':
+        if (
+            alert_in.delta_absolute is None
+            or not math.isfinite(alert_in.delta_absolute)
+            or alert_in.delta_absolute <= 0
+        ):
+            raise HTTPException(status_code=400, detail="delta_absolute must be a positive number.")
     if not alert_in.user_id.strip() or len(alert_in.user_id) > 128 or len(alert_in.fcm_token or "") > 512:
         raise HTTPException(status_code=400, detail="Invalid user_id or fcm_token.")
     if alert_in.telegram_chat_id:
@@ -370,7 +380,25 @@ async def sync_user_alerts(payload: dict):
             rule_id = item.get('id') or str(uuid.uuid4())
             existing = existing_map.get(rule_id)
 
-            sig_matches = existing is not None and (_trigger_signature(existing) == _trigger_signature(item))
+            sig_existing = _trigger_signature(existing) if existing is not None else None
+            sig_incoming = _trigger_signature(item)
+            preserve_rolled_anchor = False
+            if (
+                existing is not None
+                and existing.condition_type == 'absolutePriceChange'
+                and getattr(existing, 'trigger_mode', 'oneShot') == 'recurring'
+                and existing.last_triggered_at > 0
+                and sig_existing is not None
+                and sig_existing[:4] == sig_incoming[:4]
+                and sig_existing[8] == sig_incoming[8]
+                and sig_existing[10:] == sig_incoming[10:]
+            ):
+                # Server already rolled base_price/target_price after a recurring trigger;
+                # do not let a stale client sync roll the anchor backwards and re-trigger.
+                preserve_rolled_anchor = True
+                sig_matches = True
+            else:
+                sig_matches = existing is not None and (sig_existing == sig_incoming)
 
             # Phase 4: Per-item Crypto Alert Validation (applies ONLY to new or changed items)
             # Alerts already on the server pass through untouched
@@ -442,7 +470,7 @@ async def sync_user_alerts(payload: dict):
                 user_id=user_id,
                 exchange=item.get('exchange', 'tabdeal').lower(),
                 symbol=item.get('symbol', 'USDTIRT').upper(),
-                target_price=float(item.get('target_price', 0.0)),
+                target_price=existing.target_price if preserve_rolled_anchor else float(item.get('target_price', 0.0)),
                 condition=item.get('condition', 'ABOVE').upper(),
                 condition_type=item.get('condition_type') or 'priceThreshold',
                 direction=item.get('direction') or 'above',
@@ -454,7 +482,7 @@ async def sync_user_alerts(payload: dict):
                 lower_note=item.get('lower_note'),
                 delta_absolute=item.get('delta_absolute'),
                 volume_percent=item.get('volume_percent'),
-                base_price=item.get('base_price'),
+                base_price=existing.base_price if preserve_rolled_anchor else item.get('base_price'),
                 base_volume=item.get('base_volume'),
                 base_currency=item.get('base_currency'),
                 counter_currency=item.get('counter_currency'),

@@ -193,10 +193,18 @@ def format_alert_registered_telegram_msg(alert: Any) -> str:
 
     cond_type = getattr(alert, 'condition_type', 'priceThreshold')
     percent_val = getattr(alert, 'percent', None)
+    delta_abs_val = getattr(alert, 'delta_absolute', None)
     target_price = getattr(alert, 'target_price', 0.0) or 0.0
 
     if cond_type == "percentChange" and percent_val:
         target_repr = f"{percent_val:g}%"
+    elif cond_type == "absolutePriceChange" and delta_abs_val and delta_abs_val > 0:
+        counter = (getattr(alert, 'counter_currency', '') or '').strip().upper()
+        sym_raw = (getattr(alert, 'symbol', '') or '').strip().upper()
+        is_tmn = counter in ('TMN', 'IRT', 'RLS') or sym_raw.endswith(('TMN', 'IRT', 'RLS')) or getattr(alert, 'exchange', '').lower() in ('tse', 'iran_market')
+        delta_str = format_display_price(delta_abs_val, currency_prefix="$", is_tmn=is_tmn, tmn_label="تومان")
+        prefix = "±" if condition == "BOTHSIDES" else ("+" if condition == "ABOVE" else "-")
+        target_repr = f"{prefix}{delta_str}"
     else:
         counter = (getattr(alert, 'counter_currency', '') or '').strip().upper()
         sym_raw = (getattr(alert, 'symbol', '') or '').strip().upper()
@@ -296,7 +304,10 @@ def format_telegram_history_card(
     curr_fmt = _fmt(current_price)
 
     # Reference Price for Movement Calculation
-    ref_price = triggered_target or previous_price or getattr(alert, 'base_price', None) or getattr(alert, 'target_price', None)
+    if cond_type_raw == 'absolutePriceChange' and previous_price and previous_price > 0:
+        ref_price = previous_price
+    else:
+        ref_price = triggered_target or previous_price or getattr(alert, 'base_price', None) or getattr(alert, 'target_price', None)
     pct_str = ""
     arrow_icon = "🟢 ▲"
 
