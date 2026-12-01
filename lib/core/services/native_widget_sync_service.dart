@@ -49,8 +49,6 @@ class NativeWidgetSyncService {
       MethodChannel('com.example.bitcoin_checker/widget');
 
   static List<AlertRule> _cachedRules = [];
-  static AppThemePalette _cachedPalette = AppThemePalette.darkGreen;
-  static String _cachedLang = 'fa';
 
   static const Map<String, String> _conciseIranNames = {
     'USD_TMN': 'دلار آزاد',
@@ -483,12 +481,6 @@ class NativeWidgetSyncService {
   }) async {
     try {
       _cachedRules = rules;
-      if (themePalette != null) {
-        _cachedPalette = themePalette;
-      }
-      if (lang != null && lang.isNotEmpty) {
-        _cachedLang = lang;
-      }
 
       final items = rules.map((rule) {
         final vm = computeRowViewModel(rule);
@@ -568,7 +560,6 @@ class NativeWidgetSyncService {
 
   /// Sync theme change (widget maintains fixed Obsidian Dark Luxury palette)
   static Future<void> syncTheme(AppThemePalette palette) async {
-    _cachedPalette = palette;
     await syncAlerts(_cachedRules, themePalette: palette);
   }
 

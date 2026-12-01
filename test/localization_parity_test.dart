@@ -212,7 +212,7 @@ void main() {
         impact: 'high',
         timeUtc: '2026-12-01 12:30 UTC',
         startUtc: DateTime.utc(2026, 12, 1, 12, 30).millisecondsSinceEpoch ~/ 1000,
-        badgeColor: '#0284C7',
+        badgeColorHex: '#0284C7',
         symbol: 'USD',
       );
 
