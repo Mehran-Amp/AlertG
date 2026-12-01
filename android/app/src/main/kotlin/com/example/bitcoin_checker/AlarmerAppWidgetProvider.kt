@@ -325,26 +325,77 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                 val jsonStr = prefs.getString("flutter.widget_alerts_json", null)
 
-                views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_background_dark)
-                views.setInt(R.id.widget_refresh_btn, "setBackgroundResource", R.drawable.widget_live_pill_dark)
-                views.setInt(R.id.widget_add_btn, "setBackgroundResource", R.drawable.widget_add_pill_dark)
-
+                var isDark = true
+                var root: JSONObject? = null
                 if (jsonStr != null && jsonStr.isNotEmpty()) {
                     try {
-                        val root = JSONObject(jsonStr)
+                        val parsed = JSONObject(jsonStr)
+                        root = parsed
+                        val themeObj = parsed.optJSONObject("theme")
+                        isDark = when {
+                            themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                            parsed.has("isDark") -> parsed.optBoolean("isDark", true)
+                            else -> true
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                // Apply 2-theme styling (Dark vs Light) to container, header, actions, divider, and empty state
+                views.setInt(
+                    R.id.widget_root,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.widget_background_dark else R.drawable.widget_background_light
+                )
+                views.setInt(
+                    R.id.widget_refresh_btn,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.widget_live_pill_dark else R.drawable.widget_live_pill_light
+                )
+                views.setInt(
+                    R.id.widget_add_btn,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.widget_add_pill_dark else R.drawable.widget_add_pill_light
+                )
+                views.setInt(
+                    R.id.widget_divider_1,
+                    "setBackgroundColor",
+                    if (isDark) 0xFF1E293B.toInt() else 0xFFE2E8F0.toInt()
+                )
+                views.setTextColor(
+                    R.id.widget_header_title,
+                    if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+                )
+                views.setTextColor(
+                    R.id.widget_live_dot,
+                    if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                )
+                views.setTextColor(
+                    R.id.widget_subtitle,
+                    if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
+                )
+                views.setTextColor(
+                    R.id.widget_add_btn,
+                    if (isDark) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt()
+                )
+                views.setTextColor(
+                    R.id.widget_refresh_btn,
+                    if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                )
+                views.setTextColor(
+                    R.id.widget_empty_text,
+                    if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
+                )
+
+                if (root != null) {
+                    try {
                         val activeCount = root.optInt("activeCount", 0)
                         val headerTitle = root.optString("title", "Alarmer Pro")
                         val subtitle = root.optString("subtitle", "$activeCount آلارم فعال")
                         val refreshText = root.optString("refreshText", "⟳ بروزرسانی")
 
                         views.setTextViewText(R.id.widget_header_title, headerTitle)
-                        views.setTextColor(R.id.widget_header_title, 0xFFF8FAFC.toInt())
-
                         views.setTextViewText(R.id.widget_subtitle, subtitle)
-                        views.setTextColor(R.id.widget_subtitle, 0xFF94A3B8.toInt())
-
                         views.setTextViewText(R.id.widget_refresh_btn, refreshText)
-                        views.setTextColor(R.id.widget_refresh_btn, 0xFF10B981.toInt())
                     } catch (_: Exception) {}
                 }
 

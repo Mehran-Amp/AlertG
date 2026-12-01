@@ -4,8 +4,9 @@ import '../../core/services/native_widget_sync_service.dart';
 import '../alert_engine/models/alert_rule.dart';
 import '../alert_engine/repositories/json_alert_rule_repository.dart';
 
-/// Obsidian Dark Luxury Home Screen Widget preview & in-app card for Alarmer Pro.
-/// Matches the upgraded Native Android AppWidget 1:1:
+/// 2-Theme (Obsidian Dark / Crisp Light) Home Screen Widget preview & in-app card for Alarmer Pro.
+/// Matches the Native Android AppWidget 1:1:
+/// - Automatically switches between Dark and Light depending on the active app theme category
 /// - Compact 2-Line Rich Financial Card (Symbol + inline source tag | Compact live price on Line 1,
 ///   Target condition | Unified distance/status badge on Line 2)
 /// - State-Aware Gradient Target Proximity Bar + Micro Percentage Label (e.g. 78%)
@@ -17,6 +18,7 @@ class AlertHomeWidgetView extends StatelessWidget {
   final VoidCallback? onAddNew;
   final ValueChanged<AlertRule>? onToggleRule;
   final bool isCompact;
+  final bool? isDarkOverride;
 
   const AlertHomeWidgetView({
     super.key,
@@ -26,10 +28,33 @@ class AlertHomeWidgetView extends StatelessWidget {
     this.onAddNew,
     this.onToggleRule,
     this.isCompact = false,
+    this.isDarkOverride,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isDark =
+        isDarkOverride ?? (Theme.of(context).brightness == Brightness.dark);
+
+    final bgColor = isDark ? const Color(0xFF080D1A) : const Color(0xFFF8FAFC);
+    final borderColor =
+        isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1);
+    final dividerColor =
+        isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final titleColor =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final subtitleColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final liveColor =
+        isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+    final liveChipBg =
+        isDark ? const Color(0xFF062E22) : const Color(0xFFECFDF5);
+    final addBg = isDark ? const Color(0xFF111E34) : const Color(0xFFEFF6FF);
+    final addColor =
+        isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+    final refreshBg =
+        isDark ? const Color(0xFF0F2922) : const Color(0xFFECFDF5);
+
     final allRules = repository.allRules;
     final activeCount =
         allRules.where((r) => r.isActive && !r.isTriggered).length;
@@ -41,16 +66,17 @@ class AlertHomeWidgetView extends StatelessWidget {
         : '$activeCount آلارم فعال • بروزرسانی $timeNow';
 
     return Container(
+      key: Key(isDark ? 'alert_home_widget_dark' : 'alert_home_widget_light'),
       decoration: BoxDecoration(
-        color: const Color(0xFF080D1A),
+        color: bgColor,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFF1E293B),
+          color: borderColor,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
+            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.08),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -67,16 +93,16 @@ class AlertHomeWidgetView extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(5.5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                  color: liveColor.withValues(alpha: isDark ? 0.14 : 0.10),
                   borderRadius: BorderRadius.circular(9),
                   border: Border.all(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                    color: liveColor.withValues(alpha: 0.35),
                     width: 0.8,
                   ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.bolt_rounded,
-                  color: Color(0xFF10B981),
+                  color: liveColor,
                   size: 15,
                 ),
               ),
@@ -87,12 +113,12 @@ class AlertHomeWidgetView extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           'Alarmer Pro',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFF8FAFC),
+                            color: titleColor,
                             letterSpacing: 0.2,
                           ),
                         ),
@@ -103,15 +129,15 @@ class AlertHomeWidgetView extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF062E22),
+                            color: liveChipBg,
                             borderRadius: BorderRadius.circular(5),
                           ),
-                          child: const Text(
+                          child: Text(
                             '● LIVE',
                             style: TextStyle(
                               fontSize: 8,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF10B981),
+                              color: liveColor,
                             ),
                           ),
                         ),
@@ -120,9 +146,9 @@ class AlertHomeWidgetView extends StatelessWidget {
                     const SizedBox(height: 1),
                     Text(
                       subtitleText,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 9,
-                        color: Color(0xFF94A3B8),
+                        color: subtitleColor,
                       ),
                     ),
                   ],
@@ -130,7 +156,7 @@ class AlertHomeWidgetView extends StatelessWidget {
               ),
               if (onAddNew != null) ...[
                 Material(
-                  color: const Color(0xFF111E34),
+                  color: addBg,
                   borderRadius: BorderRadius.circular(9),
                   child: InkWell(
                     onTap: onAddNew,
@@ -143,14 +169,14 @@ class AlertHomeWidgetView extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(
-                          color: const Color(0xFF38BDF8),
+                          color: addColor,
                           width: 0.9,
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.add_rounded,
                         size: 14,
-                        color: Color(0xFF38BDF8),
+                        color: addColor,
                       ),
                     ),
                   ),
@@ -158,7 +184,7 @@ class AlertHomeWidgetView extends StatelessWidget {
                 const SizedBox(width: 5),
               ],
               Material(
-                color: const Color(0xFF0F2922),
+                color: refreshBg,
                 borderRadius: BorderRadius.circular(9),
                 child: InkWell(
                   onTap: onRefresh,
@@ -171,25 +197,25 @@ class AlertHomeWidgetView extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(9),
                       border: Border.all(
-                        color: const Color(0xFF10B981),
+                        color: liveColor,
                         width: 0.9,
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.refresh_rounded,
                           size: 12.5,
-                          color: Color(0xFF10B981),
+                          color: liveColor,
                         ),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
                           'بروزرسانی',
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF10B981),
+                            color: liveColor,
                           ),
                         ),
                       ],
@@ -201,18 +227,18 @@ class AlertHomeWidgetView extends StatelessWidget {
           ),
 
           const SizedBox(height: 6),
-          const Divider(height: 1, color: Color(0xFF1E293B)),
+          Divider(height: 1, color: dividerColor),
           const SizedBox(height: 5),
 
           if (allRules.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
               child: Center(
                 child: Text(
                   'هیچ آلارم فعالی ثبت نشده است',
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: Color(0xFF94A3B8),
+                    color: subtitleColor,
                   ),
                 ),
               ),
@@ -227,7 +253,7 @@ class AlertHomeWidgetView extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 4.5),
               itemBuilder: (context, index) {
                 final rule = allRules[index];
-                return _buildCompactRichAlertCard(rule);
+                return _buildCompactRichAlertCard(rule, isDark: isDark);
               },
             ),
         ],
@@ -235,7 +261,7 @@ class AlertHomeWidgetView extends StatelessWidget {
     );
   }
 
-  Widget _buildCompactRichAlertCard(AlertRule rule) {
+  Widget _buildCompactRichAlertCard(AlertRule rule, {required bool isDark}) {
     final vm = NativeWidgetSyncService.computeRowViewModel(rule);
     final isGoldState = vm.isDone || vm.isNearTarget || vm.proximity >= 85;
 
@@ -247,31 +273,62 @@ class AlertHomeWidgetView extends StatelessWidget {
 
     if (isGoldState) {
       accentColor = const Color(0xFFF59E0B);
-      badgeBgColor = const Color(0xFF332409);
-      badgeBorderColor = const Color(0xFFF59E0B);
-      badgeTextColor = const Color(0xFFFBBF24);
-      barGradient = const [Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFDE047)];
+      badgeBgColor =
+          isDark ? const Color(0xFF332409) : const Color(0xFFFEF3C7);
+      badgeBorderColor =
+          isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+      badgeTextColor =
+          isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+      barGradient = isDark
+          ? const [Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFDE047)]
+          : const [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)];
     } else if (vm.isPositive) {
       accentColor = const Color(0xFF10B981);
-      badgeBgColor = const Color(0xFF062E22);
-      badgeBorderColor = const Color(0xFF10B981);
-      badgeTextColor = const Color(0xFF10B981);
-      barGradient = const [Color(0xFF059669), Color(0xFF10B981), Color(0xFF34D399)];
+      badgeBgColor =
+          isDark ? const Color(0xFF062E22) : const Color(0xFFDCFCE7);
+      badgeBorderColor =
+          isDark ? const Color(0xFF10B981) : const Color(0xFF16A34A);
+      badgeTextColor =
+          isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
+      barGradient =
+          const [Color(0xFF059669), Color(0xFF10B981), Color(0xFF34D399)];
     } else {
       accentColor = const Color(0xFFF43F5E);
-      badgeBgColor = const Color(0xFF311019);
-      badgeBorderColor = const Color(0xFFF43F5E);
-      badgeTextColor = const Color(0xFFF43F5E);
-      barGradient = const [Color(0xFFBE123C), Color(0xFFF43F5E), Color(0xFFFB7185)];
+      badgeBgColor =
+          isDark ? const Color(0xFF311019) : const Color(0xFFFEE2E2);
+      badgeBorderColor =
+          isDark ? const Color(0xFFF43F5E) : const Color(0xFFDC2626);
+      badgeTextColor =
+          isDark ? const Color(0xFFF43F5E) : const Color(0xFFDC2626);
+      barGradient = isDark
+          ? const [Color(0xFFBE123C), Color(0xFFF43F5E), Color(0xFFFB7185)]
+          : const [Color(0xFFBE123C), Color(0xFFE11D48), Color(0xFFF43F5E)];
     }
+
+    final cardBg = isDark
+        ? (vm.isDone ? const Color(0xFF18160F) : const Color(0xFF111827))
+        : (vm.isDone ? const Color(0xFFFFFBEB) : const Color(0xFFFFFFFF));
+    final cardBorder = isDark
+        ? (vm.isDone ? const Color(0xFFB45309) : const Color(0xFF1E293B))
+        : (vm.isDone ? const Color(0xFFD97706) : const Color(0xFFE2E8F0));
+    final symbolColor = isDark
+        ? (vm.isDone ? const Color(0xFFFBBF24) : const Color(0xFFF8FAFC))
+        : (vm.isDone ? const Color(0xFFB45309) : const Color(0xFF0F172A));
+    final priceColor =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final targetColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final trackColor = isDark
+        ? (isGoldState ? const Color(0xFF292112) : const Color(0xFF1E293B))
+        : (isGoldState ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 5.5, 8, 5),
       decoration: BoxDecoration(
-        color: vm.isDone ? const Color(0xFF18160F) : const Color(0xFF111827),
+        color: cardBg,
         borderRadius: BorderRadius.circular(11),
         border: Border.all(
-          color: vm.isDone ? const Color(0xFFB45309) : const Color(0xFF1E293B),
+          color: cardBorder,
           width: 1,
         ),
       ),
@@ -307,9 +364,7 @@ class AlertHomeWidgetView extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
-                                color: vm.isDone
-                                    ? const Color(0xFFFBBF24)
-                                    : const Color(0xFFF8FAFC),
+                                color: symbolColor,
                               ),
                             ),
                           ),
@@ -331,11 +386,11 @@ class AlertHomeWidgetView extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       vm.formattedPrice,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                         fontFamily: 'monospace',
-                        color: Color(0xFFF8FAFC),
+                        color: priceColor,
                       ),
                     ),
                   ],
@@ -349,9 +404,9 @@ class AlertHomeWidgetView extends StatelessWidget {
                         vm.targetText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 9.5,
-                          color: Color(0xFF94A3B8),
+                          color: targetColor,
                         ),
                       ),
                     ),
@@ -388,9 +443,7 @@ class AlertHomeWidgetView extends StatelessWidget {
                       child: Container(
                         height: 3,
                         decoration: BoxDecoration(
-                          color: isGoldState
-                              ? const Color(0xFF292112)
-                              : const Color(0xFF1E293B),
+                          color: trackColor,
                           borderRadius: BorderRadius.circular(2),
                         ),
                         child: FractionallySizedBox(

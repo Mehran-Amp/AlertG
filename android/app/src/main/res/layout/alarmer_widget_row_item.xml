@@ -161,6 +161,36 @@
                     android:progress="92"
                     android:progressDrawable="@drawable/widget_progress_gold"
                     android:visibility="gone" />
+
+                <ProgressBar
+                    android:id="@+id/item_proximity_bar_green_light"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:max="100"
+                    android:progress="65"
+                    android:progressDrawable="@drawable/widget_progress_green_light"
+                    android:visibility="gone" />
+
+                <ProgressBar
+                    android:id="@+id/item_proximity_bar_red_light"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:max="100"
+                    android:progress="65"
+                    android:progressDrawable="@drawable/widget_progress_red_light"
+                    android:visibility="gone" />
+
+                <ProgressBar
+                    android:id="@+id/item_proximity_bar_gold_light"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:max="100"
+                    android:progress="92"
+                    android:progressDrawable="@drawable/widget_progress_gold_light"
+                    android:visibility="gone" />
             </FrameLayout>
 
             <TextView

@@ -49,6 +49,29 @@ class NativeWidgetSyncService {
       MethodChannel('com.example.bitcoin_checker/widget');
 
   static List<AlertRule> _cachedRules = [];
+  static bool _isDarkTheme = true;
+
+  /// Resolves any of the 10 app palettes into the widget's 2-theme model:
+  /// Dark (true) for all dark* palettes, Light (false) for all light* palettes.
+  static bool isDarkPalette(AppThemePalette palette) {
+    switch (palette) {
+      case AppThemePalette.darkGreen:
+      case AppThemePalette.darkOrange:
+      case AppThemePalette.darkPurpleBlue:
+      case AppThemePalette.darkGold:
+      case AppThemePalette.darkSapphire:
+        return true;
+      case AppThemePalette.lightGreen:
+      case AppThemePalette.lightOrange:
+      case AppThemePalette.lightPurpleBlue:
+      case AppThemePalette.lightGold:
+      case AppThemePalette.lightSapphire:
+        return false;
+    }
+  }
+
+  /// Current resolved widget theme category (`true` = dark, `false` = light).
+  static bool get currentIsDarkTheme => _isDarkTheme;
 
   static const Map<String, String> _conciseIranNames = {
     'USD_TMN': 'دلار آزاد',
@@ -481,6 +504,9 @@ class NativeWidgetSyncService {
   }) async {
     try {
       _cachedRules = rules;
+      if (themePalette != null) {
+        _isDarkTheme = isDarkPalette(themePalette);
+      }
 
       final items = rules.map((rule) {
         final vm = computeRowViewModel(rule);
@@ -534,7 +560,8 @@ class NativeWidgetSyncService {
         'refreshText': '⟳ بروزرسانی',
         'lastUpdated': timeNow,
         'serverUrl': ServerAlertService.effectiveBaseUrl,
-        'theme': _getObsidianLuxuryPalette(),
+        'isDark': _isDarkTheme,
+        'theme': buildWidgetThemeMap(isDark: _isDarkTheme),
         'items': items,
       };
 
@@ -558,21 +585,35 @@ class NativeWidgetSyncService {
     }
   }
 
-  /// Sync theme change (widget maintains fixed Obsidian Dark Luxury palette)
+  /// Sync theme change (switches widget cleanly between Dark and Light modes).
   static Future<void> syncTheme(AppThemePalette palette) async {
+    _isDarkTheme = isDarkPalette(palette);
     await syncAlerts(_cachedRules, themePalette: palette);
   }
 
-  static Map<String, dynamic> _getObsidianLuxuryPalette() {
+  /// Returns the widget's 2-theme color map (Obsidian Dark vs Crisp Light).
+  static Map<String, dynamic> buildWidgetThemeMap({required bool isDark}) {
+    if (isDark) {
+      return {
+        'bg': 0xFF080D1A,
+        'surface': 0xFF111827,
+        'primary': 0xFF10B981,
+        'textPrimary': 0xFFF8FAFC,
+        'textSecondary': 0xFF94A3B8,
+        'border': 0xFF1E293B,
+        'price': 0xFFF8FAFC,
+        'isDark': 1,
+      };
+    }
     return {
-      'bg': 0xFF080D1A,
-      'surface': 0xFF111827,
-      'primary': 0xFF10B981,
-      'textPrimary': 0xFFF8FAFC,
-      'textSecondary': 0xFF94A3B8,
-      'border': 0xFF1E293B,
-      'price': 0xFFF8FAFC,
-      'isDark': 1,
+      'bg': 0xFFF8FAFC,
+      'surface': 0xFFFFFFFF,
+      'primary': 0xFF059669,
+      'textPrimary': 0xFF0F172A,
+      'textSecondary': 0xFF475569,
+      'border': 0xFFE2E8F0,
+      'price': 0xFF0F172A,
+      'isDark': 0,
     };
   }
 }

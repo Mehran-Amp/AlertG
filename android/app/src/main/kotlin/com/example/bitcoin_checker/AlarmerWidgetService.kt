@@ -20,6 +20,7 @@ class AlarmerListRemoteViewsFactory(
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var items: JSONArray = JSONArray()
+    private var isDark: Boolean = true
 
     override fun onCreate() {
         loadData()
@@ -36,11 +37,19 @@ class AlarmerListRemoteViewsFactory(
             if (jsonStr != null && jsonStr.isNotEmpty()) {
                 val root = JSONObject(jsonStr)
                 items = root.optJSONArray("items") ?: JSONArray()
+                val themeObj = root.optJSONObject("theme")
+                isDark = when {
+                    themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                    root.has("isDark") -> root.optBoolean("isDark", true)
+                    else -> true
+                }
             } else {
                 items = JSONArray()
+                isDark = true
             }
         } catch (_: Exception) {
             items = JSONArray()
+            isDark = true
         }
     }
 
@@ -67,8 +76,12 @@ class AlarmerListRemoteViewsFactory(
             val isPositive = item.optBoolean("isPositive", true)
             val proximity = item.optInt("proximity", if (isDone) 100 else 35).coerceIn(4, 100)
 
-            // Fixed Obsidian Dark Luxury Card Background
-            val rowRes = if (isDone) R.drawable.widget_row_bg_done else R.drawable.widget_row_bg_dark
+            // 2-Theme Card Background (Dark Obsidian vs Light Crisp White)
+            val rowRes = if (isDark) {
+                if (isDone) R.drawable.widget_row_bg_done else R.drawable.widget_row_bg_dark
+            } else {
+                if (isDone) R.drawable.widget_row_bg_done_light else R.drawable.widget_row_bg_light
+            }
             rowView.setInt(R.id.item_root, "setBackgroundResource", rowRes)
 
             // Determine visual state: Gold (Triggered / Near Target), Emerald (Bullish), Coral (Bearish)
@@ -83,10 +96,12 @@ class AlarmerListRemoteViewsFactory(
 
             // Line 1: Readable Symbol + Inline Source Tag + Compact Live Price
             rowView.setTextViewText(R.id.item_symbol, symbol)
-            rowView.setTextColor(
-                R.id.item_symbol,
+            val symbolColor = if (isDark) {
                 if (isDone) 0xFFFBBF24.toInt() else 0xFFF8FAFC.toInt()
-            )
+            } else {
+                if (isDone) 0xFFB45309.toInt() else 0xFF0F172A.toInt()
+            }
+            rowView.setTextColor(R.id.item_symbol, symbolColor)
 
             if (sourceLabel.isNotEmpty()) {
                 rowView.setViewVisibility(R.id.item_source, View.VISIBLE)
@@ -97,7 +112,10 @@ class AlarmerListRemoteViewsFactory(
             }
 
             rowView.setTextViewText(R.id.item_price, price)
-            rowView.setTextColor(R.id.item_price, 0xFFF8FAFC.toInt())
+            rowView.setTextColor(
+                R.id.item_price,
+                if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+            )
 
             // Line 2: Clean Target Condition + Unified Distance/Status Badge
             val line2Text = when {
@@ -106,49 +124,79 @@ class AlarmerListRemoteViewsFactory(
                 else -> "آلارم فعال"
             }
             rowView.setTextViewText(R.id.item_subtitle, line2Text)
-            rowView.setTextColor(R.id.item_subtitle, 0xFF94A3B8.toInt())
+            rowView.setTextColor(
+                R.id.item_subtitle,
+                if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
+            )
 
             rowView.setTextViewText(R.id.item_badge, badge)
 
             when {
                 isGoldState -> {
-                    rowView.setInt(R.id.item_badge, "setBackgroundResource", R.drawable.badge_done_dark)
-                    rowView.setTextColor(R.id.item_badge, 0xFFFBBF24.toInt())
+                    rowView.setInt(
+                        R.id.item_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_done_dark else R.drawable.badge_done_light
+                    )
+                    rowView.setTextColor(
+                        R.id.item_badge,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
                 }
                 isPositive -> {
-                    rowView.setInt(R.id.item_badge, "setBackgroundResource", R.drawable.badge_green_dark)
-                    rowView.setTextColor(R.id.item_badge, 0xFF10B981.toInt())
+                    rowView.setInt(
+                        R.id.item_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_green_dark else R.drawable.badge_green_light
+                    )
+                    rowView.setTextColor(
+                        R.id.item_badge,
+                        if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                    )
                 }
                 else -> {
-                    rowView.setInt(R.id.item_badge, "setBackgroundResource", R.drawable.badge_red_dark)
-                    rowView.setTextColor(R.id.item_badge, 0xFFF43F5E.toInt())
+                    rowView.setInt(
+                        R.id.item_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_red_dark else R.drawable.badge_red_light
+                    )
+                    rowView.setTextColor(
+                        R.id.item_badge,
+                        if (isDark) 0xFFF43F5E.toInt() else 0xFFDC2626.toInt()
+                    )
                 }
             }
 
             // Bottom Row: Dynamic State-Aware Target Proximity Bar + Micro Percentage Label
+            val allBarIds = intArrayOf(
+                R.id.item_proximity_bar_green,
+                R.id.item_proximity_bar_red,
+                R.id.item_proximity_bar_gold,
+                R.id.item_proximity_bar_green_light,
+                R.id.item_proximity_bar_red_light,
+                R.id.item_proximity_bar_gold_light
+            )
+            val activeBarId: Int
+            val pctColor: Int
             when {
                 isGoldState -> {
-                    rowView.setViewVisibility(R.id.item_proximity_bar_gold, View.VISIBLE)
-                    rowView.setViewVisibility(R.id.item_proximity_bar_green, View.GONE)
-                    rowView.setViewVisibility(R.id.item_proximity_bar_red, View.GONE)
-                    rowView.setProgressBar(R.id.item_proximity_bar_gold, 100, proximity, false)
-                    rowView.setTextColor(R.id.item_proximity_pct, 0xFFFBBF24.toInt())
+                    activeBarId = if (isDark) R.id.item_proximity_bar_gold else R.id.item_proximity_bar_gold_light
+                    pctColor = if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
                 }
                 isPositive -> {
-                    rowView.setViewVisibility(R.id.item_proximity_bar_green, View.VISIBLE)
-                    rowView.setViewVisibility(R.id.item_proximity_bar_red, View.GONE)
-                    rowView.setViewVisibility(R.id.item_proximity_bar_gold, View.GONE)
-                    rowView.setProgressBar(R.id.item_proximity_bar_green, 100, proximity, false)
-                    rowView.setTextColor(R.id.item_proximity_pct, 0xFF34D399.toInt())
+                    activeBarId = if (isDark) R.id.item_proximity_bar_green else R.id.item_proximity_bar_green_light
+                    pctColor = if (isDark) 0xFF34D399.toInt() else 0xFF059669.toInt()
                 }
                 else -> {
-                    rowView.setViewVisibility(R.id.item_proximity_bar_red, View.VISIBLE)
-                    rowView.setViewVisibility(R.id.item_proximity_bar_green, View.GONE)
-                    rowView.setViewVisibility(R.id.item_proximity_bar_gold, View.GONE)
-                    rowView.setProgressBar(R.id.item_proximity_bar_red, 100, proximity, false)
-                    rowView.setTextColor(R.id.item_proximity_pct, 0xFFFB7185.toInt())
+                    activeBarId = if (isDark) R.id.item_proximity_bar_red else R.id.item_proximity_bar_red_light
+                    pctColor = if (isDark) 0xFFFB7185.toInt() else 0xFFDC2626.toInt()
                 }
             }
+            for (barId in allBarIds) {
+                rowView.setViewVisibility(barId, if (barId == activeBarId) View.VISIBLE else View.GONE)
+            }
+            rowView.setProgressBar(activeBarId, 100, proximity, false)
+            rowView.setTextColor(R.id.item_proximity_pct, pctColor)
             rowView.setTextViewText(R.id.item_proximity_pct, "$proximity%")
 
             // Fill-in Intent so clicking on any card row launches the app
