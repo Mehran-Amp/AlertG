@@ -145,7 +145,9 @@ class TestDirectionalSoundAndSchedule(unittest.IsolatedAsyncioTestCase):
             fcm_token="valid_fcm_token_dual_api_123456789012345678901234567890",
         )
         res = await create_alert(payload)
-        self.assertEqual(res["status"], "success")
+        self.assertEqual(res.id, "dual_api_1")
+        self.assertEqual(res.upper_sound, "bullish_rise")
+        self.assertEqual(res.lower_sound, "bearish_drop")
         stored = next(a for a in storage.ALERTS_DB if a.id == "dual_api_1")
         self.assertEqual(stored.upper_sound, "bullish_rise")
         self.assertEqual(stored.lower_sound, "bearish_drop")
@@ -153,11 +155,13 @@ class TestDirectionalSoundAndSchedule(unittest.IsolatedAsyncioTestCase):
 
         # Update via sync_user_alerts preserves directional sounds and multi-day schedule
         sync_res = await sync_user_alerts(
-            "user_dual_api",
             {
+                "user_id": "user_dual_api",
+                "fcm_token": payload.fcm_token,
                 "alerts": [
                     {
                         "id": "dual_api_1",
+                        "user_id": "user_dual_api",
                         "exchange": "binance",
                         "symbol": "ETHUSDT",
                         "target_price": 3500.0,
@@ -171,8 +175,8 @@ class TestDirectionalSoundAndSchedule(unittest.IsolatedAsyncioTestCase):
                         "upper_sound": "crystal_bell",
                         "lower_sound": "alarm_siren",
                     }
-                ]
-            },
+                ],
+            }
         )
         self.assertEqual(sync_res["status"], "success")
         synced = next(a for a in storage.ALERTS_DB if a.id == "dual_api_1")
@@ -214,7 +218,7 @@ class TestDirectionalSoundAndSchedule(unittest.IsolatedAsyncioTestCase):
             direction="above",
             check_interval_seconds=86400 * 2,
         )
-        msg_day = format_alert_registered_telegram_msg(day_alert, lang="en")
+        msg_day = format_alert_registered_telegram_msg(day_alert)
         self.assertIn("2d", msg_day)
 
         hour_alert = Alert(
@@ -228,7 +232,7 @@ class TestDirectionalSoundAndSchedule(unittest.IsolatedAsyncioTestCase):
             direction="above",
             check_interval_seconds=3600,
         )
-        msg_hour = format_alert_registered_telegram_msg(hour_alert, lang="en")
+        msg_hour = format_alert_registered_telegram_msg(hour_alert)
         self.assertIn("1h", msg_hour)
 
 

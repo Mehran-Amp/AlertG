@@ -728,6 +728,18 @@ async def check_macro_alerts_job():
                 trigger_reason = f"عبور از آستانه {target} (مقدار: {price} {currency})"
 
         if triggered:
+            prev_macro_val = getattr(alert, 'last_macro_value', None)
+            if prev_macro_val is None:
+                prev_macro_val = getattr(alert, 'last_eval_price', None)
+            if is_new_release:
+                macro_is_upward = (prev_macro_val is None or price >= prev_macro_val)
+            else:
+                macro_is_upward = (cond not in ('BELOW',))
+            effective_macro_sound = (
+                (getattr(alert, 'upper_sound', None) if macro_is_upward else getattr(alert, 'lower_sound', None))
+                or alert.sound
+                or "alarm_siren"
+            )
             async with _db_lock:
                 is_one_shot = getattr(alert, 'trigger_mode', 'oneShot') == 'oneShot'
                 alert.last_triggered_at = current_time
@@ -774,7 +786,7 @@ async def check_macro_alerts_job():
                     "sound_enabled": "true" if alert.sound_enabled else "false",
                     "vibration_enabled": "true" if alert.vibration_enabled else "false",
                     "tts_enabled": "true" if alert.tts_enabled else "false",
-                    "sound": alert.sound or "alarm_siren",
+                    "sound": effective_macro_sound,
                     "nature": "macro"
                 },
                 fallback_chat_id=effective_chat_id or None
