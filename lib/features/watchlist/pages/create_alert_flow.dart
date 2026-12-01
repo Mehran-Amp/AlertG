@@ -3110,33 +3110,40 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _isLoadingPrice
-                              ? Colors.amber
-                              : (_currentPrice != null ? const Color(0xFF00E676) : Colors.red),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _isLoadingPrice
+                                ? Colors.amber
+                                : (_currentPrice != null ? const Color(0xFF00E676) : Colors.red),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _isLoadingPrice
-                            ? AppStrings.get('fetching_live_price', lang)
-                            : (_currentPrice != null
-                                ? AppStrings.get('live_market_price', lang)
-                                : AppStrings.get('live_price_unavailable', lang)),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _isLoadingPrice
+                                ? AppStrings.get('fetching_live_price', lang)
+                                : (_currentPrice != null
+                                    ? AppStrings.get('live_market_price', lang)
+                                    : AppStrings.get('live_price_unavailable', lang)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   if (_isLoadingPrice)
                     SizedBox(
                       width: 16,
@@ -3144,55 +3151,72 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: theme.colorScheme.primary),
                     )
                   else if (_currentPrice != null)
-                    Row(
-                      children: [
-                        Text(
-                          _formatSmartPrice(_currentPrice!, quoteCurrency),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'monospace',
-                            color: theme.colorScheme.primary,
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Text(
+                                _formatSmartPrice(_currentPrice!, quoteCurrency),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  fontFamily: 'monospace',
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        InkWell(
-                          onTap: _fetchLivePriceForSelectedAsset,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(Icons.refresh_rounded, size: 18, color: theme.colorScheme.primary),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: _fetchLivePriceForSelectedAsset,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(Icons.refresh_rounded, size: 18, color: theme.colorScheme.primary),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     )
                   else
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.orange.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                              ),
+                              child: Text(
+                                (_selectedIranDomesticAsset != null && _iranItemMeta[_selectedIranDomesticAsset!['symbol']]?['state_fa'] != null)
+                                    ? _iranItemMeta[_selectedIranDomesticAsset!['symbol']]!['state_fa']
+                                    : AppStrings.get('live_price_unavailable', lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orangeAccent),
+                              ),
+                            ),
                           ),
-                          child: Text(
-                            (_selectedIranDomesticAsset != null && _iranItemMeta[_selectedIranDomesticAsset!['symbol']]?['state_fa'] != null)
-                                ? _iranItemMeta[_selectedIranDomesticAsset!['symbol']]!['state_fa']
-                                : AppStrings.get('live_price_unavailable', lang),
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.orangeAccent),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: _fetchLivePriceForSelectedAsset,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(Icons.refresh_rounded, size: 18, color: theme.colorScheme.primary),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        InkWell(
-                          onTap: _fetchLivePriceForSelectedAsset,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(Icons.refresh_rounded, size: 18, color: theme.colorScheme.primary),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -4449,19 +4473,23 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         onTap: () => setState(() => _direction = dir),
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           decoration: BoxDecoration(
             color: isSelected ? theme.colorScheme.primary : theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: isSelected ? theme.colorScheme.primary : theme.dividerColor),
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: isSelected ? Colors.white : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: isSelected ? Colors.white : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
             ),
           ),
         ),
