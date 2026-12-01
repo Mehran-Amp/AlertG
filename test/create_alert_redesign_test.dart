@@ -23,7 +23,7 @@ class _FakeSettingsService extends SettingsService {
   _FakeSettingsService({String language = 'en', bool showIranMarkets = false})
       : _fakeSettings = AppSettings(
           language: language,
-          showIranMarkets: showIranMarkets,
+          iranMarketsEnabledForNonPersian: showIranMarkets,
           showMarketEventsBanner: false,
         ),
         super('');
@@ -136,11 +136,11 @@ void main() {
       );
 
       final upRes = ConditionEvaluator.evaluate(rule: absRule, currentPrice: 60500.0);
-      expect(upRes.triggered, isTrue);
+      expect(upRes.isTriggered, isTrue);
       expect(upRes.isUpward, isTrue);
 
       final downRes = ConditionEvaluator.evaluate(rule: absRule, currentPrice: 59500.0);
-      expect(downRes.triggered, isTrue);
+      expect(downRes.isTriggered, isTrue);
       expect(downRes.isUpward, isFalse);
 
       final pctRule = AlertRule.create(
@@ -202,21 +202,46 @@ void main() {
             ChangeNotifierProvider<SettingsService>.value(value: settings),
           ],
           child: MaterialApp(
-            home: CreateAlertFlow(registry: registry, repository: repo),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => Center(
+                  child: ElevatedButton(
+                    key: const Key('open_create_flow_test_btn'),
+                    onPressed: () {
+                      Navigator.of(ctx).push(
+                        MaterialPageRoute<bool>(
+                          builder: (_) => CreateAlertFlow(
+                            registry: registry,
+                            repository: repo,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('OPEN_FLOW'),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('open_create_flow_test_btn')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
       // Step 0 -> Global Markets
       final macroCard = find.byKey(const Key('market_card_macro'));
       expect(macroCard, findsOneWidget);
+      await tester.ensureVisible(macroCard);
       await tester.tap(macroCard);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       // Step 1 -> Tap NVDA
       final nvdaFinder = find.textContaining('NVDA').first;
+      await tester.ensureVisible(nvdaFinder);
       await tester.tap(nvdaFinder);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
