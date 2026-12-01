@@ -91,17 +91,29 @@ class TestIranMarketSeparation(unittest.TestCase):
 
     @unittest.skipIf(not os.path.isdir('lib'), "Flutter client code (lib/) not present in backend deployment")
     def test_app_strings_translations(self):
-        with open('lib/core/localization/app_strings.dart', 'r', encoding='utf-8') as f:
-            content = f.read()
+        locales_dir = 'lib/core/localization/locales'
+        self.assertTrue(os.path.isdir(locales_dir), f"Locales directory {locales_dir} not found")
+        locale_files = sorted(
+            os.path.join(locales_dir, fn)
+            for fn in os.listdir(locales_dir)
+            if fn.endswith('.dart')
+        )
+        self.assertGreater(len(locale_files), 0, "No locale .dart files found in locales/")
 
-        # Check Persian keys
-        self.assertIn('iran_market_title', content)
-        self.assertIn('iran_subtab_domestic', content)
-        self.assertIn('iran_subtab_crypto', content)
-        self.assertIn('iran_cat_gold', content)
-        self.assertIn('iran_cat_coins', content)
-        self.assertIn('iran_cat_currencies', content)
-        self.assertIn('iran_cat_gold_funds', content)
+        required_keys = (
+            'iran_market_title',
+            'iran_subtab_domestic',
+            'iran_subtab_crypto',
+            'iran_cat_gold',
+            'iran_cat_coins',
+            'iran_cat_currencies',
+            'iran_cat_gold_funds',
+        )
+        for lf in locale_files:
+            with open(lf, 'r', encoding='utf-8') as f:
+                content = f.read()
+            for key in required_keys:
+                self.assertIn(key, content, f"Key '{key}' missing in {lf}")
 
     @unittest.skipIf(not os.path.isdir('lib'), "Flutter client code (lib/) not present in backend deployment")
     def test_persian_rtl_and_format_utils(self):
