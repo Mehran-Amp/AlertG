@@ -57,6 +57,8 @@ class AlertCreate(BaseModel):
     flash_enabled: bool = False
     tts_enabled: bool = True
     sound: Optional[str] = "alarm_siren"
+    upper_sound: Optional[str] = None
+    lower_sound: Optional[str] = None
     telegram_chat_id: Optional[str] = None
     webhook_url: Optional[str] = None
     warning: Optional[str] = None
@@ -113,6 +115,8 @@ class AlertPublic(BaseModel):
     flash_enabled: bool = False
     tts_enabled: bool = True
     sound: Optional[str] = "alarm_siren"
+    upper_sound: Optional[str] = None
+    lower_sound: Optional[str] = None
     telegram_chat_id: Optional[str] = None
     webhook_url: Optional[str] = None
     is_active: bool = True

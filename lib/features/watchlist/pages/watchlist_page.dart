@@ -1484,6 +1484,9 @@ class _WatchlistPageState extends State<WatchlistPage>
     } else if (seconds < 3600) {
       final m = seconds ~/ 60;
       return '$m ${AppStrings.get('minutes', lang)}';
+    } else if (seconds >= 86400 && seconds % 86400 == 0) {
+      final d = seconds ~/ 86400;
+      return '$d ${AppStrings.get('days', lang)}';
     } else {
       final h = seconds ~/ 3600;
       return '$h ${AppStrings.get('hours', lang)}';

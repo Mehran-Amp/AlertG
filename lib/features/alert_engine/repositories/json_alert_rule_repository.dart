@@ -446,6 +446,9 @@ class JsonAlertRuleRepository {
       volumePercent: existing.volumePercent,
       currentPrice: existing.basePrice,
       currentVolume: existing.baseVolume,
+      customSound: existing.customSound,
+      upperSound: existing.upperSound,
+      lowerSound: existing.lowerSound,
     );
 
     await saveRule(duplicated);

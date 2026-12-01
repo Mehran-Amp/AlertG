@@ -275,7 +275,9 @@ class SchedulerService {
         title: result.title,
         body: finalBody,
         payload: rule.uuid,
-        soundName: rule.customSound ?? 'alarm_siren',
+        soundName: rule.resolveSoundForDirection(
+          isUpward: result.isUpward ?? (rule.direction != AlertDirection.below),
+        ),
         volume: settings?.alarmVolume ?? 1.0,
         soundEnabled: effectiveSound,
         vibrationEnabled: effectiveVibration,

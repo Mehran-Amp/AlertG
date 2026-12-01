@@ -575,6 +575,8 @@ class ServerAlertService {
           'flash_enabled': rule.flashEnabled,
           'tts_enabled': rule.ttsEnabled,
           'sound': rule.customSound ?? 'alarm_siren',
+          if (rule.upperSound != null) 'upper_sound': rule.upperSound,
+          if (rule.lowerSound != null) 'lower_sound': rule.lowerSound,
           'language': rule.language ?? 'fa',
           'prefer_server_proxy': rule.preferServerProxy,
           'is_active': rule.isActive,
@@ -881,6 +883,8 @@ class ServerAlertService {
                   currentVolume: serverCurrentVol,
                   customNote: note,
                   customSound: sound,
+                  upperSound: item['upper_sound'] as String?,
+                  lowerSound: item['lower_sound'] as String?,
                   language: item['language'] as String? ?? 'fa',
                   soundEnabled: soundEnabled,
                   vibrationEnabled: vibEnabled,
@@ -966,6 +970,7 @@ class ServerAlertService {
       CheckUnit.seconds => val,
       CheckUnit.minutes => val * 60,
       CheckUnit.hours => val * 3600,
+      CheckUnit.days => val * 86400,
     };
   }
   /// Create and register a new alert on the Python server
@@ -1002,6 +1007,8 @@ class ServerAlertService {
     bool flashEnabled = false,
     bool ttsEnabled = false,
     String sound = 'alarm_siren',
+    String? upperSound,
+    String? lowerSound,
   }) async {
     try {
       // Get the device's FCM token
@@ -1055,6 +1062,8 @@ class ServerAlertService {
         'flash_enabled': flashEnabled,
         'tts_enabled': ttsEnabled,
         'sound': sound,
+        if (upperSound != null && upperSound.isNotEmpty) 'upper_sound': upperSound,
+        if (lowerSound != null && lowerSound.isNotEmpty) 'lower_sound': lowerSound,
         if (note != null && note.isNotEmpty) 'note': note,
         if (telegramChatId != null && telegramChatId.isNotEmpty) 'telegram_chat_id': telegramChatId,
       };

@@ -104,7 +104,7 @@ def _clamp_interval(value: Any, exchange: Optional[str] = None) -> int:
                 min_interval = getattr(config, "CRYPTO_MIN_CHECK_INTERVAL_SECONDS", 1)
         except Exception:
             pass
-    return max(min_interval, min(86400, v))
+    return max(min_interval, min(86400 * 7, v))
 
 def _validate_market_args(exchange: str, symbol: str) -> None:
     if not EXCHANGE_RE.match((exchange or '').lower()) or not SYMBOL_RE.match(symbol or ''):
@@ -166,7 +166,7 @@ def _normalize_sync_item(item: Any) -> Dict[str, Any]:
     note = item.get('note')
     out['note'] = str(note)[:MAX_NOTE_LEN] if note is not None else None
     
-    for k in ('id', 'created_at', 'sound', 'trigger_mode', 'alert_nature', 'base_currency', 'counter_currency', 'market_symbol', 'language', 'last_macro_release_date'):
+    for k in ('id', 'created_at', 'sound', 'upper_sound', 'lower_sound', 'trigger_mode', 'alert_nature', 'base_currency', 'counter_currency', 'market_symbol', 'language', 'last_macro_release_date'):
         if item.get(k) is not None:
             out[k] = str(item[k])[:128]
 

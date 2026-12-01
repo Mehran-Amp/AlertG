@@ -213,9 +213,12 @@ def format_alert_registered_telegram_msg(alert: Any) -> str:
 
     features = []
     interval_sec = getattr(alert, 'check_interval_seconds', 180)
-    int_mins = interval_sec // 60
-    if interval_sec % 60 == 0:
-        features.append(f"⏱️ {int_mins}m")
+    if interval_sec >= 86400 and interval_sec % 86400 == 0:
+        features.append(f"⏱️ {interval_sec // 86400}d")
+    elif interval_sec >= 3600 and interval_sec % 3600 == 0:
+        features.append(f"⏱️ {interval_sec // 3600}h")
+    elif interval_sec % 60 == 0:
+        features.append(f"⏱️ {interval_sec // 60}m")
     else:
         features.append(f"⏱️ {interval_sec}s")
 

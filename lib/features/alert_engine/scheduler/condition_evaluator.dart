@@ -11,6 +11,7 @@ class EvaluationResult {
   final bool newIsActive;
   final bool newIsTriggered;
   final DateTime? cooldownUntil;
+  final bool? isUpward;
 
   const EvaluationResult({
     required this.isTriggered,
@@ -21,6 +22,7 @@ class EvaluationResult {
     this.newIsActive = true,
     this.newIsTriggered = false,
     this.cooldownUntil,
+    this.isUpward,
   });
 
   static const notTriggered = EvaluationResult(isTriggered: false);
@@ -137,6 +139,7 @@ abstract class ConditionEvaluator {
           newIsTriggered: newTriggered,
           newBasePrice: currentPrice,
           cooldownUntil: cooldown,
+          isUpward: true,
         );
       } else if (lower != null && lower > 0 && currentPrice <= lower) {
         // Lower breakdown hit (e.g. Support broken)
@@ -161,6 +164,7 @@ abstract class ConditionEvaluator {
           newIsTriggered: newTriggered,
           newBasePrice: currentPrice,
           cooldownUntil: cooldown,
+          isUpward: false,
         );
       }
 
@@ -201,6 +205,7 @@ abstract class ConditionEvaluator {
       newIsActive: false,     // One-shot: deactivates
       newIsTriggered: true,   // Marked as triggered in UI
       newBasePrice: currentPrice,
+      isUpward: isUpward,
     );
   }
 
@@ -246,6 +251,7 @@ abstract class ConditionEvaluator {
       newIsActive: isBothSides,   // Only Both Way stays active (🔄 Active); Above & Below close!
       newIsTriggered: !isBothSides, // Above & Below close with ✅ Done; Both Way does not get Done
       cooldownUntil: cooldown,
+      isUpward: isUpward,
     );
   }
 
@@ -289,6 +295,7 @@ abstract class ConditionEvaluator {
       newIsActive: true,
       newIsTriggered: false,
       cooldownUntil: cooldown,
+      isUpward: isUpward,
     );
   }
 
@@ -325,6 +332,7 @@ abstract class ConditionEvaluator {
         newIsActive: true,
         newIsTriggered: false,
         cooldownUntil: cooldown,
+        isUpward: isUpward,
       );
     }
 

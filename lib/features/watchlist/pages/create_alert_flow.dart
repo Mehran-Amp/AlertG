@@ -22,7 +22,7 @@ import '../../../core/services/tts_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/symbol_filter_helper.dart';
 
-enum CheckUnit { seconds, minutes, hours }
+enum CheckUnit { seconds, minutes, hours, days }
 
 enum MarketFlowType {
   none,
@@ -97,7 +97,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
   bool _isLoadingPrice = false;
 
   // Frequency
-  CheckUnit _checkUnit = CheckUnit.minutes;
+  CheckUnit _checkUnit = CheckUnit.hours;
   late final TextEditingController _unitValueController;
 
   // Condition
@@ -114,7 +114,8 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
   // Custom Notification, Sound & Note
   late final TextEditingController _customNoteController;
-  String _selectedSound = 'alarm_siren';
+  String _selectedUpperSound = 'bullish_rise';
+  String _selectedLowerSound = 'alarm_siren';
   bool _soundEnabled = true;
   bool _ttsEnabled = false;
   bool _vibrationEnabled = true;
@@ -131,7 +132,8 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       _direction = rule.direction;
       _bothWayBehavior = rule.bothWayBehavior;
       _currentPrice = rule.currentDisplayPrice;
-      _selectedSound = rule.customSound ?? 'alarm_siren';
+      _selectedUpperSound = rule.upperSound ?? rule.customSound ?? 'bullish_rise';
+      _selectedLowerSound = rule.lowerSound ?? rule.customSound ?? 'alarm_siren';
       _soundEnabled = rule.soundEnabled;
       _ttsEnabled = rule.ttsEnabled;
       _vibrationEnabled = rule.vibrationEnabled;
@@ -140,7 +142,10 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
       // Determine Interval Unit and Value
       final secs = rule.checkIntervalSeconds;
-      if (secs % 3600 == 0 && secs >= 3600) {
+      if (secs % 86400 == 0 && secs >= 86400) {
+        _checkUnit = CheckUnit.days;
+        _unitValueController = TextEditingController(text: (secs ~/ 86400).toString());
+      } else if (secs % 3600 == 0 && secs >= 3600) {
         _checkUnit = CheckUnit.hours;
         _unitValueController = TextEditingController(text: (secs ~/ 3600).toString());
       } else if (secs % 60 == 0 && secs >= 60) {
@@ -226,7 +231,8 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         _selectedPair = rule.pair;
       }
     } else {
-      _unitValueController = TextEditingController(text: '3');
+      _checkUnit = CheckUnit.hours;
+      _unitValueController = TextEditingController(text: '1');
       _percentController = TextEditingController();
       _deltaAbsoluteController = TextEditingController();
       _targetPriceController = TextEditingController();
@@ -235,7 +241,8 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       _lowerPriceController = TextEditingController();
       _lowerNoteController = TextEditingController();
       _customNoteController = TextEditingController();
-      _selectedSound = 'alarm_siren';
+      _selectedUpperSound = 'bullish_rise';
+      _selectedLowerSound = 'alarm_siren';
       _soundEnabled = true;
       _vibrationEnabled = true;
       _flashEnabled = false;
@@ -259,8 +266,45 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     super.dispose();
   }
 
+  int _maxUnitValue(CheckUnit unit) {
+    switch (unit) {
+      case CheckUnit.seconds:
+        return 3600;
+      case CheckUnit.minutes:
+        return 1440;
+      case CheckUnit.hours:
+        return 168;
+      case CheckUnit.days:
+        return 7;
+    }
+  }
+
+  int _parsedUnitValue() {
+    final normalized = FormatUtils.normalizePersianDigits(_unitValueController.text.trim());
+    final parsed = int.tryParse(normalized);
+    if (parsed == null || parsed < 1) return 1;
+    return parsed.clamp(1, _maxUnitValue(_checkUnit));
+  }
+
+  void _stepUnitValue(int delta) {
+    final current = _parsedUnitValue();
+    final next = (current + delta).clamp(1, _maxUnitValue(_checkUnit));
+    setState(() {
+      _unitValueController.text = next.toString();
+    });
+  }
+
+  void _selectCheckUnit(CheckUnit unit) {
+    final current = _parsedUnitValue();
+    final clamped = current.clamp(1, _maxUnitValue(unit));
+    setState(() {
+      _checkUnit = unit;
+      _unitValueController.text = clamped.toString();
+    });
+  }
+
   int _calculateTotalIntervalSeconds() {
-    final value = int.tryParse(_unitValueController.text.trim()) ?? 3;
+    final value = _parsedUnitValue();
     final isCrypto = (_flowType == MarketFlowType.crypto);
     switch (_checkUnit) {
       case CheckUnit.seconds:
@@ -268,12 +312,14 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       case CheckUnit.minutes:
         return (value * 60).clamp(60, 86400 * 7);
       case CheckUnit.hours:
-        return (value * 3600).clamp(3600, 86400 * 30);
+        return (value * 3600).clamp(3600, 86400 * 7);
+      case CheckUnit.days:
+        return (value * 86400).clamp(86400, 86400 * 7);
     }
   }
 
   String _formatCalculatedInterval(String lang) {
-    final val = int.tryParse(_unitValueController.text.trim()) ?? 3;
+    final val = _parsedUnitValue();
     switch (_checkUnit) {
       case CheckUnit.seconds:
         return '$val ${AppStrings.get('seconds', lang)}';
@@ -281,6 +327,8 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         return '$val ${AppStrings.get('minutes', lang)}';
       case CheckUnit.hours:
         return '$val ${AppStrings.get('hours', lang)}';
+      case CheckUnit.days:
+        return '$val ${AppStrings.get('days', lang)}';
     }
   }
 
@@ -857,6 +905,9 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                   _direction != AlertDirection.bothSides))
           ? TriggerMode.oneShot
           : TriggerMode.recurring;
+      final primarySound = _direction == AlertDirection.above
+          ? _selectedUpperSound
+          : _selectedLowerSound;
       final updatedRule = widget.initialRule!.copyWith(
         baseCurrency: pair.baseCurrency,
         counterCurrency: pair.counterCurrency,
@@ -882,7 +933,9 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         lowerNote: lowerNote,
         clearLowerNote: lowerNote == null,
         customNote: customNote,
-        customSound: _selectedSound,
+        customSound: primarySound,
+        upperSound: _selectedUpperSound,
+        lowerSound: _selectedLowerSound,
         language: lang,
         soundEnabled: _soundEnabled,
         ttsEnabled: _ttsEnabled,
@@ -926,10 +979,15 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
         ttsEnabled: _ttsEnabled,
-        sound: _selectedSound,
+        sound: primarySound,
+        upperSound: _selectedUpperSound,
+        lowerSound: _selectedLowerSound,
         rawRule: updatedRule.toJson(),
       );
     } else {
+      final primarySound = _direction == AlertDirection.above
+          ? _selectedUpperSound
+          : _selectedLowerSound;
       debugPrint('🔍 [Create] _flashEnabled = $_flashEnabled');
       final newRule = AlertRule.create(
         pair: pair,
@@ -946,7 +1004,9 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         lowerTargetPrice: lowerTargetPrice,
         lowerNote: lowerNote,
         customNote: customNote,
-        customSound: _selectedSound,
+        customSound: primarySound,
+        upperSound: _selectedUpperSound,
+        lowerSound: _selectedLowerSound,
         language: lang,
         soundEnabled: _soundEnabled,
         ttsEnabled: _ttsEnabled,
@@ -986,7 +1046,9 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
         ttsEnabled: _ttsEnabled,
-        sound: _selectedSound,
+        sound: primarySound,
+        upperSound: _selectedUpperSound,
+        lowerSound: _selectedLowerSound,
         rawRule: newRule.toJson(),
       );
     }
@@ -1023,6 +1085,68 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     } else {
       Navigator.of(context).pop();
     }
+  }
+
+  bool get _isOnConditionStep {
+    if (_flowType == MarketFlowType.crypto) return _step >= 3;
+    if (_flowType == MarketFlowType.macro) return _step >= 2;
+    if (_flowType == MarketFlowType.iran) return _step >= 2;
+    return false;
+  }
+
+  Widget _buildStickySaveBar(ThemeData theme, String lang) {
+    final effectiveLang = _flowType == MarketFlowType.iran ? 'fa' : lang;
+    final isRtl = _flowType == MarketFlowType.iran || AppStrings.isRtl(effectiveLang);
+    return Directionality(
+      textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          border: Border(
+            top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.7)),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, -3),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                key: const Key('sticky_save_alert_btn'),
+                onPressed: () => _saveAlert(effectiveLang),
+                icon: const Icon(Icons.notifications_active_rounded, size: 18),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    AppStrings.get(
+                      widget.initialRule != null ? 'save_changes_cta' : 'save_alert_cta',
+                      effectiveLang,
+                    ),
+                    maxLines: 1,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1068,6 +1192,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
           lang,
           showIranMarkets: settingsService.settings.showIranMarkets,
         ),
+        bottomNavigationBar: _isOnConditionStep ? _buildStickySaveBar(theme, lang) : null,
       ),
     );
   }
@@ -3316,59 +3441,150 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ),
         const SizedBox(height: 20),
 
-        // 1. FREQUENCY SECTION
-        Text(
-          AppStrings.get('auto_check_schedule', lang),
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: theme.colorScheme.onSurface),
-        ),
-        const SizedBox(height: 8),
+        // 1. FREQUENCY SECTION (Compact inline stepper + Min | Hour | Day segmented selector)
         Row(
           children: [
             Expanded(
-              flex: 2,
-              child: TextField(
-                controller: _unitValueController,
-                keyboardType: TextInputType.number,
-                style: TextStyle(fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                decoration: InputDecoration(
-                  labelText: AppStrings.get('unit_count', lang),
-                  filled: true,
-                  fillColor: theme.colorScheme.surface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
-                ),
-                onChanged: (_) => setState(() {}),
+              child: Text(
+                AppStrings.get('auto_check_schedule', lang),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: theme.colorScheme.onSurface),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 3,
-              child: DropdownButtonFormField<CheckUnit>(
-                initialValue: _checkUnit == CheckUnit.seconds ? CheckUnit.minutes : _checkUnit,
-                decoration: InputDecoration(
-                  labelText: AppStrings.get('time_unit', lang),
-                  filled: true,
-                  fillColor: theme.colorScheme.surface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                key: const Key('schedule_summary_badge'),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.25)),
                 ),
-                items: [
-                  DropdownMenuItem(value: CheckUnit.minutes, child: Text(AppStrings.get('minutes', lang))),
-                  DropdownMenuItem(value: CheckUnit.hours, child: Text(AppStrings.get('hours', lang))),
-                ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _checkUnit = val);
-                },
+                child: Text(
+                  '${AppStrings.get('interval_prefix', lang)}${_formatCalculatedInterval(lang)}${AppStrings.get('interval_suffix', lang)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10.5, color: theme.colorScheme.primary, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        Text(
-          '${AppStrings.get('interval_prefix', lang)}${_formatCalculatedInterval(lang)}${AppStrings.get('interval_suffix', lang)}',
-          style: TextStyle(fontSize: 11, color: theme.colorScheme.primary, fontWeight: FontWeight.bold),
+        Container(
+          key: const Key('schedule_compact_bar'),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.dividerColor),
+          ),
+          child: Row(
+            children: [
+              // Compact Numeric Stepper + Editable Field
+              Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      key: const Key('schedule_dec_btn'),
+                      onTap: () => _stepUnitValue(-1),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Icon(
+                          Icons.remove_rounded,
+                          size: 16,
+                          color: _parsedUnitValue() > 1
+                              ? theme.colorScheme.onSurface
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 38,
+                      child: TextField(
+                        key: const Key('schedule_value_field'),
+                        controller: _unitValueController,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(vertical: 6),
+                          border: InputBorder.none,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    InkWell(
+                      key: const Key('schedule_inc_btn'),
+                      onTap: () => _stepUnitValue(1),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: 16,
+                          color: _parsedUnitValue() < _maxUnitValue(_checkUnit)
+                              ? theme.colorScheme.onSurface
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // 3-Option Inline Segmented Unit Selector (Min | Hour | Day)
+              Expanded(
+                child: Container(
+                  key: const Key('unit_segmented_control'),
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      _buildUnitSegment(
+                        key: const Key('unit_seg_minutes'),
+                        label: AppStrings.get('minutes', lang),
+                        unit: CheckUnit.minutes,
+                        theme: theme,
+                      ),
+                      _buildUnitSegment(
+                        key: const Key('unit_seg_hours'),
+                        label: AppStrings.get('hours', lang),
+                        unit: CheckUnit.hours,
+                        theme: theme,
+                      ),
+                      _buildUnitSegment(
+                        key: const Key('unit_seg_days'),
+                        label: AppStrings.get('days', lang),
+                        unit: CheckUnit.days,
+                        theme: theme,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
 
-        // 2. CONDITION TYPE
+        // 2. CONDITION TYPE (Sleek Mobile Segmented Control)
         Text(
           AppStrings.get('condition_type', lang),
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: theme.colorScheme.onSurface),
@@ -3391,9 +3607,13 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                   children: [
                     Icon(Icons.query_stats_rounded, size: 16, color: theme.colorScheme.secondary),
                     const SizedBox(width: 6),
-                    Text(
-                      lang == 'fa' ? 'نوع شرط شاخص کلان اقتصادی:' : 'Macro Economic Alert Condition:',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.secondary),
+                    Expanded(
+                      child: Text(
+                        lang == 'fa' ? 'نوع شرط شاخص کلان اقتصادی:' : 'Macro Economic Alert Condition:',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.secondary),
+                      ),
                     ),
                   ],
                 ),
@@ -3481,140 +3701,54 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
           ),
           const SizedBox(height: 12),
         ] else ...[
-          // Standard Financial Price Condition Selector (Crypto, Stocks, Forex, Commodities, Iran)
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
+          // Standard Financial Price Condition Segmented Control
+          Container(
+            key: const Key('condition_segmented_control'),
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
+            ),
+            child: Row(
+              children: [
+                _buildConditionSegment(
                   key: const Key('condition_tab_percent_change'),
-                  onTap: () => setState(() => _conditionType = AlertConditionType.percentChange),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: _conditionType == AlertConditionType.percentChange
-                          ? theme.colorScheme.primary.withValues(alpha: 0.15)
-                          : theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _conditionType == AlertConditionType.percentChange
-                            ? theme.colorScheme.primary
-                            : theme.dividerColor,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        AppStrings.get('percent_change', lang),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11.5,
-                          color: _conditionType == AlertConditionType.percentChange
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ),
-                  ),
+                  label: AppStrings.get('percent_change', lang),
+                  icon: Icons.percent_rounded,
+                  type: AlertConditionType.percentChange,
+                  theme: theme,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: InkWell(
+                _buildConditionSegment(
                   key: const Key('condition_tab_price_change'),
-                  onTap: () => setState(() => _conditionType = AlertConditionType.absolutePriceChange),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: _conditionType == AlertConditionType.absolutePriceChange
-                          ? theme.colorScheme.primary.withValues(alpha: 0.15)
-                          : theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _conditionType == AlertConditionType.absolutePriceChange
-                            ? theme.colorScheme.primary
-                            : theme.dividerColor,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        AppStrings.get('price_change', lang),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11.5,
-                          color: _conditionType == AlertConditionType.absolutePriceChange
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ),
-                  ),
+                  label: AppStrings.get('price_change', lang),
+                  icon: Icons.swap_vert_rounded,
+                  type: AlertConditionType.absolutePriceChange,
+                  theme: theme,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: InkWell(
+                _buildConditionSegment(
                   key: const Key('condition_tab_price_target'),
-                  onTap: () => setState(() => _conditionType = AlertConditionType.priceThreshold),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: _conditionType == AlertConditionType.priceThreshold
-                          ? theme.colorScheme.primary.withValues(alpha: 0.15)
-                          : theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _conditionType == AlertConditionType.priceThreshold
-                            ? theme.colorScheme.primary
-                            : theme.dividerColor,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        AppStrings.get('price_target', lang),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11.5,
-                          color: _conditionType == AlertConditionType.priceThreshold
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ),
-                  ),
+                  label: AppStrings.get('price_target', lang),
+                  icon: Icons.track_changes_rounded,
+                  type: AlertConditionType.priceThreshold,
+                  theme: theme,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         if (_conditionType == AlertConditionType.percentChange) ...[
-          Text(
-            AppStrings.get('price_direction', lang),
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
-          ),
-          const SizedBox(height: 6),
-          Row(
+          _buildDirectionSegmentedTrack(
+            theme: theme,
             children: [
               _buildDirectionChip(AppStrings.get('both_ways', lang), AlertDirection.bothSides, theme),
-              const SizedBox(width: 8),
               _buildDirectionChip(AppStrings.get('above_only', lang), AlertDirection.above, theme),
-              const SizedBox(width: 8),
               _buildDirectionChip(AppStrings.get('below_only', lang), AlertDirection.below, theme),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           if (_flowType == MarketFlowType.iran) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -3648,6 +3782,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             ),
           ],
           TextField(
+            key: const Key('percent_change_value_field'),
             controller: _percentController,
             keyboardType: _flowType == MarketFlowType.iran
                 ? TextInputType.number
@@ -3665,21 +3800,15 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ],
 
         if (_conditionType == AlertConditionType.absolutePriceChange) ...[
-          Text(
-            AppStrings.get('price_direction', lang),
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
-          ),
-          const SizedBox(height: 6),
-          Row(
+          _buildDirectionSegmentedTrack(
+            theme: theme,
             children: [
               _buildDirectionChip(AppStrings.get('both_ways', lang), AlertDirection.bothSides, theme),
-              const SizedBox(width: 8),
               _buildDirectionChip(AppStrings.get('above_only', lang), AlertDirection.above, theme),
-              const SizedBox(width: 8),
               _buildDirectionChip(AppStrings.get('below_only', lang), AlertDirection.below, theme),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Builder(builder: (context) {
             final unitLabel = _resolvePriceChangeUnitLabel(lang);
             final hintVal = _suggestPriceChangeHint();
@@ -3773,18 +3902,12 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ],
 
         if (_conditionType == AlertConditionType.priceThreshold) ...[
-          Text(
-            lang == 'fa' ? 'حالت هشدار قیمت (Price Target Mode):' : 'Price Target Mode:',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface.withValues(alpha: 0.8)),
-          ),
-          const SizedBox(height: 8),
-          Row(
+          _buildDirectionSegmentedTrack(
+            theme: theme,
             children: [
-              _buildDirectionChip(lang == 'fa' ? '🔼 فقط حد بالا' : '🔼 Above', AlertDirection.above, theme),
-              const SizedBox(width: 6),
-              _buildDirectionChip(lang == 'fa' ? '🔽 فقط حد پایین' : '🔽 Below', AlertDirection.below, theme),
-              const SizedBox(width: 6),
-              _buildDirectionChip(lang == 'fa' ? '🔄 هر دو جهت' : '🔄 Both Way', AlertDirection.bothSides, theme),
+              _buildDirectionChip(AppStrings.get('both_ways', lang), AlertDirection.bothSides, theme),
+              _buildDirectionChip(AppStrings.get('above_only', lang), AlertDirection.above, theme),
+              _buildDirectionChip(AppStrings.get('below_only', lang), AlertDirection.below, theme),
             ],
           ),
           const SizedBox(height: 10),
@@ -4060,6 +4183,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
           ] else ...[
             // Single Direction Mode (Above or Below)
             TextField(
+              key: const Key('target_price_single_field'),
               controller: _targetPriceController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace', color: theme.colorScheme.onSurface),
@@ -4074,9 +4198,9 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
           ],
         ],
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
 
-        // 3. CUSTOM NOTIFICATION, SOUND & NOTE SECTION
+        // 3. COMPACT SOUND, VIBRATION, DUAL RINGTONE & NOTE SECTION
         Text(
           AppStrings.get('sound_and_vibrate_section', lang),
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: theme.colorScheme.onSurface),
@@ -4090,212 +4214,356 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             side: BorderSide(color: theme.dividerColor),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-              // 3.1 Custom Note / Message TextField
-              TextField(
-                controller: _customNoteController,
-                style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
-                decoration: InputDecoration(
-                  labelText: AppStrings.get('custom_note_title', lang),
-                  hintText: AppStrings.get('custom_note_hint', lang),
-                  prefixIcon: Icon(Icons.edit_note_rounded, size: 22, color: theme.colorScheme.primary),
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.dividerColor)),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // 3.2 Sound Selection Tile with Audition
-              Builder(builder: (context) {
-                final currentPreset = SoundManager.presets.firstWhere(
-                  (p) => p.id == _selectedSound,
-                  orElse: () => SoundManager.presets.first,
-                );
-                final soundTitle = currentPreset.getTitle(lang);
-                final isPlaying = SoundManager().isSoundPlaying(currentPreset.id);
-
-                return InkWell(
-                  onTap: () => _showSoundPickerModal(context, theme, lang),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.25)),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(currentPreset.icon, style: const TextStyle(fontSize: 22)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppStrings.get('alarm_sound_title', lang),
-                                style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-                              ),
-                              Text(
-                                soundTitle,
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
-                            color: isPlaying ? AppTokens.negative : theme.colorScheme.primary,
-                            size: 26,
-                          ),
-                          onPressed: () async {
-                            if (isPlaying) {
-                              await SoundManager().stop();
-                            } else {
-                              await SoundManager().playPreset(currentPreset.id);
-                            }
-                            setState(() {});
-                          },
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            AppStrings.get('change_sound_btn', lang),
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 8),
-
-                // 3.3 Sound & Vibration Toggles
-                Column(
+                // 3.1 Compact 4-Button Single-Row Icon Toggle Bar
+                Row(
+                  key: const Key('alert_toggles_bar'),
                   children: [
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        AppStrings.get('play_sound_label', lang),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                      ),
-                      value: _soundEnabled,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: theme.colorScheme.primary,
-                      inactiveThumbColor: Colors.grey.shade400,
-                      inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
-                      onChanged: (val) => setState(() => _soundEnabled = val),
+                    _buildCompactAlertToggle(
+                      key: const Key('toggle_btn_sound'),
+                      icon: _soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                      label: AppStrings.get('toggle_sound', lang),
+                      active: _soundEnabled,
+                      theme: theme,
+                      onTap: () => setState(() => _soundEnabled = !_soundEnabled),
                     ),
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        AppStrings.get('flash_sos_label', lang),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                      ),
-                      value: _flashEnabled,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: theme.colorScheme.primary,
-                      inactiveThumbColor: Colors.grey.shade400,
-                      inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
-                      onChanged: (val) => setState(() => _flashEnabled = val),
+                    const SizedBox(width: 6),
+                    _buildCompactAlertToggle(
+                      key: const Key('toggle_btn_vibrate'),
+                      icon: Icons.vibration_rounded,
+                      label: AppStrings.get('toggle_vibrate', lang),
+                      active: _vibrationEnabled,
+                      theme: theme,
+                      onTap: () => setState(() => _vibrationEnabled = !_vibrationEnabled),
                     ),
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        AppStrings.get('vibrate_phone_label', lang),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                      ),
-                      value: _vibrationEnabled,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: theme.colorScheme.primary,
-                      inactiveThumbColor: Colors.grey.shade400,
-                      inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
-                      onChanged: (val) => setState(() => _vibrationEnabled = val),
+                    const SizedBox(width: 6),
+                    _buildCompactAlertToggle(
+                      key: const Key('toggle_btn_flash'),
+                      icon: _flashEnabled ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
+                      label: AppStrings.get('toggle_flash', lang),
+                      active: _flashEnabled,
+                      theme: theme,
+                      onTap: () => setState(() => _flashEnabled = !_flashEnabled),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildCompactAlertToggle(
+                      key: const Key('toggle_btn_voice'),
+                      icon: Icons.record_voice_over_rounded,
+                      label: AppStrings.get('toggle_voice', lang),
+                      active: _ttsEnabled,
+                      theme: theme,
+                      onTap: () => setState(() => _ttsEnabled = !_ttsEnabled),
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 10),
-
-              // 3.4 Text-to-Speech (TTS) Voice Announcer
-              Material(
-                color: theme.scaffoldBackgroundColor.withValues(alpha: 0.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: _ttsEnabled
-                        ? theme.colorScheme.primary.withValues(alpha: 0.4)
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.08),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(
-                    children: [
-                      SwitchListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        secondary: Icon(
-                          Icons.record_voice_over_rounded,
-                          color: _ttsEnabled ? theme.colorScheme.primary : theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                          size: 22,
-                        ),
-                        title: Text(
-                          AppStrings.get('tts_voice_title', lang),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.onSurface,
+                // Conditional Voice Test Strip (only when Voice/TTS is active)
+                if (_ttsEnabled) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.record_voice_over_rounded, size: 15, color: theme.colorScheme.primary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            AppStrings.get('tts_voice_desc', lang),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10.5, color: theme.colorScheme.onSurface.withValues(alpha: 0.75)),
                           ),
                         ),
-                        subtitle: Text(
-                          AppStrings.get('tts_voice_desc', lang),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        const SizedBox(width: 6),
+                        OutlinedButton.icon(
+                          key: const Key('tts_test_voice_btn'),
+                          onPressed: () => TtsService.instance.testVoice(),
+                          icon: const Icon(Icons.volume_up_rounded, size: 13),
+                          label: Text(
+                            AppStrings.get('tts_test_button', lang),
+                            style: const TextStyle(fontSize: 10.5),
                           ),
-                        ),
-                        value: _ttsEnabled,
-                        activeThumbColor: Colors.white,
-                        activeTrackColor: theme.colorScheme.primary,
-                        inactiveThumbColor: Colors.grey.shade400,
-                        inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
-                        onChanged: (val) => setState(() => _ttsEnabled = val),
-                      ),
-                      if (_ttsEnabled) ...[
-                        const SizedBox(height: 6),
-                        Align(
-                          alignment: (lang == 'fa' || lang == 'ar' || lang == 'ckb')
-                              ? Alignment.centerLeft
-                              : Alignment.centerRight,
-                          child: OutlinedButton.icon(
-                            onPressed: () => TtsService.instance.testVoice(),
-                            icon: const Icon(Icons.volume_up_rounded, size: 14),
-                            label: Text(
-                              AppStrings.get('tts_test_button', lang),
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              visualDensity: VisualDensity.compact,
-                            ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ],
+
+                // 3.2 Smart Dual Up / Down Ringtone Selectors
+                const SizedBox(height: 10),
+                Opacity(
+                  opacity: _soundEnabled ? 1.0 : 0.45,
+                  child: Column(
+                    children: [
+                      if (_direction == AlertDirection.bothSides || _direction == AlertDirection.above)
+                        _buildDirectionalSoundTile(
+                          key: const Key('ringtone_up_tile'),
+                          playButtonKey: const Key('ringtone_up_play_btn'),
+                          directionSymbol: '▲',
+                          label: AppStrings.get('ringtone_up_label', lang),
+                          soundId: _selectedUpperSound,
+                          accentColor: AppTokens.positive,
+                          theme: theme,
+                          lang: lang,
+                          onTap: () => _showSoundPickerModal(
+                            context,
+                            theme,
+                            lang,
+                            currentSoundId: _selectedUpperSound,
+                            titleOverride: AppStrings.get('ringtone_up_label', lang),
+                            accentColor: AppTokens.positive,
+                            onSelected: (id) => setState(() => _selectedUpperSound = id),
+                          ),
+                        ),
+                      if (_direction == AlertDirection.bothSides) const SizedBox(height: 8),
+                      if (_direction == AlertDirection.bothSides || _direction == AlertDirection.below)
+                        _buildDirectionalSoundTile(
+                          key: const Key('ringtone_down_tile'),
+                          playButtonKey: const Key('ringtone_down_play_btn'),
+                          directionSymbol: '▼',
+                          label: AppStrings.get('ringtone_down_label', lang),
+                          soundId: _selectedLowerSound,
+                          accentColor: AppTokens.negative,
+                          theme: theme,
+                          lang: lang,
+                          onTap: () => _showSoundPickerModal(
+                            context,
+                            theme,
+                            lang,
+                            currentSoundId: _selectedLowerSound,
+                            titleOverride: AppStrings.get('ringtone_down_label', lang),
+                            accentColor: AppTokens.negative,
+                            onSelected: (id) => setState(() => _selectedLowerSound = id),
+                          ),
+                        ),
                     ],
+                  ),
+                ),
+
+                // 3.3 Compact Single-Line Custom Note Field
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _customNoteController,
+                  style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurface),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    labelText: AppStrings.get('custom_note_title', lang),
+                    hintText: AppStrings.get('custom_note_hint', lang),
+                    prefixIcon: Icon(Icons.edit_note_rounded, size: 20, color: theme.colorScheme.primary),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 36),
+                    filled: true,
+                    fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: theme.dividerColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: theme.dividerColor.withValues(alpha: 0.7)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Bottom breathing room above sticky Save CTA
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _buildUnitSegment({
+    required Key key,
+    required String label,
+    required CheckUnit unit,
+    required ThemeData theme,
+  }) {
+    final isSelected = _checkUnit == unit;
+    return Expanded(
+      child: InkWell(
+        key: key,
+        onTap: () => _selectCheckUnit(unit),
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                color: isSelected
+                    ? Colors.white
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConditionSegment({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required AlertConditionType type,
+    required ThemeData theme,
+  }) {
+    final isSelected = _conditionType == type;
+    return Expanded(
+      child: InkWell(
+        key: key,
+        onTap: () => setState(() => _conditionType = type),
+        borderRadius: BorderRadius.circular(9),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+          decoration: BoxDecoration(
+            color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 13,
+                  color: isSelected
+                      ? Colors.white
+                      : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11.5,
+                    color: isSelected
+                        ? Colors.white
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.75),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDirectionSegmentedTrack({
+    required ThemeData theme,
+    required List<Widget> children,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
+      ),
+      child: Row(children: children),
+    );
+  }
+
+  Widget _buildCompactAlertToggle({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required bool active,
+    required ThemeData theme,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: active
+                ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: active
+                  ? theme.colorScheme.primary
+                  : theme.dividerColor.withValues(alpha: 0.7),
+              width: active ? 1.2 : 1.0,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: active
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                    color: active
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.65),
                   ),
                 ),
               ),
@@ -4303,31 +4571,123 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
           ),
         ),
       ),
-
-        const SizedBox(height: 24),
-
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () => _saveAlert(lang),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.colorScheme.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text(
-              AppStrings.get(widget.initialRule != null ? 'save_changes_cta' : 'save_alert_cta', lang),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
-  void _showSoundPickerModal(BuildContext context, ThemeData theme, String lang) {
+  Widget _buildDirectionalSoundTile({
+    required Key key,
+    required Key playButtonKey,
+    required String directionSymbol,
+    required String label,
+    required String soundId,
+    required Color accentColor,
+    required ThemeData theme,
+    required String lang,
+    required VoidCallback onTap,
+  }) {
+    final currentPreset = SoundManager.presets.firstWhere(
+      (p) => p.id == soundId,
+      orElse: () => SoundManager.presets.first,
+    );
+    final soundTitle = currentPreset.getTitle(lang);
+    final isPlaying = SoundManager().isSoundPlaying(currentPreset.id);
+
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: accentColor.withValues(alpha: 0.28)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Text(
+                directionSymbol,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentColor),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                  ),
+                  Text(
+                    soundTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: playButtonKey,
+              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              icon: Icon(
+                isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
+                color: isPlaying ? AppTokens.negative : accentColor,
+                size: 22,
+              ),
+              onPressed: () async {
+                if (isPlaying) {
+                  await SoundManager().stop();
+                } else {
+                  await SoundManager().playPreset(currentPreset.id);
+                }
+                if (mounted) setState(() {});
+              },
+            ),
+            Icon(
+              Icons.navigate_next_rounded,
+              size: 18,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSoundPickerModal(
+    BuildContext context,
+    ThemeData theme,
+    String lang, {
+    required String currentSoundId,
+    required ValueChanged<String> onSelected,
+    String? titleOverride,
+    Color? accentColor,
+  }) {
     final isRtl = AppStrings.isRtl(lang);
+    final effectiveAccent = accentColor ?? theme.colorScheme.primary;
+    var activeSelection = currentSoundId;
 
     showModalBottomSheet(
       context: context,
@@ -4347,19 +4707,25 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.music_note_rounded, size: 22),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppStrings.get('select_alarm_sound', lang),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.onSurface,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(Icons.music_note_rounded, size: 22, color: effectiveAccent),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              titleOverride ?? AppStrings.get('select_alarm_sound', lang),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     IconButton(
                       icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
@@ -4377,16 +4743,15 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                     separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor),
                     itemBuilder: (context, index) {
                       final preset = SoundManager.presets[index];
-                      final isSelected = _selectedSound == preset.id;
+                      final isSelected = activeSelection == preset.id;
                       final isPlaying = SoundManager().isSoundPlaying(preset.id);
                       final title = preset.getTitle(lang);
 
                       return InkWell(
                         onTap: () async {
                           await SoundManager().playPreset(preset.id);
-                          setState(() {
-                            _selectedSound = preset.id;
-                          });
+                          activeSelection = preset.id;
+                          onSelected(preset.id);
                           setModalState(() {});
                         },
                         borderRadius: BorderRadius.circular(12),
@@ -4394,11 +4759,11 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? theme.colorScheme.primary.withValues(alpha: 0.1)
+                                ? effectiveAccent.withValues(alpha: 0.1)
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                             border: isSelected
-                                ? Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.35))
+                                ? Border.all(color: effectiveAccent.withValues(alpha: 0.35))
                                 : null,
                           ),
                           child: Row(
@@ -4411,14 +4776,14 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 13,
-                                    color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                                    color: isSelected ? effectiveAccent : theme.colorScheme.onSurface,
                                   ),
                                 ),
                               ),
                               IconButton(
                                 icon: Icon(
                                   isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
-                                  color: isPlaying ? AppTokens.negative : theme.colorScheme.primary,
+                                  color: isPlaying ? AppTokens.negative : effectiveAccent,
                                   size: 28,
                                 ),
                                 onPressed: () async {
@@ -4431,7 +4796,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                                 },
                               ),
                               if (isSelected)
-                                Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 22),
+                                Icon(Icons.check_circle_rounded, color: effectiveAccent, size: 22),
                             ],
                           ),
                         ),
@@ -4448,7 +4813,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                       Navigator.pop(ctx);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primary,
+                      backgroundColor: effectiveAccent,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -4468,16 +4833,29 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
   Widget _buildDirectionChip(String label, AlertDirection dir, ThemeData theme) {
     final isSelected = _direction == dir;
+    final Color activeColor;
+    switch (dir) {
+      case AlertDirection.above:
+        activeColor = AppTokens.positive;
+        break;
+      case AlertDirection.below:
+        activeColor = AppTokens.negative;
+        break;
+      case AlertDirection.bothSides:
+        activeColor = theme.colorScheme.primary;
+        break;
+    }
+
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _direction = dir),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
           decoration: BoxDecoration(
-            color: isSelected ? theme.colorScheme.primary : theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isSelected ? theme.colorScheme.primary : theme.dividerColor),
+            color: isSelected ? activeColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
           ),
           alignment: Alignment.center,
           child: FittedBox(
@@ -4487,8 +4865,10 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
               maxLines: 1,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? Colors.white : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                color: isSelected
+                    ? Colors.white
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.72),
               ),
             ),
           ),

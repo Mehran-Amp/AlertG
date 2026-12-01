@@ -457,6 +457,11 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
             user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
 
             # 1. Durable FCM push
+            effective_sound = (
+                (getattr(alert, 'upper_sound', None) if is_above else getattr(alert, 'lower_sound', None))
+                or alert.sound
+                or "alarm_siren"
+            )
             await enqueue_alert_push(
                 alert,
                 title,
@@ -470,7 +475,7 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                     "vibration_enabled": "true" if alert.vibration_enabled else "false",
                     "flash_enabled": "true" if alert.flash_enabled else "false",
                     "tts_enabled": "true" if alert.tts_enabled else "false",
-                    "sound": alert.sound or "alarm_siren"
+                    "sound": effective_sound
                 }, **bourse_extra},
                 fallback_chat_id=effective_chat_id or None
             )

@@ -101,6 +101,25 @@ class AlertRule extends Equatable {
   /// Custom alarm sound tone ID for this specific alert
   final String? customSound;
 
+  /// Optional dedicated ringtone ID for upward price triggers (▲)
+  final String? upperSound;
+
+  /// Optional dedicated ringtone ID for downward price triggers (▼)
+  final String? lowerSound;
+
+  /// Resolves the effective ringtone ID for a given trigger direction.
+  String resolveSoundForDirection({required bool isUpward}) {
+    final directional = isUpward ? upperSound : lowerSound;
+    if (directional != null && directional.trim().isNotEmpty) {
+      return directional.trim();
+    }
+    final fallback = customSound?.trim();
+    if (fallback != null && fallback.isNotEmpty) {
+      return fallback;
+    }
+    return 'alarm_siren';
+  }
+
   /// Preferred voice language for Text-To-Speech (e.g. "fa", "en", "ar")
   final String? language;
 
@@ -273,6 +292,8 @@ class AlertRule extends Equatable {
     this.currentVolume,
     this.customNote,
     this.customSound,
+    this.upperSound,
+    this.lowerSound,
     this.language,
     this.soundEnabled = true,
     this.ttsEnabled = false,
@@ -317,6 +338,8 @@ class AlertRule extends Equatable {
     double? currentVolume,
     String? customNote,
     String? customSound,
+    String? upperSound,
+    String? lowerSound,
     String? language,
     bool soundEnabled = true,
     bool ttsEnabled = false,
@@ -363,6 +386,8 @@ class AlertRule extends Equatable {
       currentVolume: currentVolume,
       customNote: customNote,
       customSound: customSound,
+      upperSound: upperSound,
+      lowerSound: lowerSound,
       language: language,
       soundEnabled: soundEnabled,
       ttsEnabled: ttsEnabled,
@@ -415,6 +440,10 @@ class AlertRule extends Equatable {
     double? volumePercent,
     String? customNote,
     String? customSound,
+    String? upperSound,
+    bool clearUpperSound = false,
+    String? lowerSound,
+    bool clearLowerSound = false,
     String? language,
     bool? soundEnabled,
     bool? ttsEnabled,
@@ -468,6 +497,8 @@ class AlertRule extends Equatable {
       volumePercent: volumePercent ?? this.volumePercent,
       customNote: customNote ?? this.customNote,
       customSound: customSound ?? this.customSound,
+      upperSound: clearUpperSound ? null : (upperSound ?? this.upperSound),
+      lowerSound: clearLowerSound ? null : (lowerSound ?? this.lowerSound),
       language: language ?? this.language,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       ttsEnabled: ttsEnabled ?? this.ttsEnabled,
@@ -535,6 +566,8 @@ class AlertRule extends Equatable {
         if (currentVolume != null) 'currentVolume': currentVolume,
         'customNote': customNote,
         'customSound': customSound,
+        if (upperSound != null) 'upperSound': upperSound,
+        if (lowerSound != null) 'lowerSound': lowerSound,
         'language': language,
         'soundEnabled': soundEnabled,
         'ttsEnabled': ttsEnabled,
@@ -596,6 +629,8 @@ class AlertRule extends Equatable {
         currentVolume: (json['currentVolume'] as num?)?.toDouble() ?? (json['current_volume'] as num?)?.toDouble(),
         customNote: repairMojibake(json['customNote'] as String?),
         customSound: json['customSound'] as String?,
+        upperSound: json['upperSound'] as String? ?? json['upper_sound'] as String?,
+        lowerSound: json['lowerSound'] as String? ?? json['lower_sound'] as String?,
         language: json['language'] as String?,
         soundEnabled: json['soundEnabled'] as bool? ?? true,
         ttsEnabled: json['ttsEnabled'] as bool? ?? false,
@@ -666,6 +701,8 @@ class AlertRule extends Equatable {
         currentVolume,
         customNote,
         customSound,
+        upperSound,
+        lowerSound,
         language,
         soundEnabled,
         ttsEnabled,
