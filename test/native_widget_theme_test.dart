@@ -132,6 +132,7 @@ void main() {
       // Light theme
       await tester.pumpWidget(
         MaterialApp(
+          key: UniqueKey(),
           theme: ThemeData.light(useMaterial3: true),
           home: Scaffold(
             body: AlertHomeWidgetView(
@@ -150,6 +151,7 @@ void main() {
       // Dark theme
       await tester.pumpWidget(
         MaterialApp(
+          key: UniqueKey(),
           theme: ThemeData.dark(useMaterial3: true),
           home: Scaffold(
             body: AlertHomeWidgetView(
