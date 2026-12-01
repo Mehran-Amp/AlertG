@@ -1549,9 +1549,9 @@ class _WatchlistPageState extends State<WatchlistPage>
         }
         final String dirStr;
         if (rule.direction == AlertDirection.above) {
-          dirStr = AppStrings.get('price_cross_above', lang);
+          dirStr = isFa ? 'عبور به بالای' : 'Crosses above';
         } else if (rule.direction == AlertDirection.below) {
-          dirStr = AppStrings.get('price_cross_below', lang);
+          dirStr = isFa ? 'عبور به پایین' : 'Crosses below';
         } else {
           dirStr = AppStrings.get('target_price_summary', lang);
         }

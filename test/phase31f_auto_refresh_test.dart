@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
 import 'package:bitcoin_checker/core/localization/app_strings.dart';
+import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
 import 'package:bitcoin_checker/core/services/server_alert_service.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
@@ -130,6 +131,14 @@ void _setPhoneViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+Future<void> _flushAsyncRefresh(WidgetTester tester) async {
+  await tester.pump();
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 30)),
+  );
+  await tester.pump();
+}
+
 Widget _buildTestApp({
   required _InMemoryAlertRuleRepository repo,
   required DateTime Function() clock,
@@ -168,7 +177,7 @@ void main() {
 
   late Directory testDir;
 
-  setUpAll(() {
+  setUpAll(() async {
     testDir = Directory.systemTemp.createTempSync('phase31f_auto_refresh_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -179,6 +188,9 @@ void main() {
         }
         return null;
       },
+    );
+    await FCMNotificationService.setCustomToken(
+      'phase31f_test_fcm_token_0123456789abcdefghijklmnopqrstuvwxyz',
     );
   });
 
@@ -202,7 +214,9 @@ void main() {
   });
 
   group('Phase 31f — WatchlistPage automatic server status refresh', () {
-    testWidgets('1. Opening WatchlistPage with an active rule fires exactly one GET after first frame', (tester) async {
+    testWidgets(
+        '1. Opening WatchlistPage with an active rule fires exactly one GET after first frame',
+        (tester) async {
       _setPhoneViewport(tester);
       final currentNow = DateTime.utc(2026, 12, 1, 12, 0, 0);
       final repo = _InMemoryAlertRuleRepository([
@@ -211,7 +225,8 @@ void main() {
 
       int getCount = 0;
       ServerAlertService.httpClientForTesting = MockClient((request) async {
-        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+        if (request.method == 'GET' &&
+            request.url.path.startsWith('/api/alerts/')) {
           getCount++;
           return http.Response(
             jsonEncode([
@@ -232,14 +247,15 @@ void main() {
       await tester.pumpWidget(
         _buildTestApp(repo: repo, clock: () => currentNow),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
 
       expect(getCount, 1);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('2. AppLifecycleState.resumed throttles before 60s and fires GET at >= 60s (and pull-to-refresh also triggers after 60s)', (tester) async {
+    testWidgets(
+        '2. AppLifecycleState.resumed throttles before 60s and fires GET at >= 60s (and pull-to-refresh also triggers after 60s)',
+        (tester) async {
       _setPhoneViewport(tester);
       var currentNow = DateTime.utc(2026, 12, 1, 12, 0, 0);
       final repo = _InMemoryAlertRuleRepository([
@@ -248,7 +264,8 @@ void main() {
 
       int getCount = 0;
       ServerAlertService.httpClientForTesting = MockClient((request) async {
-        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+        if (request.method == 'GET' &&
+            request.url.path.startsWith('/api/alerts/')) {
           getCount++;
           return http.Response(
             jsonEncode([
@@ -269,44 +286,47 @@ void main() {
       await tester.pumpWidget(
         _buildTestApp(repo: repo, clock: () => currentNow),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
       expect(getCount, 1);
 
       // Resume at +30s (< 60s) -> throttled, no new GET
       currentNow = currentNow.add(const Duration(seconds: 30));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
       expect(getCount, 1);
 
       // Resume at +59s (< 60s) -> still throttled, no new GET
       currentNow = DateTime.utc(2026, 12, 1, 12, 0, 59);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
       expect(getCount, 1);
 
       // Resume at +60s (>= 60s) -> fires 2nd GET
       currentNow = DateTime.utc(2026, 12, 1, 12, 1, 0);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
       expect(getCount, 2);
 
       // Pull-to-refresh (RefreshIndicator) after another 60s -> fires 3rd GET
       currentNow = DateTime.utc(2026, 12, 1, 12, 2, 5);
-      await tester.drag(find.byType(ReorderableListView), const Offset(0, 320));
+      await tester.fling(
+        find.byType(ReorderableListView),
+        const Offset(0, 320),
+        1000,
+      );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await _flushAsyncRefresh(tester);
       await tester.pump(const Duration(seconds: 1));
       expect(getCount, 3);
     });
 
-    testWidgets('3. Network error during auto-refresh fails silently without breaking WatchlistPage', (tester) async {
+    testWidgets(
+        '3. Network error during auto-refresh fails silently without breaking WatchlistPage',
+        (tester) async {
       _setPhoneViewport(tester);
       var currentNow = DateTime.utc(2026, 12, 1, 12, 0, 0);
       final repo = _InMemoryAlertRuleRepository([
@@ -322,8 +342,7 @@ void main() {
       await tester.pumpWidget(
         _buildTestApp(repo: repo, clock: () => currentNow),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
 
       expect(getAttempts, 1);
       expect(tester.takeException(), isNull);
@@ -333,15 +352,16 @@ void main() {
       currentNow = currentNow.add(const Duration(seconds: 65));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
 
       expect(getAttempts, 2);
       expect(tester.takeException(), isNull);
       expect(find.text('AAPL / USD'), findsOneWidget);
     });
 
-    testWidgets('4. No active rules (empty list or only inactive rules) sends zero GET requests on open, resume, or pull-to-refresh', (tester) async {
+    testWidgets(
+        '4. No active rules (empty list or only inactive rules) sends zero GET requests on open, resume, or pull-to-refresh',
+        (tester) async {
       _setPhoneViewport(tester);
       var currentNow = DateTime.utc(2026, 12, 1, 12, 0, 0);
 
@@ -356,8 +376,7 @@ void main() {
       await tester.pumpWidget(
         _buildTestApp(repo: emptyRepo, clock: () => currentNow),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
       expect(getCount, 0);
 
       // Case B: Repository with only inactive rules
@@ -367,27 +386,32 @@ void main() {
       await tester.pumpWidget(
         _buildTestApp(repo: inactiveRepo, clock: () => currentNow),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
       expect(getCount, 0);
 
       // Resume after 120s with only inactive rules -> still 0 GETs
       currentNow = currentNow.add(const Duration(seconds: 120));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
       expect(getCount, 0);
 
       // Pull-to-refresh with only inactive rules -> still 0 GETs
-      await tester.drag(find.byType(ReorderableListView), const Offset(0, 320));
+      await tester.fling(
+        find.byType(ReorderableListView),
+        const Offset(0, 320),
+        1000,
+      );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await _flushAsyncRefresh(tester);
       await tester.pump(const Duration(seconds: 1));
       expect(getCount, 0);
     });
 
-    testWidgets('5. Mock response market_open=true renders live dot and market_open=false renders closed dot on card', (tester) async {
+    testWidgets(
+        '5. Mock response market_open=true renders live dot and market_open=false renders closed dot on card',
+        (tester) async {
       _setPhoneViewport(tester);
       var currentNow = DateTime.utc(2026, 12, 1, 12, 0, 0);
       final repo = _InMemoryAlertRuleRepository([
@@ -400,7 +424,8 @@ void main() {
 
       bool nextServerMarketOpen = true;
       ServerAlertService.httpClientForTesting = MockClient((request) async {
-        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+        if (request.method == 'GET' &&
+            request.url.path.startsWith('/api/alerts/')) {
           return http.Response(
             jsonEncode([
               {
@@ -421,8 +446,7 @@ void main() {
       await tester.pumpWidget(
         _buildTestApp(repo: repo, clock: () => currentNow),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
 
       expect(find.byKey(const Key('alert_status_dot_live')), findsOneWidget);
       expect(find.byKey(const Key('alert_status_dot_closed')), findsNothing);
@@ -432,8 +456,7 @@ void main() {
       currentNow = currentNow.add(const Duration(seconds: 61));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await _flushAsyncRefresh(tester);
 
       expect(find.byKey(const Key('alert_status_dot_closed')), findsOneWidget);
       expect(find.byKey(const Key('alert_status_dot_live')), findsNothing);
