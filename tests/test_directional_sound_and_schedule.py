@@ -178,7 +178,7 @@ class TestDirectionalSoundAndSchedule(unittest.IsolatedAsyncioTestCase):
                 ],
             }
         )
-        self.assertEqual(sync_res["status"], "success")
+        self.assertEqual(sync_res["status"], "synced")
         synced = next(a for a in storage.ALERTS_DB if a.id == "dual_api_1")
         self.assertEqual(synced.upper_sound, "crystal_bell")
         self.assertEqual(synced.lower_sound, "alarm_siren")

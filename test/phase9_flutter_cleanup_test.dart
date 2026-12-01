@@ -486,7 +486,7 @@ void main() {
         while (CryptoCatalogService.instance.getDiagnostic('binance') == null &&
             DateTime.now().isBefore(deadline)) {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 20));
         }
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -545,7 +545,7 @@ void main() {
         while (CryptoCatalogService.instance.getDiagnostic('binance') == null &&
             DateTime.now().isBefore(deadline)) {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 20));
         }
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));

@@ -264,12 +264,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Step 1 -> Tap NVDA
-      final nvdaFinder = find.textContaining('NVDA').first;
+      // Step 1 -> Tap NVDA item (avoid matching search hintText containing 'NVDA')
+      final nvdaFinder = find.text('NVDA · NASDAQ');
+      expect(nvdaFinder, findsOneWidget);
       await tester.ensureVisible(nvdaFinder);
       await tester.tap(nvdaFinder);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
+      // Allow the floating live-price-unavailable SnackBar to dismiss cleanly on 360x780
+      await tester.pump(const Duration(seconds: 5));
     }
 
     testWidgets(
