@@ -137,6 +137,7 @@ class AlertPublic(BaseModel):
 class UserTelegramUpdateRequest(BaseModel):
     chat_id: Optional[str] = None
     is_connected: bool = True
+    language: Optional[str] = None
     events_notification_enabled: Optional[bool] = None
     events_telegram_enabled: Optional[bool] = None
     events_crypto_enabled: Optional[bool] = None

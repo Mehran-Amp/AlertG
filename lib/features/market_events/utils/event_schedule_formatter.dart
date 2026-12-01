@@ -1,9 +1,11 @@
+import '../../../core/localization/app_strings.dart';
 import '../../notifications/background/persistent_notification_text.dart';
 import '../../settings/models/app_settings.dart';
 import '../models/market_event.dart';
 
 /// Formats a [MarketEvent]'s real UTC timestamp into the user's chosen calendar
-/// (Jalali / Gregorian / Hijri + hijriOffsetDays from Settings) and device local time.
+/// (Jalali / Gregorian / Hijri + hijriOffsetDays from Settings) and device local time,
+/// with localized countdown labels across all 10 official app languages.
 class EventScheduleFormatter {
   EventScheduleFormatter._();
 
@@ -18,6 +20,11 @@ class EventScheduleFormatter {
     return buf.toString();
   }
 
+  static String _localizeNumber(int value, String lang) {
+    final s = '$value';
+    return lang == 'fa' ? _toPersianDigits(s) : s;
+  }
+
   static String _formatClock(DateTime dt, {required bool useFaDigits}) {
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
@@ -25,7 +32,7 @@ class EventScheduleFormatter {
     return useFaDigits ? _toPersianDigits(raw) : raw;
   }
 
-  /// Full calendar-aware date + local time string (e.g. `چهارشنبه · ۲۱ خرداد ۱۴۰۵ · ۲۱:۳۰`).
+  /// Full calendar-aware date + local time string (e.g. `جمعه · ۱۵ آبان ۱۴۰۵ · ۱۸:۳۰`).
   static String formatFullDateTime(
     MarketEvent event,
     AppSettings settings, {
@@ -46,7 +53,7 @@ class EventScheduleFormatter {
     return '$datePart · $clockPart';
   }
 
-  /// Short countdown pill label (e.g. `تا ۳ ساعت دیگر` / `in 3h 15m` / `در حال برگزاری`).
+  /// Short countdown pill label localized across all 10 languages.
   static String? formatCountdown(
     MarketEvent event,
     AppSettings settings, {
@@ -57,37 +64,38 @@ class EventScheduleFormatter {
 
     final nowUtc = nowUtcOverride ?? DateTime.now().toUtc();
     final diff = startUtc.difference(nowUtc);
-    final isFa = settings.language == 'fa';
+    final lang = settings.language;
 
     if (diff.inMinutes <= 0) {
       if (diff.inMinutes >= -120) {
-        return isFa ? 'در حال برگزاری' : 'Live now';
+        return AppStrings.get('event_live_now', lang);
       }
-      return isFa ? 'منتشر شده' : 'Released';
+      return AppStrings.get('event_released', lang);
     }
 
     if (diff.inMinutes < 60) {
       final m = diff.inMinutes.clamp(1, 59);
-      return isFa ? 'تا ${_toPersianDigits('$m')} دقیقه دیگر' : 'in ${m}m';
+      return AppStrings.tr('event_in_minutes', lang, {'m': _localizeNumber(m, lang)});
     }
 
     if (diff.inHours < 24) {
       final h = diff.inHours;
       final m = diff.inMinutes % 60;
-      if (isFa) {
-        return m > 0
-            ? 'تا ${_toPersianDigits('$h')} ساعت و ${_toPersianDigits('$m')} دقیقه دیگر'
-            : 'تا ${_toPersianDigits('$h')} ساعت دیگر';
+      if (m > 0) {
+        return AppStrings.tr('event_in_hours_minutes', lang, {
+          'h': _localizeNumber(h, lang),
+          'm': _localizeNumber(m, lang),
+        });
       }
-      return m > 0 ? 'in ${h}h ${m}m' : 'in ${h}h';
+      return AppStrings.tr('event_in_hours', lang, {'h': _localizeNumber(h, lang)});
     }
 
     final d = diff.inDays;
     if (d == 1) {
-      final clock = _formatClock(startUtc.toLocal(), useFaDigits: isFa);
-      return isFa ? 'فردا $clock' : 'Tomorrow $clock';
+      final clock = _formatClock(startUtc.toLocal(), useFaDigits: lang == 'fa');
+      return AppStrings.tr('event_tomorrow', lang, {'clock': clock});
     }
-    return isFa ? 'تا ${_toPersianDigits('$d')} روز دیگر' : 'in ${d}d';
+    return AppStrings.tr('event_in_days', lang, {'d': _localizeNumber(d, lang)});
   }
 
   /// Concise ticker label for the scrolling top banner.

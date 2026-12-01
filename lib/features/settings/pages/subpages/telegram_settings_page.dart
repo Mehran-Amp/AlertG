@@ -271,6 +271,7 @@ class TelegramSettingsPage extends StatelessWidget {
                         userId: targetUid,
                         chatId: entered,
                         isConnected: true,
+                        language: currentLang,
                       );
                       if (context.mounted) {
                         try {
@@ -329,7 +330,7 @@ class TelegramSettingsPage extends StatelessWidget {
     final isConnected = isSignedIn && settings.isTelegramConnected;
 
     return SettingsSubPageScaffold(
-      title: isFa ? 'ربات تلگرام (VIP)' : 'Telegram Bot Alerts',
+      title: AppStrings.get('telegram_page_title', lang),
       lang: lang,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
@@ -371,7 +372,7 @@ class TelegramSettingsPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isFa ? 'ارسال لحظه‌ای هشدار به تلگرام' : 'Instant Telegram Delivery',
+                            AppStrings.get('telegram_page_title', lang),
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.bold,
@@ -380,9 +381,7 @@ class TelegramSettingsPage extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            isFa
-                                ? 'دریافت تضمینی آلارم‌ها در چت یا کانال حتی در حالت خواب گوشی'
-                                : 'Guaranteed instant alert delivery to your Telegram chat or channel',
+                            AppStrings.get('telegram_connect_desc', lang),
                             style: TextStyle(
                               fontSize: 11.5,
                               color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -394,8 +393,8 @@ class TelegramSettingsPage extends StatelessWidget {
                     const SizedBox(width: 8),
                     SettingsStatusChip(
                       label: isConnected
-                          ? (isFa ? 'متصل' : 'Connected')
-                          : (isFa ? 'غیرمتصل' : 'Offline'),
+                          ? AppStrings.get('status_connected', lang)
+                          : AppStrings.get('status_disconnected', lang),
                       color: isConnected ? AppTokens.positive : theme.colorScheme.onSurface.withValues(alpha: 0.55),
                     ),
                   ],
@@ -487,7 +486,7 @@ class TelegramSettingsPage extends StatelessWidget {
                           },
                           icon: const Icon(Icons.link_off_rounded, size: 16),
                           label: Text(
-                            isFa ? 'قطع اتصال' : 'Disconnect',
+                            AppStrings.get('telegram_disconnect_btn', lang),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
@@ -532,7 +531,7 @@ class TelegramSettingsPage extends StatelessWidget {
                           },
                           icon: const Icon(Icons.notifications_active_rounded, size: 16),
                           label: Text(
-                            isFa ? 'تست ارسال پیام' : 'Test Alert',
+                            AppStrings.get('telegram_test_btn', lang),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
@@ -556,9 +555,7 @@ class TelegramSettingsPage extends StatelessWidget {
                       border: Border.all(color: _telegramColor.withValues(alpha: 0.22)),
                     ),
                     child: Text(
-                      isFa
-                          ? 'برای فعال‌سازی اعلان‌های ۲۴ ساعته در تلگرام، دکمه زیر را بزنید تا ربات باز شود و شناسه چت خود را ثبت کنید.'
-                          : 'Tap below to open the setup sheet, start the bot, and save your Telegram Chat ID.',
+                      AppStrings.get('telegram_connect_desc', lang),
                       style: TextStyle(
                         fontSize: 11.5,
                         color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
@@ -573,7 +570,7 @@ class TelegramSettingsPage extends StatelessWidget {
                       onPressed: () => _showTelegramConnectSheet(context, settingsService, lang),
                       icon: const Icon(Icons.send_rounded, size: 18),
                       label: Text(
-                        isFa ? 'اتصال به ربات تلگرام' : 'Connect Telegram Bot',
+                        AppStrings.get('telegram_save_btn', lang),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -596,7 +593,7 @@ class TelegramSettingsPage extends StatelessWidget {
               SettingsNavRow(
                 icon: Icons.open_in_new_rounded,
                 iconColor: _telegramColor,
-                title: isFa ? 'باز کردن ربات در تلگرام' : 'Open Bot in Telegram',
+                title: AppStrings.get('telegram_open_bot_btn', lang),
                 subtitle: '@aegkalair_bot',
                 onTap: () => AppLifecycleHelper.openTelegramBot(),
               ),

@@ -61,6 +61,14 @@ class SettingsService extends ChangeNotifier {
 
   Future<void> setLanguage(String langCode) async {
     await update(_settings.copyWith(language: langCode));
+    final email = _settings.userEmail;
+    final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+    ServerAlertService.saveUserTelegramStatus(
+      userId: targetUid,
+      chatId: _settings.telegramChatId,
+      isConnected: _settings.telegramAlertsEnabled && (_settings.telegramChatId?.isNotEmpty ?? false),
+      language: langCode,
+    );
   }
 
   /// Calendar of the permanent notification title: 'auto' | 'jalali' | 'gregorian' | 'hijri'.

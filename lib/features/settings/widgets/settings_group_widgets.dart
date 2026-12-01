@@ -336,20 +336,18 @@ class SettingsSubPageScaffold extends StatelessWidget {
 /// Shared theme metadata descriptor for both the hub preview and Appearance sub-page.
 class SettingsThemeOption {
   final AppThemePalette palette;
-  final String titleFa;
-  final String titleEn;
+  final String titleKey;
   final Color bgPreview;
   final Color accent;
   final bool isDark;
 
   const SettingsThemeOption({
     required this.palette,
-    required this.titleFa,
-    required this.titleEn,
+    required this.titleKey,
     required this.bgPreview,
     required this.accent,
     required this.isDark,
   });
 
-  String label(String lang) => (lang == 'fa' || lang == 'ar' || lang == 'ckb') ? titleFa : titleEn;
+  String label(String lang) => AppStrings.get(titleKey, lang);
 }

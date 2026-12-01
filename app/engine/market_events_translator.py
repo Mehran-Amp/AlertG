@@ -42,8 +42,8 @@ SUPPORTED_LANG_NAMES: Dict[str, str] = {
     "de": "German",
     "fr": "French",
     "es": "Spanish",
+    "ru": "Russian",
     "zh": "Simplified Chinese",
-    "ko": "Korean",
 }
 
 # In-memory mirror of disk cache: "event_id:hash:lang" -> {"title": ..., "summary": ..., "market": ..., "ts": float}

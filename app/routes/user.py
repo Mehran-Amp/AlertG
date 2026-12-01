@@ -83,6 +83,9 @@ async def update_user_telegram_status(user_id: str, req: UserTelegramUpdateReque
             "is_connected": effective_connected,
             "updated_at": datetime.now(timezone.utc).isoformat()
         }
+        if req.language is not None and str(req.language).strip():
+            from app.i18n import normalize_lang
+            profile["language"] = normalize_lang(req.language)
         if req.events_notification_enabled is not None:
             profile["events_notification_enabled"] = req.events_notification_enabled
         if req.events_telegram_enabled is not None:
@@ -98,18 +101,19 @@ async def update_user_telegram_status(user_id: str, req: UserTelegramUpdateReque
 
         storage.USER_PROFILES_DB[clean_uid] = profile
 
-        # Synchronize active user alerts with their latest Telegram state
-        if clean_chat and effective_connected:
-            for a in storage.ALERTS_DB:
-                if a.user_id.lower() == clean_uid:
+        # Synchronize active user alerts with their latest Telegram state and language
+        resolved_lang = profile.get("language")
+        for a in storage.ALERTS_DB:
+            if a.user_id.lower() == clean_uid:
+                if clean_chat and effective_connected:
                     a.telegram_chat_id = clean_chat
-        elif is_explicit_unlink:
-            for a in storage.ALERTS_DB:
-                if a.user_id.lower() == clean_uid:
+                elif is_explicit_unlink:
                     a.telegram_chat_id = None
+                if resolved_lang:
+                    a.language = resolved_lang
 
     await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
     await save_alerts_to_disk_async(storage.ALERTS_DB)
-    print(f"📱 [User Profile] Telegram updated for {mask_identifier(clean_uid)}: chat_id={mask_identifier(profile.get('telegram_chat_id'))}, connected={profile['is_connected']}")
+    print(f"📱 [User Profile] Telegram updated for {mask_identifier(clean_uid)}: chat_id={mask_identifier(profile.get('telegram_chat_id'))}, connected={profile['is_connected']}, lang={profile.get('language')}")
     return profile
 

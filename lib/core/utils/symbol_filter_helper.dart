@@ -1,4 +1,5 @@
 import '../../features/exchanges/base/currency_pair.dart';
+import '../localization/symbol_localizer.dart';
 import 'crypto_icons.dart';
 
 /// Intelligent Symbol Filtering and Priority Scoring Engine.
@@ -64,6 +65,16 @@ class SymbolFilterHelper {
       // Rank 7: Symbol or full name contains query
       else if (symbol.contains(q) || display.contains(q) || name.contains(q)) {
         score = 7;
+      }
+      // Rank 8: Bilingual / multilingual alias match (e.g. «بیت‌کوین», «البيتكوين», «بیتکۆین», «سولانا»)
+      else if (SymbolLocalizer.matchesQuery(
+        symbol: pair.baseCurrency,
+        nameEn: name,
+        category: 'crypto',
+        rawQuery: raw,
+        lang: 'fa',
+      )) {
+        score = 8;
       }
 
       if (score >= 0) {

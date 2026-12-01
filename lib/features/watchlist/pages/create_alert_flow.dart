@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/localization/app_strings.dart';
+import '../../../core/localization/symbol_localizer.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/crypto_icons.dart';
 import '../../../core/utils/format_utils.dart';
@@ -2205,7 +2206,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                             Text(
                               _exchangePairs.isEmpty
                                   ? (lang == 'fa' ? 'کاتالوگ صرافی در دسترس نیست' : 'Exchange catalog unavailable')
-                                  : (lang == 'fa' ? 'نماد مورد نظر یافت نشد' : 'No matching symbol found'),
+                                  : AppStrings.get('no_matching_symbols', lang),
                               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: theme.colorScheme.onSurface),
                               textAlign: TextAlign.center,
                             ),
@@ -2223,7 +2224,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                                 onPressed: () => _fetchPairsForSelectedExchange(forceRefresh: true),
                                 icon: const Icon(Icons.refresh_rounded, size: 18),
                                 label: Text(
-                                  lang == 'fa' ? 'تلاش مجدد' : 'Retry',
+                                  AppStrings.get('retry_btn', lang),
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                                 ),
                                 style: ElevatedButton.styleFrom(
@@ -2334,30 +2335,28 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         .replaceAll('آ', 'ا');
   }
 
-  static String _localizedMacroCategoryLabel(String cat, bool isFa) {
+  static String _localizedMacroCategoryLabel(String cat, String lang) {
     switch (cat) {
       case 'Stocks':
-        return isFa ? 'سهام' : 'Stocks';
+        return AppStrings.get('global_cat_stocks', lang);
       case 'ETF':
-        return isFa ? 'صندوق ETF' : 'ETF';
+        return AppStrings.get('global_cat_etf', lang);
       case 'Commodities':
-        return isFa ? 'طلا و کالا' : 'Commodities';
+        return AppStrings.get('global_cat_commodities', lang);
       case 'Forex':
-        return isFa ? 'فارکس' : 'Forex';
+        return AppStrings.get('global_cat_forex', lang);
       case 'Indices':
-        return isFa ? 'شاخص جهانی' : 'Indices';
+        return AppStrings.get('global_cat_indices', lang);
       case 'Macro':
-        return isFa ? 'اوراق و کلان' : 'Bonds & Macro';
+        return AppStrings.get('global_cat_macro', lang);
       case 'CryptoMacro':
-        return isFa ? 'کلان کریپتو' : 'Crypto Macro';
+        return AppStrings.get('global_cat_crypto_macro', lang);
       default:
         return cat;
     }
   }
 
   Widget _buildMacroAssetPicker(ThemeData theme, String lang) {
-    final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
-
     return AnimatedBuilder(
       animation: CatalogSyncService.instance,
       builder: (context, _) {
@@ -2374,14 +2373,14 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
         // Canonical data-driven tabs matching real catalog categories (+ local CryptoMacro).
         final tabDefs = <({String key, String label})>[
-          (key: 'all', label: isFa ? 'همه' : 'All'),
-          (key: 'Stocks', label: isFa ? 'سهام' : 'Stocks'),
-          (key: 'ETF', label: isFa ? 'صندوق‌های ETF' : 'ETFs'),
-          (key: 'Commodities', label: isFa ? 'طلا و کالاها' : 'Gold & Commodities'),
-          (key: 'Forex', label: isFa ? 'فارکس' : 'Forex'),
-          (key: 'Indices', label: isFa ? 'شاخص‌ها' : 'Indices'),
-          (key: 'Macro', label: isFa ? 'اوراق و کلان' : 'Bonds & Macro'),
-          (key: 'CryptoMacro', label: isFa ? 'کلان کریپتو' : 'Crypto Macro'),
+          (key: 'all', label: AppStrings.get('global_cat_all', lang)),
+          (key: 'Stocks', label: AppStrings.get('global_cat_stocks', lang)),
+          (key: 'ETF', label: AppStrings.get('global_cat_etf', lang)),
+          (key: 'Commodities', label: AppStrings.get('global_cat_commodities', lang)),
+          (key: 'Forex', label: AppStrings.get('global_cat_forex', lang)),
+          (key: 'Indices', label: AppStrings.get('global_cat_indices', lang)),
+          (key: 'Macro', label: AppStrings.get('global_cat_macro', lang)),
+          (key: 'CryptoMacro', label: AppStrings.get('global_cat_crypto_macro', lang)),
         ];
 
         final visibleTabs = tabDefs
@@ -2399,11 +2398,15 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
             return false;
           }
           if (q.isEmpty) return true;
-          final sym = _normalizeSearchText(a['symbol'] as String? ?? '');
-          final name = _normalizeSearchText(a['name'] as String? ?? '');
-          final nameFa = _normalizeSearchText(a['nameFa'] as String? ?? '');
-          final marketName = _normalizeSearchText(a['marketName'] as String? ?? '');
-          return sym.contains(q) || name.contains(q) || nameFa.contains(q) || marketName.contains(q);
+          return SymbolLocalizer.matchesQuery(
+            symbol: a['symbol'] as String? ?? '',
+            nameEn: a['name'] as String? ?? '',
+            nameFa: a['nameFa'] as String? ?? '',
+            marketName: a['marketName'] as String? ?? '',
+            category: a['cat'] as String? ?? '',
+            rawQuery: _macroSearchQuery,
+            lang: lang,
+          );
         }).toList();
 
         // In default "All" view (without search), surface cross-market leaders first
@@ -2437,9 +2440,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                 onChanged: (val) => setState(() => _macroSearchQuery = val),
                 style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
                 decoration: InputDecoration(
-                  hintText: isFa
-                      ? 'جستجوی نماد (NVDA، SPY، طلا، نفت، EURUSD، S&P 500)...'
-                      : 'Search symbol (NVDA, SPY, Gold, Oil, EURUSD, S&P 500)...',
+                  hintText: AppStrings.get('global_search_hint', lang),
                   prefixIcon: Icon(Icons.search, size: 20, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
                   suffixIcon: _macroSearchQuery.isNotEmpty
                       ? IconButton(
@@ -2492,7 +2493,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              isFa ? 'نمادی با این مشخصات یافت نشد' : 'No matching symbols found',
+                              AppStrings.get('no_matching_symbols', lang),
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -2507,7 +2508,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                                   setState(() => _macroSearchQuery = '');
                                 },
                                 icon: const Icon(Icons.close_rounded, size: 16),
-                                label: Text(isFa ? 'پاک کردن جستجو' : 'Clear search'),
+                                label: Text(AppStrings.get('clear_search_btn', lang)),
                               ),
                             ],
                           ],
@@ -2526,12 +2527,18 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                         final iconStr = asset['icon']?.toString() ?? '📊';
                         final nameEn = asset['name'] as String? ?? sym;
                         final nameFa = (asset['nameFa'] as String? ?? '').trim();
-                        final displayTitle = (isFa && nameFa.isNotEmpty) ? nameFa : nameEn;
-                        final rawMarket = (asset['marketName'] as String? ?? '').trim();
                         final cat = asset['cat'] as String? ?? '';
+                        final displayTitle = SymbolLocalizer.displayName(
+                          symbol: sym,
+                          nameEn: nameEn,
+                          nameFa: nameFa,
+                          category: cat,
+                          lang: lang,
+                        );
+                        final rawMarket = (asset['marketName'] as String? ?? '').trim();
                         final subtitleTag = (rawMarket.isNotEmpty && rawMarket != 'Global')
                             ? rawMarket
-                            : _localizedMacroCategoryLabel(cat, isFa);
+                            : _localizedMacroCategoryLabel(cat, lang);
 
                         return InkWell(
                           onTap: () => _onMacroAssetChosen(asset),
@@ -2905,13 +2912,19 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
     } else {
       final macro = _selectedMacroAsset;
       if (macro != null) {
-        assetName = (isFa ? macro['nameFa'] : macro['name']) as String? ?? '';
+        assetName = SymbolLocalizer.displayName(
+          symbol: (macro['symbol'] as String?) ?? '',
+          nameEn: (macro['name'] as String?) ?? '',
+          nameFa: (macro['nameFa'] as String?) ?? '',
+          category: (macro['cat'] as String?) ?? '',
+          lang: lang,
+        );
         quoteCurrency = (macro['unit'] as String?) ?? 'USD';
       } else {
         assetName = '';
         quoteCurrency = 'USD';
       }
-      exchangeDisplayName = '🏛️ بازارهای جهانی';
+      exchangeDisplayName = '🏛️ ${AppStrings.get('macro_market_title', lang)}';
     }
 
     final bool isMacroIndicator = _flowType == MarketFlowType.macro &&

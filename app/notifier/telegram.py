@@ -243,16 +243,21 @@ def format_telegram_history_card(
     triggered_target: Optional[float] = None,
     previous_price: Optional[float] = None,
     cached_meta: Optional[dict] = None,
-    custom_note: Optional[str] = None
+    custom_note: Optional[str] = None,
+    lang: Optional[str] = None,
 ) -> str:
     """
     Formats a rich Telegram notification matching the exact structure and visual fields
-    of the app's History card in English, using native Telegram <blockquote> quotes instead of line dividers.
+    of the app's History card across all 10 supported languages.
+    Defaults to English when `lang` is None for strict backward compatibility.
     """
     if str(getattr(alert, 'exchange', '') or '').lower() == 'tsetmc':
         from app.markets.iran_bourse.messages import telegram_history_card
         return telegram_history_card(alert, current_price, triggered_target, previous_price, cached_meta, custom_note)
     from datetime import datetime, timezone
+    from app.i18n import normalize_lang, t
+
+    eff_lang = normalize_lang(lang, default="en") if lang else "en"
 
     # 1. Symbol & Market
     display_symbol = getattr(alert, 'symbol', '') or ''
@@ -268,28 +273,25 @@ def format_telegram_history_card(
 
     # 2. Condition Type & Direction
     cond_type_raw = str(getattr(alert, 'condition_type', '') or 'priceThreshold')
-    type_map = {
-        'priceThreshold': 'Price Threshold',
-        'percentChange': 'Percent Move',
-        'absolutePriceChange': 'Absolute Change',
-        'volumeChange': 'Volume Spike',
-        'macro': 'Macro Metric'
-    }
-    cond_type_en = type_map.get(cond_type_raw, cond_type_raw)
+    cond_key = f"cond_{cond_type_raw}"
+    cond_type_label = t(eff_lang, cond_key) if cond_type_raw in (
+        'priceThreshold', 'percentChange', 'absolutePriceChange', 'volumeChange', 'macro'
+    ) else cond_type_raw
 
     direction_raw = str(getattr(alert, 'direction', '') or getattr(alert, 'condition', '') or 'above').lower()
     if direction_raw in ('above', 'up'):
-        dir_label = "Bullish / Cross Above ▲"
+        dir_label = t(eff_lang, 'dir_above')
     elif direction_raw in ('below', 'down'):
-        dir_label = "Bearish / Cross Below ▼"
+        dir_label = t(eff_lang, 'dir_below')
     else:
-        dir_label = "Dual Range (OCO) ⇅"
+        dir_label = t(eff_lang, 'dir_both')
 
     # Price Formatter
     counter = (getattr(alert, 'counter_currency', '') or '').strip().upper()
     is_tmn = counter in ('TMN', 'IRT', 'RLS') or display_symbol.endswith(('TMN', 'IRT', 'RLS')) or raw_exchange.lower() in ('tse', 'iran_market')
+    tmn_lbl = t(eff_lang, 'toman')
     def _fmt(val: Optional[float]) -> str:
-        return format_display_price(val, currency_prefix="$", is_tmn=is_tmn, tmn_label="Tomans")
+        return format_display_price(val, currency_prefix="$", is_tmn=is_tmn, tmn_label=tmn_lbl)
 
     curr_fmt = _fmt(current_price)
 
@@ -317,20 +319,20 @@ def format_telegram_history_card(
     price_lines = []
     if ref_price and ref_price > 0 and abs(current_price - ref_price) > 1e-6:
         ref_fmt = _fmt(ref_price)
-        price_lines.append(f"🎯 <b>Target / Reference:</b> <code>{ref_fmt}</code>")
-        price_lines.append(f"⚡ <b>Triggered At:</b> <b><code>{curr_fmt}</code></b>")
+        price_lines.append(f"🎯 <b>{t(eff_lang, 'target_ref')}:</b> <code>{ref_fmt}</code>")
+        price_lines.append(f"⚡ <b>{t(eff_lang, 'triggered_at')}:</b> <b><code>{curr_fmt}</code></b>")
         if pct_str:
-            price_lines.append(f"📈 <b>Price Movement:</b> <code>{pct_str}</code> {arrow_icon}")
+            price_lines.append(f"📈 <b>{t(eff_lang, 'price_movement')}:</b> <code>{pct_str}</code> {arrow_icon}")
     else:
-        price_lines.append(f"⚡ <b>Triggered At:</b> <b><code>{curr_fmt}</code></b> {arrow_icon}")
+        price_lines.append(f"⚡ <b>{t(eff_lang, 'triggered_at')}:</b> <b><code>{curr_fmt}</code></b> {arrow_icon}")
 
     # 4. Detail description
     if cond_type_raw == 'percentChange' and pct_str:
-        detail_msg = f"{display_symbol} moved {pct_str} to reach {curr_fmt}, fulfilling the percentage trigger."
+        detail_msg = t(eff_lang, 'detail_pct', symbol=display_symbol, pct=pct_str, curr=curr_fmt)
     elif ref_price and ref_price > 0:
-        detail_msg = f"{display_symbol} crossed {curr_fmt}, satisfying the target of {_fmt(ref_price)}."
+        detail_msg = t(eff_lang, 'detail_cross', symbol=display_symbol, curr=curr_fmt, ref=_fmt(ref_price))
     else:
-        detail_msg = f"Alert condition for {display_symbol} was triggered at {curr_fmt}."
+        detail_msg = t(eff_lang, 'detail_generic', symbol=display_symbol, curr=curr_fmt)
 
     # 5. Note block
     note_val = custom_note or getattr(alert, 'note', None) or getattr(alert, 'upper_note', None) or getattr(alert, 'lower_note', None)
@@ -340,19 +342,19 @@ def format_telegram_history_card(
         if clean_n.startswith('📝'):
             clean_n = clean_n[1:].strip()
         if clean_n:
-            note_line = f"\n📝 <b>Strategy Note:</b>\n<i>{html.escape(clean_n)}</i>"
+            note_line = f"\n📝 <b>{t(eff_lang, 'strategy_note')}:</b>\n<i>{html.escape(clean_n)}</i>"
 
     # 6. Mode & Features
     mode_raw = getattr(alert, 'trigger_mode', 'oneShot')
-    mode_str = "One-Shot" if mode_raw == "oneShot" else "Recurring"
+    mode_str = t(eff_lang, 'one_shot') if mode_raw == "oneShot" else t(eff_lang, 'recurring')
 
     features = []
     if getattr(alert, 'sound_enabled', True):
-        features.append("🔊 Sound")
+        features.append(f"🔊 {t(eff_lang, 'sound')}")
     if getattr(alert, 'vibration_enabled', True):
-        features.append("📳 Vibrate")
+        features.append(f"📳 {t(eff_lang, 'vibrate')}")
     if getattr(alert, 'tts_enabled', False):
-        features.append("🗣️ Voice")
+        features.append(f"🗣️ {t(eff_lang, 'voice')}")
     feat_str = " | ".join(features)
     if feat_str:
         feat_str = f"({feat_str})"
@@ -361,27 +363,27 @@ def format_telegram_history_card(
     now_str = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
 
     details_content = "\n".join([
-        f"🏷️ <b>Asset:</b> <code>{html.escape(display_symbol)}</code>",
-        f"🏛️ <b>Exchange:</b> <code>{html.escape(exchange_badge)}</code>",
-        f"🎯 <b>Condition:</b> <code>{html.escape(cond_type_en)}</code>",
-        f"🧭 <b>Direction:</b> {html.escape(dir_label)}",
+        f"🏷️ <b>{t(eff_lang, 'asset')}:</b> <code>{html.escape(display_symbol)}</code>",
+        f"🏛️ <b>{t(eff_lang, 'exchange')}:</b> <code>{html.escape(exchange_badge)}</code>",
+        f"🎯 <b>{t(eff_lang, 'condition')}:</b> <code>{html.escape(cond_type_label)}</code>",
+        f"🧭 <b>{t(eff_lang, 'direction')}:</b> {html.escape(dir_label)}",
         "",
-        "📊 <b>Price Movement:</b>",
+        f"📊 <b>{t(eff_lang, 'price_movement')}:</b>",
         *price_lines,
         "",
-        "📢 <b>Summary:</b>",
+        f"📢 <b>{t(eff_lang, 'summary')}:</b>",
         f"<i>{html.escape(detail_msg)}</i>" + note_line,
     ])
 
     footer_content = "\n".join([
-        f"🕒 <b>Time:</b> <code>{now_str}</code>",
-        f"⚡ <b>Status:</b> ✅ Triggered | {html.escape(mode_str)} {feat_str}".strip(),
-        "🚀 <b>Engine:</b> <i>AlertG Real-Time Radar</i>"
+        f"🕒 <b>{t(eff_lang, 'time')}:</b> <code>{now_str}</code>",
+        f"⚡ <b>{t(eff_lang, 'status')}:</b> ✅ {t(eff_lang, 'triggered_status')} | {html.escape(mode_str)} {feat_str}".strip(),
+        f"🚀 <b>{t(eff_lang, 'engine')}:</b> <i>{t(eff_lang, 'engine_radar')}</i>"
     ])
 
     # Formatted with native Telegram quotes instead of line dividers
     return (
-        f"🔔 <b>ALERT TRIGGERED | HISTORY CARD</b>\n\n"
+        f"🔔 <b>{t(eff_lang, 'alert_triggered_header')}</b>\n\n"
         f"<blockquote>{details_content}</blockquote>\n\n"
         f"<blockquote>{footer_content}</blockquote>"
     )
@@ -392,10 +394,14 @@ def format_telegram_macro_history_card(
     source: str,
     trigger_reason: str,
     release_date: Optional[str] = None,
-    note: Optional[str] = None
+    note: Optional[str] = None,
+    lang: Optional[str] = None,
 ) -> str:
-    """Formats macro economic alerts matching the History card layout in English using quotes."""
+    """Formats macro economic alerts matching the History card layout across all 10 supported languages."""
     from datetime import datetime, timezone
+    from app.i18n import normalize_lang, t
+
+    eff_lang = normalize_lang(lang, default="en") if lang else "en"
     now_str = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
     note_line = ""
     if note and str(note).strip():
@@ -403,25 +409,26 @@ def format_telegram_macro_history_card(
         if n.startswith('📝'):
             n = n[1:].strip()
         if n:
-            note_line = f"\n📝 <b>Strategy Note:</b>\n<i>{html.escape(n)}</i>"
+            note_line = f"\n📝 <b>{t(eff_lang, 'strategy_note')}:</b>\n<i>{html.escape(n)}</i>"
 
     macro_body = "\n".join([
-        f"📊 <b>Indicator:</b> <code>{html.escape(symbol)}</code>",
-        f"🏛️ <b>Data Source:</b> <code>{html.escape(source.upper())}</code>",
-        f"🎯 <b>Category:</b> <code>Macroeconomic Metric</code>",
+        f"📊 <b>{t(eff_lang, 'indicator')}:</b> <code>{html.escape(symbol)}</code>",
+        f"🏛️ <b>{t(eff_lang, 'data_source')}:</b> <code>{html.escape(source.upper())}</code>",
+        f"🎯 <b>{t(eff_lang, 'category')}:</b> <code>{t(eff_lang, 'macro_category_name')}</code>",
         "",
-        f"⚡ <b>Reported Value:</b> <b><code>{price:g}</code></b>",
-        f"📢 <b>Event:</b> <i>{html.escape(trigger_reason)}</i>" + note_line,
+        f"⚡ <b>{t(eff_lang, 'reported_value')}:</b> <b><code>{price:g}</code></b>",
+        f"📢 <b>{t(eff_lang, 'event')}:</b> <i>{html.escape(trigger_reason)}</i>" + note_line,
     ])
 
     macro_footer = "\n".join([
-        f"🕒 <b>Release Time:</b> <code>{html.escape(release_date or now_str)}</code>",
-        "⚡ <b>Status:</b> ✅ Data Published (Triggered)",
-        "🚀 <b>Engine:</b> <i>AlertG Real-Time Radar</i>"
+        f"🕒 <b>{t(eff_lang, 'release_time')}:</b> <code>{html.escape(release_date or now_str)}</code>",
+        f"⚡ <b>{t(eff_lang, 'status')}:</b> ✅ {t(eff_lang, 'data_published')}",
+        f"🚀 <b>{t(eff_lang, 'engine')}:</b> <i>{t(eff_lang, 'engine_radar')}</i>"
     ])
 
+    header = "MACRO ALERT | HISTORY CARD" if eff_lang == "en" else t(eff_lang, "macro_card_header")
     return (
-        f"🔔 <b>MACRO ALERT | HISTORY CARD</b>\n\n"
+        f"🔔 <b>{header}</b>\n\n"
         f"<blockquote>{macro_body}</blockquote>\n\n"
         f"<blockquote>{macro_footer}</blockquote>"
     )

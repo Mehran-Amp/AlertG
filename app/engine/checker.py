@@ -418,12 +418,14 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                 body_lines.append(clean_note)
             body = "\n".join(body_lines)
 
-            # Compute the effective Telegram chat id once, before both the
+            # Compute the effective Telegram chat id & language once, before both the
             # FCM enqueue (for ack-failure fallback) and the Telegram send.
+            user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
             effective_chat_id = (alert.telegram_chat_id or "").strip()
             if not effective_chat_id:
-                user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
                 effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
+            from app.i18n import resolve_user_lang
+            user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
 
             # 1. Durable FCM push
             await enqueue_alert_push(
@@ -444,7 +446,7 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                 fallback_chat_id=effective_chat_id or None
             )
 
-            # 2. Exact Telegram Notification
+            # 2. Exact Telegram Notification (localized to user language)
             if effective_chat_id:
                 tg_msg = format_telegram_history_card(
                     alert=alert,
@@ -452,7 +454,8 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                     triggered_target=triggered_target,
                     previous_price=getattr(alert, 'last_eval_price', None) or getattr(alert, 'base_price', None),
                     cached_meta=cached_meta,
-                    custom_note=triggered_note
+                    custom_note=triggered_note,
+                    lang=user_lang,
                 )
                 _spawn(send_telegram_alert(client, effective_chat_id, tg_msg))
 
@@ -698,7 +701,11 @@ async def check_macro_alerts_job():
             METRICS["total_macro_triggers"] = METRICS.get("total_macro_triggers", 0) + 1
             print(f"🔔 [MACRO TRIGGER] {alert.symbol}: {trigger_reason}")
 
-            title = f"📊 [هشدار ماکرو] {alert.symbol} {price} {currency}"
+            user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
+            from app.i18n import resolve_user_lang, t as i18n_t
+            user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
+
+            title = f"📊 [{i18n_t(user_lang, 'macro_push_tag')}] {alert.symbol} {price} {currency}"
             body_lines = [f"🏛️ {source}", f"📢 {trigger_reason}"]
             if alert.note and alert.note.strip():
                 clean_n = alert.note.strip()
@@ -711,7 +718,6 @@ async def check_macro_alerts_job():
             # FCM enqueue (for ack-failure fallback) and the Telegram send.
             effective_chat_id = (alert.telegram_chat_id or "").strip()
             if not effective_chat_id:
-                user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
                 effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
 
             # 1. FCM Push
@@ -733,7 +739,7 @@ async def check_macro_alerts_job():
                 fallback_chat_id=effective_chat_id or None
             )
 
-            # 2. Telegram
+            # 2. Telegram (localized to user language)
             if effective_chat_id:
                 tg_msg = format_telegram_macro_history_card(
                     symbol=alert.symbol,
@@ -741,7 +747,8 @@ async def check_macro_alerts_job():
                     source=source,
                     trigger_reason=trigger_reason,
                     release_date=release_date,
-                    note=alert.note
+                    note=alert.note,
+                    lang=user_lang,
                 )
                 _spawn(send_telegram_alert(client, effective_chat_id, tg_msg))
 

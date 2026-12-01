@@ -131,12 +131,12 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage> {
     final theme = Theme.of(context);
 
     return SettingsSubPageScaffold(
-      title: isFa ? 'پایش ۲۴/۷ و باتری' : '24/7 Reliability & Battery',
+      title: AppStrings.get('reliability_page_title', lang),
       lang: lang,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
         children: [
-          SettingsSectionTitle(title: isFa ? 'وضعیت زنده سرویس و اعلان‌ها' : 'Live Delivery Monitor'),
+          SettingsSectionTitle(title: AppStrings.get('settings_live_delivery_section', lang)),
           DeviceHealthCard(lang: lang),
           const SizedBox(height: 12),
           SettingsCardGroup(
@@ -144,7 +144,7 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage> {
               SettingsNavRow(
                 icon: Icons.health_and_safety_rounded,
                 iconColor: theme.colorScheme.primary,
-                title: isFa ? 'گزارش کامل سلامت اعلان‌ها و لاگ‌ها' : 'Notification Health & Service Logs',
+                title: AppStrings.get('reliability_notif_health_btn', lang),
                 subtitle: isFa
                     ? 'مجوزها، Doze، آخرین Sync، نبض سلامت و ارسال تست Push'
                     : 'Permissions, Doze mode, sync state, heartbeat & test push',
@@ -159,7 +159,7 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage> {
 
           const SizedBox(height: 22),
           SettingsSectionTitle(
-            title: isFa ? 'تنظیمات ضروری گوشی (شیائومی، سامسونگ و اندروید)' : 'Device Optimization Checklist',
+            title: AppStrings.get('settings_device_opt_section', lang),
           ),
           Material(
             color: theme.colorScheme.surface,
@@ -256,7 +256,7 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage> {
                           },
                           icon: const Icon(Icons.rocket_launch_rounded, size: 15),
                           label: Text(
-                            isFa ? 'مدیریت Autostart' : 'Autostart Manager',
+                            AppStrings.get('settings_autostart_btn', lang),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
@@ -275,7 +275,7 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage> {
                           onPressed: () => openAppSettings(),
                           icon: const Icon(Icons.settings_outlined, size: 15),
                           label: Text(
-                            isFa ? 'تنظیمات سیستم' : 'App Details',
+                            AppStrings.get('settings_system_settings_btn', lang),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),

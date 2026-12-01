@@ -1549,6 +1549,7 @@ class ServerAlertService {
     required String userId,
     required String? chatId,
     bool isConnected = true,
+    String? language,
     bool? eventsNotificationEnabled,
     bool? eventsTelegramEnabled,
     bool? eventsCryptoEnabled,
@@ -1565,6 +1566,9 @@ class ServerAlertService {
       };
       if (chatId != null) {
         payload['chat_id'] = chatId;
+      }
+      if (language != null && language.trim().isNotEmpty) {
+        payload['language'] = language.trim().toLowerCase();
       }
       if (eventsNotificationEnabled != null) {
         payload['events_notification_enabled'] = eventsNotificationEnabled;

@@ -38,14 +38,14 @@ class _FirstLaunchOnboardingWizardState extends State<FirstLaunchOnboardingWizar
   final List<Map<String, String>> _languages = const [
     {'code': 'fa', 'flag': '🇮🇷', 'name': 'Persian', 'native': 'فارسی'},
     {'code': 'en', 'flag': '🇺🇸', 'name': 'English', 'native': 'English'},
-    {'code': 'ckb', 'flag': '☀️', 'name': 'Kurdish', 'native': 'کوردی'},
+    {'code': 'ckb', 'flag': '☀️', 'name': 'Kurdish Sorani', 'native': 'کوردی سۆرانی'},
     {'code': 'ar', 'flag': '🇸🇦', 'name': 'Arabic', 'native': 'العربية'},
     {'code': 'tr', 'flag': '🇹🇷', 'name': 'Turkish', 'native': 'Türkçe'},
     {'code': 'de', 'flag': '🇩🇪', 'name': 'German', 'native': 'Deutsch'},
-    {'code': 'fr', 'flag': '🇫🇷', 'name': 'French', 'native': 'Français'},
     {'code': 'es', 'flag': '🇪🇸', 'name': 'Spanish', 'native': 'Español'},
+    {'code': 'fr', 'flag': '🇫🇷', 'name': 'French', 'native': 'Français'},
+    {'code': 'ru', 'flag': '🇷🇺', 'name': 'Russian', 'native': 'Русский'},
     {'code': 'zh', 'flag': '🇨🇳', 'name': 'Chinese', 'native': '中文'},
-    {'code': 'ko', 'flag': '🇰🇷', 'name': 'Korean', 'native': '한국어'},
   ];
 
   @override
@@ -208,7 +208,7 @@ class _FirstLaunchOnboardingWizardState extends State<FirstLaunchOnboardingWizar
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _isRtl ? 'انتخاب زبان برنامه' : 'Select App Language',
+                      AppStrings.get('onboarding_welcome_title', _selectedLanguageCode),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -217,9 +217,7 @@ class _FirstLaunchOnboardingWizardState extends State<FirstLaunchOnboardingWizar
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      _isRtl
-                          ? '۱۰ زبان بین‌المللی • قابل تغییر در تنظیمات'
-                          : '10 Global Languages • Change anytime in settings',
+                      AppStrings.get('onboarding_welcome_desc', _selectedLanguageCode),
                       style: TextStyle(
                         fontSize: 11,
                         color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
@@ -339,7 +337,7 @@ class _FirstLaunchOnboardingWizardState extends State<FirstLaunchOnboardingWizar
               children: [
                 Flexible(
                   child: Text(
-                    _isRtl ? 'ادامه به تنظیمات پایداری هشدارها' : 'Continue to Alert Reliability Setup',
+                    AppStrings.get('onboarding_continue_btn', _selectedLanguageCode),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),

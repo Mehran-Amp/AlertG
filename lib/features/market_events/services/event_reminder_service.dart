@@ -3,9 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../notifications/services/notification_service.dart';
+import '../../settings/services/settings_service.dart';
 import '../models/market_event.dart';
 
 /// Service responsible for managing, persisting, and triggering
@@ -89,6 +92,7 @@ class EventReminderService {
     _syncReminderWithServer(event, cancel: false);
 
     if (context.mounted) {
+      final lang = Provider.of<SettingsService?>(context, listen: false)?.settings.language ?? 'en';
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -98,7 +102,10 @@ class EventReminderService {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Reminder set! You will be notified 30 minutes before ${event.symbol} (${event.timeUtc}).',
+                  AppStrings.tr('events_reminder_set_snack', lang, {
+                    'symbol': event.symbol,
+                    'time': event.timeUtc,
+                  }),
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -128,6 +135,7 @@ class EventReminderService {
     _syncReminderWithServer(event, cancel: true);
 
     if (context.mounted) {
+      final lang = Provider.of<SettingsService?>(context, listen: false)?.settings.language ?? 'en';
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -137,7 +145,9 @@ class EventReminderService {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Reminder cancelled for ${event.symbol}.',
+                  AppStrings.tr('events_reminder_cancelled_snack', lang, {
+                    'symbol': event.symbol,
+                  }),
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ),

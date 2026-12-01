@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/localization/app_strings.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/settings_group_widgets.dart';
 
@@ -62,26 +63,23 @@ class MarketEventsSettingsPage extends StatelessWidget {
     final settingsService = context.watch<SettingsService>();
     final settings = settingsService.settings;
     final lang = settings.language;
-    final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
     final theme = Theme.of(context);
 
     return SettingsSubPageScaffold(
-      title: isFa ? 'رادار رویدادهای بازار' : 'Market Catalysts Radar',
+      title: AppStrings.get('radar_page_title', lang),
       lang: lang,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
         children: [
-          SettingsSectionTitle(title: isFa ? 'نمایش و اعلان رویدادها' : 'Display & Notifications'),
+          SettingsSectionTitle(title: AppStrings.get('settings_display_notif_section', lang)),
           SettingsCardGroup(
             children: [
               SettingsSwitchRow(
                 switchKey: const Key('radar_banner_switch'),
                 icon: Icons.view_stream_rounded,
                 iconColor: _accent,
-                title: isFa ? 'نمایش نوار رویدادها زیر عنوان صفحه' : 'Display Market Events Banner',
-                subtitle: isFa
-                    ? 'رویدادهای مهم کریپتو، فارکس، نفت و سهام (اسکن ۶ ساعته)'
-                    : 'Single-line ticker below titlebar (6h scan)',
+                title: AppStrings.get('radar_banner_title', lang),
+                subtitle: AppStrings.get('radar_banner_desc', lang),
                 value: settings.showMarketEventsBanner,
                 onChanged: (val) => settingsService.updateSettings(
                   settings.copyWith(showMarketEventsBanner: val),
@@ -91,10 +89,8 @@ class MarketEventsSettingsPage extends StatelessWidget {
                 switchKey: const Key('radar_notif_switch'),
                 icon: Icons.notifications_active_rounded,
                 iconColor: _accent,
-                title: isFa ? 'اعلان رویدادهای کلیدی' : 'Event Push Notifications',
-                subtitle: isFa
-                    ? 'ارسال خودکار به اپلیکیشن و ربات تلگرام'
-                    : 'Send push and Telegram alert for major catalysts',
+                title: AppStrings.get('radar_push_title', lang),
+                subtitle: AppStrings.get('radar_push_desc', lang),
                 value: settings.eventsNotificationEnabled,
                 onChanged: (val) => settingsService.updateSettings(
                   settings.copyWith(eventsNotificationEnabled: val),
@@ -104,7 +100,7 @@ class MarketEventsSettingsPage extends StatelessWidget {
           ),
 
           const SizedBox(height: 22),
-          SettingsSectionTitle(title: isFa ? 'بازارهای هدف رادار' : 'Target Market Categories'),
+          SettingsSectionTitle(title: AppStrings.get('radar_categories_section', lang)),
           Material(
             color: theme.colorScheme.surface,
             shape: RoundedRectangleBorder(
@@ -118,7 +114,7 @@ class MarketEventsSettingsPage extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   _buildCategoryChip(
-                    label: isFa ? 'کریپتو' : 'Crypto',
+                    label: AppStrings.get('radar_cat_crypto_title', lang),
                     icon: Icons.currency_bitcoin_rounded,
                     isSelected: settings.eventsCryptoEnabled,
                     theme: theme,
@@ -127,7 +123,7 @@ class MarketEventsSettingsPage extends StatelessWidget {
                     ),
                   ),
                   _buildCategoryChip(
-                    label: isFa ? 'فارکس و اقتصاد کلان' : 'Macro & Forex',
+                    label: AppStrings.get('radar_cat_macro_title', lang),
                     icon: Icons.public_rounded,
                     isSelected: settings.eventsMacroEnabled,
                     theme: theme,
@@ -136,7 +132,7 @@ class MarketEventsSettingsPage extends StatelessWidget {
                     ),
                   ),
                   _buildCategoryChip(
-                    label: isFa ? 'نفت و انرژی' : 'Energy & Oil',
+                    label: AppStrings.get('radar_cat_energy_title', lang),
                     icon: Icons.local_gas_station_rounded,
                     isSelected: settings.eventsEnergyEnabled,
                     theme: theme,
@@ -145,7 +141,7 @@ class MarketEventsSettingsPage extends StatelessWidget {
                     ),
                   ),
                   _buildCategoryChip(
-                    label: isFa ? 'سهام مگا-کپ' : 'Mega-Cap Stocks',
+                    label: AppStrings.get('radar_cat_stocks_title', lang),
                     icon: Icons.show_chart_rounded,
                     isSelected: settings.eventsStocksEnabled,
                     theme: theme,

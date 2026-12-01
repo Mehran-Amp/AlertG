@@ -1439,11 +1439,11 @@ class _WatchlistPageState extends State<WatchlistPage> {
   }
 
   String _formatNextCheckTime(AlertRule rule, String lang, {DateTime? now}) {
-    final isFa = AppStrings.isRtl(lang);
     if (!rule.isActive) {
-      return isFa ? 'غیرفعال' : 'Inactive';
+      return AppStrings.get('status_inactive', lang);
     }
 
+    final isFa = AppStrings.isRtl(lang);
     final currentNow = now ?? DateTime.now();
     final lastTime = rule.lastCheckedAt ?? rule.createdAt;
     
@@ -1511,11 +1511,11 @@ class _WatchlistPageState extends State<WatchlistPage> {
         }
         final String dirStr;
         if (rule.direction == AlertDirection.above) {
-          dirStr = lang == 'ckb' ? 'بەرزبوونەوە بۆ سەرووی' : (isFa ? 'صعود به بالای' : 'Crosses above');
+          dirStr = AppStrings.get('price_cross_above', lang);
         } else if (rule.direction == AlertDirection.below) {
-          dirStr = lang == 'ckb' ? 'دابەزین بۆ خوارەوەی' : (isFa ? 'سقوط به زیر' : 'Drops below');
+          dirStr = AppStrings.get('price_cross_below', lang);
         } else {
-          dirStr = lang == 'ckb' ? 'گەیشتن بە' : (isFa ? 'رسیدن به' : 'Reaches');
+          dirStr = AppStrings.get('target_price_summary', lang);
         }
         return '$dirStr ${FormatUtils.formatPrice(rule.targetPrice ?? 0, currencySymbol: rule.counterCurrency, lang: lang)}';
 
@@ -1523,19 +1523,19 @@ class _WatchlistPageState extends State<WatchlistPage> {
         final p = rule.percent ?? 0;
         final String dirStr;
         if (rule.direction == AlertDirection.above) {
-          dirStr = lang == 'ckb' ? 'بەرزبوونەوەی' : (isFa ? 'رشد حداقل' : 'Surges by +');
+          dirStr = AppStrings.get('price_surge', lang);
         } else if (rule.direction == AlertDirection.below) {
-          dirStr = lang == 'ckb' ? 'دابەزینی' : (isFa ? 'افت حداقل' : 'Drops by -');
+          dirStr = AppStrings.get('price_drop', lang);
         } else {
-          dirStr = lang == 'ckb' ? 'جووڵە' : (isFa ? 'نوسان' : 'Moves ±');
+          dirStr = AppStrings.get('price_fluctuation', lang);
         }
         return '$dirStr ${p.toStringAsFixed(1)}%';
 
       case AlertConditionType.absolutePriceChange:
-        return '${lang == 'ckb' ? "گۆڕانکاری" : (isFa ? "تغییر" : "Changes by")} ${FormatUtils.formatPrice(rule.deltaAbsolute ?? 0, currencySymbol: rule.counterCurrency, lang: lang)}';
+        return '${AppStrings.get('price_delta_summary', lang)} ${FormatUtils.formatPrice(rule.deltaAbsolute ?? 0, currencySymbol: rule.counterCurrency, lang: lang)}';
 
       case AlertConditionType.volumeChange:
-        return '${lang == 'ckb' ? "هەڵکشانی قەبارە" : (isFa ? "جهش حجم" : "Volume jump")} ${(rule.volumePercent ?? 0).toStringAsFixed(1)}%';
+        return '${AppStrings.get('volume_surge_summary', lang)} ${(rule.volumePercent ?? 0).toStringAsFixed(1)}%';
 
       case AlertConditionType.queueBuy:
         return isFa ? 'صف خرید' : 'Buy queue';

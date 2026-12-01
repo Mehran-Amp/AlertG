@@ -227,12 +227,12 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
     final isPlaying = SoundManager().isSoundPlaying(currentPreset.id);
 
     return SettingsSubPageScaffold(
-      title: isFa ? 'صدا، ویبره و گفتار صوتی' : 'Alarm Sound & Voice',
+      title: AppStrings.get('sound_page_title', lang),
       lang: lang,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
         children: [
-          SettingsSectionTitle(title: isFa ? 'زنگ و بلندی صدا' : 'Ringtone & Volume'),
+          SettingsSectionTitle(title: AppStrings.get('settings_ringtone_section', lang)),
           Material(
             color: theme.colorScheme.surface,
             shape: RoundedRectangleBorder(
@@ -370,32 +370,30 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
           ),
 
           const SizedBox(height: 20),
-          SettingsSectionTitle(title: isFa ? 'کلیدهای سراسری (Master)' : 'Global Master Switches'),
+          SettingsSectionTitle(title: AppStrings.get('settings_master_switches_section', lang)),
           SettingsCardGroup(
             children: [
               SettingsSwitchRow(
                 icon: Icons.vibration_rounded,
                 iconColor: theme.colorScheme.primary,
-                title: isFa ? 'ویبره (Vibration)' : 'Vibration',
-                subtitle: isFa ? 'لرزش سراسری دستگاه هنگام وقوع هشدارها' : 'Global device vibration upon alert trigger',
+                title: AppStrings.get('vibrate_alert', lang),
+                subtitle: AppStrings.get('vibrate_phone_label', lang),
                 value: settings.vibrationEnabled,
                 onChanged: (val) => settingsService.toggleVibration(val),
               ),
               SettingsSwitchRow(
                 icon: Icons.volume_up_rounded,
                 iconColor: theme.colorScheme.primary,
-                title: isFa ? 'صدای زنگ (Sound)' : 'Sound & Alarm Tone',
-                subtitle: isFa ? 'پخش صدای زنگ و آهنگ هشدار برای آلارم‌ها' : 'Global alarm sound chime playback',
+                title: AppStrings.get('sound_alert', lang),
+                subtitle: AppStrings.get('play_sound_label', lang),
                 value: settings.soundEnabled,
                 onChanged: (val) => settingsService.toggleSound(val),
               ),
               SettingsSwitchRow(
                 icon: Icons.record_voice_over_rounded,
                 iconColor: theme.colorScheme.primary,
-                title: isFa ? 'اعلام صوتی (Voice Speech)' : 'Voice Speech (TTS)',
-                subtitle: isFa
-                    ? 'خوانش نام دارایی و قیمت به زبان انگلیسی با صدای طبیعی'
-                    : 'Global voice speech announcement for alerts',
+                title: AppStrings.get('tts_voice_title', lang),
+                subtitle: AppStrings.get('tts_voice_desc', lang),
                 value: settings.ttsEnabled,
                 onChanged: (val) => settingsService.toggleTts(val),
               ),
@@ -416,7 +414,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
           ),
 
           const SizedBox(height: 20),
-          SettingsSectionTitle(title: isFa ? 'آزمایش صدا و گفتار' : 'Test Playback'),
+          SettingsSectionTitle(title: AppStrings.get('settings_test_playback_section', lang)),
           Row(
             children: [
               Expanded(
@@ -424,7 +422,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                   onPressed: () => _testAlarm(context, lang),
                   icon: const Icon(Icons.notifications_active_rounded, size: 16),
                   label: Text(
-                    isFa ? 'تست زنگ هشدار' : 'Test Alarm',
+                    AppStrings.get('test_sound_button', lang),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
@@ -460,7 +458,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                   },
                   icon: const Icon(Icons.record_voice_over_rounded, size: 16),
                   label: Text(
-                    isFa ? 'تست گفتار صوتی' : 'Test Voice',
+                    AppStrings.get('tts_test_button', lang),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),

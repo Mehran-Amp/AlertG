@@ -529,6 +529,8 @@ class SocialEventCard1x1 extends StatelessWidget {
 /// Bottom sheet modal to preview 1:1 event image card and invoke native Share Image
 void showEventSocialShareSheet(BuildContext context, MarketEvent event) {
   final GlobalKey repaintKey = GlobalKey();
+  final lang = Provider.of<SettingsService?>(context, listen: false)?.settings.language ?? 'en';
+  final isRtl = AppStrings.isRtl(lang);
 
   showModalBottomSheet(
     context: context,
@@ -538,127 +540,136 @@ void showEventSocialShareSheet(BuildContext context, MarketEvent event) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (ctx) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: const [
-                      Icon(Icons.share_rounded, color: Color(0xFF38BDF8), size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        'Share Market Catalyst (1:1)',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+      return Directionality(
+        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const Icon(Icons.share_rounded, color: Color(0xFF38BDF8), size: 20),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              AppStrings.get('events_share_card_title', lang),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Colors.grey, size: 22),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                Center(
+                  child: SizedBox(
+                    width: 320,
+                    height: 320,
+                    child: AspectRatio(
+                      aspectRatio: 1.0,
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        child: SocialEventCard1x1(
+                          event: event,
+                          repaintKey: repaintKey,
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.grey, size: 22),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
+                ),
+                const SizedBox(height: 16),
 
-              Center(
-                child: SizedBox(
-                  width: 320,
-                  height: 320,
-                  child: AspectRatio(
-                    aspectRatio: 1.0,
-                    child: FittedBox(
-                      fit: BoxFit.contain,
-                      child: SocialEventCard1x1(
-                        event: event,
-                        repaintKey: repaintKey,
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF38BDF8),
+                      foregroundColor: const Color(0xFF0F172A),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 3,
+                    ),
+                    icon: const Icon(Icons.share_rounded, size: 18),
+                    label: Text(
+                      AppStrings.get('events_share_image_btn', lang),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                        letterSpacing: 0.3,
                       ),
                     ),
+                    onPressed: () async {
+                      try {
+                        final boundary =
+                            repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+                        if (boundary == null) return;
+                        final image = await boundary.toImage(pixelRatio: 2.5);
+                        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+                        if (byteData == null) return;
+                        final bytes = byteData.buffer.asUint8List();
+
+                        final dir = await getTemporaryDirectory();
+                        final file = File('${dir.path}/event_${event.id}.png');
+                        await file.writeAsBytes(bytes, flush: true);
+
+                        final shareText =
+                            '🚨 [MARKET CATALYST] ${event.title}\n'
+                            'Category: ${event.category.toUpperCase()} (${event.market})\n'
+                            'Time: ${event.timeUtc}\n'
+                            '${event.summary}\n'
+                            '⚡ Real-time alerts on Telegram: @alertsifnalampbot';
+
+                        final shared = await AppLifecycleHelper.shareAlertImage(file.path, shareText);
+                        if (!shared) {
+                          Clipboard.setData(ClipboardData(text: shareText));
+                        }
+
+                        if (context.mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('🚀 ${AppStrings.get('events_sharing_snack', lang)}'),
+                              backgroundColor: const Color(0xFF10B981),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Error: $e'),
+                              backgroundColor: Colors.redAccent,
+                            ),
+                          );
+                        }
+                      }
+                    },
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF38BDF8),
-                    foregroundColor: const Color(0xFF0F172A),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 3,
-                  ),
-                  icon: const Icon(Icons.share_rounded, size: 18),
-                  label: const Text(
-                    'Share Image',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 14,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  onPressed: () async {
-                    try {
-                      final boundary =
-                          repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-                      if (boundary == null) return;
-                      final image = await boundary.toImage(pixelRatio: 2.5);
-                      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-                      if (byteData == null) return;
-                      final bytes = byteData.buffer.asUint8List();
-
-                      final dir = await getTemporaryDirectory();
-                      final file = File('${dir.path}/event_${event.id}.png');
-                      await file.writeAsBytes(bytes, flush: true);
-
-                      final shareText =
-                          '🚨 [MARKET CATALYST] ${event.title}\n'
-                          'Category: ${event.category.toUpperCase()} (${event.market})\n'
-                          'Time: ${event.timeUtc}\n'
-                          '${event.summary}\n'
-                          '⚡ Real-time alerts on Telegram: @alertsifnalampbot';
-
-                      final shared = await AppLifecycleHelper.shareAlertImage(file.path, shareText);
-                      if (!shared) {
-                        Clipboard.setData(ClipboardData(text: shareText));
-                      }
-
-                      if (context.mounted) {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('🚀 Sharing 1:1 event card...'),
-                            backgroundColor: Color(0xFF10B981),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Error sharing event image: $e'),
-                            backgroundColor: Colors.redAccent,
-                          ),
-                        );
-                      }
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
       );
@@ -709,7 +720,6 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
     final settings = widget.settingsService?.settings ?? const AppSettings();
     final lang = settings.language;
     final isRtl = AppStrings.isRtl(lang);
-    final isFa = lang == 'fa';
 
     return Directionality(
       textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
@@ -724,11 +734,11 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
               : allEvents.where((e) => e.category == _selectedCategory).toList();
 
           final categories = <(String, String)>[
-            ('all', isFa ? 'همه' : 'All'),
-            ('macro', isFa ? 'ماکرو و فارکس' : 'Macro'),
-            ('crypto', isFa ? 'کریپتو' : 'Crypto'),
-            ('energy', isFa ? 'نفت و انرژی' : 'Energy'),
-            ('stocks', isFa ? 'سهام آمریکا' : 'Stocks'),
+            ('all', AppStrings.get('events_cat_all', lang)),
+            ('macro', AppStrings.get('events_cat_macro', lang)),
+            ('crypto', AppStrings.get('events_cat_crypto', lang)),
+            ('energy', AppStrings.get('events_cat_energy', lang)),
+            ('stocks', AppStrings.get('events_cat_stocks', lang)),
           ];
 
           return Container(
@@ -782,7 +792,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isFa ? 'رویدادها و کاتالیست‌های بازار' : 'Market Catalysts & Events',
+                              AppStrings.get('events_sheet_title', lang),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -794,12 +804,8 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                             const SizedBox(height: 2),
                             Text(
                               service.hasLiveEvents
-                                  ? (isFa
-                                      ? 'تقویم زنده • مرتب‌شده به زمان محلی شما'
-                                      : 'Live schedule • ordered by your local time')
-                                  : (isFa
-                                      ? 'مرتب‌شده بر اساس زمان وقوع'
-                                      : 'Chronologically ordered by schedule'),
+                                  ? AppStrings.get('events_live_subtitle', lang)
+                                  : AppStrings.get('events_ordered_subtitle', lang),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -822,7 +828,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                       else
                         IconButton(
                           key: const Key('market_events_refresh_btn'),
-                          tooltip: isFa ? 'به‌روزرسانی رویدادها' : 'Refresh events',
+                          tooltip: AppStrings.get('events_refresh_tooltip', lang),
                           icon: Icon(
                             Icons.refresh_rounded,
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
@@ -896,9 +902,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                           child: Padding(
                             padding: const EdgeInsets.all(24),
                             child: Text(
-                              isFa
-                                  ? 'رویداد مهمی در این دسته‌بندی برای روزهای آینده ثبت نشده است.'
-                                  : 'No upcoming high-impact catalysts in this category.',
+                              AppStrings.get('events_empty_category', lang),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -1058,7 +1062,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: Text(
-                                              isFa ? 'پیش‌بینی: ${ev.forecast}' : 'Forecast: ${ev.forecast}',
+                                              AppStrings.tr('events_forecast_label', lang, {'val': ev.forecast!}),
                                               style: TextStyle(
                                                 fontSize: 10.5,
                                                 fontWeight: FontWeight.w700,
@@ -1074,7 +1078,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: Text(
-                                              isFa ? 'قبلی: ${ev.previous}' : 'Previous: ${ev.previous}',
+                                              AppStrings.tr('events_previous_label', lang, {'val': ev.previous!}),
                                               style: TextStyle(
                                                 fontSize: 10.5,
                                                 fontWeight: FontWeight.w600,
@@ -1123,8 +1127,8 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                                               ),
                                               label: Text(
                                                 isReminded
-                                                    ? (isFa ? 'یادآور فعال ✓' : 'Reminder Set ✓')
-                                                    : (isFa ? 'یادآور ۳۰ دقیقه قبل' : 'Remind Me'),
+                                                    ? AppStrings.get('events_reminder_active', lang)
+                                                    : AppStrings.get('events_remind_30m', lang),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
@@ -1152,7 +1156,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                                               ),
                                               icon: const Icon(Icons.image_rounded, size: 15),
                                               label: Text(
-                                                isFa ? 'اشتراک‌گذاری' : 'Share',
+                                                AppStrings.get('events_share_btn', lang),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(

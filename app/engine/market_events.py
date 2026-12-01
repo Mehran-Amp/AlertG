@@ -118,8 +118,10 @@ CURATED_HIGH_IMPACT_CATALOG: List[Dict[str, Any]] = [
     }
 ]
 
-def format_telegram_market_event_card(event: Dict[str, Any]) -> str:
-    """Formats an upcoming market event into a rich Telegram card using quotes (zero line dividers)."""
+def format_telegram_market_event_card(event: Dict[str, Any], lang: str = "en") -> str:
+    """Formats an upcoming market event into a rich Telegram card across all 10 supported languages."""
+    from app.i18n import normalize_lang, t
+    eff_lang = normalize_lang(lang, default="en")
     now_str = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     category_title = event.get('category', 'macro').upper()
     title = html.escape(str(event.get('title', 'Market Event')))
@@ -136,28 +138,36 @@ def format_telegram_market_event_card(event: Dict[str, Any]) -> str:
     cat_emoji = category_emojis.get(event.get('category', '').lower(), '⚡')
 
     body = "\n".join([
-        f"🏷️ <b>Category:</b> {cat_emoji} <code>{category_title}</code>",
-        f"🏛️ <b>Market Impact:</b> <code>{market}</code>",
-        f"🕒 <b>Event Time:</b> <b><code>{time_str}</code></b>",
-        f"⚠️ <b>Importance:</b> 🔴 <b>HIGH IMPACT CATALYST</b>",
+        f"🏷️ <b>{t(eff_lang, 'category')}:</b> {cat_emoji} <code>{category_title}</code>",
+        f"🎯 <b>{t(eff_lang, 'event')}:</b> <b>{title}</b>",
+        f"🏛️ <b>{t(eff_lang, 'market_impact')}:</b> <code>{market}</code>",
+        f"🕒 <b>{t(eff_lang, 'event_time')}:</b> <b><code>{time_str}</code></b>",
+        f"⚠️ <b>{t(eff_lang, 'importance')}:</b> 🔴 <b>{t(eff_lang, 'high_impact_catalyst')}</b>",
         "",
-        f"📢 <b>Key Details:</b>",
+        f"📢 <b>{t(eff_lang, 'key_details')}:</b>",
         f"<i>{summary}</i>"
     ])
 
     footer = "\n".join([
-        f"🕒 <b>Dispatched:</b> <code>{now_str}</code>",
-        "⚡ <b>Engine:</b> <i>AlertG Market Events Radar</i>"
+        f"🕒 <b>{t(eff_lang, 'dispatched')}:</b> <code>{now_str}</code>",
+        f"⚡ <b>{t(eff_lang, 'engine')}:</b> <i>{t(eff_lang, 'engine_events')}</i>"
     ])
 
     return (
-        f"🔔 <b>UPCOMING MARKET EVENT | ALERTG RADAR</b>\n\n"
+        f"🔔 <b>{t(eff_lang, 'upcoming_event_header')}</b>\n\n"
         f"<blockquote>{body}</blockquote>\n\n"
         f"<blockquote>{footer}</blockquote>"
     )
 
-def format_telegram_event_reminder_card(event: Dict[str, Any], is_cancelled: bool = False, is_advance_notice: bool = False) -> str:
-    """Formats an event reminder confirmation or 30-minute advance notice for Telegram."""
+def format_telegram_event_reminder_card(
+    event: Dict[str, Any],
+    is_cancelled: bool = False,
+    is_advance_notice: bool = False,
+    lang: str = "en",
+) -> str:
+    """Formats an event reminder confirmation or 30-minute advance notice for Telegram in the user's language."""
+    from app.i18n import normalize_lang, t
+    eff_lang = normalize_lang(lang, default="en")
     category_title = event.get('category', 'macro').upper()
     title = html.escape(str(event.get('title', 'Market Event')))
     market = html.escape(str(event.get('market', 'Global Market')))
@@ -174,36 +184,37 @@ def format_telegram_event_reminder_card(event: Dict[str, Any], is_cancelled: boo
 
     if is_cancelled:
         return (
-            f"🔕 <b>MARKET EVENT REMINDER CANCELLED</b>\n\n"
+            f"🔕 <b>{t(eff_lang, 'reminder_cancelled_header')}</b>\n\n"
             f"<blockquote>"
-            f"🏷️ <b>Category:</b> {cat_emoji} <code>{category_title}</code>\n"
-            f"🎯 <b>Event:</b> <b>{title}</b>\n"
-            f"🕒 <b>Scheduled Time:</b> <code>{time_str}</code>\n"
-            f"ℹ️ <i>Reminder alerts have been cancelled for this event.</i>"
+            f"🏷️ <b>{t(eff_lang, 'category')}:</b> {cat_emoji} <code>{category_title}</code>\n"
+            f"🎯 <b>{t(eff_lang, 'event')}:</b> <b>{title}</b>\n"
+            f"🕒 <b>{t(eff_lang, 'scheduled_time')}:</b> <code>{time_str}</code>\n"
+            f"ℹ️ <i>{t(eff_lang, 'reminder_cancelled_note')}</i>"
             f"</blockquote>"
         )
 
     if is_advance_notice:
         return (
-            f"⏰ <b>UPCOMING CATALYST IN 30 MINUTES | ALERTG RADAR</b>\n\n"
+            f"⏰ <b>{t(eff_lang, 'reminder_30m_header')}</b>\n\n"
             f"<blockquote>"
-            f"🏷️ <b>Category:</b> {cat_emoji} <code>{category_title}</code>\n"
-            f"🏛️ <b>Market Impact:</b> <code>{market}</code>\n"
-            f"🕒 <b>Event Time:</b> <b><code>{time_str}</code></b>\n"
-            f"⚠️ <b>Status:</b> 🔴 <b>STARTS IN 30 MINUTES</b>\n\n"
-            f"📢 <b>Key Catalyst Details:</b>\n"
+            f"🏷️ <b>{t(eff_lang, 'category')}:</b> {cat_emoji} <code>{category_title}</code>\n"
+            f"🎯 <b>{t(eff_lang, 'event')}:</b> <b>{title}</b>\n"
+            f"🏛️ <b>{t(eff_lang, 'market_impact')}:</b> <code>{market}</code>\n"
+            f"🕒 <b>{t(eff_lang, 'event_time')}:</b> <b><code>{time_str}</code></b>\n"
+            f"⚠️ <b>{t(eff_lang, 'status')}:</b> 🔴 <b>{t(eff_lang, 'starts_in_30m')}</b>\n\n"
+            f"📢 <b>{t(eff_lang, 'key_catalyst_details')}:</b>\n"
             f"<i>{summary}</i>"
             f"</blockquote>"
         )
 
     return (
-        f"🔔 <b>MARKET EVENT REMINDER CONFIRMED</b>\n\n"
+        f"🔔 <b>{t(eff_lang, 'reminder_confirmed_header')}</b>\n\n"
         f"<blockquote>"
-        f"🏷️ <b>Category:</b> {cat_emoji} <code>{category_title}</code>\n"
-        f"🎯 <b>Event:</b> <b>{title}</b>\n"
-        f"🕒 <b>Event Time:</b> <b><code>{time_str}</code></b>\n"
-        f"🏛️ <b>Market:</b> <code>{market}</code>\n\n"
-        f"⚡ <b>Notice:</b> <i>You will receive a high-priority alert 30 minutes before this catalyst begins.</i>"
+        f"🏷️ <b>{t(eff_lang, 'category')}:</b> {cat_emoji} <code>{category_title}</code>\n"
+        f"🎯 <b>{t(eff_lang, 'event')}:</b> <b>{title}</b>\n"
+        f"🕒 <b>{t(eff_lang, 'event_time')}:</b> <b><code>{time_str}</code></b>\n"
+        f"🏛️ <b>{t(eff_lang, 'market')}:</b> <code>{market}</code>\n\n"
+        f"⚡ <b>{t(eff_lang, 'notice')}:</b> <i>{t(eff_lang, 'reminder_confirmed_note')}</i>"
         f"</blockquote>"
     )
 
@@ -424,25 +435,39 @@ async def check_and_dispatch_30m_advance_reminders(
                 continue
 
             try:
+                from app.i18n import resolve_user_lang, t as i18n_t
+                u_prof = storage.USER_PROFILES_DB.get(str(user_id).strip().lower(), {})
+                u_lang = resolve_user_lang(user_profile=u_prof, default="en")
+                localized_ev = event
+                if u_lang != "en":
+                    try:
+                        from app.engine.market_events_translator import translate_events_for_language
+                        translated_list = await translate_events_for_language([event], u_lang, client=c)
+                        if translated_list:
+                            localized_ev = translated_list[0]
+                    except Exception:
+                        localized_ev = event
+
                 # 1. Telegram reminder card
                 if chat_id and c is not None and TELEGRAM_BOT_TOKEN:
                     card_text = format_telegram_event_reminder_card(
-                        event, is_cancelled=False, is_advance_notice=True
+                        localized_ev, is_cancelled=False, is_advance_notice=True, lang=u_lang
                     )
                     await send_telegram_alert(c, str(chat_id), card_text)
 
                 # 2. FCM Outbox push (Phase 2B-4)
                 fcm_token = resolve_user_fcm_token(user_id)
                 if fcm_token:
-                    remind_title = f"⏰ 30m Event Reminder: {event.get('title', 'Market Event')}"
-                    remind_body = f"{event.get('market', '')} • Starts in 30 minutes! Impact: High"
+                    remind_title = i18n_t(u_lang, "push_event_30m_title", title=localized_ev.get('title', 'Market Event'))
+                    remind_body = i18n_t(u_lang, "push_event_30m_body", market=localized_ev.get('market', ''))
                     remind_payload = {
                         "type": "event_advance_reminder",
                         "event_id": str(event_id),
                         "start_utc": str(start_utc),
-                        "category": str(event.get("category", "")),
+                        "category": str(localized_ev.get("category", "")),
                         "user_id": str(user_id),
                         "is_advance_notice": "true",
+                        "lang": u_lang,
                     }
                     stub = EventAlertStub(
                         alert_id=f"remind_{event_id}_{user_id}",
@@ -489,11 +514,20 @@ async def register_user_event_reminder(
         prof["fcm_token"] = str(fcm_token).strip()
         await storage.save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
 
-    # Resolve target chat_id
-    target_chat = chat_id
-    if not target_chat:
-        prof = storage.USER_PROFILES_DB.get(clean_uid, {})
-        target_chat = prof.get('telegram_chat_id')
+    # Resolve target chat_id & language
+    prof = storage.USER_PROFILES_DB.get(clean_uid, {})
+    target_chat = chat_id or prof.get('telegram_chat_id')
+    from app.i18n import resolve_user_lang
+    u_lang = resolve_user_lang(user_profile=prof, default="en")
+    localized_ev = event
+    if u_lang != "en":
+        try:
+            from app.engine.market_events_translator import translate_events_for_language
+            t_list = await translate_events_for_language([event], u_lang, client=client)
+            if t_list:
+                localized_ev = t_list[0]
+        except Exception:
+            localized_ev = event
 
     if cancel:
         if event_id in EVENT_USER_REMINDERS and clean_uid in EVENT_USER_REMINDERS[event_id]:
@@ -502,7 +536,7 @@ async def register_user_event_reminder(
                 del EVENT_USER_REMINDERS[event_id]
             save_events_state()
         if target_chat and TELEGRAM_BOT_TOKEN:
-            msg = format_telegram_event_reminder_card(event, is_cancelled=True)
+            msg = format_telegram_event_reminder_card(localized_ev, is_cancelled=True, lang=u_lang)
             await send_telegram_alert(client, target_chat, msg)
         return {"status": "ok", "message": "Reminder cancelled", "event_id": event_id}
 
@@ -513,15 +547,15 @@ async def register_user_event_reminder(
         EVENT_USER_REMINDERS[event_id][clean_uid] = target_chat or ""
         save_events_state()
         if target_chat and TELEGRAM_BOT_TOKEN:
-            msg = format_telegram_event_reminder_card(event, is_cancelled=False)
+            msg = format_telegram_event_reminder_card(localized_ev, is_cancelled=False, lang=u_lang)
             await send_telegram_alert(client, target_chat, msg)
 
     return {
         "status": "ok",
         "message": "Reminder set (30 minutes prior)",
         "event_id": event_id,
-        "event_title": event.get('title'),
-        "time_utc": event.get('time_utc')
+        "event_title": localized_ev.get('title'),
+        "time_utc": localized_ev.get('time_utc')
     }
 
 
@@ -577,10 +611,22 @@ async def check_and_dispatch_event_notifications(client: httpx.AsyncClient):
             if prof.get(cat_pref_key, True) is False:
                 continue
 
+            from app.i18n import resolve_user_lang, t as i18n_t
+            u_lang = resolve_user_lang(user_profile=prof, default="en")
+            localized_ev = ev
+            if u_lang != "en":
+                try:
+                    from app.engine.market_events_translator import translate_events_for_language
+                    t_list = await translate_events_for_language([ev], u_lang, client=client)
+                    if t_list:
+                        localized_ev = t_list[0]
+                except Exception:
+                    localized_ev = ev
+
             # 1. Telegram dispatch (if chat_id present and telegram enabled)
             if chat_id and (events_tg_enabled or events_notif_enabled) and TELEGRAM_BOT_TOKEN:
                 try:
-                    msg = format_telegram_market_event_card(ev)
+                    msg = format_telegram_market_event_card(localized_ev, lang=u_lang)
                     await send_telegram_alert(client, chat_id, msg)
                     await asyncio.sleep(0.05) # Rate limit protection
                 except Exception as e:
@@ -591,16 +637,22 @@ async def check_and_dispatch_event_notifications(client: httpx.AsyncClient):
                 fcm_token = resolve_user_fcm_token(clean_uid)
                 if fcm_token:
                     try:
-                        title = f"🔔 Market Event: {ev.get('title', 'Market Event')}"
-                        body = f"{ev.get('market', '')} • {ev.get('time_utc', '')} | Impact: High"
+                        title = i18n_t(u_lang, "push_market_event_title", title=localized_ev.get('title', 'Market Event'))
+                        body = i18n_t(
+                            u_lang,
+                            "push_market_event_body",
+                            market=localized_ev.get('market', ''),
+                            time_utc=localized_ev.get('time_utc', ''),
+                        )
                         data_payload = {
                             "type": "market_event",
                             "event_id": str(ev_id),
-                            "category": str(ev.get("category", "")),
-                            "market": str(ev.get("market", "")),
-                            "time_utc": str(ev.get("time_utc", "")),
-                            "start_utc": str(ev.get("start_utc", "")),
+                            "category": str(localized_ev.get("category", "")),
+                            "market": str(localized_ev.get("market", "")),
+                            "time_utc": str(localized_ev.get("time_utc", "")),
+                            "start_utc": str(localized_ev.get("start_utc", "")),
                             "user_id": str(clean_uid),
+                            "lang": u_lang,
                         }
                         stub = EventAlertStub(
                             alert_id=f"ev_{ev_id}_{clean_uid}",

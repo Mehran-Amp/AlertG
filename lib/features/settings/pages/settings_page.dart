@@ -41,16 +41,16 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _isBatteryExempt = false;
 
   final List<Map<String, String>> _supportedLanguages = const [
-    {'code': 'fa', 'name': 'فارسی', 'native': 'فارسی', 'flag': '🇮🇷'},
+    {'code': 'fa', 'name': 'Persian', 'native': 'فارسی', 'flag': '🇮🇷'},
     {'code': 'en', 'name': 'English', 'native': 'English', 'flag': '🇺🇸'},
     {'code': 'ckb', 'name': 'Kurdish Sorani', 'native': 'کوردی سۆرانی', 'flag': '☀️'},
     {'code': 'ar', 'name': 'Arabic', 'native': 'العربية', 'flag': '🇸🇦'},
-    {'code': 'de', 'name': 'German', 'native': 'Deutsch', 'flag': '🇩🇪'},
-    {'code': 'fr', 'name': 'French', 'native': 'Français', 'flag': '🇫🇷'},
-    {'code': 'es', 'name': 'Spanish', 'native': 'Español', 'flag': '🇪🇸'},
     {'code': 'tr', 'name': 'Turkish', 'native': 'Türkçe', 'flag': '🇹🇷'},
+    {'code': 'de', 'name': 'German', 'native': 'Deutsch', 'flag': '🇩🇪'},
+    {'code': 'es', 'name': 'Spanish', 'native': 'Español', 'flag': '🇪🇸'},
+    {'code': 'fr', 'name': 'French', 'native': 'Français', 'flag': '🇫🇷'},
+    {'code': 'ru', 'name': 'Russian', 'native': 'Русский', 'flag': '🇷🇺'},
     {'code': 'zh', 'name': 'Chinese', 'native': '中文', 'flag': '🇨🇳'},
-    {'code': 'ko', 'name': 'Korean', 'native': '한국어', 'flag': '🇰🇷'},
   ];
 
   @override
@@ -108,9 +108,9 @@ class _SettingsPageState extends State<SettingsPage> {
           final s = settingsService.settings;
           final effective = PersistentNotificationText.resolveCalendar(s.notificationCalendar, lang);
           final entries = <NotificationCalendar, String>{
-            NotificationCalendar.jalali: isFa ? 'شمسی (جلالی)' : 'Jalali (Persian)',
-            NotificationCalendar.gregorian: isFa ? 'میلادی' : 'Gregorian',
-            NotificationCalendar.hijri: isFa ? 'هجری قمری' : 'Hijri (Islamic)',
+            NotificationCalendar.jalali: AppStrings.get('calendar_jalali', lang),
+            NotificationCalendar.gregorian: AppStrings.get('calendar_gregorian', lang),
+            NotificationCalendar.hijri: AppStrings.get('calendar_hijri', lang),
           };
           return Directionality(
             textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
@@ -126,7 +126,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            isFa ? 'تقویم اعلان دائمی' : 'Permanent notification date',
+                            AppStrings.get('settings_row_calendar_title', lang),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -181,7 +181,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (effective == NotificationCalendar.hijri) ...[
                       const SizedBox(height: 12),
                       Text(
-                        isFa ? 'تنظیم روز هجری' : 'Hijri day adjustment',
+                        AppStrings.get('hijri_offset_title', lang),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -601,7 +601,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: Text(
                         isSignedIn
                             ? (settings.userDisplayName ?? 'Google User')
-                            : (isFa ? 'حساب کاربری مهمان' : 'Guest Account'),
+                            : AppStrings.get('settings_guest_account', lang),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -613,7 +613,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(width: 6),
                     SettingsStatusChip(
-                      label: isPremium ? 'VIP' : (isFa ? 'رایگان' : 'FREE'),
+                      label: isPremium ? 'VIP' : AppStrings.get('settings_free_badge', lang),
                       color: isPremium ? AppTokens.warning : theme.colorScheme.onSurface.withValues(alpha: 0.55),
                       showDot: false,
                     ),
@@ -622,8 +622,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 const SizedBox(height: 3),
                 Text(
                   isSignedIn
-                      ? (settings.userEmail ?? (isFa ? 'همگام‌سازی ابری فعال' : 'Cloud sync active'))
-                      : (isFa ? 'ورود با گوگل برای VIP و تلگرام' : 'Sign in for VIP & Telegram alerts'),
+                      ? (settings.userEmail ?? AppStrings.get('settings_cloud_sync_active', lang))
+                      : AppStrings.get('settings_sign_in_desc', lang),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -682,7 +682,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 visualDensity: VisualDensity.compact,
               ),
               child: Text(
-                isFa ? 'خروج' : 'Sign Out',
+                AppStrings.get('settings_sign_out', lang),
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             )
@@ -707,7 +707,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               child: Text(
-                isFa ? 'ورود' : 'Sign In',
+                AppStrings.get('settings_sign_in', lang),
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
@@ -783,14 +783,14 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 20),
 
           // Group 1: Alerts & Delivery
-          SettingsSectionTitle(title: isFa ? 'هشدارها و تحویل اعلان' : 'Alerts & Delivery'),
+          SettingsSectionTitle(title: AppStrings.get('settings_group_alerts', lang)),
           SettingsCardGroup(
             children: [
               SettingsNavRow(
                 key: const Key('settings_nav_sound'),
                 icon: Icons.notifications_active_rounded,
                 iconColor: theme.colorScheme.primary,
-                title: isFa ? 'صدا، ویبره و گفتار صوتی' : 'Alarm Sound & Voice',
+                title: AppStrings.get('settings_row_sound_title', lang),
                 subtitle: soundSubtitle,
                 onTap: () {
                   Navigator.of(context).push(
@@ -802,14 +802,14 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const Key('settings_nav_telegram'),
                 icon: Icons.send_rounded,
                 iconColor: const Color(0xFF229ED9),
-                title: isFa ? 'ربات تلگرام (VIP)' : 'Telegram Bot Alerts',
+                title: AppStrings.get('settings_row_telegram_title', lang),
                 subtitle: isTelegramConnected
                     ? (settings.telegramChatId ?? '@aegkalair_bot')
-                    : (isFa ? 'ارسال ۲۴ ساعته هشدار به تلگرام' : '24/7 instant alerts on Telegram'),
+                    : AppStrings.get('telegram_connect_desc', lang),
                 trailing: SettingsStatusChip(
                   label: isTelegramConnected
-                      ? (isFa ? 'متصل' : 'Connected')
-                      : (isFa ? 'غیرمتصل' : 'Off'),
+                      ? AppStrings.get('status_connected', lang)
+                      : AppStrings.get('status_off', lang),
                   color: isTelegramConnected
                       ? AppTokens.positive
                       : theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -824,12 +824,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const Key('settings_nav_radar'),
                 icon: Icons.local_fire_department_rounded,
                 iconColor: const Color(0xFF6366F1),
-                title: isFa ? 'رادار رویدادهای بازار' : 'Market Catalysts Radar',
-                subtitle: isFa
-                    ? '$radarMarketsCount بازار انتخاب‌شده'
-                    : '$radarMarketsCount active markets',
+                title: AppStrings.get('settings_row_radar_title', lang),
+                subtitle: AppStrings.tr('settings_radar_active_markets', lang, {'n': '$radarMarketsCount'}),
                 trailing: SettingsStatusChip(
-                  label: isRadarActive ? (isFa ? 'فعال' : 'On') : (isFa ? 'خاموش' : 'Off'),
+                  label: isRadarActive
+                      ? AppStrings.get('status_on', lang)
+                      : AppStrings.get('status_off', lang),
                   color: isRadarActive
                       ? const Color(0xFF6366F1)
                       : theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -844,14 +844,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const Key('settings_nav_reliability'),
                 icon: Icons.bolt_rounded,
                 iconColor: _isBatteryExempt ? AppTokens.positive : AppTokens.warning,
-                title: isFa ? 'پایش ۲۴/۷، سلامت اعلان و باتری' : '24/7 Reliability & Battery',
-                subtitle: isFa
-                    ? 'سلامت سرویس، Autostart و رفع محدودیت باتری'
-                    : 'Delivery health, Autostart & battery status',
+                title: AppStrings.get('settings_row_reliability_title', lang),
+                subtitle: AppStrings.get('reliability_battery_section', lang),
                 trailing: SettingsStatusChip(
                   label: _isBatteryExempt
-                      ? (isFa ? 'بهینه' : 'Optimal')
-                      : (isFa ? 'بررسی' : 'Review'),
+                      ? AppStrings.get('status_healthy', lang)
+                      : AppStrings.get('settings_review_badge', lang),
                   color: _isBatteryExempt ? AppTokens.positive : AppTokens.warning,
                 ),
                 onTap: () async {
@@ -866,14 +864,14 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 20),
 
           // Group 2: Appearance & Regional
-          SettingsSectionTitle(title: isFa ? 'ظاهر و تنظیمات منطقه‌ای' : 'Appearance & Regional'),
+          SettingsSectionTitle(title: AppStrings.get('settings_group_personalization', lang)),
           SettingsCardGroup(
             children: [
               SettingsNavRow(
                 key: const Key('settings_nav_appearance'),
                 icon: Icons.palette_rounded,
                 iconColor: activeTheme.accent,
-                title: AppStrings.get('theme_and_colors', lang),
+                title: AppStrings.get('settings_row_appearance_title', lang),
                 subtitle: activeTheme.label(lang),
                 trailing: Container(
                   width: 22,
@@ -894,7 +892,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const Key('settings_nav_language'),
                 icon: Icons.language_rounded,
                 iconColor: theme.colorScheme.primary,
-                title: AppStrings.get('select_language', lang),
+                title: AppStrings.get('settings_row_language_title', lang),
                 subtitle: '${currentLangObj['flag']} ${currentLangObj['native']}',
                 onTap: () => _showLanguagePicker(context, settingsService, lang),
               ),
@@ -902,7 +900,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const Key('settings_nav_calendar'),
                 icon: Icons.calendar_month_rounded,
                 iconColor: theme.colorScheme.secondary,
-                title: isFa ? 'تقویم اعلان دائمی' : 'Permanent notification date',
+                title: AppStrings.get('settings_row_calendar_title', lang),
                 subtitle: calendarPreview,
                 onTap: () => _showNotificationCalendarPicker(context, settingsService, lang),
               ),
@@ -922,7 +920,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 20),
 
           // Group 3: Data & Backup
-          SettingsSectionTitle(title: AppStrings.get('backup_and_restore', lang)),
+          SettingsSectionTitle(title: AppStrings.get('settings_group_data', lang)),
           SettingsCardGroup(
             children: [
               SettingsNavRow(
@@ -954,17 +952,15 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 20),
 
           // Group 4: Advanced & Legal
-          SettingsSectionTitle(title: isFa ? 'پیشرفته و قوانین' : 'Advanced & Legal'),
+          SettingsSectionTitle(title: AppStrings.get('settings_group_about', lang)),
           SettingsCardGroup(
             children: [
               SettingsNavRow(
                 key: const Key('settings_nav_diagnostics'),
                 icon: Icons.bug_report_rounded,
                 iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                title: isFa ? 'عیب‌یابی و تست نمادها و صرافی‌ها' : 'Market & Server Diagnostics',
-                subtitle: isFa
-                    ? 'تست لحظه‌ای قیمت نمادها با گزارش قابل کپی'
-                    : 'Live symbol trace & copyable diagnostic report',
+                title: AppStrings.get('settings_row_diagnostics_title', lang),
+                subtitle: AppStrings.get('device_health_title', lang),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const DebugDiagnosticsPage()),
@@ -975,8 +971,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const Key('settings_nav_legal'),
                 icon: Icons.gavel_rounded,
                 iconColor: Colors.amber,
-                title: isFa ? 'پیام حقوقی و سلب مسئولیت' : 'Legal Disclaimer & Risk Warning',
-                subtitle: isFa ? 'مطالعه شرایط استفاده و هشدار ریسک بازار' : 'Terms of use and market risk notice',
+                title: AppStrings.get('settings_row_legal_title', lang),
+                subtitle: AppStrings.get('legal_disclaimer_short', lang),
                 onTap: () => _showLegalDisclaimerSheet(context, lang),
               ),
             ],
