@@ -21,9 +21,9 @@ import 'package:bitcoin_checker/features/watchlist/pages/watchlist_page.dart';
 /// inside [WatchlistPage] (`_WatchlistPageState._buildAlertCard`).
 ///
 /// Locks down current texts, keys (`ValueKey(rule.uuid)`, `Key(rule.uuid)`),
-/// card height (`123.0`), progress fraction, and zero layout overflow across
-/// crypto, stock, and Iranian Bourse (`tsetmc`) rules without modifying any
-/// production code.
+/// card height (`115.0`), compact 16px progress strip, progress fraction, and
+/// zero layout overflow across crypto, stock, and Iranian Bourse (`tsetmc`)
+/// rules.
 class _FakeSettingsService extends SettingsService {
   AppSettings _fakeSettings;
 
@@ -231,7 +231,7 @@ Finder _cardDismissibleFinder(AlertRule rule) =>
 void main() {
   group('WatchlistPage._buildAlertCard baseline pin tests', () {
     testWidgets(
-        'pins crypto WatchlistPage card texts, keys, 123px height and zero overflow',
+        'pins crypto WatchlistPage card texts, keys, 115px height, 16px progress strip and zero overflow',
         (tester) async {
       _setPhoneViewport(tester);
       final rule = _cryptoRule();
@@ -241,7 +241,13 @@ void main() {
 
       final dismissible = _cardDismissibleFinder(rule);
       expect(dismissible, findsOneWidget);
-      expect(tester.getSize(dismissible).height, 123.0);
+      expect(tester.getSize(dismissible).height, 115.0);
+      expect(
+        tester
+            .getSize(find.byKey(const Key('watchlist_card_progress_strip')))
+            .height,
+        16.0,
+      );
 
       expect(find.text('BTC / USDT'), findsOneWidget);
       expect(find.text('Bitcoin'), findsOneWidget);
@@ -258,7 +264,7 @@ void main() {
       expect(find.byIcon(Icons.record_voice_over_rounded), findsOneWidget);
       expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
       expect(find.byIcon(Icons.vibration_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.hourglass_bottom_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_bottom_rounded), findsNothing);
       expect(find.text('Check Now'), findsOneWidget);
 
       final fracBox = find.descendant(
@@ -273,7 +279,7 @@ void main() {
     });
 
     testWidgets(
-        'pins stock WatchlistPage card texts, keys, 123px height and zero overflow',
+        'pins stock WatchlistPage card texts, keys, 115px height and zero overflow',
         (tester) async {
       _setPhoneViewport(tester);
       final rule = _stockRule();
@@ -283,7 +289,7 @@ void main() {
 
       final dismissible = _cardDismissibleFinder(rule);
       expect(dismissible, findsOneWidget);
-      expect(tester.getSize(dismissible).height, 123.0);
+      expect(tester.getSize(dismissible).height, 115.0);
 
       expect(find.text('AAPL / USD'), findsOneWidget);
       expect(find.text('Apple Inc.'), findsOneWidget);
@@ -307,7 +313,7 @@ void main() {
     });
 
     testWidgets(
-        'pins Bourse (tsetmc) price WatchlistPage card texts, keys, 123px height and zero overflow',
+        'pins Bourse (tsetmc) price WatchlistPage card texts, keys, 115px height and zero overflow',
         (tester) async {
       _setPhoneViewport(tester);
       final rule = _boursePriceRule();
@@ -317,7 +323,7 @@ void main() {
 
       final dismissible = _cardDismissibleFinder(rule);
       expect(dismissible, findsOneWidget);
-      expect(tester.getSize(dismissible).height, 123.0);
+      expect(tester.getSize(dismissible).height, 115.0);
 
       expect(find.text('فولاد / IRR'), findsOneWidget);
       expect(find.text('5,000 IRR'), findsOneWidget);
@@ -340,7 +346,7 @@ void main() {
     });
 
     testWidgets(
-        'pins Bourse (tsetmc) volumeAbove WatchlistPage card texts, progress, 123px height and zero overflow',
+        'pins Bourse (tsetmc) volumeAbove WatchlistPage card texts, progress, 115px height and zero overflow',
         (tester) async {
       _setPhoneViewport(tester);
       final rule = _bourseVolumeRule(currentVolume: 3500000.0);
@@ -350,7 +356,7 @@ void main() {
 
       final dismissible = _cardDismissibleFinder(rule);
       expect(dismissible, findsOneWidget);
-      expect(tester.getSize(dismissible).height, 123.0);
+      expect(tester.getSize(dismissible).height, 115.0);
 
       expect(find.text('توریل / IRR'), findsOneWidget);
       expect(find.text('4,900 IRR'), findsOneWidget);
@@ -372,7 +378,7 @@ void main() {
     });
 
     testWidgets(
-        'pins inactive state, 123px card height, and zero overflow across light and dark themes for all three markets',
+        'pins inactive state, 115px card height, and zero overflow across light and dark themes for all three markets',
         (tester) async {
       _setPhoneViewport(tester);
 
@@ -385,10 +391,11 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(find.text('Inactive'), findsOneWidget);
+      expect(find.byKey(const Key('alert_status_dot_paused')), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_bottom_rounded), findsNothing);
       expect(
         tester.getSize(_cardDismissibleFinder(inactiveBourse)).height,
-        123.0,
+        115.0,
       );
 
       for (final brightness in [Brightness.light, Brightness.dark]) {
@@ -408,7 +415,7 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(
             tester.getSize(_cardDismissibleFinder(entry.$1)).height,
-            123.0,
+            115.0,
           );
         }
       }

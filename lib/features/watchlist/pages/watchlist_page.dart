@@ -859,7 +859,7 @@ class _WatchlistPageState extends State<WatchlistPage>
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 123),
+              constraints: const BoxConstraints(minHeight: 115),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.0),
                 decoration: BoxDecoration(
@@ -1064,9 +1064,10 @@ class _WatchlistPageState extends State<WatchlistPage>
                         // === ROW 3: Target Proximity Progress Strip (Embedded Background Progress) ===
                         const SizedBox(height: 5.5),
                         SizedBox(
-                          height: 24,
+                          key: const Key('watchlist_card_progress_strip'),
+                          height: 16,
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(8),
                             child: Stack(
                             children: [
                               Positioned.fill(
@@ -1091,9 +1092,10 @@ class _WatchlistPageState extends State<WatchlistPage>
                                   ),
                                 ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: 9),
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
                                     color: isTriggeredOneShot
                                         ? AppTokens.warning.withValues(alpha: 0.25)
@@ -1104,12 +1106,13 @@ class _WatchlistPageState extends State<WatchlistPage>
                                   ),
                                 ),
                                 child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     Icon(
                                       rule.conditionType == AlertConditionType.priceThreshold
                                           ? Icons.gps_fixed_rounded
                                           : Icons.trending_up_rounded,
-                                      size: 11.5,
+                                      size: 10.5,
                                       color: isTriggeredOneShot
                                           ? AppTokens.warning
                                           : (progState.color ?? theme.colorScheme.primary),
@@ -1118,8 +1121,14 @@ class _WatchlistPageState extends State<WatchlistPage>
                                     Expanded(
                                       child: Text(
                                         _buildConditionSummary(rule, cardLang),
+                                        strutStyle: const StrutStyle(
+                                          fontSize: 9.5,
+                                          height: 1.05,
+                                          forceStrutHeight: true,
+                                        ),
                                         style: TextStyle(
                                           fontSize: 9.5,
+                                          height: 1.05,
                                           fontWeight: FontWeight.bold,
                                           color: rule.isActive ? theme.colorScheme.onSurface : textMuted,
                                         ),
@@ -1130,8 +1139,14 @@ class _WatchlistPageState extends State<WatchlistPage>
                                     const SizedBox(width: 6),
                                     Text(
                                       isTriggeredOneShot ? 'Done' : '${progState.percentageInt}%',
+                                      strutStyle: const StrutStyle(
+                                        fontSize: 9.0,
+                                        height: 1.05,
+                                        forceStrutHeight: true,
+                                      ),
                                       style: TextStyle(
-                                        fontSize: 9,
+                                        fontSize: 9.0,
+                                        height: 1.05,
                                         fontWeight: FontWeight.bold,
                                         fontFamily: 'monospace',
                                         color: isTriggeredOneShot ? AppTokens.warning : (progState.color ?? textMuted),
@@ -1202,34 +1217,42 @@ class _WatchlistPageState extends State<WatchlistPage>
                                     ),
                                 ],
                               ),
-                              const Spacer(),
-                              // 3. Hourglass & Next Check Time
-                              Container(
-                                height: 22,
-                                alignment: Alignment.center,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.hourglass_bottom_rounded,
-                                      size: 11,
-                                      color: rule.isActive ? theme.colorScheme.primary : textMuted,
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      _formatNextCheckTime(rule, cardLang, now: now),
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w500,
-                                        height: 1.1,
-                                        color: rule.isActive ? theme.colorScheme.onSurface.withValues(alpha: 0.7) : textMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              // 3. Last Checked Time (placed directly next to Check Now)
+                              Expanded(
+                                child: lastCheckedLabel != null
+                                    ? Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                                        child: Align(
+                                          alignment: Alignment.centerRight,
+                                          child: Directionality(
+                                            textDirection: AppStrings.isRtl(lang)
+                                                ? TextDirection.rtl
+                                                : TextDirection.ltr,
+                                            child: Text(
+                                              lastCheckedLabel,
+                                              key: const Key('watchlist_card_last_checked'),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.end,
+                                              strutStyle: const StrutStyle(
+                                                fontSize: 9.0,
+                                                height: 1.15,
+                                                forceStrutHeight: true,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 9.0,
+                                                fontWeight: FontWeight.w500,
+                                                height: 1.15,
+                                                color: rule.isActive
+                                                    ? theme.colorScheme.onSurface.withValues(alpha: 0.62)
+                                                    : textMuted,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
                               ),
-                              const SizedBox(width: 6),
                               // 4. Check Now Button
                               InkWell(
                                 onTap: isChecking ? null : () => _manualCheck(rule, scheduler, lang),
@@ -1272,27 +1295,6 @@ class _WatchlistPageState extends State<WatchlistPage>
                             ],
                           ),
                         ),
-                        if (lastCheckedLabel != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6, bottom: 2),
-                            child: Text(
-                              lastCheckedLabel,
-                              key: const Key('watchlist_card_last_checked'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              strutStyle: const StrutStyle(
-                                fontSize: 10.0,
-                                height: 1.2,
-                                forceStrutHeight: true,
-                              ),
-                              style: TextStyle(
-                                fontSize: 10.0,
-                                fontWeight: FontWeight.w500,
-                                height: 1.2,
-                                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                              ),
-                            ),
-                          ),
                       ],
                     );
                   },
@@ -1474,56 +1476,6 @@ class _WatchlistPageState extends State<WatchlistPage>
         ),
       ),
     );
-  }
-
-  String _formatNextCheckTime(AlertRule rule, String lang, {DateTime? now}) {
-    if (!rule.isActive) {
-      return AppStrings.get('status_inactive', lang);
-    }
-
-    final isFa = AppStrings.isRtl(lang);
-    final currentNow = now ?? DateTime.now();
-    final lastTime = rule.lastCheckedAt ?? rule.createdAt;
-    
-    // Smooth cyclic interval calculation matching central server scheduler
-    final rawElapsed = currentNow.difference(lastTime).inSeconds;
-    final elapsedSecs = rawElapsed < 0 ? 0 : rawElapsed;
-    final interval = rule.checkIntervalSeconds > 0 ? rule.checkIntervalSeconds : 10;
-    
-    final mod = elapsedSecs % interval;
-    final remainingSecs = mod == 0 ? 0 : (interval - mod);
-
-    if (remainingSecs == 0) {
-      return '⚡';
-    }
-
-    final diff = Duration(seconds: remainingSecs);
-    final days = diff.inDays;
-    final hours = diff.inHours % 24;
-    final mins = diff.inMinutes % 60;
-
-    // Show ONLY days, hours, and minutes. Never show seconds!
-    if (days >= 1) {
-      if (hours > 0 && mins > 0) {
-        return isFa ? '$days روز و $hours ساعت و $mins دقیقه تا پایش' : 'In ${days}d ${hours}h ${mins}m';
-      } else if (hours > 0) {
-        return isFa ? '$days روز و $hours ساعت تا پایش' : 'In ${days}d ${hours}h';
-      } else if (mins > 0) {
-        return isFa ? '$days روز و $mins دقیقه تا پایش' : 'In ${days}d ${mins}m';
-      }
-      return isFa ? '$days روز تا پایش' : 'In ${days}d';
-    } else if (diff.inHours >= 1) {
-      final h = diff.inHours;
-      if (mins == 0) {
-        return isFa ? '$h ساعت تا پایش' : 'In ${h}h';
-      }
-      return isFa ? '$h ساعت و $mins دقیقه تا پایش' : 'In ${h}h ${mins}m';
-    } else if (diff.inMinutes >= 1) {
-      return isFa ? '$mins دقیقه تا پایش' : 'In ${mins}m';
-    } else {
-      // Remaining time is under 1 minute (less than 60s): never show seconds
-      return isFa ? '< ۱ دقیقه تا پایش' : 'In < 1m';
-    }
   }
 
   String _formatInterval(int seconds, String lang) {

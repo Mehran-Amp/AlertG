@@ -265,22 +265,23 @@ void main() {
     });
 
     testWidgets(
-        'shows last-checked line below footer when serverLastCheckedAt is set and grows card height > 123px while keeping hourglass intact',
+        'shows last-checked label inline next to Check Now (replacing countdown timer) while keeping compact 115px card height',
         (tester) async {
       _setPhoneViewport(tester);
 
-      // Without last-checked timestamp: card stays exactly 123px and hides the line
+      // Without last-checked timestamp: card stays 115px and hides the label
       final noCheckRule = _baseCryptoRule();
       await tester.pumpWidget(
         _wrapWatchlistPage([noCheckRule], language: 'en'),
       );
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('watchlist_card_last_checked')), findsNothing);
+      expect(find.byIcon(Icons.hourglass_bottom_rounded), findsNothing);
       final baseHeight =
           tester.getSize(_cardDismissibleFinder(noCheckRule)).height;
-      expect(baseHeight, 123.0);
+      expect(baseHeight, 115.0);
 
-      // With serverLastCheckedAt (5 minutes ago): shows line, grows > 123px, keeps hourglass
+      // With serverLastCheckedAt (5 minutes ago): shows inline beside Check Now, no hourglass, height unchanged at 115px
       final checkedRule = _baseCryptoRule(
         serverLastCheckedAt: _fixedNow.subtract(const Duration(minutes: 5)),
       );
@@ -290,13 +291,19 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final lineFinder = find.byKey(const Key('watchlist_card_last_checked'));
+      final checkNowFinder = find.text('Check Now');
       expect(lineFinder, findsOneWidget);
       expect(tester.widget<Text>(lineFinder).data, 'Checked 5 min ago');
-      expect(find.byIcon(Icons.hourglass_bottom_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_bottom_rounded), findsNothing);
 
-      final expandedHeight =
+      final lineRect = tester.getRect(lineFinder);
+      final checkNowRect = tester.getRect(checkNowFinder);
+      expect((lineRect.center.dy - checkNowRect.center.dy).abs(), lessThanOrEqualTo(2.0));
+      expect(lineRect.right, lessThanOrEqualTo(checkNowRect.left));
+
+      final cardHeight =
           tester.getSize(_cardDismissibleFinder(checkedRule)).height;
-      expect(expandedHeight, greaterThan(123.0));
+      expect(cardHeight, 115.0);
     });
 
     testWidgets(
@@ -304,7 +311,7 @@ void main() {
         (tester) async {
       _setPhoneViewport(tester);
 
-      // Bourse with local lastCheckedAt only -> line hidden, height exactly 123px
+      // Bourse with local lastCheckedAt only -> label hidden, height exactly 115px
       final localOnlyBourse = _baseBourseRule(
         lastCheckedAt: _fixedNow.subtract(const Duration(minutes: 2)),
         serverLastCheckedAt: null,
@@ -316,10 +323,10 @@ void main() {
       expect(find.byKey(const Key('watchlist_card_last_checked')), findsNothing);
       expect(
         tester.getSize(_cardDismissibleFinder(localOnlyBourse)).height,
-        123.0,
+        115.0,
       );
 
-      // Bourse with serverLastCheckedAt (3 minutes ago) -> shows Persian server line
+      // Bourse with serverLastCheckedAt (3 minutes ago) -> shows Persian server label inline next to Check Now
       final serverCheckedBourse = _baseBourseRule(
         lastCheckedAt: _fixedNow.subtract(const Duration(minutes: 45)),
         serverLastCheckedAt: _fixedNow.subtract(const Duration(minutes: 3)),
@@ -337,7 +344,7 @@ void main() {
       );
       expect(
         tester.getSize(_cardDismissibleFinder(serverCheckedBourse)).height,
-        greaterThan(123.0),
+        115.0,
       );
     });
 
