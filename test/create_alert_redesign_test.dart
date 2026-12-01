@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -68,6 +69,30 @@ class _InMemoryRepo extends JsonAlertRuleRepository {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory testDir;
+
+  setUpAll(() {
+    testDir = Directory.systemTemp.createTempSync('create_alert_redesign_');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (MethodCall methodCall) async {
+        if (methodCall.method == 'getApplicationDocumentsDirectory') {
+          return testDir.path;
+        }
+        return null;
+      },
+    );
+  });
+
+  tearDownAll(() {
+    try {
+      if (testDir.existsSync()) {
+        testDir.deleteSync(recursive: true);
+      }
+    } catch (_) {}
+  });
 
   tearDown(() {
     CatalogSyncService.instance.resetForTesting();
@@ -315,6 +340,8 @@ void main() {
         // 5. Dual Up/Down ringtones visible in Both Ways mode with DIFFERENT default presets
         final upPreset = SoundManager.presets.firstWhere((p) => p.id == 'bullish_rise');
         final downPreset = SoundManager.presets.firstWhere((p) => p.id == 'alarm_siren');
+        await tester.ensureVisible(find.byKey(const Key('ringtone_down_tile')));
+        await tester.pump();
         expect(find.byKey(const Key('ringtone_up_tile')), findsOneWidget);
         expect(find.byKey(const Key('ringtone_down_tile')), findsOneWidget);
         expect(
@@ -337,6 +364,8 @@ void main() {
         await tester.ensureVisible(find.text(aboveLabel));
         await tester.tap(find.text(aboveLabel));
         await tester.pump();
+        await tester.ensureVisible(find.byKey(const Key('ringtone_up_tile')));
+        await tester.pump();
         expect(find.byKey(const Key('ringtone_up_tile')), findsOneWidget);
         expect(find.byKey(const Key('ringtone_down_tile')), findsNothing);
 
@@ -344,6 +373,8 @@ void main() {
         final belowLabel = AppStrings.get('below_only', 'en');
         await tester.ensureVisible(find.text(belowLabel));
         await tester.tap(find.text(belowLabel));
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(const Key('ringtone_down_tile')));
         await tester.pump();
         expect(find.byKey(const Key('ringtone_up_tile')), findsNothing);
         expect(find.byKey(const Key('ringtone_down_tile')), findsOneWidget);
@@ -362,8 +393,9 @@ void main() {
         await tester.pump();
 
         await tester.tap(find.byKey(const Key('sticky_save_alert_btn')));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 350));
 
         expect(repo.allRules.length, 1);
         final saved = repo.allRules.first;

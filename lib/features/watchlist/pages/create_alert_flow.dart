@@ -1492,13 +1492,17 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         children: [
           Icon(icon, size: 14, color: muted),
           const SizedBox(width: 6),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: muted,
-              letterSpacing: 0.1,
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: muted,
+                letterSpacing: 0.1,
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -3193,22 +3197,26 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                             ),
                             const SizedBox(width: 8),
                             if (exchangeDisplayName != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: _flowType == MarketFlowType.iran
-                                      ? const Color(0xFFFFB300).withValues(alpha: 0.15)
-                                      : theme.colorScheme.primary.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  exchangeDisplayName,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
                                     color: _flowType == MarketFlowType.iran
-                                        ? const Color(0xFFFFB300)
-                                        : theme.colorScheme.primary,
+                                        ? const Color(0xFFFFB300).withValues(alpha: 0.15)
+                                        : theme.colorScheme.primary.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    exchangeDisplayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: _flowType == MarketFlowType.iran
+                                          ? const Color(0xFFFFB300)
+                                          : theme.colorScheme.primary,
+                                    ),
                                   ),
                                 ),
                               ),

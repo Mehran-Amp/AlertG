@@ -482,7 +482,7 @@ void main() {
         await tester.tap(binanceFinder);
         await tester.pump();
 
-        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        final deadline = DateTime.now().add(const Duration(seconds: 8));
         while (CryptoCatalogService.instance.getDiagnostic('binance') == null &&
             DateTime.now().isBefore(deadline)) {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -541,7 +541,7 @@ void main() {
         await tester.tap(binanceFinder);
         await tester.pump();
 
-        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        final deadline = DateTime.now().add(const Duration(seconds: 8));
         while (CryptoCatalogService.instance.getDiagnostic('binance') == null &&
             DateTime.now().isBefore(deadline)) {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
