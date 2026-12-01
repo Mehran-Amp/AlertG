@@ -236,7 +236,8 @@ class WatchlistPage extends StatefulWidget {
   State<WatchlistPage> createState() => _WatchlistPageState();
 }
 
-class _WatchlistPageState extends State<WatchlistPage> {
+class _WatchlistPageState extends State<WatchlistPage>
+    with WidgetsBindingObserver {
   final Set<String> _checkingRuleUuids = {};
   AlertRule? _recentlyDeletedRule;
   Timer? _undoToastTimer;
@@ -246,6 +247,7 @@ class _WatchlistPageState extends State<WatchlistPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -271,14 +273,44 @@ class _WatchlistPageState extends State<WatchlistPage> {
           );
         }
       } catch (_) {}
+      unawaited(_refreshServerStatusesIfActive());
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
     _undoToastTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshServerStatusesIfActive());
+    }
+  }
+
+  Future<void> _refreshServerStatusesIfActive([
+    JsonAlertRuleRepository? repositoryOverride,
+  ]) async {
+    if (!mounted) return;
+    try {
+      final repo =
+          repositoryOverride ?? context.read<JsonAlertRuleRepository>();
+      final hasActiveRule = repo.allRules.any((r) => r.isActive);
+      if (!hasActiveRule) return;
+      await ServerAlertService.refreshServerAlertStatuses(
+        repo,
+        now: ServerAlertService.clockForTesting ?? widget.clock,
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } catch (_) {
+      // Silent failure by design (Phase 31f).
+    }
   }
 
   Future<void> _refreshAllAlerts(
@@ -601,32 +633,38 @@ class _WatchlistPageState extends State<WatchlistPage> {
                 StreamBuilder<List<AlertRule>>(
             stream: repository.watchAllRules(),
             builder: (context, snapshot) {
-              final rules = snapshot.data ?? repository.allRules;
+              final rules = repository.allRules.isNotEmpty
+                  ? repository.allRules
+                  : (snapshot.data ?? repository.allRules);
 
               if (rules.isEmpty) {
                 return _buildEmptyState(lang, theme);
               }
 
-              return ReorderableListView.builder(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTokens.space16,
-                  AppTokens.space12,
-                  AppTokens.space16,
-                  80.0,
+              return RefreshIndicator(
+                onRefresh: () => _refreshServerStatusesIfActive(repository),
+                child: ReorderableListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTokens.space16,
+                    AppTokens.space12,
+                    AppTokens.space16,
+                    80.0,
+                  ),
+                  itemCount: rules.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    final adjustedNewIndex = newIndex >= oldIndex ? newIndex + 1 : newIndex;
+                    repository.reorderRules(oldIndex, adjustedNewIndex);
+                  },
+                  itemBuilder: (context, index) {
+                    final rule = rules[index];
+                    return Padding(
+                      key: ValueKey(rule.uuid),
+                      padding: const EdgeInsets.symmetric(vertical: 3.5),
+                      child: _buildAlertCard(rule, repository, scheduler, lang),
+                    );
+                  },
                 ),
-                itemCount: rules.length,
-                onReorderItem: (oldIndex, newIndex) {
-                  final adjustedNewIndex = newIndex >= oldIndex ? newIndex + 1 : newIndex;
-                  repository.reorderRules(oldIndex, adjustedNewIndex);
-                },
-                itemBuilder: (context, index) {
-                  final rule = rules[index];
-                  return Padding(
-                    key: ValueKey(rule.uuid),
-                    padding: const EdgeInsets.symmetric(vertical: 3.5),
-                    child: _buildAlertCard(rule, repository, scheduler, lang),
-                  );
-                },
               );
             },
           ),
