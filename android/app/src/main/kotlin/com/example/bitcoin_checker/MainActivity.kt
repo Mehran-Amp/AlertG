@@ -102,7 +102,9 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "openTelegramBot" -> {
-                    val opened = openTelegramBotDeepLink()
+                    val botArg = call.argument<String>("bot")?.trim()?.removePrefix("@")
+                    val domain = if (!botArg.isNullOrEmpty()) botArg else "Profi_car_bot"
+                    val opened = openTelegramBotDeepLink(domain)
                     result.success(opened)
                 }
                 "openAutostartSettings" -> {
@@ -225,10 +227,11 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
-    private fun openTelegramBotDeepLink(): Boolean {
-        // 1. Prioritize native Telegram protocol deep link (tg://resolve?domain=aegkalair_bot)
+    private fun openTelegramBotDeepLink(domain: String = "Profi_car_bot"): Boolean {
+        val cleanDomain = domain.trim().removePrefix("@").ifEmpty { "Profi_car_bot" }
+        // 1. Prioritize native Telegram protocol deep link (tg://resolve?domain=Profi_car_bot)
         try {
-            val tgIntent = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=aegkalair_bot")).apply {
+            val tgIntent = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=$cleanDomain")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(tgIntent)
@@ -236,7 +239,7 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             // 2. Fallback: Standard Telegram Web Link with app chooser / browser
             try {
-                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/aegkalair_bot")).apply {
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$cleanDomain")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 val chooser = Intent.createChooser(webIntent, "Open Telegram").apply {

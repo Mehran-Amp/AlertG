@@ -51,9 +51,16 @@ class AppLifecycleHelper {
     return _invokeBool('openBatteryOptimizationSettings');
   }
 
-  /// Opens the Telegram bot directly using native deep link (tg://resolve?domain=aegkalair_bot) or browser fallback
-  static Future<bool> openTelegramBot() async {
-    return _invokeBool('openTelegramBot');
+  static const String telegramBotUsername = '@Profi_car_bot';
+  static const String telegramBotDomain = 'Profi_car_bot';
+  static const String telegramBotUrl = 'https://t.me/Profi_car_bot';
+
+  /// Opens the Telegram bot directly using native deep link (tg://resolve?domain=Profi_car_bot) or browser fallback
+  static Future<bool> openTelegramBot({String bot = telegramBotDomain}) async {
+    final cleanDomain = bot.trim().replaceFirst(RegExp(r'^@+'), '');
+    return _invokeBool('openTelegramBot', {
+      'bot': cleanDomain.isEmpty ? telegramBotDomain : cleanDomain,
+    });
   }
 
   /// Shares 1:1 / 9:16 alert image and caption text to the native platform share sheet

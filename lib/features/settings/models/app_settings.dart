@@ -81,7 +81,15 @@ class AppSettings {
   bool get isSignedInWithGoogle => accountType == 'google' && userEmail != null && userEmail!.isNotEmpty;
 
   /// Helper whether Telegram bot integration is active
-  bool get isTelegramConnected => telegramChatId != null && telegramChatId!.trim().isNotEmpty;
+  bool get isTelegramConnected {
+    final raw = telegramChatId?.trim();
+    if (raw == null || raw.isEmpty) return false;
+    final lower = raw.toLowerCase();
+    return lower != '@profi_car_bot' &&
+        lower != 'profi_car_bot' &&
+        lower != '@aegkalair_bot' &&
+        lower != 'aegkalair_bot';
+  }
 
   /// Iran Markets (Iran Bourse + Iran Gold/Coins/FX) are always visible in Persian ('fa')
   /// and opt-in via Settings for all other languages.

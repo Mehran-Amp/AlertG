@@ -140,6 +140,38 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     result.error("SHARE_FAILED", e.localizedMessage, null)
                 }
             }
+            "openTelegramBot" -> {
+                val ctx = context
+                if (ctx == null) {
+                    result.success(false)
+                    return
+                }
+                val botArg = call.argument<String>("bot")?.trim()?.removePrefix("@")
+                val cleanDomain = if (!botArg.isNullOrEmpty()) botArg else "Profi_car_bot"
+                var opened = false
+                try {
+                    val tgIntent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("tg://resolve?domain=$cleanDomain")
+                    ).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    ctx.startActivity(tgIntent)
+                    opened = true
+                } catch (_: Exception) {
+                    try {
+                        val webIntent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://t.me/$cleanDomain")
+                        ).apply {
+                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        ctx.startActivity(webIntent)
+                        opened = true
+                    } catch (_: Exception) {}
+                }
+                result.success(opened)
+            }
             else -> {
                 result.notImplemented()
             }

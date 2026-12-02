@@ -299,9 +299,9 @@ class _ServerStatusButtonState extends State<ServerStatusButton> {
             } catch (_) {}
 
             final bool isTelegramConnected = settings?.isTelegramConnected ?? false;
-            final String tgChatId = settings?.telegramChatId ?? '@aegkalair_bot';
+            final String tgChatId = settings?.telegramChatId ?? '@Profi_car_bot';
             final String tgDisplay = isTelegramConnected
-                ? (isFa ? 'متصل به ربات @aegkalair_bot ✅' : 'Connected to @aegkalair_bot ✅')
+                ? (isFa ? 'متصل به ربات @Profi_car_bot ✅' : 'Connected to @Profi_car_bot ✅')
                 : (isFa ? 'غیرمتصل (کلیک در تنظیمات)' : 'Not Connected');
             final Color tgColor = isTelegramConnected ? Colors.green : Colors.grey;
 
