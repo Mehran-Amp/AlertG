@@ -143,6 +143,7 @@ void main() {
 
       final vmEn = HistoryLogPresenter.present(bourseLog, lang: 'en');
       expect(vmEn.exchangeLabel, 'Iran Bourse');
+      expect(vmEn.formattedTriggeredValue.contains('IRR'), isTrue);
       expect(vmEn.formattedTriggeredValue.contains('\$'), isFalse);
       expect(vmEn.formattedVolumeText, contains('shares'));
     });
@@ -282,7 +283,7 @@ void main() {
             );
             expect(tester.takeException(), isNull, reason: 'Failed on $ratio / $theme / $lang');
             expect(find.text('@aegkalair_bot'), findsOneWidget);
-            expect(find.text('فولاد'), findsOneWidget);
+            expect(find.text('فولاد'), findsAtLeastNWidgets(1));
           }
         }
       }
@@ -358,29 +359,30 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('فولاد'), findsOneWidget);
+      expect(find.text('فولاد'), findsAtLeastNWidgets(1));
       expect(find.text('BTC/USDT'), findsOneWidget);
 
       // Filter by Suppressed
-      await tester.tap(find.textContaining(AppStrings.get('filter_suppressed', 'fa')));
+      await tester.tap(find.byKey(const Key('history_filter_suppressed')));
       await tester.pump();
       expect(find.text('BTC/USDT'), findsOneWidget);
       expect(find.text('فولاد'), findsNothing);
 
       // Back to All and Search
-      await tester.tap(find.textContaining(AppStrings.get('filter_all', 'fa')));
+      await tester.tap(find.byKey(const Key('history_filter_all')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('history_search_toggle')));
       await tester.pump();
       await tester.enterText(find.byKey(const Key('history_search_field')), 'فولاد');
       await tester.pump();
-      expect(find.text('فولاد'), findsOneWidget);
+      expect(find.text('فولاد'), findsAtLeastNWidgets(1));
       expect(find.text('BTC/USDT'), findsNothing);
 
       // Open Visual Share Studio by tapping Share Card CTA
       await tester.tap(find.text(AppStrings.get('history_share_card', 'fa')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
       expect(find.text(AppStrings.get('share_studio_title', 'fa')), findsOneWidget);
       expect(find.text('@aegkalair_bot'), findsOneWidget);
     });

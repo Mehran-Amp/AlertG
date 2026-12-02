@@ -212,7 +212,11 @@ class HistoryLogPresenter {
   }) {
     final isFa = lang == 'fa';
     if (isBourse || currency.toUpperCase() == 'IRR') {
-      return BourseFormat.rial(value, persianDigits: isFa);
+      if (isFa) {
+        return BourseFormat.rial(value, persianDigits: true);
+      }
+      final grouped = BourseFormat.number(value, persianDigits: false);
+      return '$grouped IRR';
     }
     final upperCurr = currency.toUpperCase();
     if (upperCurr == 'TMN' || upperCurr == 'IRT' || upperCurr == 'TOMAN' || currency == 'تومان') {

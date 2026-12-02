@@ -179,49 +179,58 @@ class SocialAlertCard extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: primaryAccent.withValues(alpha: 0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.radar_rounded,
-                                  size: 14,
-                                  color: primaryAccent,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Alarmer',
-                                style: TextStyle(
-                                  color: palette.textPrimary,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 13.5,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: palette.chipBg,
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: Text(
-                                  isFa ? 'رادار قیمت' : 'PRICE RADAR',
-                                  style: TextStyle(
-                                    color: palette.textSecondary,
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w800,
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: primaryAccent.withValues(alpha: 0.2),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.radar_rounded,
+                                      size: 14,
+                                      color: primaryAccent,
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Alarmer',
+                                    style: TextStyle(
+                                      color: palette.textPrimary,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13.5,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
+                                  if (!isStory) ...[
+                                    const SizedBox(width: 5),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: palette.chipBg,
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        isFa ? 'رادار قیمت' : 'PRICE RADAR',
+                                        style: TextStyle(
+                                          color: palette.textSecondary,
+                                          fontSize: 8.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                            ],
+                            ),
                           ),
+                          const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
@@ -1098,21 +1107,27 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
                     Expanded(
                       flex: 3,
                       child: SegmentedButton<ShareCardRatio>(
+                        key: const Key('share_studio_ratio_segment'),
                         showSelectedIcon: false,
                         style: SegmentedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
                           textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                         ),
                         segments: [
                           ButtonSegment(
                             value: ShareCardRatio.square,
-                            icon: const Icon(Icons.crop_square_rounded, size: 15),
-                            label: Text(AppStrings.get('share_ratio_square', uiLang)),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(AppStrings.get('share_ratio_square', uiLang)),
+                            ),
                           ),
                           ButtonSegment(
                             value: ShareCardRatio.story,
-                            icon: const Icon(Icons.stay_current_portrait_rounded, size: 15),
-                            label: Text(AppStrings.get('share_ratio_story', uiLang)),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(AppStrings.get('share_ratio_story', uiLang)),
+                            ),
                           ),
                         ],
                         selected: {_ratio},
@@ -1123,14 +1138,22 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
                     Expanded(
                       flex: 2,
                       child: SegmentedButton<String>(
+                        key: const Key('share_studio_lang_segment'),
                         showSelectedIcon: false,
                         style: SegmentedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
                           textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                         ),
                         segments: const [
-                          ButtonSegment(value: 'fa', label: Text('فارسی')),
-                          ButtonSegment(value: 'en', label: Text('EN')),
+                          ButtonSegment(
+                            value: 'fa',
+                            label: FittedBox(fit: BoxFit.scaleDown, child: Text('فارسی')),
+                          ),
+                          ButtonSegment(
+                            value: 'en',
+                            label: FittedBox(fit: BoxFit.scaleDown, child: Text('EN')),
+                          ),
                         ],
                         selected: {_cardLang},
                         onSelectionChanged: (sel) => setState(() => _cardLang = sel.first),

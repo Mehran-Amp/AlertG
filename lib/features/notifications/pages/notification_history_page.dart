@@ -421,6 +421,7 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
     final isSelected = _currentFilter == filter;
     final countStr = lang == 'fa' ? FormatUtils.toPersianDigits(count.toString()) : '$count';
     return ChoiceChip(
+      key: Key('history_filter_${filter.name}'),
       label: Text('$label ($countStr)'),
       selected: isSelected,
       onSelected: (_) => setState(() => _currentFilter = filter),
@@ -633,21 +634,21 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: 5,
+                              runSpacing: 3,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    vm.primarySymbol,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 14.5,
-                                      color: theme.colorScheme.onSurface,
-                                    ),
+                                Text(
+                                  vm.primarySymbol,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14.5,
+                                    color: theme.colorScheme.onSurface,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
@@ -663,7 +664,6 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 4),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
@@ -885,29 +885,35 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: statusColor,
-                              shape: BoxShape.circle,
+                      Expanded(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: statusColor,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            vm.isSuppressed
-                                ? AppStrings.get('filter_suppressed', lang)
-                                : AppStrings.get('filter_triggered', lang),
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.52),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                vm.isSuppressed
+                                    ? AppStrings.get('filter_suppressed', lang)
+                                    : AppStrings.get('filter_triggered', lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.52),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
