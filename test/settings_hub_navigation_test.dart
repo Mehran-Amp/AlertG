@@ -175,5 +175,56 @@ void main() {
         safeDeleteDir(runDir);
       }
     });
+
+    testWidgets('TelegramSettingsPage displays @Profi_car_bot, opens bot, connects Chat ID without Google sign-in, and disconnects', (WidgetTester tester) async {
+      const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+      final List<MethodCall> widgetCalls = <MethodCall>[];
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(widgetChannel, (call) async {
+        widgetCalls.add(call);
+        if (call.method == 'openTelegramBot') return true;
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(widgetChannel, null));
+
+      final (runDir, settings) = await pumpSettingsHub(tester, lang: 'fa');
+      try {
+        await tester.tap(find.byKey(const Key('settings_nav_telegram')));
+        await tester.pumpAndSettle();
+        expect(find.byType(TelegramSettingsPage), findsOneWidget);
+        expect(find.byKey(const Key('telegram_bot_username_text')), findsOneWidget);
+        expect(find.text('@Profi_car_bot'), findsWidgets);
+
+        // Tap Open Bot button -> verifies native channel receives Profi_car_bot
+        await tester.tap(find.byKey(const Key('telegram_open_bot_button')));
+        await tester.pump();
+        expect(
+          widgetCalls.any((c) =>
+              c.method == 'openTelegramBot' &&
+              (c.arguments as Map?)?['bot'] == 'Profi_car_bot'),
+          isTrue,
+        );
+
+        // Enter valid numeric Chat ID and connect (even though isSignedInWithGoogle is false)
+        await tester.enterText(find.byKey(const Key('telegram_chat_id_input')), '987654321');
+        await tester.tap(find.byKey(const Key('telegram_save_connect_button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(settings.settings.isTelegramConnected, isTrue);
+        expect(settings.settings.telegramChatId, '987654321');
+        expect(find.byKey(const Key('telegram_active_chat_id_text')), findsOneWidget);
+        expect(find.byKey(const Key('telegram_disconnect_button')), findsOneWidget);
+        expect(find.byKey(const Key('telegram_test_alert_button')), findsOneWidget);
+
+        // Disconnect Telegram
+        await tester.tap(find.byKey(const Key('telegram_disconnect_button')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(settings.settings.isTelegramConnected, isFalse);
+      } finally {
+        safeDeleteDir(runDir);
+      }
+    });
   });
 }

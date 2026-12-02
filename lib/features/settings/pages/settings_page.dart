@@ -646,7 +646,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     final profFile = File('${dir.path}/account_profile_${currentEmail.trim().toLowerCase()}.json');
                     await profFile.writeAsString(jsonEncode({
                       'email': currentEmail,
-                      'telegram_chat_id': currentChatId ?? '@aegkalair_bot',
+                      'telegram_chat_id': currentChatId ?? '@Profi_car_bot',
                       'is_connected': currentChatId != null && currentChatId.isNotEmpty,
                       'last_updated': DateTime.now().toIso8601String(),
                     }));
@@ -736,7 +736,7 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     final soundSubtitle = '${currentPreset.getTitle(lang)} · ${(settings.alarmVolume * 100).toInt()}%';
 
-    final isTelegramConnected = settings.isSignedInWithGoogle && settings.isTelegramConnected;
+    final isTelegramConnected = settings.isTelegramConnected;
 
     final radarMarketsCount = [
       settings.eventsCryptoEnabled,
@@ -804,8 +804,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 iconColor: const Color(0xFF229ED9),
                 title: AppStrings.get('settings_row_telegram_title', lang),
                 subtitle: isTelegramConnected
-                    ? (settings.telegramChatId ?? '@aegkalair_bot')
-                    : AppStrings.get('telegram_connect_desc', lang),
+                    ? '${settings.telegramChatId} · @Profi_car_bot'
+                    : '@Profi_car_bot · ${AppStrings.get('telegram_connect_desc', lang)}',
                 trailing: SettingsStatusChip(
                   label: isTelegramConnected
                       ? AppStrings.get('status_connected', lang)

@@ -12,309 +12,397 @@ import '../../../alert_engine/repositories/json_alert_rule_repository.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/settings_group_widgets.dart';
 
-/// Dedicated sub-page for connecting, testing, editing, and disconnecting the Telegram VIP Bot.
-class TelegramSettingsPage extends StatelessWidget {
+/// Re-implemented Telegram Bot Alert settings sub-page for `@Profi_car_bot`.
+///
+/// Works seamlessly for all users (without requiring Google Sign-In), featuring:
+/// - Official bot header card for `@Profi_car_bot` with one-tap deep-link launch & copy handle
+/// - Interactive 3-step setup guide
+/// - Direct inline Chat ID input with clipboard paste, validation, and cloud sync
+/// - Connected Chat ID card, test message verification, alert toggles, and disconnect control
+class TelegramSettingsPage extends StatefulWidget {
   const TelegramSettingsPage({super.key});
 
+  static const String botUsername = '@Profi_car_bot';
+  static const String botDomain = 'Profi_car_bot';
+  static const String botWebUrl = 'https://t.me/Profi_car_bot';
+
+  @override
+  State<TelegramSettingsPage> createState() => _TelegramSettingsPageState();
+}
+
+class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
   static const Color _telegramColor = Color(0xFF229ED9);
+  static const Color _telegramDarkAccent = Color(0xFF0288D1);
+
+  late final TextEditingController _chatIdController;
+  String? _lastSyncedChatId;
+  bool _isSaving = false;
+  bool _isSendingTest = false;
+  String? _inlineFeedbackMessage;
+  bool? _inlineFeedbackSuccess;
+
+  @override
+  void initState() {
+    super.initState();
+    _chatIdController = TextEditingController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final settings = context.read<SettingsService>().settings;
+    final saved = settings.isTelegramConnected ? settings.telegramChatId : '';
+    if (_lastSyncedChatId != saved) {
+      _lastSyncedChatId = saved;
+      if (_chatIdController.text.trim().isEmpty || _chatIdController.text.trim() == _lastSyncedChatId) {
+        _chatIdController.text = saved ?? '';
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _chatIdController.dispose();
+    super.dispose();
+  }
+
+  bool _isInvalidBotSelfHandle(String value) {
+    final lower = value.trim().toLowerCase();
+    return lower == '@profi_car_bot' ||
+        lower == 'profi_car_bot' ||
+        lower == '@aegkalair_bot' ||
+        lower == 'aegkalair_bot' ||
+        lower.contains('t.me/profi_car_bot');
+  }
+
+  Future<void> _openBot(BuildContext context, bool isFa) async {
+    final opened = await AppLifecycleHelper.openTelegramBot(
+      bot: TelegramSettingsPage.botDomain,
+    );
+    if (!opened && context.mounted) {
+      await Clipboard.setData(
+        const ClipboardData(text: TelegramSettingsPage.botUsername),
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isFa
+                  ? 'آدرس ربات ${TelegramSettingsPage.botUsername} در کلیپ‌بورد کپی شد. آن را در تلگرام جستجو کنید.'
+                  : 'Bot address ${TelegramSettingsPage.botUsername} copied to clipboard.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _copyBotHandle(BuildContext context, bool isFa) async {
+    await Clipboard.setData(
+      const ClipboardData(text: TelegramSettingsPage.botUsername),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isFa
+              ? 'آدرس ربات ${TelegramSettingsPage.botUsername} کپی شد.'
+              : '${TelegramSettingsPage.botUsername} copied to clipboard.',
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim();
+    if (text != null && text.isNotEmpty && mounted) {
+      setState(() {
+        _chatIdController.text = text;
+        _inlineFeedbackMessage = null;
+      });
+    }
+  }
+
+  Future<void> _saveAndConnect(
+    BuildContext context,
+    SettingsService settingsService,
+    String lang,
+    bool isFa,
+  ) async {
+    final entered = _chatIdController.text.trim();
+    if (entered.isEmpty) {
+      final msg = isFa
+          ? 'لطفاً شناسه تلگرام (Chat ID عددی) خود را وارد کنید.'
+          : 'Please enter your numeric Telegram Chat ID.';
+      setState(() {
+        _inlineFeedbackMessage = msg;
+        _inlineFeedbackSuccess = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: AppTokens.negative,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (_isInvalidBotSelfHandle(entered)) {
+      final msg = isFa
+          ? 'شناسهٔ خود ربات (${TelegramSettingsPage.botUsername}) را وارد نکنید؛ ابتدا وارد ربات شوید، /start بزنید و شناسهٔ عددی اکانت خودتان را وارد کنید.'
+          : 'Do not enter the bot handle (${TelegramSettingsPage.botUsername}). Send /start to the bot and enter your own numeric Chat ID.';
+      setState(() {
+        _inlineFeedbackMessage = msg;
+        _inlineFeedbackSuccess = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: AppTokens.negative,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _inlineFeedbackMessage = null;
+    });
+
+    try {
+      await settingsService.setTelegramChatId(entered);
+      _lastSyncedChatId = entered;
+
+      final email = settingsService.settings.userEmail;
+      final targetUid =
+          (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+
+      try {
+        final dir = await getApplicationDocumentsDirectory();
+        final lastTgFile = File('${dir.path}/last_telegram_chat.txt');
+        await lastTgFile.writeAsString(entered);
+
+        if (email != null && email.trim().isNotEmpty) {
+          final profFile =
+              File('${dir.path}/account_profile_${email.trim().toLowerCase()}.json');
+          await profFile.writeAsString(jsonEncode({
+            'email': email,
+            'telegram_chat_id': entered,
+            'is_connected': true,
+            'last_updated': DateTime.now().toIso8601String(),
+          }));
+        }
+      } catch (_) {}
+
+      await ServerAlertService.saveUserTelegramStatus(
+        userId: targetUid,
+        chatId: entered,
+        isConnected: true,
+        language: lang,
+      );
+
+      if (context.mounted) {
+        try {
+          final repo = context.read<JsonAlertRuleRepository>();
+          if (repo.allRules.isNotEmpty) {
+            ServerAlertService.syncAllRulesToServer(repo.allRules, userId: targetUid);
+          }
+        } catch (_) {}
+
+        ServerAlertService.syncWithServer(context);
+      }
+
+      if (mounted) {
+        final successMsg = isFa
+            ? 'شناسه تلگرام ($entered) با موفقیت به ربات ${TelegramSettingsPage.botUsername} متصل شد.'
+            : 'Chat ID ($entered) saved and connected to ${TelegramSettingsPage.botUsername}.';
+        setState(() {
+          _isSaving = false;
+          _inlineFeedbackMessage = successMsg;
+          _inlineFeedbackSuccess = true;
+        });
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(successMsg),
+              backgroundColor: AppTokens.positive,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _inlineFeedbackMessage = isFa
+              ? 'خطا در ذخیره تنظیمات تلگرام: $e'
+              : 'Failed to save Telegram settings: $e';
+          _inlineFeedbackSuccess = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _sendTestMessage(
+    BuildContext context,
+    String targetChatId,
+    bool isFa,
+  ) async {
+    if (_isSendingTest) return;
+    setState(() {
+      _isSendingTest = true;
+      _inlineFeedbackMessage = null;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isFa
+              ? 'در حال ارسال پیام تست از طریق ${TelegramSettingsPage.botUsername}...'
+              : 'Sending test alert via ${TelegramSettingsPage.botUsername}...',
+        ),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+    final res = await ServerAlertService.sendTelegramTestAlert(targetChatId);
+    if (!mounted) return;
+
+    final ok = res['success'] == true;
+    final msg = ok
+        ? (isFa
+            ? 'پیام تست با موفقیت به تلگرام ($targetChatId) ارسال شد.'
+            : 'Test alert sent to Telegram ($targetChatId).')
+        : (res['error']?.toString() ??
+            (isFa ? 'خطا در ارسال پیام تست به تلگرام' : 'Failed to send test alert'));
+
+    setState(() {
+      _isSendingTest = false;
+      _inlineFeedbackMessage = msg;
+      _inlineFeedbackSuccess = ok;
+    });
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: ok ? AppTokens.positive : AppTokens.negative,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _disconnectTelegram(
+    BuildContext context,
+    SettingsService settingsService,
+    bool isFa,
+  ) async {
+    await settingsService.setTelegramChatId(null);
+    _lastSyncedChatId = '';
+    setState(() {
+      _chatIdController.clear();
+      _inlineFeedbackMessage = isFa
+          ? 'اتصال تلگرام قطع شد و دیگر هشداری به ربات ارسال نمی‌شود.'
+          : 'Telegram disconnected. No alerts will be forwarded to the bot.';
+      _inlineFeedbackSuccess = null;
+    });
+
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final lastTgFile = File('${dir.path}/last_telegram_chat.txt');
+      if (await lastTgFile.exists()) {
+        await lastTgFile.delete();
+      }
+      final email = settingsService.settings.userEmail;
+      if (email != null && email.trim().isNotEmpty) {
+        final profFile =
+            File('${dir.path}/account_profile_${email.trim().toLowerCase()}.json');
+        await profFile.writeAsString(jsonEncode({
+          'email': email,
+          'telegram_chat_id': null,
+          'is_connected': false,
+          'last_updated': DateTime.now().toIso8601String(),
+        }));
+      }
+    } catch (_) {}
+
+    if (context.mounted) {
+      ServerAlertService.syncWithServer(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isFa
+                ? 'اتصال تلگرام قطع شد و دیگر آلارمی به ربات ارسال نمی‌شود.'
+                : 'Telegram disconnected. No alerts will be sent.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
 
   Widget _buildStepItem({
     required String stepNum,
-    required String text,
+    required String title,
+    required String subtitle,
     required ThemeData theme,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 22,
-          height: 22,
+          width: 24,
+          height: 24,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: const Color(0xFF0288D1).withValues(alpha: 0.18),
+            color: _telegramDarkAccent.withValues(alpha: 0.16),
             shape: BoxShape.circle,
           ),
           child: Text(
             stepNum,
             style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0288D1),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: _telegramDarkAccent,
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
-              height: 1.4,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                  height: 1.4,
+                ),
+              ),
+            ],
           ),
         ),
       ],
-    );
-  }
-
-  void _showTelegramConnectSheet(
-    BuildContext context,
-    SettingsService settingsService,
-    String currentLang,
-  ) {
-    final theme = Theme.of(context);
-    final isRtl = AppStrings.isRtl(currentLang);
-    final isFa = currentLang == 'fa' || currentLang == 'ar' || currentLang == 'ckb';
-    final currentChatId = settingsService.settings.telegramChatId;
-    final textController = TextEditingController(
-      text: currentChatId != null && currentChatId != '@aegkalair_bot' ? currentChatId : '',
-    );
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Directionality(
-        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF29B6F6).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.send_rounded, color: Color(0xFF29B6F6), size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        isFa ? 'اتصال به تلگرام و ثبت شناسه چت' : 'Connect Telegram & Set ID',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF29B6F6).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFF29B6F6).withValues(alpha: 0.25)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isFa ? 'راهنمای ۳ مرحله‌ای فعال‌سازی:' : '3-Step Setup Guide:',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0288D1),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildStepItem(
-                        stepNum: isFa ? '۱' : '1',
-                        text: isFa
-                            ? 'روی دکمهٔ «باز کردن ربات تلگرام» بزنید و گزینه Start یا /start را ارسال کنید.'
-                            : 'Tap "Open Telegram Bot" below and send /start in Telegram.',
-                        theme: theme,
-                      ),
-                      const SizedBox(height: 6),
-                      _buildStepItem(
-                        stepNum: isFa ? '۲' : '2',
-                        text: isFa
-                            ? 'ربات بلافاصله شناسهٔ عددی اختصاصی (Chat ID) شما را می‌فرستد؛ آن را کپی کنید.'
-                            : 'The bot replies with your unique numerical Chat ID; tap to copy it.',
-                        theme: theme,
-                      ),
-                      const SizedBox(height: 6),
-                      _buildStepItem(
-                        stepNum: isFa ? '۳' : '3',
-                        text: isFa
-                            ? 'شناسه را در کادر زیر وارد کرده و «تأیید و اتصال» را بزنید.'
-                            : 'Paste your Chat ID below and tap "Confirm & Connect".',
-                        theme: theme,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => AppLifecycleHelper.openTelegramBot(),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: Text(
-                      isFa ? '۱. باز کردن ربات تلگرام (@aegkalair_bot)' : '1. Open Telegram Bot (@aegkalair_bot)',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0288D1),
-                      side: const BorderSide(color: Color(0xFF0288D1), width: 1.4),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  isFa ? 'شناسه تلگرام شما (Chat ID عددی یا نام کاربری):' : 'Your Telegram Chat ID (Number or @username):',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: textController,
-                  keyboardType: TextInputType.text,
-                  style: const TextStyle(fontSize: 14, fontFamily: 'monospace', fontWeight: FontWeight.bold),
-                  decoration: InputDecoration(
-                    hintText: isFa ? 'مثلاً: 123456789 یا @username' : 'e.g. 123456789 or @username',
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
-                      fontFamily: 'sans-serif',
-                    ),
-                    prefixIcon: const Icon(Icons.badge_rounded, color: Color(0xFF29B6F6), size: 20),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.content_paste_rounded, size: 18),
-                      tooltip: isFa ? 'جای‌گذاری از کلیپ‌بورد' : 'Paste from clipboard',
-                      onPressed: () async {
-                        final data = await Clipboard.getData(Clipboard.kTextPlain);
-                        if (data?.text != null && data!.text!.trim().isNotEmpty) {
-                          textController.text = data.text!.trim();
-                        }
-                      },
-                    ),
-                    filled: true,
-                    fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: theme.dividerColor),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF0288D1), width: 1.8),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      final entered = textController.text.trim();
-                      if (entered.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              isFa ? 'لطفاً شناسه تلگرام (Chat ID) خود را وارد کنید.' : 'Please enter your Telegram Chat ID.',
-                            ),
-                            backgroundColor: AppTokens.negative,
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                        return;
-                      }
-
-                      await settingsService.setTelegramChatId(entered);
-
-                      final email = settingsService.settings.userEmail;
-                      final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
-                      try {
-                        final dir = await getApplicationDocumentsDirectory();
-                        final lastTgFile = File('${dir.path}/last_telegram_chat.txt');
-                        await lastTgFile.writeAsString(entered);
-
-                        if (email != null && email.trim().isNotEmpty) {
-                          final profFile = File('${dir.path}/account_profile_${email.trim().toLowerCase()}.json');
-                          await profFile.writeAsString(jsonEncode({
-                            'email': email,
-                            'telegram_chat_id': entered,
-                            'is_connected': true,
-                            'last_updated': DateTime.now().toIso8601String(),
-                          }));
-                        }
-                      } catch (_) {}
-
-                      ServerAlertService.saveUserTelegramStatus(
-                        userId: targetUid,
-                        chatId: entered,
-                        isConnected: true,
-                        language: currentLang,
-                      );
-                      if (context.mounted) {
-                        try {
-                          final repo = context.read<JsonAlertRuleRepository>();
-                          if (repo.allRules.isNotEmpty) {
-                            ServerAlertService.syncAllRulesToServer(repo.allRules, userId: targetUid);
-                          }
-                        } catch (_) {}
-
-                        ServerAlertService.syncWithServer(context);
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              isFa
-                                  ? 'شناسه تلگرام ($entered) ثبت شد و اتصال برقرار گردید.'
-                                  : 'Telegram ID ($entered) saved and connected.',
-                            ),
-                            backgroundColor: AppTokens.positive,
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.check_circle_rounded, size: 18),
-                    label: Text(
-                      isFa ? '۲. تأیید و اتصال به تلگرام' : '2. Confirm & Connect',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0288D1),
-                      foregroundColor: Colors.white,
-                      elevation: 1,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -326,15 +414,16 @@ class TelegramSettingsPage extends StatelessWidget {
     final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
     final theme = Theme.of(context);
 
-    final isSignedIn = settings.isSignedInWithGoogle;
-    final isConnected = isSignedIn && settings.isTelegramConnected;
+    final isConnected = settings.isTelegramConnected;
+    final activeChatId = settings.telegramChatId?.trim() ?? '';
 
     return SettingsSubPageScaffold(
       title: AppStrings.get('telegram_page_title', lang),
       lang: lang,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
         children: [
+          // 1. Official Bot Identity & Connection Status Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -342,9 +431,9 @@ class TelegramSettingsPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: isConnected
-                    ? _telegramColor.withValues(alpha: 0.55)
-                    : theme.dividerColor.withValues(alpha: 0.85),
-                width: isConnected ? 1.3 : 1.0,
+                    ? AppTokens.positive.withValues(alpha: 0.55)
+                    : _telegramColor.withValues(alpha: 0.45),
+                width: 1.25,
               ),
             ),
             child: Column(
@@ -353,16 +442,16 @@ class TelegramSettingsPage extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: (!isSignedIn ? AppTokens.warning : _telegramColor).withValues(alpha: 0.14),
+                        color: _telegramColor.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(
-                        !isSignedIn ? Icons.lock_outline_rounded : Icons.send_rounded,
-                        color: !isSignedIn ? AppTokens.warning : _telegramColor,
+                      child: const Icon(
+                        Icons.send_rounded,
+                        color: _telegramColor,
                         size: 22,
                       ),
                     ),
@@ -374,17 +463,18 @@ class TelegramSettingsPage extends StatelessWidget {
                           Text(
                             AppStrings.get('telegram_page_title', lang),
                             style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
                               color: theme.colorScheme.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             AppStrings.get('telegram_connect_desc', lang),
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                              height: 1.35,
                             ),
                           ),
                         ],
@@ -395,11 +485,124 @@ class TelegramSettingsPage extends StatelessWidget {
                       label: isConnected
                           ? AppStrings.get('status_connected', lang)
                           : AppStrings.get('status_disconnected', lang),
-                      color: isConnected ? AppTokens.positive : theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                      color: isConnected
+                          ? AppTokens.positive
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.55),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+
+                // Official Bot Handle Bar (@Profi_car_bot)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _telegramColor.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _telegramColor.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.smart_toy_rounded, color: _telegramColor, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isFa ? 'آدرس رسمی ربات تلگرام' : 'Official Telegram Bot',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            const Text(
+                              TelegramSettingsPage.botUsername,
+                              key: Key('telegram_bot_username_text'),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: 'monospace',
+                                color: _telegramDarkAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('telegram_copy_bot_button'),
+                        onPressed: () => _copyBotHandle(context, isFa),
+                        icon: const Icon(Icons.copy_rounded, size: 17),
+                        color: _telegramDarkAccent,
+                        tooltip: isFa ? 'کپی آدرس ربات' : 'Copy bot username',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Direct Open Bot Button
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const Key('telegram_open_bot_button'),
+                    onPressed: () => _openBot(context, isFa),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: Text(
+                      '${AppStrings.get('telegram_open_bot_btn', lang)} (${TelegramSettingsPage.botUsername})',
+                      style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _telegramDarkAccent,
+                      side: const BorderSide(color: _telegramDarkAccent, width: 1.3),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // 2. Direct Inline Chat ID Configuration & Connection Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: theme.dividerColor.withValues(alpha: 0.85)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      isConnected ? Icons.verified_user_rounded : Icons.link_rounded,
+                      size: 18,
+                      color: isConnected ? AppTokens.positive : _telegramColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isFa
+                            ? 'تنظیم و اتصال شناسه چت (Chat ID)'
+                            : 'Chat ID Configuration & Link',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
 
                 if (isConnected) ...[
                   Container(
@@ -407,89 +610,208 @@ class TelegramSettingsPage extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppTokens.positive.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTokens.positive.withValues(alpha: 0.25)),
+                      border: Border.all(color: AppTokens.positive.withValues(alpha: 0.28)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.badge_rounded, size: 16, color: theme.colorScheme.primary),
+                        const Icon(Icons.check_circle_rounded, size: 18, color: AppTokens.positive),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isFa ? 'شناسه چت ثبت‌شده' : 'Registered Chat ID',
+                                isFa ? 'شناسه چت متصل‌شده' : 'Active Connected Chat ID',
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                                 ),
                               ),
                               Text(
-                                settings.telegramChatId ?? '@aegkalair_bot',
+                                activeChatId,
+                                key: const Key('telegram_active_chat_id_text'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
                                   fontFamily: 'monospace',
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: () => _showTelegramConnectSheet(context, settingsService, lang),
-                          icon: const Icon(Icons.edit_rounded, size: 14),
-                          label: Text(isFa ? 'ویرایش' : 'Edit', style: const TextStyle(fontSize: 11.5)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
+                        IconButton(
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          tooltip: isFa ? 'کپی شناسه' : 'Copy Chat ID',
+                          visualDensity: VisualDensity.compact,
                           onPressed: () async {
-                            await settingsService.setTelegramChatId(null);
-                            try {
-                              final dir = await getApplicationDocumentsDirectory();
-                              final lastTgFile = File('${dir.path}/last_telegram_chat.txt');
-                              if (await lastTgFile.exists()) {
-                                await lastTgFile.delete();
-                              }
-                              final email = settingsService.settings.userEmail;
-                              if (email != null && email.trim().isNotEmpty) {
-                                final profFile = File('${dir.path}/account_profile_${email.trim().toLowerCase()}.json');
-                                await profFile.writeAsString(jsonEncode({
-                                  'email': email,
-                                  'telegram_chat_id': null,
-                                  'is_connected': false,
-                                  'last_updated': DateTime.now().toIso8601String(),
-                                }));
-                              }
-                            } catch (_) {}
-
+                            await Clipboard.setData(ClipboardData(text: activeChatId));
                             if (context.mounted) {
-                              ServerAlertService.syncWithServer(context);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    isFa
-                                        ? 'اتصال تلگرام قطع شد و دیگر آلارمی به ربات ارسال نمی‌شود.'
-                                        : 'Telegram disconnected. No alerts will be sent.',
+                                    isFa ? 'شناسه چت کپی شد.' : 'Chat ID copied.',
                                   ),
+                                  duration: const Duration(seconds: 1),
                                   behavior: SnackBarBehavior.floating,
                                 ),
                               );
                             }
                           },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                Text(
+                  isFa
+                      ? 'شناسه عددی تلگرام شما (Chat ID):'
+                      : 'Your Telegram Chat ID (Numeric ID or @username):',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  key: const Key('telegram_chat_id_input'),
+                  controller: _chatIdController,
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _saveAndConnect(context, settingsService, lang, isFa),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: AppStrings.get('telegram_chat_id_hint', lang),
+                    hintStyle: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.38),
+                      fontFamily: 'sans-serif',
+                    ),
+                    prefixIcon: const Icon(Icons.badge_rounded, color: _telegramColor, size: 20),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: const Key('telegram_paste_chat_id_button'),
+                          icon: const Icon(Icons.content_paste_rounded, size: 18),
+                          tooltip: isFa ? 'جای‌گذاری از کلیپ‌بورد' : 'Paste from clipboard',
+                          onPressed: _pasteFromClipboard,
+                        ),
+                      ],
+                    ),
+                    filled: true,
+                    fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.32),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: theme.dividerColor),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: _telegramDarkAccent, width: 1.8),
+                    ),
+                  ),
+                ),
+
+                if (_inlineFeedbackMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: (_inlineFeedbackSuccess == true
+                              ? AppTokens.positive
+                              : (_inlineFeedbackSuccess == false
+                                  ? AppTokens.negative
+                                  : _telegramColor))
+                          .withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _inlineFeedbackSuccess == true
+                              ? Icons.check_circle_outline_rounded
+                              : (_inlineFeedbackSuccess == false
+                                  ? Icons.error_outline_rounded
+                                  : Icons.info_outline_rounded),
+                          size: 16,
+                          color: _inlineFeedbackSuccess == true
+                              ? AppTokens.positive
+                              : (_inlineFeedbackSuccess == false
+                                  ? AppTokens.negative
+                                  : _telegramColor),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _inlineFeedbackMessage!,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.88),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    key: const Key('telegram_save_connect_button'),
+                    onPressed: _isSaving
+                        ? null
+                        : () => _saveAndConnect(context, settingsService, lang, isFa),
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_circle_rounded, size: 18),
+                    label: Text(
+                      AppStrings.get('telegram_save_btn', lang),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _telegramColor,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+
+                if (isConnected) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('telegram_disconnect_button'),
+                          onPressed: () =>
+                              _disconnectTelegram(context, settingsService, isFa),
                           icon: const Icon(Icons.link_off_rounded, size: 16),
                           label: Text(
                             AppStrings.get('telegram_disconnect_btn', lang),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                           ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTokens.negative,
@@ -502,42 +824,28 @@ class TelegramSettingsPage extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final targetChat = settings.telegramChatId ?? '@aegkalair_bot';
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  isFa ? 'در حال ارسال پیام تست به تلگرام...' : 'Sending test alert to Telegram...',
-                                ),
-                                duration: const Duration(seconds: 1),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                            final res = await ServerAlertService.sendTelegramTestAlert(targetChat);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    res['success'] == true
-                                        ? (isFa ? 'پیام تست با موفقیت به تلگرام ارسال شد.' : 'Test alert sent to Telegram.')
-                                        : (res['error'] ?? (isFa ? 'خطا در ارسال پیام' : 'Failed to send test alert')),
+                          key: const Key('telegram_test_alert_button'),
+                          onPressed: _isSendingTest
+                              ? null
+                              : () => _sendTestMessage(context, activeChatId, isFa),
+                          icon: _isSendingTest
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
                                   ),
-                                  backgroundColor: res['success'] == true ? AppTokens.positive : AppTokens.negative,
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.notifications_active_rounded, size: 16),
+                                )
+                              : const Icon(Icons.notifications_active_rounded, size: 16),
                           label: Text(
                             AppStrings.get('telegram_test_btn', lang),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _telegramColor,
+                            backgroundColor: _telegramDarkAccent,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -546,58 +854,118 @@ class TelegramSettingsPage extends StatelessWidget {
                       ),
                     ],
                   ),
-                ] else ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: _telegramColor.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _telegramColor.withValues(alpha: 0.22)),
-                    ),
-                    child: Text(
-                      AppStrings.get('telegram_connect_desc', lang),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _showTelegramConnectSheet(context, settingsService, lang),
-                      icon: const Icon(Icons.send_rounded, size: 18),
-                      label: Text(
-                        AppStrings.get('telegram_save_btn', lang),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _telegramColor,
-                        foregroundColor: Colors.white,
-                        elevation: 1,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
                 ],
               ],
             ),
           ),
 
+          // 3. Telegram Delivery Preferences (when connected)
+          if (isConnected) ...[
+            const SizedBox(height: 16),
+            SettingsCardGroup(
+              children: [
+                SettingsSwitchRow(
+                  switchKey: const Key('telegram_alerts_enabled_switch'),
+                  icon: Icons.notifications_active_rounded,
+                  iconColor: _telegramColor,
+                  title: AppStrings.get('settings_row_telegram_title', lang),
+                  subtitle: isFa
+                      ? 'ارسال آنی هشدارهای قیمتی فعال به ${TelegramSettingsPage.botUsername}'
+                      : 'Forward triggered price alerts to ${TelegramSettingsPage.botUsername}',
+                  value: settings.telegramAlertsEnabled,
+                  onChanged: (val) => settingsService.toggleTelegramAlerts(val),
+                ),
+                SettingsSwitchRow(
+                  switchKey: const Key('telegram_events_enabled_switch'),
+                  icon: Icons.local_fire_department_rounded,
+                  iconColor: const Color(0xFF6366F1),
+                  title: AppStrings.get('radar_telegram_title', lang),
+                  subtitle: AppStrings.get('radar_telegram_desc', lang),
+                  value: settings.eventsTelegramEnabled,
+                  onChanged: (val) async {
+                    await settingsService.updateSettings(
+                      settings.copyWith(eventsTelegramEnabled: val),
+                    );
+                    final email = settingsService.settings.userEmail;
+                    final targetUid = (email != null && email.trim().isNotEmpty)
+                        ? email.trim()
+                        : 'user_default';
+                    ServerAlertService.saveUserTelegramStatus(
+                      userId: targetUid,
+                      chatId: settings.telegramChatId,
+                      isConnected: settings.telegramAlertsEnabled,
+                      eventsTelegramEnabled: val,
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
+
           const SizedBox(height: 16),
-          SettingsCardGroup(
-            children: [
-              SettingsNavRow(
-                icon: Icons.open_in_new_rounded,
-                iconColor: _telegramColor,
-                title: AppStrings.get('telegram_open_bot_btn', lang),
-                subtitle: '@aegkalair_bot',
-                onTap: () => AppLifecycleHelper.openTelegramBot(),
-              ),
-            ],
+
+          // 4. Step-by-Step Setup Guide Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _telegramColor.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _telegramColor.withValues(alpha: 0.24)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.help_outline_rounded, size: 17, color: _telegramDarkAccent),
+                    const SizedBox(width: 7),
+                    Text(
+                      isFa
+                          ? 'راهنمای ۳ مرحله‌ای اتصال به ${TelegramSettingsPage.botUsername}'
+                          : '3-Step Setup Guide (${TelegramSettingsPage.botUsername})',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _telegramDarkAccent,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _buildStepItem(
+                  stepNum: isFa ? '۱' : '1',
+                  title: isFa
+                      ? 'ورود به ربات ${TelegramSettingsPage.botUsername}'
+                      : 'Open ${TelegramSettingsPage.botUsername} in Telegram',
+                  subtitle: isFa
+                      ? 'روی دکمهٔ «باز کردن ربات تلگرام» در بالای صفحه بزنید و در تلگرام دکمهٔ Start (یا دستور /start) را ارسال کنید.'
+                      : 'Tap "Open Telegram Bot" above and press Start (or send /start) in Telegram.',
+                  theme: theme,
+                ),
+                const SizedBox(height: 10),
+                _buildStepItem(
+                  stepNum: isFa ? '۲' : '2',
+                  title: isFa
+                      ? 'دریافت شناسه عددی (Chat ID)'
+                      : 'Copy Your Numeric Chat ID',
+                  subtitle: isFa
+                      ? 'ربات ${TelegramSettingsPage.botUsername} شناسهٔ عددی اختصاصی اکانت شما را نمایش می‌دهد؛ آن عدد را کپی کنید.'
+                      : '${TelegramSettingsPage.botUsername} will reply with your unique numeric Chat ID; copy that number.',
+                  theme: theme,
+                ),
+                const SizedBox(height: 10),
+                _buildStepItem(
+                  stepNum: isFa ? '۳' : '3',
+                  title: isFa
+                      ? 'ثبت شناسه و تست ارتباط'
+                      : 'Save Chat ID & Send Test Alert',
+                  subtitle: isFa
+                      ? 'شناسه را در کادر بالا جای‌گذاری کرده، دکمهٔ «ذخیره و اتصال» را بزنید و سپس با «ارسال پیام تستی» از دریافت هشدار مطمئن شوید.'
+                      : 'Paste your Chat ID above, tap "Save & Connect", and verify delivery with "Send Test Message".',
+                  theme: theme,
+                ),
+              ],
+            ),
           ),
         ],
       ),
