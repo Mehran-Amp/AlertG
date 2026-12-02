@@ -491,6 +491,33 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
     );
   }
 
+  String? _resolveLogCurrency(NotificationLog log) {
+    final sym = log.marketSymbol.toUpperCase();
+    final baseSym = sym.contains('/') ? sym.split('/')[0].trim() : sym;
+    if (baseSym == 'TOTAL' ||
+        baseSym == 'TOTAL2' ||
+        baseSym == 'TOTAL3' ||
+        sym.contains('B USD') ||
+        sym.contains('/B USD')) {
+      return 'B USD';
+    }
+    if (sym.contains('M USD') || sym.contains('/M USD')) {
+      return 'M USD';
+    }
+    if (baseSym == 'BTC.D' ||
+        baseSym == 'USDT.D' ||
+        baseSym == 'ETH.D' ||
+        baseSym.endsWith('.D') ||
+        sym.contains('%')) {
+      return '%';
+    }
+    if (sym.contains('/')) {
+      final parts = sym.split('/');
+      if (parts.length > 1) return parts[1];
+    }
+    return null;
+  }
+
   Widget _buildLogCard(
     HistoryLogViewModel vm,
     ThemeData theme,
@@ -510,6 +537,26 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
     final timeAgo = HistoryLogPresenter.formatTimeAgo(log.timestamp, lang: lang);
     final hasSecondaryVolume = vm.formattedVolumeText != null &&
         vm.formattedVolumeText != vm.formattedTriggeredValue;
+    final fallbackScaleCurrency = _resolveLogCurrency(log);
+    final displayHeroValue = (!vm.isBourse &&
+            !vm.isIranDomestic &&
+            (log.counterCurrency == null || log.counterCurrency!.isEmpty) &&
+            fallbackScaleCurrency != null &&
+            !(vm.conditionKind == 'volumeAbove' && log.triggeredPrice <= 0))
+        ? (lang == 'fa'
+            ? FormatUtils.toPersianDigits(
+                FormatUtils.formatPrice(
+                  log.triggeredPrice,
+                  currencySymbol: _resolveLogCurrency(log),
+                  lang: lang,
+                ),
+              )
+            : FormatUtils.formatPrice(
+                log.triggeredPrice,
+                currencySymbol: _resolveLogCurrency(log),
+                lang: lang,
+              ))
+        : vm.formattedTriggeredValue;
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -731,7 +778,7 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
                                   fit: BoxFit.scaleDown,
                                   alignment: AlignmentDirectional.centerStart,
                                   child: Text(
-                                    vm.formattedTriggeredValue,
+                                    displayHeroValue,
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontFamily: 'monospace',

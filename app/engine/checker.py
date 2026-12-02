@@ -469,16 +469,8 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
             )
             push_payload = {
                 "alert_id": alert.id,
-                "exchange": getattr(alert, 'exchange', '') or "",
                 "symbol": display_symbol,
-                "market_symbol": alert.symbol or "",
-                "counter_currency": counter or ("IRR" if cached_meta.get('category') == 'iran_bourse' else ""),
-                "condition_type": cond_type or "",
-                "direction": "above" if is_above else "below",
                 "price": format_exact_decimal(current_price),
-                "target_value": format_exact_decimal(triggered_target) if triggered_target else "",
-                "previous_price": format_exact_decimal(push_prev_price) if (push_prev_price and push_prev_price > 0) else "",
-                "baseline_price": format_exact_decimal(old_base_p) if (old_base_p and old_base_p > 0) else "",
                 "note": (triggered_note if triggered_note else alert.note) or "",
                 "sound_enabled": "true" if alert.sound_enabled else "false",
                 "vibration_enabled": "true" if alert.vibration_enabled else "false",
@@ -492,6 +484,12 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                     push_payload.setdefault('volume', str(int(round(float(cached_meta['best_bid']['volume'])))))
                 elif cond_type == 'queueSell' and isinstance(cached_meta.get('best_ask'), dict) and cached_meta['best_ask'].get('volume'):
                     push_payload.setdefault('volume', str(int(round(float(cached_meta['best_ask']['volume'])))))
+                if triggered_target:
+                    push_payload.setdefault('target_value', format_exact_decimal(triggered_target))
+                if push_prev_price and push_prev_price > 0:
+                    push_payload.setdefault('previous_price', format_exact_decimal(push_prev_price))
+                if cond_type:
+                    push_payload.setdefault('condition_type', str(cond_type))
             await enqueue_alert_push(
                 alert,
                 title,

@@ -163,6 +163,39 @@ async def enqueue_alert_push(alert, title: str, body: str, data_payload: dict, f
     data = {k: ("" if v is None else str(v)) for k, v in (data_payload or {}).items()}
     data["triggered_at"] = str(int(now * 1000))
     data["delivery_id"] = delivery_id
+    # Attach optional context metadata for client Notification History persistence
+    ex_val = getattr(alert, "exchange", None)
+    if isinstance(ex_val, str) and ex_val.strip():
+        data.setdefault("exchange", ex_val.strip())
+    sym_val = getattr(alert, "symbol", None)
+    if isinstance(sym_val, str) and sym_val.strip():
+        data.setdefault("market_symbol", sym_val.strip())
+    ctype_val = getattr(alert, "condition_type", None)
+    if isinstance(ctype_val, str) and ctype_val.strip():
+        data.setdefault("condition_type", ctype_val.strip())
+    cond_val = getattr(alert, "condition", None)
+    if isinstance(cond_val, str) and cond_val.strip():
+        cond_raw = cond_val.strip().upper()
+        if cond_raw == "ABOVE":
+            data.setdefault("direction", "above")
+        elif cond_raw == "BELOW":
+            data.setdefault("direction", "below")
+    cc_val = getattr(alert, "counter_currency", None)
+    if isinstance(cc_val, str) and cc_val.strip():
+        data.setdefault("counter_currency", cc_val.strip())
+    target_val = getattr(alert, "target_price", None)
+    if isinstance(target_val, (int, float)) and not isinstance(target_val, bool) and target_val > 0:
+        data.setdefault("target_value", str(target_val))
+    prev_candidate = getattr(alert, "previous_price", None)
+    if not (isinstance(prev_candidate, (int, float)) and not isinstance(prev_candidate, bool) and prev_candidate > 0):
+        prev_candidate = getattr(alert, "last_eval_price", None)
+    if not (isinstance(prev_candidate, (int, float)) and not isinstance(prev_candidate, bool) and prev_candidate > 0):
+        prev_candidate = getattr(alert, "base_price", None)
+    if isinstance(prev_candidate, (int, float)) and not isinstance(prev_candidate, bool) and prev_candidate > 0:
+        data.setdefault("previous_price", str(prev_candidate))
+    base_val = getattr(alert, "base_price", None)
+    if isinstance(base_val, (int, float)) and not isinstance(base_val, bool) and base_val > 0:
+        data.setdefault("baseline_price", str(base_val))
 
     is_dead = token in DEAD_TOKENS
     blocked_token = token if is_dead else None

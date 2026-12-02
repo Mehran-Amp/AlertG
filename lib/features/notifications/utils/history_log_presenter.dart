@@ -1,5 +1,4 @@
 import 'package:intl/intl.dart' hide TextDirection;
-import '../../../core/localization/app_strings.dart';
 import '../../../core/localization/symbol_localizer.dart';
 import '../../../core/services/asset_naming_service.dart';
 import '../../../core/utils/crypto_icons.dart';
