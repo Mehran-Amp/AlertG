@@ -462,31 +462,47 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                 or alert.sound
                 or "alarm_siren"
             )
+            push_prev_price = (
+                old_base_p
+                if (cond_type == 'absolutePriceChange' and old_base_p and old_base_p > 0)
+                else (getattr(alert, 'last_eval_price', None) or getattr(alert, 'base_price', None))
+            )
+            push_payload = {
+                "alert_id": alert.id,
+                "exchange": getattr(alert, 'exchange', '') or "",
+                "symbol": display_symbol,
+                "market_symbol": alert.symbol or "",
+                "counter_currency": counter or ("IRR" if cached_meta.get('category') == 'iran_bourse' else ""),
+                "condition_type": cond_type or "",
+                "direction": "above" if is_above else "below",
+                "price": format_exact_decimal(current_price),
+                "target_value": format_exact_decimal(triggered_target) if triggered_target else "",
+                "previous_price": format_exact_decimal(push_prev_price) if (push_prev_price and push_prev_price > 0) else "",
+                "baseline_price": format_exact_decimal(old_base_p) if (old_base_p and old_base_p > 0) else "",
+                "note": (triggered_note if triggered_note else alert.note) or "",
+                "sound_enabled": "true" if alert.sound_enabled else "false",
+                "vibration_enabled": "true" if alert.vibration_enabled else "false",
+                "flash_enabled": "true" if alert.flash_enabled else "false",
+                "tts_enabled": "true" if alert.tts_enabled else "false",
+                "sound": effective_sound,
+                **bourse_extra,
+            }
+            if cached_meta.get('category') == 'iran_bourse':
+                if cond_type == 'queueBuy' and isinstance(cached_meta.get('best_bid'), dict) and cached_meta['best_bid'].get('volume'):
+                    push_payload.setdefault('volume', str(int(round(float(cached_meta['best_bid']['volume'])))))
+                elif cond_type == 'queueSell' and isinstance(cached_meta.get('best_ask'), dict) and cached_meta['best_ask'].get('volume'):
+                    push_payload.setdefault('volume', str(int(round(float(cached_meta['best_ask']['volume'])))))
             await enqueue_alert_push(
                 alert,
                 title,
                 body,
-                {**{
-                    "alert_id": alert.id,
-                    "symbol": display_symbol,
-                    "price": format_exact_decimal(current_price),
-                    "note": alert.note or "",
-                    "sound_enabled": "true" if alert.sound_enabled else "false",
-                    "vibration_enabled": "true" if alert.vibration_enabled else "false",
-                    "flash_enabled": "true" if alert.flash_enabled else "false",
-                    "tts_enabled": "true" if alert.tts_enabled else "false",
-                    "sound": effective_sound
-                }, **bourse_extra},
+                push_payload,
                 fallback_chat_id=effective_chat_id or None
             )
 
             # 2. Exact Telegram Notification (localized to user language)
             if effective_chat_id:
-                tg_prev_price = (
-                    old_base_p
-                    if (cond_type == 'absolutePriceChange' and old_base_p and old_base_p > 0)
-                    else (getattr(alert, 'last_eval_price', None) or getattr(alert, 'base_price', None))
-                )
+                tg_prev_price = push_prev_price
                 tg_msg = format_telegram_history_card(
                     alert=alert,
                     current_price=current_price,
@@ -780,8 +796,14 @@ async def check_macro_alerts_job():
                 body,
                 {
                     "alert_id": alert.id,
+                    "exchange": getattr(alert, "exchange", "macro") or "macro",
                     "symbol": alert.symbol,
+                    "market_symbol": alert.symbol,
+                    "counter_currency": str(currency or ""),
+                    "condition_type": getattr(alert, "condition_type", "priceThreshold") or "priceThreshold",
+                    "direction": "above" if macro_is_upward else "below",
                     "price": format_exact_decimal(price),
+                    "previous_price": format_exact_decimal(prev_macro_val) if (prev_macro_val is not None and prev_macro_val > 0) else "",
                     "note": alert.note or "",
                     "sound_enabled": "true" if alert.sound_enabled else "false",
                     "vibration_enabled": "true" if alert.vibration_enabled else "false",

@@ -36,6 +36,7 @@ void main() async {
 
   final notificationRepository = NotificationRepository(dir.path);
   await notificationRepository.load();
+  FCMNotificationService.sharedNotificationRepository = notificationRepository;
 
   final settingsService = SettingsService(dir.path);
   await settingsService.load();

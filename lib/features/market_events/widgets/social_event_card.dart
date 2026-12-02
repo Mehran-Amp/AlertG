@@ -441,7 +441,7 @@ class SocialEventCard1x1 extends StatelessWidget {
                                       child: FittedBox(
                                         fit: BoxFit.scaleDown,
                                         child: Text(
-                                          '@alertsifnalampbot',
+                                          '@aegkalair_bot',
                                           maxLines: 1,
                                           style: TextStyle(
                                             fontSize: 9,
@@ -637,7 +637,7 @@ void showEventSocialShareSheet(BuildContext context, MarketEvent event) {
                             'Category: ${event.category.toUpperCase()} (${event.market})\n'
                             'Time: ${event.timeUtc}\n'
                             '${event.summary}\n'
-                            '⚡ Real-time alerts on Telegram: @alertsifnalampbot';
+                            '⚡ Real-time alerts on Telegram: @aegkalair_bot';
 
                         final shared = await AppLifecycleHelper.shareAlertImage(file.path, shareText);
                         if (!shared) {

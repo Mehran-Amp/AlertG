@@ -302,6 +302,7 @@ class BackgroundServiceManager {
     final notificationRepository = NotificationRepository(dir.path);
     try {
       await notificationRepository.load();
+      FCMNotificationService.sharedNotificationRepository ??= notificationRepository;
       await ServiceLogger.log('init', 'notificationRepository.load OK');
     } catch (e, st) {
       await ServiceLogger.logError('init.notificationRepository', e, st);
