@@ -3,6 +3,7 @@ import re
 import json
 import asyncio
 import logging
+from datetime import datetime, timezone
 from typing import Dict, Tuple, Any, Optional, List
 import httpx
 from app.config import CACHE_TTL_IRAN, IRAN_BRIDGE_URL, IRAN_BRIDGE_TOKEN
@@ -10,6 +11,10 @@ from app.state import IRAN_MARKET_CACHE
 from app.markets.common import normalize_symbol
 
 logger = logging.getLogger(__name__)
+
+BONBAST_FRESHNESS_LOG_SECONDS = 180.0
+BONBAST_STALE_WARN_SECONDS = 1800.0
+_last_bonbast_freshness_log_ts: Optional[float] = None
 
 BONBAST_MAP = {
     # 1. Free Market Currencies (both underscored and normalize_symbol stripped keys)
@@ -382,6 +387,75 @@ async def fetch_iran(
     return None
 
 
+def bonbast_data_age_seconds(
+    bb_map: Optional[Dict[str, Any]],
+    now_utc: Optional[Any] = None,
+) -> Optional[float]:
+    """Parse Bonbast `last_modified` ('Month DD, YYYY HH:MM' in UTC) and return its age in seconds.
+
+    Returns `None` (never raises) when `bb_map` is missing, `last_modified` is absent,
+    or the timestamp cannot be parsed.
+    """
+    try:
+        if not isinstance(bb_map, dict):
+            return None
+        raw = bb_map.get("last_modified")
+        if not isinstance(raw, str):
+            return None
+        cleaned = " ".join(raw.strip().split())
+        if not cleaned:
+            return None
+        parsed_dt = datetime.strptime(cleaned, "%B %d, %Y %H:%M").replace(tzinfo=timezone.utc)
+        if now_utc is None:
+            now_ts = time.time()
+        elif isinstance(now_utc, datetime):
+            if now_utc.tzinfo is None:
+                now_ts = now_utc.replace(tzinfo=timezone.utc).timestamp()
+            else:
+                now_ts = now_utc.astimezone(timezone.utc).timestamp()
+        elif isinstance(now_utc, (int, float)) and not isinstance(now_utc, bool):
+            now_ts = float(now_utc)
+        else:
+            return None
+        return float(now_ts - parsed_dt.timestamp())
+    except Exception:
+        return None
+
+
+def _record_bonbast_freshness(
+    bb_map: Optional[Dict[str, Any]],
+    *,
+    now_utc: Optional[Any] = None,
+    mono_now: Optional[float] = None,
+) -> Optional[float]:
+    """Store latest Bonbast data age in `IRAN_MARKET_CACHE` and emit a rate-limited (180s) log line."""
+    global _last_bonbast_freshness_log_ts
+    age_s = bonbast_data_age_seconds(bb_map, now_utc=now_utc)
+    IRAN_MARKET_CACHE['__bonbast_age__'] = age_s
+    IRAN_MARKET_CACHE['bonbast_age'] = age_s
+
+    now_ts = float(mono_now) if mono_now is not None else time.time()
+    if (
+        _last_bonbast_freshness_log_ts is not None
+        and (now_ts - _last_bonbast_freshness_log_ts) < BONBAST_FRESHNESS_LOG_SECONDS
+    ):
+        return age_s
+
+    _last_bonbast_freshness_log_ts = now_ts
+    raw_lm = bb_map.get("last_modified") if isinstance(bb_map, dict) else None
+    lm_str = " ".join(str(raw_lm).strip().split()) if isinstance(raw_lm, str) and raw_lm.strip() else "none"
+    age_str = f"{int(round(age_s))}" if age_s is not None else "unknown"
+    is_stale = age_s is not None and age_s > BONBAST_STALE_WARN_SECONDS
+
+    if is_stale:
+        line = f"[Bonbast][freshness] WARN age_s={age_str} last_modified=\"{lm_str}\" stale=true"
+        logger.warning("%s", line)
+    else:
+        line = f"[Bonbast][freshness] age_s={age_str} last_modified=\"{lm_str}\" stale=false"
+        logger.info("%s", line)
+    return age_s
+
+
 async def resolve_direct_bonbast_bulk(client: Optional[httpx.AsyncClient] = None) -> Optional[Dict[str, Any]]:
     """Fetches and caches the full Bonbast JSON bulk payload for 60 seconds."""
     now_bb = time.time()
@@ -419,6 +493,7 @@ async def resolve_direct_bonbast_bulk(client: Optional[httpx.AsyncClient] = None
                         parsed = bb_json_res.json()
                         if isinstance(parsed, dict) and ('usd1' in parsed or 'mithqal' in parsed or 'gol18' in parsed):
                             IRAN_MARKET_CACHE['__bonbast_bulk__'] = (0.0, time.time(), parsed)
+                            _record_bonbast_freshness(parsed)
                             return parsed
         except Exception as e:
             logger.warning(f"Bonbast dynamic client fetch error: {e}")
@@ -455,6 +530,7 @@ async def resolve_direct_bonbast_bulk(client: Optional[httpx.AsyncClient] = None
         fb_parsed = await loop.run_in_executor(None, _sync_bb)
         if fb_parsed:
             IRAN_MARKET_CACHE['__bonbast_bulk__'] = (0.0, time.time(), fb_parsed)
+            _record_bonbast_freshness(fb_parsed)
             return fb_parsed
     except Exception as e:
         logger.warning(f"Bonbast session fallback error: {e}")
