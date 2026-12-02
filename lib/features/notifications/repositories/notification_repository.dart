@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../models/notification_log.dart';
 
-/// Local-First JSON File-based Repository for reading and clearing notification trigger history.
+/// Local-First JSON File-based Repository for reading, deduplicating, and managing notification history.
 class NotificationRepository {
   final String _storageDirectoryPath;
   final List<NotificationLog> _logs = [];
@@ -18,7 +18,7 @@ class NotificationRepository {
   File get _file => File('$_storageDirectoryPath/notifications.json');
   File get _tempFile => File('$_storageDirectoryPath/notifications.json.tmp');
 
-  /// Loads notification history into memory
+  /// Loads notification history from disk into memory.
   Future<void> load() async {
     try {
       final file = _file;
@@ -48,8 +48,9 @@ class NotificationRepository {
     }
   }
 
-  /// Streams all notification logs sorted chronologically descending
+  /// Streams all notification logs sorted chronologically descending.
   Stream<List<NotificationLog>> watchNotificationLogs() async* {
+    if (!_isLoaded) await load();
     yield _sortedLogs();
     yield* _logsStreamController.stream.map((_) => _sortedLogs());
   }
@@ -60,15 +61,25 @@ class NotificationRepository {
     return list;
   }
 
-  /// Fetches all notification logs from local storage
-  Future<List<NotificationLog>> getAllLogs() async {
-    if (!_isLoaded) await load();
+  /// Fetches all notification logs from local storage.
+  /// Pass [forceReload: true] to pick up entries saved by background isolates (e.g. FCM/FGS).
+  Future<List<NotificationLog>> getAllLogs({bool forceReload = false}) async {
+    if (!_isLoaded || forceReload) await load();
     return _sortedLogs();
   }
 
-  /// Saves a newly triggered notification log
+  /// Saves a newly triggered notification log with delivery_id & uuid deduplication.
   Future<void> saveLog(NotificationLog log) async {
     if (!_isLoaded) await load();
+
+    final dId = log.deliveryId?.trim() ?? '';
+    final isDuplicate = _logs.any((existing) {
+      if (existing.uuid == log.uuid) return true;
+      if (dId.isNotEmpty && existing.deliveryId == dId) return true;
+      return false;
+    });
+    if (isDuplicate) return;
+
     _logs.insert(0, log);
     // Keep max 200 logs
     if (_logs.length > 200) {
@@ -78,7 +89,18 @@ class NotificationRepository {
     await _persist();
   }
 
-  /// Permanently removes all notification logs
+  /// Removes a single notification log by [uuid].
+  Future<void> deleteLog(String uuid) async {
+    if (!_isLoaded) await load();
+    final before = _logs.length;
+    _logs.removeWhere((l) => l.uuid == uuid);
+    if (_logs.length != before) {
+      _notify();
+      await _persist();
+    }
+  }
+
+  /// Permanently removes all notification logs.
   Future<void> clearAllLogs() async {
     if (!_isLoaded) await load();
     _logs.clear();

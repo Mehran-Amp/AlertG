@@ -9,6 +9,8 @@ import 'package:uuid/uuid.dart';
 import '../../features/notifications/services/notification_service.dart';
 import '../../features/notifications/background/background_service_manager.dart';
 import '../../features/notifications/models/alert_dispatch_result.dart';
+import '../../features/notifications/models/notification_log.dart';
+import '../../features/notifications/repositories/notification_repository.dart';
 import 'delivery_ack_service.dart';
 import 'service_logger.dart';
 import 'tts_service.dart';
@@ -170,6 +172,89 @@ Future<void> handleAlertDataMap(
       await ServiceLogger.logError('alert.ack', e, st);
     }
   }
+
+  // Persist shown server/push alerts into local Notification History so Bourse
+  // (`tsetmc`), server crypto, and macro triggers appear alongside local alerts.
+  if (dispatch == AlertDispatchResult.shown) {
+    await _persistIncomingAlertToHistory(
+      d,
+      effectiveTitle: effectiveTitle,
+      effectiveBody: effectiveBody,
+      parsedPrice: parsedPrice,
+      source: source,
+    );
+  }
+}
+
+Future<void> _persistIncomingAlertToHistory(
+  Map<String, dynamic> d, {
+  required String effectiveTitle,
+  required String effectiveBody,
+  required double? parsedPrice,
+  required String source,
+}) async {
+  try {
+    final alertId = (d['alert_id'] as String?)?.trim() ?? '';
+    final deliveryId = (d['delivery_id'] as String?)?.trim() ?? '';
+    final exchange = (d['exchange'] as String?)?.trim() ?? '';
+    final rawSymbol = ((d['market_symbol'] as String?)?.trim().isNotEmpty == true)
+        ? (d['market_symbol'] as String).trim()
+        : ((d['symbol'] as String?)?.trim() ?? '');
+    final ticker = (d['ticker'] as String?)?.trim();
+    final name = (d['name'] as String?)?.trim();
+    final note = (d['note'] as String?)?.trim();
+    final ctype = (d['condition_type'] as String?)?.trim();
+    final unit = ((d['counter_currency'] as String?)?.trim().isNotEmpty == true)
+        ? (d['counter_currency'] as String).trim()
+        : (d['unit'] as String?)?.trim();
+    final dirStr = (d['direction'] as String?)?.trim().toLowerCase();
+    final bool? isUp = dirStr == 'above' ? true : (dirStr == 'below' ? false : null);
+
+    final prevPrice = double.tryParse(((d['previous_price'] as String?) ?? '').trim());
+    final basePrice = double.tryParse(((d['baseline_price'] as String?) ?? '').trim());
+    final targetVal = double.tryParse(((d['target_value'] as String?) ?? '').trim());
+    final volVal = double.tryParse(((d['volume'] as String?) ?? '').trim());
+
+    final log = NotificationLog(
+      uuid: deliveryId.isNotEmpty
+          ? 'push_$deliveryId'
+          : 'push_${alertId.isNotEmpty ? alertId : 'evt'}_${DateTime.now().microsecondsSinceEpoch}',
+      ruleUuid: alertId,
+      exchangeId: exchange.isNotEmpty ? exchange : ((d['nature'] == 'macro') ? 'macro' : 'server'),
+      marketSymbol: rawSymbol,
+      title: effectiveTitle,
+      message: effectiveBody,
+      triggeredPrice: parsedPrice ?? 0.0,
+      previousPrice: prevPrice,
+      customNote: (note != null && note.isNotEmpty) ? note : null,
+      conditionType: (ctype != null && ctype.isNotEmpty) ? ctype : null,
+      timestamp: DateTime.now(),
+      displayName: (name != null && name.isNotEmpty) ? name : null,
+      ticker: (ticker != null && ticker.isNotEmpty) ? ticker : null,
+      counterCurrency: (unit != null && unit.isNotEmpty) ? unit : null,
+      targetValue: targetVal,
+      baselinePrice: basePrice,
+      triggeredVolume: volVal,
+      isUpward: isUp,
+      sourceChannel: source,
+      deliveryId: deliveryId.isNotEmpty ? deliveryId : null,
+    );
+
+    final sharedRepo = FCMNotificationService.sharedNotificationRepository;
+    if (sharedRepo != null) {
+      await sharedRepo.saveLog(log);
+      return;
+    }
+
+    String? dirPath = FCMNotificationService._storageDir;
+    if (dirPath == null || dirPath.isEmpty) {
+      dirPath = (await getApplicationDocumentsDirectory()).path;
+    }
+    final repo = NotificationRepository(dirPath);
+    await repo.saveLog(log);
+  } catch (e, st) {
+    await ServiceLogger.logError('alert.historySave', e, st);
+  }
 }
 
 /// Shared by the background handler and the foreground listener.
@@ -233,6 +318,10 @@ class FCMNotificationService {
   /// Called whenever Google rotates or discovers a new token. Wire this to your alert sync so
   /// the server never keeps pushing to a dead token.
   static void Function(String token)? onTokenChanged;
+  /// Shared NotificationRepository instance for the active isolate (UI or FGS)
+  /// so incoming FCM/WebSocket triggers update listeners in real time.
+  static NotificationRepository? sharedNotificationRepository;
+
   /// DEV-4c: test hook to bypass Firebase initialization in unit tests.
   @visibleForTesting
   static bool forceFirebaseInitializedForTesting = false;

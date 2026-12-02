@@ -312,8 +312,42 @@ class SchedulerService {
 
       // Save notification log
       if (_notificationRepository != null) {
+        final isUp = result.isUpward;
+        final double? resolvedTarget;
+        switch (rule.conditionType) {
+          case AlertConditionType.priceThreshold:
+            resolvedTarget = rule.direction == AlertDirection.bothSides
+                ? (isUp == true ? rule.upperTargetPrice : rule.lowerTargetPrice)
+                : rule.targetPrice;
+            break;
+          case AlertConditionType.percentChange:
+            resolvedTarget = rule.percent;
+            break;
+          case AlertConditionType.absolutePriceChange:
+            resolvedTarget = rule.deltaAbsolute;
+            break;
+          case AlertConditionType.volumeChange:
+            resolvedTarget = rule.volumePercent;
+            break;
+          case AlertConditionType.volumeAbove:
+            resolvedTarget = rule.targetPrice;
+            break;
+          case AlertConditionType.queueBuy:
+          case AlertConditionType.queueSell:
+            resolvedTarget = rule.minQueueVolume;
+            break;
+        }
+        final resolvedNote = rule.direction == AlertDirection.bothSides
+            ? ((isUp == true ? rule.upperNote : rule.lowerNote)?.trim().isNotEmpty == true
+                ? (isUp == true ? rule.upperNote : rule.lowerNote)
+                : rule.note)
+            : rule.note;
+        final effectiveVol = ticker.volume24h > 0
+            ? ticker.volume24h
+            : rule.currentVolume;
+
         final log = NotificationLog(
-          uuid: DateTime.now().microsecondsSinceEpoch.toString(),
+          uuid: '${rule.uuid}_${now.microsecondsSinceEpoch}',
           ruleUuid: rule.uuid,
           exchangeId: rule.exchangeId,
           marketSymbol: rule.marketSymbol,
@@ -321,9 +355,16 @@ class SchedulerService {
           message: finalBody,
           triggeredPrice: ticker.lastPrice,
           previousPrice: prevPrice,
-          customNote: rule.note,
+          customNote: resolvedNote,
           conditionType: rule.conditionType.name,
           timestamp: now,
+          ticker: rule.baseCurrency,
+          counterCurrency: rule.counterCurrency,
+          targetValue: resolvedTarget,
+          baselinePrice: rule.basePrice,
+          triggeredVolume: effectiveVol,
+          isUpward: isUp,
+          sourceChannel: 'local',
         );
         await _notificationRepository.saveLog(log);
       }
