@@ -1291,6 +1291,7 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
   Future<void> _shareRenderedImage(HistoryLogViewModel vm) async {
     setState(() => _isExporting = true);
     try {
+      await WidgetsBinding.instance.endOfFrame;
       final boundary =
           _repaintKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
@@ -1301,7 +1302,8 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
 
       final dir = await getTemporaryDirectory();
       final ratioSuffix = _ratio == ShareCardRatio.story ? '9x16' : '1x1';
-      final file = File('${dir.path}/alert_${widget.log.uuid}_$ratioSuffix.png');
+      final safeId = widget.log.uuid.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final file = File('${dir.path}/alert_${safeId}_$ratioSuffix.png');
       await file.writeAsBytes(bytes, flush: true);
 
       final shareText = HistoryLogPresenter.buildShareCaption(
@@ -1316,6 +1318,15 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
       final shared = await AppLifecycleHelper.shareAlertImage(file.path, shareText);
       if (!shared) {
         await Clipboard.setData(ClipboardData(text: shareText));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppStrings.get('share_caption_copied', widget.uiLang)),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
       }
 
       if (mounted) {

@@ -104,6 +104,42 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 }
                 result.success(true)
             }
+            "shareImage" -> {
+                val filePath = call.argument<String>("filePath") ?: ""
+                val text = call.argument<String>("text") ?: ""
+                val ctx = context
+                if (ctx == null) {
+                    result.success(false)
+                    return
+                }
+                try {
+                    val file = java.io.File(filePath)
+                    if (!file.exists()) {
+                        result.error("FILE_NOT_FOUND", "File does not exist: $filePath", null)
+                        return
+                    }
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        ctx,
+                        "${ctx.packageName}.fileprovider",
+                        file
+                    )
+                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        clipData = android.content.ClipData.newRawUri("Social Alert", uri)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = android.content.Intent.createChooser(shareIntent, "Share Social Alert").apply {
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    ctx.startActivity(chooser)
+                    result.success(true)
+                } catch (e: Exception) {
+                    result.error("SHARE_FAILED", e.localizedMessage, null)
+                }
+            }
             else -> {
                 result.notImplemented()
             }
