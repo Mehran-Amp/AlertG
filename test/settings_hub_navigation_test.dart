@@ -209,7 +209,8 @@ void main() {
         await tester.enterText(find.byKey(const Key('telegram_chat_id_input')), '987654321');
         await tester.tap(find.byKey(const Key('telegram_save_connect_button')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
 
         expect(settings.settings.isTelegramConnected, isTrue);
         expect(settings.settings.telegramChatId, '987654321');
@@ -220,7 +221,8 @@ void main() {
         // Disconnect Telegram
         await tester.tap(find.byKey(const Key('telegram_disconnect_button')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
         expect(settings.settings.isTelegramConnected, isFalse);
       } finally {
         safeDeleteDir(runDir);

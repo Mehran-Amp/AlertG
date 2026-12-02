@@ -551,14 +551,19 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                     key: const Key('telegram_open_bot_button'),
                     onPressed: () => _openBot(context, isFa),
                     icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: Text(
-                      '${AppStrings.get('telegram_open_bot_btn', lang)} (${TelegramSettingsPage.botUsername})',
-                      style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${AppStrings.get('telegram_open_bot_btn', lang)} (${TelegramSettingsPage.botUsername})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.8, fontWeight: FontWeight.w700),
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _telegramDarkAccent,
                       side: const BorderSide(color: _telegramDarkAccent, width: 1.3),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -696,16 +701,11 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                       fontFamily: 'sans-serif',
                     ),
                     prefixIcon: const Icon(Icons.badge_rounded, color: _telegramColor, size: 20),
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          key: const Key('telegram_paste_chat_id_button'),
-                          icon: const Icon(Icons.content_paste_rounded, size: 18),
-                          tooltip: isFa ? 'جای‌گذاری از کلیپ‌بورد' : 'Paste from clipboard',
-                          onPressed: _pasteFromClipboard,
-                        ),
-                      ],
+                    suffixIcon: IconButton(
+                      key: const Key('telegram_paste_chat_id_button'),
+                      icon: const Icon(Icons.content_paste_rounded, size: 18),
+                      tooltip: isFa ? 'جای‌گذاری از کلیپ‌بورد' : 'Paste from clipboard',
+                      onPressed: _pasteFromClipboard,
                     ),
                     filled: true,
                     fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.32),
@@ -806,17 +806,20 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                           key: const Key('telegram_disconnect_button'),
                           onPressed: () =>
                               _disconnectTelegram(context, settingsService, isFa),
-                          icon: const Icon(Icons.link_off_rounded, size: 16),
-                          label: Text(
-                            AppStrings.get('telegram_disconnect_btn', lang),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          icon: const Icon(Icons.link_off_rounded, size: 15),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              AppStrings.get('telegram_disconnect_btn', lang),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
                           ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTokens.negative,
                             side: BorderSide(color: AppTokens.negative.withValues(alpha: 0.5)),
-                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                         ),
@@ -837,17 +840,20 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Icon(Icons.notifications_active_rounded, size: 16),
-                          label: Text(
-                            AppStrings.get('telegram_test_btn', lang),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                              : const Icon(Icons.notifications_active_rounded, size: 15),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              AppStrings.get('telegram_test_btn', lang),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _telegramDarkAccent,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                         ),
@@ -919,14 +925,18 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                   children: [
                     const Icon(Icons.help_outline_rounded, size: 17, color: _telegramDarkAccent),
                     const SizedBox(width: 7),
-                    Text(
-                      isFa
-                          ? 'راهنمای ۳ مرحله‌ای اتصال به ${TelegramSettingsPage.botUsername}'
-                          : '3-Step Setup Guide (${TelegramSettingsPage.botUsername})',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: _telegramDarkAccent,
+                    Expanded(
+                      child: Text(
+                        isFa
+                            ? 'راهنمای ۳ مرحله‌ای اتصال به ${TelegramSettingsPage.botUsername}'
+                            : '3-Step Setup Guide (${TelegramSettingsPage.botUsername})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: _telegramDarkAccent,
+                        ),
                       ),
                     ),
                   ],
