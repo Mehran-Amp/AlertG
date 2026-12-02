@@ -305,6 +305,71 @@ def _read_iran_bourse_feed_health() -> Tuple[bool, Optional[bool], Optional[floa
     return enabled, fresh, seq_age
 
 
+_IRAN_BOURSE_NEXT_OPEN_CACHE_MAX_AGE_SEC = 900.0
+_FA_WEEKDAYS: Dict[int, str] = {
+    0: "دوشنبه",
+    1: "سه‌شنبه",
+    2: "چهارشنبه",
+    3: "پنج‌شنبه",
+    4: "جمعه",
+    5: "شنبه",
+    6: "یکشنبه",
+}
+_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def _read_cached_tse_next_open(now_dt: Optional[datetime] = None) -> Optional[datetime]:
+    """Reads cached bridge `tse.next_open` from IRAN_MARKET_CACHE['__markets_status__'] without network I/O.
+
+    Returns an Asia/Tehran datetime only when the cache entry is at most 900 seconds old,
+    `tse.next_open` parses cleanly as an ISO datetime, and it is strictly in the future
+    relative to `now_dt` (or current Tehran time). Otherwise returns None (never raises).
+    """
+    try:
+        from app.state import IRAN_MARKET_CACHE
+        entry = IRAN_MARKET_CACHE.get("__markets_status__")
+        if not isinstance(entry, (tuple, list)) or len(entry) < 3:
+            return None
+        saved_ts = entry[1]
+        if isinstance(saved_ts, bool) or not isinstance(saved_ts, (int, float)):
+            return None
+        cache_age = time.time() - float(saved_ts)
+        if not (-60.0 <= cache_age <= _IRAN_BOURSE_NEXT_OPEN_CACHE_MAX_AGE_SEC):
+            return None
+        markets_dict = entry[2]
+        if not isinstance(markets_dict, dict):
+            return None
+        tse_info = markets_dict.get("tse")
+        if not isinstance(tse_info, dict):
+            return None
+        raw_next_open = tse_info.get("next_open")
+        if not isinstance(raw_next_open, str):
+            return None
+        iso_str = raw_next_open.strip()
+        if not iso_str or ("T" not in iso_str and " " not in iso_str):
+            return None
+        if iso_str.endswith(("Z", "z")):
+            iso_str = iso_str[:-1] + "+00:00"
+        parsed = datetime.fromisoformat(iso_str)
+        if parsed.tzinfo is None:
+            parsed_teh = parsed.replace(tzinfo=TEHRAN_TZ)
+        else:
+            parsed_teh = parsed.astimezone(TEHRAN_TZ)
+        ref_teh = get_tehran_now(now_dt)
+        if parsed_teh <= ref_teh:
+            return None
+        return parsed_teh
+    except Exception:
+        return None
+
+
+def _format_iran_bourse_next_open_fa(next_open_teh: datetime) -> str:
+    """Formats a Tehran datetime as 'جلسه بعدی: <روز هفته فارسی> ساعت <HH:MM فارسی>'."""
+    weekday_fa = _FA_WEEKDAYS[next_open_teh.weekday()]
+    hhmm_fa = next_open_teh.strftime("%H:%M").translate(_FA_DIGITS)
+    return f"جلسه بعدی: {weekday_fa} ساعت {hhmm_fa}"
+
+
 def _iran_bourse_status(now_dt: Optional[datetime] = None) -> Dict[str, Any]:
     """Status entry for the Bourse (IB-7). Feed info is read only when the feature is enabled."""
     enabled, fresh, seq_age = _read_iran_bourse_feed_health()
@@ -555,6 +620,15 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
         _, fresh, seq_age = _read_iran_bourse_feed_health()
         ib_open, ib_state = is_iran_bourse_open(now_dt, fresh, seq_age)
         ib_fa = "باز" if ib_open else ("قدیمی" if ib_state == 'STALE' else "بسته")
+        if ib_open:
+            ib_next_open_fa = "جلسه معاملاتی فعال است"
+        else:
+            cached_next_open = _read_cached_tse_next_open(now_dt)
+            ib_next_open_fa = (
+                _format_iran_bourse_next_open_fa(cached_next_open)
+                if cached_next_open is not None
+                else "جلسه بعدی: ساعت ۰۸:۳۰ روز کاری بعد"
+            )
         return {
             "symbol": s_upper,
             "category": "iran_bourse",
@@ -566,7 +640,7 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
             "state_fa": ib_fa,
             "schedule": "Saturday-Wednesday 08:30-19:00 IRST",
             "schedule_fa": "شنبه تا چهارشنبه ۰۸:۳۰ تا ۱۹:۰۰",
-            "next_open_fa": "جلسه معاملاتی فعال است" if ib_open else "جلسه بعدی: ساعت ۰۸:۳۰ روز کاری بعد",
+            "next_open_fa": ib_next_open_fa,
             "source": "TSETMC gateway",
             "delay": "بلادرنگ (Real-Time)"
         }
