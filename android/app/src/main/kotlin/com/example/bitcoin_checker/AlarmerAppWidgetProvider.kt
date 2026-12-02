@@ -14,6 +14,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -22,15 +23,26 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * Native Android Home Screen AppWidget Provider for Alarmer Pro.
- * - Fixed Obsidian Dark Luxury aesthetic, zero redundant bottom footer
- * - Compact 2-Line Rich Financial Cards with inline source tag, compact price, state-aware proximity bar & %
- * - Fast Parallel Silent Background Refresh ('⟳') with symbol deduplication (never opens the app)
+ * - 1:1 semantic parity with WatchlistPage (true baseline % change, directional/both-way/volume progress bar)
+ * - Full Iran Bourse (`tsetmc` Rial / ریال, volume, market open/closed) + Iran Domestic (Toman) + Global support
+ * - Fast Parallel Silent Background Refresh ('⟳') AND automatic periodic refresh in `onUpdate`
  * - Direct Deep-Link Quick Add ('＋') that opens CreateAlertFlow immediately
  */
 class AlarmerAppWidgetProvider : AppWidgetProvider() {
+
+    private data class LiveQuote(
+        val price: Double,
+        val currency: String?,
+        val volume: Double?,
+        val changePct: Double?,
+        val marketOpen: Boolean?,
+        val state: String?
+    )
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
@@ -61,8 +73,31 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        // 1. Paint cached state immediately so the widget is never blank
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
+        }
+
+        // 2. Periodically fetch fresh live prices from server when cached snapshot is older than 60s
+        if (shouldAutoRefresh(context)) {
+            val pendingResult = try {
+                goAsync()
+            } catch (_: Exception) {
+                null
+            }
+            if (pendingResult != null) {
+                Thread {
+                    try {
+                        refreshPricesInBackground(context)
+                    } catch (_: Exception) {
+                    } finally {
+                        updateAllWidgets(context)
+                        try {
+                            pendingResult.finish()
+                        } catch (_: Exception) {}
+                    }
+                }.start()
+            }
         }
     }
 
@@ -71,6 +106,22 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         const val ACTION_WIDGET_DATA_UPDATED = "com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED"
         const val ACTION_OPEN_CREATE_ALERT = "com.example.bitcoin_checker.ACTION_OPEN_CREATE_ALERT"
         const val EXTRA_OPEN_CREATE_ALERT = "open_create_alert"
+        private const val AUTO_REFRESH_MIN_INTERVAL_MS = 60_000L
+
+        private fun shouldAutoRefresh(context: Context): Boolean {
+            return try {
+                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                val jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return false
+                if (jsonStr.isEmpty()) return false
+                val root = JSONObject(jsonStr)
+                val items = root.optJSONArray("items") ?: return false
+                if (items.length() == 0) return false
+                val lastRefreshMs = root.optLong("lastRefreshEpochMs", 0L)
+                (System.currentTimeMillis() - lastRefreshMs) >= AUTO_REFRESH_MIN_INTERVAL_MS
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         private fun setRefreshingState(context: Context, refreshing: Boolean) {
             try {
@@ -90,8 +141,17 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {}
         }
 
+        private fun mapApiExchange(rawExchange: String): String {
+            return when (rawExchange.lowercase(Locale.ROOT).trim()) {
+                "iran_domestic" -> "iran_market"
+                "iran_bourse" -> "tsetmc"
+                "tsetmc" -> "tsetmc"
+                else -> rawExchange.lowercase(Locale.ROOT).trim()
+            }
+        }
+
         /**
-         * Silently fetches latest prices from server API in PARALLEL with symbol deduplication
+         * Silently fetches latest quotes from server API in PARALLEL with symbol deduplication
          * so even 10+ alerts refresh in ~1 second well within BroadcastReceiver goAsync limits.
          */
         private fun refreshPricesInBackground(context: Context) {
@@ -108,29 +168,25 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             val uniquePairs = LinkedHashSet<Pair<String, String>>()
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
-                val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT)
-                val rawSymbol = item.optString("rawSymbol", "")
+                val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT).trim()
+                val rawSymbol = item.optString("rawSymbol", "").trim()
                 if (rawExchange.isEmpty() || rawSymbol.isEmpty()) continue
-                val apiExchange = when (rawExchange) {
-                    "iran_domestic" -> "iran_market"
-                    "iran_bourse" -> "tse"
-                    else -> rawExchange
-                }
+                val apiExchange = mapApiExchange(rawExchange)
                 uniquePairs.add(Pair(apiExchange, rawSymbol))
             }
 
-            val fetchedPrices = ConcurrentHashMap<String, Double>()
+            val fetchedQuotes = ConcurrentHashMap<String, LiveQuote>()
             if (uniquePairs.isNotEmpty()) {
                 val poolSize = uniquePairs.size.coerceIn(1, 6)
                 val executor = Executors.newFixedThreadPool(poolSize)
                 try {
                     val tasks = uniquePairs.map { (apiExchange, rawSymbol) ->
                         Callable {
-                            val live = fetchLivePriceFromServer(serverUrl, apiExchange, rawSymbol)
-                            if (live != null && live > 0.0) {
-                                fetchedPrices["$apiExchange|$rawSymbol"] = live
+                            val quote = fetchLiveQuoteFromServer(serverUrl, apiExchange, rawSymbol)
+                            if (quote != null && quote.price > 0.0) {
+                                fetchedQuotes["$apiExchange|$rawSymbol"] = quote
                             }
-                            live
+                            quote
                         }
                     }
                     executor.invokeAll(tasks, 6, TimeUnit.SECONDS)
@@ -142,74 +198,124 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
 
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
-                val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT)
-                val rawSymbol = item.optString("rawSymbol", "")
+                val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT).trim()
+                val rawSymbol = item.optString("rawSymbol", "").trim()
                 if (rawExchange.isEmpty() || rawSymbol.isEmpty()) continue
 
-                val apiExchange = when (rawExchange) {
-                    "iran_domestic" -> "iran_market"
-                    "iran_bourse" -> "tse"
-                    else -> rawExchange
-                }
+                val apiExchange = mapApiExchange(rawExchange)
+                val quote = fetchedQuotes["$apiExchange|$rawSymbol"] ?: continue
+                val livePrice = quote.price
 
-                val livePrice = fetchedPrices["$apiExchange|$rawSymbol"] ?: continue
+                val storedCurrency = item.optString("counterCurrency", "")
+                val serverCurrency = quote.currency?.trim().orEmpty()
+                val isBourseAsset = item.optBoolean(
+                    "isBourseAsset",
+                    rawExchange == "tsetmc" ||
+                        rawExchange == "iran_bourse" ||
+                        serverCurrency.equals("IRR", ignoreCase = true) ||
+                        storedCurrency.equals("IRR", ignoreCase = true)
+                )
                 val isIranAsset = item.optBoolean(
                     "isIranAsset",
-                    apiExchange in listOf("iran_market", "tse", "tabdeal", "kifpool")
+                    isBourseAsset || apiExchange in listOf("iran_market", "tse", "tsetmc", "tabdeal", "kifpool")
                 )
-                val counterCurrency = item.optString("counterCurrency", if (isIranAsset) "TMN" else "USDT")
-                item.put("price", formatPriceForWidget(livePrice, counterCurrency, isIranAsset))
+
+                val effectiveCurrency = when {
+                    serverCurrency.isNotEmpty() -> serverCurrency
+                    storedCurrency.isNotEmpty() -> storedCurrency
+                    isBourseAsset -> "IRR"
+                    isIranAsset -> "TMN"
+                    else -> "USDT"
+                }
+
+                item.put("counterCurrency", effectiveCurrency)
+                item.put("isBourseAsset", isBourseAsset)
+                item.put("isIranAsset", isIranAsset)
+                item.put("price", formatPriceForWidget(livePrice, effectiveCurrency, isIranAsset, isBourseAsset))
+
+                if (quote.volume != null && quote.volume > 0.0) {
+                    item.put("currentVolume", quote.volume)
+                }
+
+                // Reflect market closed status cleanly on source label for Iranian markets
+                val baseSource = item.optString("baseSourceLabel", item.optString("sourceLabel", ""))
+                    .replace(" (بسته)", "")
+                    .trim()
+                if (baseSource.isNotEmpty()) {
+                    item.put("baseSourceLabel", baseSource)
+                    if (isIranAsset && quote.marketOpen == false) {
+                        item.put("sourceLabel", "$baseSource (بسته)")
+                    } else if (isIranAsset && quote.marketOpen == true) {
+                        item.put("sourceLabel", baseSource)
+                    }
+                }
 
                 val isDone = item.optBoolean("isDone", false)
-                if (!isDone) {
+                val isTriggered = item.optBoolean("isTriggered", false)
+                val isPaused = item.optBoolean("isPaused", false)
+                if (!isDone && !isTriggered && !isPaused) {
                     val basePrice = item.optDouble("basePrice", 0.0)
                     val targetPrice = item.optDouble("targetPrice", 0.0)
+                    val upperTarget = item.optDouble("upperTargetPrice", 0.0)
+                    val lowerTarget = item.optDouble("lowerTargetPrice", 0.0)
+                    val deltaAbsolute = item.optDouble("deltaAbsolute", 0.0)
                     val percentRule = item.optDouble("percent", 0.0)
+                    val currentVolume = item.optDouble("currentVolume", 0.0)
                     val conditionType = item.optString("conditionType", "priceThreshold")
                     val direction = item.optString("direction", "above")
 
-                    var diffPct = 0.0
-                    var isNearTarget = false
-                    var proximity = 35
+                    val proximity = computeTargetProximity(
+                        conditionType = conditionType,
+                        direction = direction,
+                        displayPrice = livePrice,
+                        basePrice = basePrice,
+                        targetPrice = targetPrice,
+                        upperTarget = upperTarget,
+                        lowerTarget = lowerTarget,
+                        percentRule = percentRule,
+                        deltaAbsolute = deltaAbsolute,
+                        currentVolume = currentVolume
+                    )
+                    val isNearTarget = proximity >= 85
 
-                    if (conditionType == "priceThreshold" && targetPrice > 0.0) {
-                        // Unified target-aligned badge: signed remaining distance to target
-                        diffPct = ((targetPrice - livePrice) / livePrice) * 100.0
-                        val absDistPct = abs(diffPct)
-                        proximity = if (basePrice > 0.0 && abs(targetPrice - basePrice) > 0.0001) {
-                            val totalDist = abs(targetPrice - basePrice)
-                            val remDist = abs(targetPrice - livePrice)
-                            (((totalDist - remDist) / totalDist) * 100.0).toInt().coerceIn(6, 99)
-                        } else {
-                            (100.0 - (absDistPct * 10.0)).toInt().coerceIn(10, 99)
-                        }
-                        isNearTarget = absDistPct <= 1.0 || proximity >= 85
-                    } else if (basePrice > 0.0 && abs(livePrice - basePrice) > 0.0001) {
-                        diffPct = ((livePrice - basePrice) / basePrice) * 100.0
-                        if (percentRule > 0.0) {
-                            val ratio = (abs(diffPct) / percentRule) * 100.0
-                            proximity = ratio.toInt().coerceIn(8, 99)
-                            isNearTarget = proximity >= 85
-                        }
-                    } else if (percentRule > 0.0) {
-                        diffPct = if (direction == "below") -percentRule else percentRule
-                    }
+                    var isPositive = false
+                    var isNegative = false
+                    var isNeutral = false
+                    val badge: String
 
-                    val isUp = if (conditionType == "priceThreshold" && targetPrice > 0.0) {
-                        targetPrice >= livePrice
+                    if (conditionType == "volumeAbove" && currentVolume > 0.0) {
+                        val volText = formatCompactVolume(currentVolume, isIranAsset)
+                        badge = if (isNearTarget) "🔥 $volText" else volText
+                        isPositive = true
                     } else {
-                        diffPct >= 0.0
+                        // Exact same baseline % change as WatchlistPage:
+                        // ((livePrice - basePrice) / basePrice) * 100, falling back to server change_pct only if basePrice <= 0
+                        val changePct: Double? = when {
+                            basePrice > 0.0 && livePrice > 0.0 -> ((livePrice - basePrice) / basePrice) * 100.0
+                            quote.changePct != null -> quote.changePct
+                            else -> null
+                        }
+
+                        if (changePct == null || abs(changePct) < 0.005) {
+                            isNeutral = true
+                            badge = if (isNearTarget) "🔥 • 0.00%" else "• 0.00%"
+                        } else if (changePct > 0.0) {
+                            isPositive = true
+                            val core = String.format(Locale.US, "+%.2f%% ▲", changePct)
+                            badge = if (isNearTarget) "🔥 $core" else core
+                        } else {
+                            isNegative = true
+                            val core = String.format(Locale.US, "%.2f%% ▼", changePct)
+                            badge = if (isNearTarget) "🔥 $core" else core
+                        }
                     }
 
-                    item.put("isPositive", isUp)
-                    item.put("isNegative", !isUp)
+                    item.put("isPositive", isPositive)
+                    item.put("isNegative", isNegative)
+                    item.put("isNeutral", isNeutral)
                     item.put("proximity", proximity)
                     item.put("isNearTarget", isNearTarget)
-
-                    val sign = if (diffPct >= 0.0) "+" else ""
-                    val arrow = if (diffPct >= 0.0) "▲" else "▼"
-                    val pctStr = String.format(Locale.US, "%s%.2f%% %s", sign, diffPct, arrow)
-                    item.put("badge", if (isNearTarget) "🔥 $pctStr" else pctStr)
+                    item.put("badge", badge)
                 }
             }
 
@@ -223,11 +329,103 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             }
             root.put("subtitle", subtitle)
             root.put("lastUpdated", timeNow)
+            root.put("lastRefreshEpochMs", System.currentTimeMillis())
 
             prefs.edit().putString("flutter.widget_alerts_json", root.toString()).apply()
         }
 
-        private fun fetchLivePriceFromServer(serverUrl: String, exchange: String, symbol: String): Double? {
+        private fun computeTargetProximity(
+            conditionType: String,
+            direction: String,
+            displayPrice: Double,
+            basePrice: Double,
+            targetPrice: Double,
+            upperTarget: Double,
+            lowerTarget: Double,
+            percentRule: Double,
+            deltaAbsolute: Double,
+            currentVolume: Double
+        ): Int {
+            if (conditionType == "volumeAbove") {
+                if (targetPrice <= 0.0 || currentVolume <= 0.0) return 0
+                return ((currentVolume / targetPrice).coerceIn(0.0, 1.0) * 100.0).roundToInt()
+            }
+            if (conditionType == "queueBuy" || conditionType == "queueSell") {
+                return 0
+            }
+            if (conditionType == "volumeChange") {
+                return 50
+            }
+            if (displayPrice <= 0.0 || basePrice <= 0.0) {
+                return 0
+            }
+
+            var progress = 0.0
+            when (conditionType) {
+                "priceThreshold" -> {
+                    when (direction) {
+                        "bothSides" -> {
+                            if (displayPrice > basePrice) {
+                                if (upperTarget > basePrice) {
+                                    progress = (displayPrice - basePrice) / (upperTarget - basePrice)
+                                } else if (upperTarget > 0.0) {
+                                    progress = (displayPrice - basePrice) / upperTarget
+                                }
+                            } else if (displayPrice < basePrice) {
+                                if (lowerTarget > 0.0 && basePrice > lowerTarget) {
+                                    progress = (basePrice - displayPrice) / (basePrice - lowerTarget)
+                                } else if (lowerTarget > 0.0) {
+                                    progress = (basePrice - displayPrice) / basePrice
+                                }
+                            }
+                        }
+                        "above" -> {
+                            val target = if (targetPrice > 0.0) targetPrice else upperTarget
+                            if (displayPrice > basePrice) {
+                                if (target > basePrice) {
+                                    progress = (displayPrice - basePrice) / (target - basePrice)
+                                } else if (target > 0.0) {
+                                    progress = displayPrice / target
+                                }
+                            }
+                        }
+                        "below" -> {
+                            val target = if (targetPrice > 0.0) targetPrice else lowerTarget
+                            if (displayPrice < basePrice) {
+                                if (basePrice > target && target > 0.0) {
+                                    progress = (basePrice - displayPrice) / (basePrice - target)
+                                } else if (basePrice > 0.0) {
+                                    progress = (basePrice - displayPrice) / basePrice
+                                }
+                            }
+                        }
+                    }
+                }
+                "percentChange" -> {
+                    if (percentRule > 0.0) {
+                        val actualPct = ((displayPrice - basePrice) / basePrice) * 100.0
+                        progress = when (direction) {
+                            "above" -> if (actualPct > 0.0) actualPct / percentRule else 0.0
+                            "below" -> if (actualPct < 0.0) abs(actualPct) / percentRule else 0.0
+                            else -> if (actualPct != 0.0) abs(actualPct) / percentRule else 0.0
+                        }
+                    }
+                }
+                "absolutePriceChange" -> {
+                    if (deltaAbsolute > 0.0) {
+                        val diff = displayPrice - basePrice
+                        progress = when (direction) {
+                            "above" -> if (diff > 0.0) diff / deltaAbsolute else 0.0
+                            "below" -> if (diff < 0.0) abs(diff) / deltaAbsolute else 0.0
+                            else -> if (diff != 0.0) abs(diff) / deltaAbsolute else 0.0
+                        }
+                    }
+                }
+            }
+            return (progress.coerceIn(0.0, 1.0) * 100.0).roundToInt()
+        }
+
+        private fun fetchLiveQuoteFromServer(serverUrl: String, exchange: String, symbol: String): LiveQuote? {
             var conn: HttpURLConnection? = null
             return try {
                 val encodedSym = Uri.encode(symbol)
@@ -243,7 +441,28 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     val response = reader.use { it.readText() }
                     val json = JSONObject(response)
                     val price = json.optDouble("price", -1.0)
-                    if (!price.isNaN() && price > 0.0) price else null
+                    if (price.isNaN() || price <= 0.0) return null
+
+                    val currency = json.optString("currency", "").takeIf { it.isNotEmpty() }
+                    val volume = if (json.has("volume") && !json.isNull("volume")) {
+                        json.optDouble("volume", -1.0).takeIf { !it.isNaN() && it > 0.0 }
+                    } else null
+                    val changePct = if (json.has("change_pct") && !json.isNull("change_pct")) {
+                        json.optDouble("change_pct", Double.NaN).takeIf { !it.isNaN() }
+                    } else null
+                    val marketOpen = if (json.has("market_open") && !json.isNull("market_open")) {
+                        json.optBoolean("market_open", true)
+                    } else null
+                    val state = json.optString("state", "").takeIf { it.isNotEmpty() }
+
+                    LiveQuote(
+                        price = price,
+                        currency = currency,
+                        volume = volume,
+                        changePct = changePct,
+                        marketOpen = marketOpen,
+                        state = state
+                    )
                 } else {
                     null
                 }
@@ -256,22 +475,57 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun formatPriceForWidget(price: Double, counterCurrency: String, isIranAsset: Boolean): String {
-            val upperCurr = counterCurrency.uppercase(Locale.ROOT)
-            val isToman = isIranAsset || upperCurr == "TMN" || upperCurr == "IRT" || upperCurr.contains("تومان")
-            return if (isToman) {
-                val df = DecimalFormat("#,###")
-                "${df.format(price.toLong())} ت"
-            } else {
-                val prefix = if (upperCurr == "USD" || upperCurr == "USDT" || upperCurr == "USDC") "$" else ""
-                val formatted = when {
-                    price >= 1000.0 -> DecimalFormat("#,##0.00").format(price)
-                    price >= 1.0 -> DecimalFormat("#,##0.00##").format(price)
-                    price >= 0.01 -> DecimalFormat("0.0000").format(price)
-                    else -> DecimalFormat("0.000000").format(price)
+        private fun formatCompactVolume(volume: Double, isIran: Boolean): String {
+            val unit = if (isIran) "سهم" else "sh"
+            val absVal = abs(volume)
+            return when {
+                absVal >= 1e9 -> String.format(Locale.US, "%.1fB %s", volume / 1e9, unit)
+                absVal >= 1e6 -> String.format(Locale.US, "%.1fM %s", volume / 1e6, unit)
+                absVal >= 1e3 -> String.format(Locale.US, "%.1fK %s", volume / 1e3, unit)
+                else -> {
+                    val df = DecimalFormat("#,###", DecimalFormatSymbols(Locale.US))
+                    "${df.format(volume.roundToLong())} $unit"
                 }
-                if (prefix.isNotEmpty()) "$prefix$formatted" else "$formatted $upperCurr"
             }
+        }
+
+        private fun formatPriceForWidget(
+            price: Double,
+            counterCurrency: String,
+            isIranAsset: Boolean,
+            isBourseAsset: Boolean
+        ): String {
+            val usSymbols = DecimalFormatSymbols(Locale.US)
+            val upperCurr = counterCurrency.uppercase(Locale.ROOT).trim()
+            val explicitToman = upperCurr == "TMN" || upperCurr == "IRT" || counterCurrency.contains("تومان")
+            val isRial = !explicitToman && (isBourseAsset || upperCurr == "IRR" || counterCurrency.contains("ریال"))
+
+            if (isRial) {
+                val df = DecimalFormat("#,###", usSymbols)
+                return "${df.format(price.roundToLong())} ریال"
+            }
+
+            val isToman = isIranAsset || explicitToman
+            if (isToman) {
+                val df = DecimalFormat("#,###", usSymbols)
+                return "${df.format(price.roundToLong())} ت"
+            }
+
+            if (upperCurr == "%") {
+                return "${DecimalFormat("#,##0.00", usSymbols).format(price)}%"
+            }
+            if (upperCurr == "B USD" || upperCurr == "M USD") {
+                return "${DecimalFormat("#,##0.###", usSymbols).format(price)} $upperCurr"
+            }
+
+            val prefix = if (upperCurr == "USD" || upperCurr == "USDT" || upperCurr == "USDC") "$" else ""
+            val formatted = when {
+                price >= 1000.0 -> DecimalFormat("#,##0.00", usSymbols).format(price)
+                price >= 1.0 -> DecimalFormat("#,##0.00##", usSymbols).format(price)
+                price >= 0.01 -> DecimalFormat("0.0000", usSymbols).format(price)
+                else -> DecimalFormat("0.000000", usSymbols).format(price)
+            }
+            return if (prefix.isNotEmpty()) "$prefix$formatted" else "$formatted $upperCurr".trim()
         }
 
         fun updateAppWidget(
