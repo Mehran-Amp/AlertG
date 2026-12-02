@@ -11,6 +11,7 @@ from app.state import IRAN_MARKET_CACHE
 from app.markets.common import normalize_symbol
 
 logger = logging.getLogger(__name__)
+_bonbast_logger = logging.getLogger("signalalert.bonbast")
 
 BONBAST_FRESHNESS_LOG_SECONDS = 180.0
 BONBAST_STALE_WARN_SECONDS = 1800.0
@@ -449,10 +450,10 @@ def _record_bonbast_freshness(
 
     if is_stale:
         line = f"[Bonbast][freshness] WARN age_s={age_str} last_modified=\"{lm_str}\" stale=true"
-        logger.warning("%s", line)
+        _bonbast_logger.warning("%s", line)
     else:
         line = f"[Bonbast][freshness] age_s={age_str} last_modified=\"{lm_str}\" stale=false"
-        logger.info("%s", line)
+        _bonbast_logger.info("%s", line)
     return age_s
 
 
