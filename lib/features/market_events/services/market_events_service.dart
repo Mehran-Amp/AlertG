@@ -13,16 +13,19 @@ class MarketEventsService extends ChangeNotifier {
   List<MarketEvent> _cachedEvents = [];
   DateTime? _lastFetchTime;
   String? _loadedLang;
+  bool? _loadedIncludeIran;
   String _sourceMode = 'fallback'; // 'live' | 'cache' | 'fallback'
   String? _lastUpdatedIso;
   bool _isLoading = false;
   Future<List<MarketEvent>>? _inFlight;
   String? _inFlightLang;
+  bool? _inFlightIncludeIran;
 
   List<MarketEvent> get cachedEvents => List.unmodifiable(_cachedEvents);
   bool get isLoading => _isLoading;
   String get sourceMode => _sourceMode;
   String? get loadedLang => _loadedLang;
+  bool? get loadedIncludeIran => _loadedIncludeIran;
   String? get lastUpdatedIso => _lastUpdatedIso;
   DateTime? get lastFetchTime => _lastFetchTime;
   bool get hasLiveEvents => _cachedEvents.isNotEmpty && _sourceMode != 'fallback';
@@ -75,33 +78,48 @@ class MarketEventsService extends ChangeNotifier {
     ),
   ];
 
-  /// Ensures events are fetched for [lang] if never fetched, language changed, or cache > 30 mins old.
-  Future<List<MarketEvent>> ensureFreshForLanguage(String lang) {
-    return fetchEvents(lang: lang, forceRefresh: false);
+  /// Ensures events are fetched for [lang] and [includeIran] if never fetched,
+  /// preferences changed, or cache > 30 mins old.
+  Future<List<MarketEvent>> ensureFreshForLanguage(
+    String lang, {
+    bool includeIran = false,
+  }) {
+    return fetchEvents(lang: lang, includeIran: includeIran, forceRefresh: false);
   }
 
   /// Fetches upcoming high-impact events from backend, translated to [lang] on the server.
   Future<List<MarketEvent>> fetchEvents({
     String lang = 'en',
+    bool includeIran = false,
     bool forceRefresh = false,
   }) async {
     final normLang = lang.trim().isEmpty ? 'en' : lang.trim().toLowerCase();
+    final effectiveIncludeIran = includeIran || normLang == 'fa';
     final now = DateTime.now();
 
     if (!forceRefresh &&
         _cachedEvents.isNotEmpty &&
         _loadedLang == normLang &&
+        _loadedIncludeIran == effectiveIncludeIran &&
         _lastFetchTime != null &&
         now.difference(_lastFetchTime!).inMinutes < 30) {
       return _cachedEvents;
     }
 
-    if (_inFlight != null && _inFlightLang == normLang && !forceRefresh) {
+    if (_inFlight != null &&
+        _inFlightLang == normLang &&
+        _inFlightIncludeIran == effectiveIncludeIran &&
+        !forceRefresh) {
       return _inFlight!;
     }
 
     _inFlightLang = normLang;
-    final future = _doFetch(normLang, forceRefresh: forceRefresh);
+    _inFlightIncludeIran = effectiveIncludeIran;
+    final future = _doFetch(
+      normLang,
+      includeIran: effectiveIncludeIran,
+      forceRefresh: forceRefresh,
+    );
     _inFlight = future;
     try {
       return await future;
@@ -109,19 +127,29 @@ class MarketEventsService extends ChangeNotifier {
       if (identical(_inFlight, future)) {
         _inFlight = null;
         _inFlightLang = null;
+        _inFlightIncludeIran = null;
       }
     }
   }
 
-  Future<List<MarketEvent>> _doFetch(String normLang, {required bool forceRefresh}) async {
+  Future<List<MarketEvent>> _doFetch(
+    String normLang, {
+    required bool includeIran,
+    required bool forceRefresh,
+  }) async {
     _isLoading = true;
     notifyListeners();
 
     try {
       final encodedLang = Uri.encodeQueryComponent(normLang);
-      final endpoint = forceRefresh
-          ? '/api/market-events?lang=$encodedLang&refresh=true'
-          : '/api/market-events?lang=$encodedLang';
+      final params = <String>['lang=$encodedLang'];
+      if (includeIran) {
+        params.add('include_iran=true');
+      }
+      if (forceRefresh) {
+        params.add('refresh=true');
+      }
+      final endpoint = '/api/market-events?${params.join('&')}';
       final response = await ServerAlertService.get(endpoint);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -143,6 +171,7 @@ class MarketEventsService extends ChangeNotifier {
           _cachedEvents = parsed;
           _lastFetchTime = DateTime.now();
           _loadedLang = normLang;
+          _loadedIncludeIran = includeIran;
           _sourceMode = (data['source_mode'] as String?) ?? 'live';
           _lastUpdatedIso = data['last_updated'] as String?;
           return _cachedEvents;
@@ -168,10 +197,12 @@ class MarketEventsService extends ChangeNotifier {
   void setTestEvents(
     List<MarketEvent> events, {
     String lang = 'en',
+    bool? includeIran,
     String sourceMode = 'live',
   }) {
     _cachedEvents = List.of(events);
     _loadedLang = lang;
+    _loadedIncludeIran = includeIran ?? (lang == 'fa');
     _lastFetchTime = DateTime.now();
     _sourceMode = sourceMode;
     _isLoading = false;
@@ -183,12 +214,14 @@ class MarketEventsService extends ChangeNotifier {
   void resetForTest() {
     _cachedEvents = [];
     _loadedLang = null;
+    _loadedIncludeIran = null;
     _lastFetchTime = null;
     _sourceMode = 'fallback';
     _lastUpdatedIso = null;
     _isLoading = false;
     _inFlight = null;
     _inFlightLang = null;
+    _inFlightIncludeIran = null;
     notifyListeners();
   }
 
@@ -206,6 +239,8 @@ class MarketEventsService extends ChangeNotifier {
           return settings.eventsEnergyEnabled;
         case 'stocks':
           return settings.eventsStocksEnabled;
+        case 'iran':
+          return settings.showIranMarkets && settings.eventsIranEnabled;
         default:
           return true;
       }

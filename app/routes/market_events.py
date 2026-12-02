@@ -15,13 +15,15 @@ _MANUAL_REFRESH_COOLDOWN_SEC = 180
 @router.get("/api/market-events", dependencies=API_DEP)
 @router.get("/market-events", dependencies=API_DEP)
 async def fetch_market_events(
-    category: Optional[List[str]] = Query(None, description="Optional category filters (crypto, macro, energy, stocks)"),
-    lang: str = Query("en", description="Target language code for exact event translation (fa, en, ar, ckb, tr, de, fr, es, zh, ko)"),
+    category: Optional[List[str]] = Query(None, description="Optional category filters (crypto, macro, energy, stocks, iran)"),
+    lang: str = Query("en", description="Target language code for exact event translation (fa, en, ar, ckb, tr, de, fr, es, ru, zh)"),
+    include_iran: bool = Query(False, description="Include Iran Bourse & Economic events (auto-enabled for lang=fa or when Iran Markets is enabled)"),
     refresh: bool = Query(False, description="Force refresh from live upstream calendars (rate-limited)"),
 ):
     """
-    Returns live upcoming high-impact market events (Crypto, Forex/Macro, Energy, Mega-Cap Stocks)
-    ordered chronologically, optionally translated accurately via server-side DeepSeek cache.
+    Returns live upcoming high-impact market events (Crypto, Forex/Macro, Energy, Mega-Cap Stocks,
+    and gated Iran Bourse/Economy catalysts) ordered chronologically, optionally translated accurately
+    via server-side DeepSeek cache.
     """
     now = datetime.now(timezone.utc)
     needs_initial_sync = not me.MARKET_EVENTS_CACHE or me.LAST_EVENTS_UPDATE is None
@@ -37,7 +39,16 @@ async def fetch_market_events(
 
     events = me.get_market_events(categories=category, now_dt=now)
     norm_lang = (lang or "en").strip().lower()
-    if norm_lang != "en" and events:
+    requested_cats = {c.strip().lower() for c in (category or []) if c}
+    allow_iran = bool(include_iran or norm_lang == "fa" or "iran" in requested_cats)
+    if not allow_iran:
+        events = [e for e in events if str(e.get("category") or "").strip().lower() != "iran"]
+
+    needs_translation = bool(events) and (
+        norm_lang != "en"
+        or any(str(e.get("source_lang") or "en").strip().lower() != norm_lang for e in events)
+    )
+    if needs_translation:
         events = await translate_events_for_language(
             events,
             norm_lang,

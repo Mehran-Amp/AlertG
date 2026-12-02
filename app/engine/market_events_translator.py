@@ -140,7 +140,9 @@ async def _call_deepseek_batch(
     if not api_key or not items:
         return {}
 
-    target_lang_name = SUPPORTED_LANG_NAMES.get(target_lang_code)
+    target_lang_name = (
+        "English" if target_lang_code == "en" else SUPPORTED_LANG_NAMES.get(target_lang_code)
+    )
     if not target_lang_name:
         return {}
 
@@ -149,7 +151,7 @@ async def _call_deepseek_batch(
         "Translate ONLY the provided `title`, `summary`, and `market` fields accurately and concisely. "
         "STRICT RULES:\n"
         "1. Literal, accurate financial translation ONLY — do NOT add commentary, analysis, forecasts, opinions, or extra sentences.\n"
-        "2. Keep all ticker symbols, currency codes, abbreviations (FOMC, CPI, NFP, GDP, PPI, PCE, EIA, OPEC+, ETF, SEC, AMC, BMO, WTI, USD, EUR, NVDA, AAPL, BTC, ETH, SOL), numbers, and percentages exact and unaltered.\n"
+        "2. Keep all ticker symbols, currency codes, abbreviations (FOMC, CPI, NFP, GDP, PPI, PCE, EIA, OPEC+, ETF, SEC, AMC, BMO, WTI, USD, EUR, NVDA, AAPL, BTC, ETH, SOL, TSE, CBI), numbers, and percentages exact and unaltered.\n"
         "3. Return ONLY a valid JSON object where each key is the exact item `id` and each value is an object with string keys `title`, `summary`, and `market`."
     )
 
@@ -216,24 +218,38 @@ async def translate_events_for_language(
     """
     Returns copies of `events` with `title`, `summary`, and `market` translated into `lang`
     via DeepSeek + persistent disk cache. Never mutates input events.
+
+    Supports both English-source global events (default `source_lang='en'`) and
+    Persian-source Iran events (`source_lang='fa'`). Events already in `lang` are
+    returned directly with zero API calls.
     """
     norm_lang = (lang or "en").strip().lower()
-    if not events or norm_lang == "en" or norm_lang not in SUPPORTED_LANG_NAMES:
+    if not events or (norm_lang != "en" and norm_lang not in SUPPORTED_LANG_NAMES):
+        return [dict(e) for e in events]
+
+    def _source_lang(ev: Dict[str, Any]) -> str:
+        return str(ev.get("source_lang") or "en").strip().lower()
+
+    needs_translation = [ev for ev in events if _source_lang(ev) != norm_lang]
+    if not needs_translation:
         return [dict(e) for e in events]
 
     _load_translation_cache()
 
-    # Fast path: check if every event is already cached
-    missing: List[Dict[str, Any]] = []
-    for ev in events:
-        if _cache_key(ev, norm_lang) not in _TRANSLATION_CACHE:
-            missing.append(ev)
+    # Fast path: check if every event requiring translation is already cached
+    missing: List[Dict[str, Any]] = [
+        ev for ev in needs_translation
+        if _cache_key(ev, norm_lang) not in _TRANSLATION_CACHE
+    ]
 
     if missing and config.DEEPSEEK_API_KEY:
         lock = _get_lang_lock(norm_lang)
         async with lock:
             # Re-check after acquiring lock (singleflight deduplication)
-            still_missing = [ev for ev in events if _cache_key(ev, norm_lang) not in _TRANSLATION_CACHE]
+            still_missing = [
+                ev for ev in needs_translation
+                if _cache_key(ev, norm_lang) not in _TRANSLATION_CACHE
+            ]
             if still_missing:
                 batch_input = [
                     {
@@ -262,14 +278,18 @@ async def translate_events_for_language(
     output: List[Dict[str, Any]] = []
     for ev in events:
         copy = dict(ev)
-        cached = _TRANSLATION_CACHE.get(_cache_key(ev, norm_lang))
-        if cached:
-            copy["title"] = cached["title"]
-            copy["summary"] = cached["summary"]
-            if cached.get("market"):
-                copy["market"] = cached["market"]
-            copy["lang"] = norm_lang
+        src_lang = _source_lang(ev)
+        if src_lang == norm_lang:
+            copy["lang"] = src_lang
         else:
-            copy["lang"] = "en"
+            cached = _TRANSLATION_CACHE.get(_cache_key(ev, norm_lang))
+            if cached:
+                copy["title"] = cached["title"]
+                copy["summary"] = cached["summary"]
+                if cached.get("market"):
+                    copy["market"] = cached["market"]
+                copy["lang"] = norm_lang
+            else:
+                copy["lang"] = src_lang
         output.append(copy)
     return output

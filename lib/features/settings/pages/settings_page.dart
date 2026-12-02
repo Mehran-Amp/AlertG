@@ -743,6 +743,7 @@ class _SettingsPageState extends State<SettingsPage> {
       settings.eventsMacroEnabled,
       settings.eventsEnergyEnabled,
       settings.eventsStocksEnabled,
+      if (settings.showIranMarkets) settings.eventsIranEnabled,
     ].where((e) => e).length;
     final isRadarActive = settings.showMarketEventsBanner || settings.eventsNotificationEnabled;
 

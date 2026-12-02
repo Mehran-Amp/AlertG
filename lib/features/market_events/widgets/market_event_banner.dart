@@ -23,15 +23,24 @@ class MarketEventBanner extends StatefulWidget {
 
 class _MarketEventBannerState extends State<MarketEventBanner> {
   String? _lastRequestedLang;
+  bool? _lastRequestedIncludeIran;
 
-  void _ensureEventsLoadedFor(String lang) {
-    if (_lastRequestedLang == lang && MarketEventsService.instance.loadedLang == lang) {
+  void _ensureEventsLoadedFor(String lang, bool includeIran) {
+    final effectiveIran = includeIran || lang == 'fa';
+    if (_lastRequestedLang == lang &&
+        _lastRequestedIncludeIran == effectiveIran &&
+        MarketEventsService.instance.loadedLang == lang &&
+        MarketEventsService.instance.loadedIncludeIran == effectiveIran) {
       return;
     }
     _lastRequestedLang = lang;
+    _lastRequestedIncludeIran = effectiveIran;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      MarketEventsService.instance.ensureFreshForLanguage(lang);
+      MarketEventsService.instance.ensureFreshForLanguage(
+        lang,
+        includeIran: effectiveIran,
+      );
     });
   }
 
@@ -44,7 +53,7 @@ class _MarketEventBannerState extends State<MarketEventBanner> {
       return const SizedBox.shrink();
     }
 
-    _ensureEventsLoadedFor(settings.language);
+    _ensureEventsLoadedFor(settings.language, settings.showIranMarkets);
 
     return AnimatedBuilder(
       animation: MarketEventsService.instance,

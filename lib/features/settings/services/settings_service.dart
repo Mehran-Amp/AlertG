@@ -81,9 +81,30 @@ class SettingsService extends ChangeNotifier {
     await update(_settings.copyWith(hijriOffsetDays: days.clamp(-1, 1).toInt()));
   }
 
-  /// Toggles visibility of Iran Markets (Tehran Bourse + Gold/Coins/FX) for non-Persian languages.
+  /// Toggles visibility of Iran Markets (Tehran Bourse + Gold/Coins/FX + Iran Events) for non-Persian languages.
   Future<void> setIranMarketsEnabledForNonPersian(bool enabled) async {
     await update(_settings.copyWith(iranMarketsEnabledForNonPersian: enabled));
+    syncMarketEventsPreferencesToServer();
+  }
+
+  /// Syncs current market event radar & Iran markets visibility flags to the backend profile.
+  void syncMarketEventsPreferencesToServer() {
+    final email = _settings.userEmail;
+    final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+    ServerAlertService.saveUserTelegramStatus(
+      userId: targetUid,
+      chatId: _settings.telegramChatId,
+      isConnected: _settings.telegramAlertsEnabled && (_settings.telegramChatId?.isNotEmpty ?? false),
+      language: _settings.language,
+      eventsNotificationEnabled: _settings.eventsNotificationEnabled,
+      eventsTelegramEnabled: _settings.eventsTelegramEnabled,
+      eventsCryptoEnabled: _settings.eventsCryptoEnabled,
+      eventsMacroEnabled: _settings.eventsMacroEnabled,
+      eventsEnergyEnabled: _settings.eventsEnergyEnabled,
+      eventsStocksEnabled: _settings.eventsStocksEnabled,
+      eventsIranEnabled: _settings.eventsIranEnabled,
+      iranMarketsEnabled: _settings.showIranMarkets,
+    );
   }
 
   Future<void> toggleSound(bool val) async {

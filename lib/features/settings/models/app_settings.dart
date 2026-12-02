@@ -38,6 +38,7 @@ class AppSettings {
   final bool eventsMacroEnabled;
   final bool eventsEnergyEnabled;
   final bool eventsStocksEnabled;
+  final bool eventsIranEnabled;
   /// Calendar shown in the permanent notification title:
   /// 'auto' (follows app language until the user chooses) | 'jalali' | 'gregorian' | 'hijri'.
   final String notificationCalendar;
@@ -72,6 +73,7 @@ class AppSettings {
     this.eventsMacroEnabled = true,
     this.eventsEnergyEnabled = true,
     this.eventsStocksEnabled = true,
+    this.eventsIranEnabled = true,
     this.notificationCalendar = 'auto',
     this.hijriOffsetDays = 0,
     this.iranMarketsEnabledForNonPersian = false,
@@ -94,6 +96,10 @@ class AppSettings {
   /// Iran Markets (Iran Bourse + Iran Gold/Coins/FX) are always visible in Persian ('fa')
   /// and opt-in via Settings for all other languages.
   bool get showIranMarkets => language == 'fa' || iranMarketsEnabledForNonPersian;
+
+  /// Iran economic & political events are strictly gated behind [showIranMarkets]
+  /// and the user's radar category toggle [eventsIranEnabled].
+  bool get showIranEvents => showIranMarkets && eventsIranEnabled;
 
   /// Resolves effective TTS voice language code ('fa', 'en', 'ar', etc.)
   String get effectiveTtsLanguage =>
@@ -126,6 +132,7 @@ class AppSettings {
     bool? eventsMacroEnabled,
     bool? eventsEnergyEnabled,
     bool? eventsStocksEnabled,
+    bool? eventsIranEnabled,
     String? notificationCalendar,
     int? hijriOffsetDays,
     bool? iranMarketsEnabledForNonPersian,
@@ -155,6 +162,7 @@ class AppSettings {
       eventsMacroEnabled: eventsMacroEnabled ?? this.eventsMacroEnabled,
       eventsEnergyEnabled: eventsEnergyEnabled ?? this.eventsEnergyEnabled,
       eventsStocksEnabled: eventsStocksEnabled ?? this.eventsStocksEnabled,
+      eventsIranEnabled: eventsIranEnabled ?? this.eventsIranEnabled,
       notificationCalendar: notificationCalendar ?? this.notificationCalendar,
       hijriOffsetDays: hijriOffsetDays ?? this.hijriOffsetDays,
       iranMarketsEnabledForNonPersian: iranMarketsEnabledForNonPersian ?? this.iranMarketsEnabledForNonPersian,
@@ -186,6 +194,7 @@ class AppSettings {
         'eventsMacroEnabled': eventsMacroEnabled,
         'eventsEnergyEnabled': eventsEnergyEnabled,
         'eventsStocksEnabled': eventsStocksEnabled,
+        'eventsIranEnabled': eventsIranEnabled,
         'notificationCalendar': notificationCalendar,
         'hijriOffsetDays': hijriOffsetDays,
         'iranMarketsEnabledForNonPersian': iranMarketsEnabledForNonPersian,
@@ -233,6 +242,7 @@ class AppSettings {
       eventsMacroEnabled: (json['eventsMacroEnabled'] as bool?) ?? true,
       eventsEnergyEnabled: (json['eventsEnergyEnabled'] as bool?) ?? true,
       eventsStocksEnabled: (json['eventsStocksEnabled'] as bool?) ?? true,
+      eventsIranEnabled: (json['eventsIranEnabled'] as bool?) ?? true,
       notificationCalendar: _sanitizeCalendarPref(json['notificationCalendar']),
       hijriOffsetDays: ((json['hijriOffsetDays'] as num?)?.toInt() ?? 0).clamp(-1, 1).toInt(),
       iranMarketsEnabledForNonPersian: (json['iranMarketsEnabledForNonPersian'] as bool?) ?? false,

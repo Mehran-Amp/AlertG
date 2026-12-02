@@ -8,12 +8,15 @@ Sources (all work directly from non-Iran cloud hosts with zero mandatory API key
 2. Nasdaq public Earnings Calendar API (next 7 days, filtered for Mega-Cap market movers)
    -> Optional Finnhub Earnings fallback when FINNHUB_API_KEY is configured
 3. DeFiLlama Emissions / Token Unlocks API (next 14 days, major cliffs >= $15M)
+4. Roshdeto Economic & Political Calendar (SSR HTML, current + next Jalali month)
+   -> Iran Bourse, Macro, Gold/Coin, Budget & Political catalysts (gated for Persian / Iran-markets users)
 """
 import asyncio
 import hashlib
+import html
 import re
 from datetime import datetime, timezone, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from app.config import FINNHUB_API_KEY
@@ -26,6 +29,7 @@ FAIRECONOMY_URLS = (
 
 NASDAQ_EARNINGS_URL = "https://api.nasdaq.com/api/calendar/earnings"
 DEFILLAMA_EMISSIONS_URL = "https://api.llama.fi/emissions"
+ROSHDETO_CALENDAR_URL = "https://roshdeto.ir/calendar/economic-political"
 
 # High-impact energy keywords inside economic calendars
 _ENERGY_KEYWORDS = (
@@ -498,13 +502,363 @@ async def fetch_defillama_unlocks(
     return []
 
 
+# -------------------------------------------------------------------
+# Iran Economic & Political Calendar (Roshdeto SSR HTML)
+# -------------------------------------------------------------------
+
+_PERSIAN_MONTHS: Dict[str, int] = {
+    "فروردین": 1,
+    "اردیبهشت": 2,
+    "خرداد": 3,
+    "تیر": 4,
+    "مرداد": 5,
+    "شهریور": 6,
+    "مهر": 7,
+    "آبان": 8,
+    "آذر": 9,
+    "دی": 10,
+    "بهمن": 11,
+    "اسفند": 12,
+}
+
+_DIGIT_TRANS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+_ROSHDETO_CARD_RE = re.compile(
+    r'x-show="\(filterType===\'\'\|\|filterType===\'([^\']+)\'\).*?'
+    r'filterImportance===\'([^\']+)\'\).*?'
+    r'<span[^>]*>\s*([0-9۰-۹٠-٩]+)\s*</span>\s*'
+    r'<span[^>]*>\s*([^<]+?)\s*</span>.*?'
+    r'href="(/calendar/economic-political/[^"]+)"[^>]*>.*?'
+    r'<h3[^>]*>(.*?)</h3>\s*'
+    r'<p[^>]*>(.*?)</p>',
+    flags=re.DOTALL | re.IGNORECASE,
+)
+
+# Explicit Iran markers that always keep an event even if it mentions global powers
+_IRAN_INCLUSION_MARKERS = (
+    "iran",
+    "tehran",
+    "majlis",
+    "cbi",
+    "tse",
+    "ایران",
+    "تهران",
+    "مجلس",
+    "بورس",
+    "فرابورس",
+    "کدال",
+    "سکه",
+    "تومان",
+    "ریال",
+    "مرکز آمار",
+    "بودجه",
+    "خودرو",
+    "برجام",
+    "تحریم",
+    "یارانه",
+    "بنزین",
+    "ارز نیما",
+    "مرکز مبادله",
+    "شورا",
+    "دولت",
+    "انتخابات",
+)
+
+# Global non-Iran calendar events already covered by ForexFactory with exact UTC times
+_GLOBAL_DUPLICATE_MARKERS = (
+    "fomc",
+    "fed-",
+    "federal-reserve",
+    "فدرال رزرو",
+    "ecb-",
+    "ecb ",
+    "(ecb)",
+    "بانک مرکزی اروپا",
+    "boe-",
+    "(boe)",
+    "بانک مرکزی انگلستان",
+    "boj-",
+    "(boj)",
+    "بانک مرکزی ژاپن",
+    "us-cpi",
+    "us-nfp",
+    "us-gdp",
+    "us-pce",
+    "us-jobs",
+    "us-retail",
+    "nonfarm",
+    "nfp",
+    "نرخ بهره آمریکا",
+    "تورم آمریکا",
+    "اشتغال آمریکا",
+    "opec",
+    "اوپک",
+    "jackson-hole",
+    "davos",
+)
+
+
+def gregorian_to_jalali(gy: int, gm: int, gd: int) -> Tuple[int, int, int]:
+    """Pure, dependency-free Gregorian (gy, gm, gd) -> Jalali (jy, jm, jd) converter."""
+    g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+    gy2 = gy + 1 if gm > 2 else gy
+    days = (
+        355666
+        + (365 * gy)
+        + ((gy2 + 3) // 4)
+        - ((gy2 + 99) // 100)
+        + ((gy2 + 399) // 400)
+        + gd
+        + g_d_m[gm - 1]
+    )
+    jy = -1595 + (33 * (days // 12053))
+    days %= 12053
+    jy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365
+        days = (days - 1) % 365
+    if days < 186:
+        jm = 1 + (days // 31)
+        jd = 1 + (days % 31)
+    else:
+        jm = 7 + ((days - 186) // 30)
+        jd = 1 + ((days - 186) % 30)
+    return jy, jm, jd
+
+
+def jalali_to_gregorian(jy: int, jm: int, jd: int) -> Tuple[int, int, int]:
+    """Pure, dependency-free Jalali (jy, jm, jd) -> Gregorian (gy, gm, gd) converter."""
+    jy_adj = jy + 1595
+    days = (
+        -355668
+        + (365 * jy_adj)
+        + ((jy_adj // 33) * 8)
+        + (((jy_adj % 33) + 3) // 4)
+        + jd
+    )
+    if jm < 7:
+        days += (jm - 1) * 31
+    else:
+        days += ((jm - 7) * 30) + 186
+    gy = 400 * (days // 146097)
+    days %= 146097
+    if days > 36524:
+        days -= 1
+        gy += 100 * (days // 36524)
+        days %= 36524
+        if days >= 365:
+            days += 1
+    gy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        gy += (days - 1) // 365
+        days = (days - 1) % 365
+    gd = days + 1
+    is_leap = (gy % 4 == 0 and gy % 100 != 0) or (gy % 400 == 0)
+    sal_a = [0, 31, 29 if is_leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    gm = 0
+    while gm < 13 and gd > sal_a[gm]:
+        gd -= sal_a[gm]
+        gm += 1
+    return gy, gm, gd
+
+
+def _clean_html_text(raw: str) -> str:
+    stripped = re.sub(r"<[^>]+>", " ", str(raw or ""))
+    unescaped = html.unescape(stripped)
+    return re.sub(r"\s+", " ", unescaped).strip()
+
+
+def _normalize_persian_token(raw: str) -> str:
+    return (
+        _clean_html_text(raw)
+        .translate(_DIGIT_TRANS)
+        .replace("ي", "ی")
+        .replace("ك", "ک")
+        .strip()
+    )
+
+
+def _is_global_non_iran_event(slug: str, title: str, summary: str) -> bool:
+    """Returns True for global Fed/ECB/OPEC events that duplicate ForexFactory."""
+    combined = f"{slug} {title}".lower()
+    if any(marker in combined for marker in _IRAN_INCLUSION_MARKERS):
+        return False
+    combined_full = f"{combined} {summary}".lower()
+    return any(marker in combined_full for marker in _GLOBAL_DUPLICATE_MARKERS)
+
+
+def _classify_iran_event_meta(sub_type: str, title: str) -> Tuple[str, str]:
+    """Returns (symbol, persian_market_label) for an Iran economic/political catalyst."""
+    t = _normalize_persian_token(title)
+    st = (sub_type or "").strip().lower()
+    if st == "political":
+        return "IR-POL", "سیاست و مجلس ایران"
+    if "سکه" in t or "طلا" in t:
+        return "GOLD-IR", "بازار طلا و سکه ایران"
+    if "خودرو" in t:
+        return "AUTO", "بازار خودرو و بورس کالا"
+    if "تورم" in t or "شاخص قیمت" in t:
+        return "CPI-IR", "اقتصاد کلان ایران"
+    if "بودجه" in t:
+        return "BUDGET", "اقتصاد کلان و بودجه ایران"
+    if "بانک مرکزی" in t or "نرخ بهره" in t or "ارز" in t or "دلار" in t:
+        return "CBI", "بانک مرکزی و ارز ایران"
+    if st == "market" or "بورس" in t or "فرابورس" in t or "کدال" in t or "سهام" in t:
+        return "TSE", "بورس و فرابورس تهران"
+    return "IR-ECO", "بورس و اقتصاد ایران"
+
+
+def parse_roshdeto_calendar_html(
+    html_text: Any,
+    jalali_year: int,
+    jalali_month: int,
+    now_dt: Optional[datetime] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Pure parser for Roshdeto SSR HTML (`/calendar/economic-political?jy=...&jm=...`).
+    Extracts upcoming Iran-specific economic, bourse, gold/coin, and political catalysts,
+    filters out global Fed/ECB duplicates and low-impact noise, and anchors each event to
+    09:00 IRST (05:30 UTC — Tehran Stock Exchange open) so 30-minute reminders fire at 08:30 IRST.
+    """
+    if not isinstance(html_text, str) or not html_text.strip():
+        return []
+
+    now = now_dt or datetime.now(timezone.utc)
+    cutoff_past = now - timedelta(hours=2)
+    cutoff_future = now + timedelta(days=45)
+    results: List[Dict[str, Any]] = []
+    seen_ids = set()
+
+    for match in _ROSHDETO_CARD_RE.finditer(html_text):
+        sub_type = match.group(1).strip().lower()
+        importance_raw = match.group(2).strip().lower()
+        day_token = _normalize_persian_token(match.group(3))
+        month_token = _normalize_persian_token(match.group(4))
+        href = match.group(5).strip()
+        title = _clean_html_text(match.group(6))
+        summary = _clean_html_text(match.group(7))
+
+        if not title or importance_raw == "low":
+            continue
+        if not href.startswith("/calendar/economic-political/"):
+            continue
+
+        slug = href.rsplit("/", 1)[-1].strip()
+        if not slug or _is_global_non_iran_event(slug, title, summary):
+            continue
+
+        try:
+            day_num = int(day_token)
+        except ValueError:
+            continue
+
+        jm = _PERSIAN_MONTHS.get(month_token, jalali_month)
+        if not (1 <= jm <= 12 and 1 <= day_num <= 31):
+            continue
+
+        try:
+            gy, gm, gd = jalali_to_gregorian(jalali_year, jm, day_num)
+            # 05:30 UTC == 09:00 IRST (Tehran Stock Exchange market open)
+            dt_utc = datetime(gy, gm, gd, 5, 30, tzinfo=timezone.utc)
+        except Exception:
+            continue
+
+        if dt_utc < cutoff_past or dt_utc > cutoff_future:
+            continue
+
+        date_str = dt_utc.strftime("%Y-%m-%d")
+        ev_id = _stable_id("iran", slug, date_str)
+        if ev_id in seen_ids:
+            continue
+        seen_ids.add(ev_id)
+
+        symbol, market_label = _classify_iran_event_meta(sub_type, title)
+        impact = "high" if importance_raw in ("critical", "high") else "medium"
+        safe_href = re.sub(r"[^A-Za-z0-9/_\-]", "", href)
+        event_url = f"https://roshdeto.ir{safe_href}" if safe_href.startswith("/calendar/economic-political/") else ROSHDETO_CALENDAR_URL
+
+        results.append({
+            "id": ev_id,
+            "category": "iran",
+            "market": market_label,
+            "title": title,
+            "summary": summary or f"رویداد مهم {market_label} با اثرگذاری بر بازار سرمایه و اقتصاد ایران.",
+            "impact": impact,
+            "time_utc": _format_utc_label(dt_utc),
+            "start_utc": int(dt_utc.timestamp()),
+            "badge_color": "#D97706",
+            "symbol": symbol,
+            "forecast": "",
+            "previous": "",
+            "source": "Roshdeto",
+            "source_lang": "fa",
+            "lang": "fa",
+            "url": event_url,
+            "sub_type": sub_type,
+            "importance_raw": importance_raw,
+        })
+
+    return results
+
+
+async def fetch_roshdeto_iran_events(
+    client: httpx.AsyncClient,
+    now_dt: Optional[datetime] = None,
+) -> List[Dict[str, Any]]:
+    """Fetches current and next Jalali month economic/political Iran events from Roshdeto."""
+    now = now_dt or datetime.now(timezone.utc)
+    # Convert current Tehran date to Jalali (IRST = UTC+03:30)
+    tehran_now = now + timedelta(hours=3, minutes=30)
+    jy, jm, _ = gregorian_to_jalali(tehran_now.year, tehran_now.month, tehran_now.day)
+    next_jy, next_jm = (jy + 1, 1) if jm == 12 else (jy, jm + 1)
+
+    headers = {
+        "User-Agent": _BROWSER_HEADERS["User-Agent"],
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.5",
+    }
+
+    async def _fetch_month(y: int, m: int) -> List[Dict[str, Any]]:
+        try:
+            resp = await client.get(
+                ROSHDETO_CALENDAR_URL,
+                params={"jy": str(y), "jm": str(m)},
+                headers=headers,
+                timeout=12.0,
+            )
+            if resp.status_code == 200:
+                return parse_roshdeto_calendar_html(resp.text, y, m, now_dt=now)
+        except Exception as e:
+            print(f"⚠️ [MarketEvents][Roshdeto] {y}/{m} failed: {_scrub(e)}")
+        return []
+
+    batches = await asyncio.gather(
+        _fetch_month(jy, jm),
+        _fetch_month(next_jy, next_jm),
+    )
+    merged: Dict[str, Dict[str, Any]] = {}
+    for batch in batches:
+        for ev in batch:
+            merged[ev["id"]] = ev
+
+    ordered = sorted(
+        merged.values(),
+        key=lambda e: (e.get("start_utc") is None, int(e.get("start_utc") or 0)),
+    )
+    return ordered[:15]
+
+
 async def fetch_all_live_market_events(
     client: httpx.AsyncClient,
     now_dt: Optional[datetime] = None,
 ) -> List[Dict[str, Any]]:
     """
     Concurrently fetches live high-impact catalysts across Macro/Energy, Mega-Cap Stocks,
-    and Crypto Unlocks. Deduplicates, drops expired events, and sorts chronologically.
+    Crypto Unlocks, and Iran Economic/Political Calendar (Roshdeto).
+    Deduplicates, drops expired events, caps global (35) and Iran (15) separately so neither
+    crowds out the other, and sorts chronologically.
     """
     now = now_dt or datetime.now(timezone.utc)
     cutoff_ts = int((now - timedelta(hours=2)).timestamp())
@@ -513,10 +867,13 @@ async def fetch_all_live_market_events(
         fetch_faireconomy_events(client, now_dt=now),
         fetch_nasdaq_earnings_events(client, now_dt=now),
         fetch_defillama_unlocks(client, now_dt=now),
+        fetch_roshdeto_iran_events(client, now_dt=now),
         return_exceptions=True,
     )
 
-    merged: Dict[str, Dict[str, Any]] = {}
+    global_merged: Dict[str, Dict[str, Any]] = {}
+    iran_merged: Dict[str, Dict[str, Any]] = {}
+
     for batch in results:
         if isinstance(batch, Exception) or not isinstance(batch, list):
             continue
@@ -527,10 +884,20 @@ async def fetch_all_live_market_events(
                 continue
             if isinstance(start_utc, int) and start_utc < cutoff_ts:
                 continue
-            merged[ev_id] = ev
+            if str(ev.get("category") or "").strip().lower() == "iran":
+                iran_merged[ev_id] = ev
+            else:
+                global_merged[ev_id] = ev
 
-    ordered = sorted(
-        merged.values(),
+    global_ordered = sorted(
+        global_merged.values(),
         key=lambda e: (e.get("start_utc") is None, int(e.get("start_utc") or 0)),
-    )
-    return ordered[:35]
+    )[:35]
+    iran_ordered = sorted(
+        iran_merged.values(),
+        key=lambda e: (e.get("start_utc") is None, int(e.get("start_utc") or 0)),
+    )[:15]
+
+    combined = global_ordered + iran_ordered
+    combined.sort(key=lambda e: (e.get("start_utc") is None, int(e.get("start_utc") or 0)))
+    return combined

@@ -1597,6 +1597,8 @@ class ServerAlertService {
     bool? eventsMacroEnabled,
     bool? eventsEnergyEnabled,
     bool? eventsStocksEnabled,
+    bool? eventsIranEnabled,
+    bool? iranMarketsEnabled,
   }) async {
     if (!isServerAvailable || userId.trim().isEmpty) return false;
     try {
@@ -1628,6 +1630,12 @@ class ServerAlertService {
       }
       if (eventsStocksEnabled != null) {
         payload['events_stocks_enabled'] = eventsStocksEnabled;
+      }
+      if (eventsIranEnabled != null) {
+        payload['events_iran_enabled'] = eventsIranEnabled;
+      }
+      if (iranMarketsEnabled != null) {
+        payload['iran_markets_enabled'] = iranMarketsEnabled;
       }
       final response = await http.post(
         url,

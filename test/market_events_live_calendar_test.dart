@@ -319,5 +319,194 @@ void main() {
         safeDeleteDir(runDir);
       }
     });
+
+    test('Iran market event model and strict showIranMarkets visibility gating', () {
+      final nowSec = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+      final iranEv = MarketEvent.fromJson({
+        'id': 'iran_budget_1406',
+        'category': 'iran',
+        'market': 'اقتصاد کلان و بودجه ایران',
+        'title': 'ارائه لایحه بودجه ۱۴۰۶ به مجلس',
+        'summary': 'تقدیم لایحه بودجه کل کشور به مجلس.',
+        'impact': 'high',
+        'time_utc': '2026-12-07 05:30 UTC',
+        'start_utc': nowSec + 86400,
+        'badge_color': '#D97706',
+        'symbol': 'BUDGET',
+        'source': 'Roshdeto',
+        'url': 'https://roshdeto.ir/calendar/economic-political/iran-budget-proposal-1406',
+        'sub_type': 'economic',
+      });
+
+      expect(iranEv.categoryEmoji, '🇮🇷');
+      expect(iranEv.categoryLabel, 'IRAN');
+      expect(iranEv.categoryColor, const Color(0xFFD97706));
+      expect(iranEv.source, 'Roshdeto');
+      expect(iranEv.subType, 'economic');
+
+      final macroEv = MarketEvent(
+        id: 'macro_cpi',
+        category: 'macro',
+        market: 'US Macro',
+        title: 'US CPI',
+        summary: 'CPI release',
+        impact: 'high',
+        timeUtc: '2026-12-08 13:30 UTC',
+        badgeColorHex: '#0284C7',
+        symbol: 'USD',
+        startUtc: nowSec + 172800,
+      );
+
+      MarketEventsService.instance.setTestEvents(
+        [iranEv, macroEv],
+        lang: 'en',
+        includeIran: true,
+        sourceMode: 'live',
+      );
+
+      // 1. Non-Persian without opt-in -> Iran event MUST be hidden
+      const enDefault = AppSettings(language: 'en', iranMarketsEnabledForNonPersian: false);
+      expect(
+        MarketEventsService.instance.getFilteredEvents(enDefault).map((e) => e.id).toList(),
+        ['macro_cpi'],
+      );
+
+      // 2. Non-Persian WITH opt-in -> Iran event is visible
+      const enOptIn = AppSettings(language: 'en', iranMarketsEnabledForNonPersian: true);
+      expect(
+        MarketEventsService.instance.getFilteredEvents(enOptIn).map((e) => e.id).toList(),
+        ['iran_budget_1406', 'macro_cpi'],
+      );
+
+      // 3. Persian -> Iran event is visible by default
+      const faDefault = AppSettings(language: 'fa');
+      expect(
+        MarketEventsService.instance.getFilteredEvents(faDefault).map((e) => e.id).toList(),
+        ['iran_budget_1406', 'macro_cpi'],
+      );
+
+      // 4. Persian with Iran radar category disabled -> Iran event is hidden
+      const faMutedIran = AppSettings(language: 'fa', eventsIranEnabled: false);
+      expect(
+        MarketEventsService.instance.getFilteredEvents(faMutedIran).map((e) => e.id).toList(),
+        ['macro_cpi'],
+      );
+    });
+
+    testWidgets('Iran events filter chip is hidden for non-Persian default users and visible for Persian/opt-in users',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final futureEpoch = DateTime.now().toUtc().add(const Duration(days: 2)).millisecondsSinceEpoch ~/ 1000;
+      final sampleEvents = [
+        MarketEvent(
+          id: 'ev_macro_1',
+          category: 'macro',
+          market: 'US Macro',
+          title: 'US CPI Release',
+          summary: 'Consumer price index release.',
+          impact: 'high',
+          timeUtc: '2026-12-08 13:30 UTC',
+          badgeColorHex: '#0284C7',
+          symbol: 'USD',
+          startUtc: futureEpoch,
+          source: 'ForexFactory',
+        ),
+        MarketEvent(
+          id: 'ev_iran_1',
+          category: 'iran',
+          market: 'بورس و فرابورس تهران',
+          title: 'ارائه لایحه بودجه ۱۴۰۶ به مجلس',
+          summary: 'تقدیم لایحه بودجه به مجلس شورای اسلامی.',
+          impact: 'high',
+          timeUtc: '2026-12-07 05:30 UTC',
+          badgeColorHex: '#D97706',
+          symbol: 'BUDGET',
+          startUtc: futureEpoch + 3600,
+          source: 'Roshdeto',
+        ),
+      ];
+
+      // Case A: English without Iran Markets opt-in -> Iran chip & event MUST NOT appear
+      final enDir = tempDir.createTempSync('banner_en_no_iran_');
+      final enSettings = SettingsService(enDir.path);
+      await tester.runAsync(() async {
+        await enSettings.update(const AppSettings(
+          language: 'en',
+          iranMarketsEnabledForNonPersian: false,
+        ));
+      });
+      MarketEventsService.instance.setTestEvents(
+        sampleEvents,
+        lang: 'en',
+        includeIran: false,
+        sourceMode: 'live',
+      );
+
+      try {
+        await tester.pumpWidget(
+          ChangeNotifierProvider<SettingsService>.value(
+            value: enSettings,
+            child: const MaterialApp(
+              home: Scaffold(
+                body: SafeArea(
+                  child: Column(children: [MarketEventBanner()]),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+
+        await tester.tap(find.byKey(const Key('market_event_banner_open_sheet')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byKey(const Key('events_filter_chip_iran')), findsNothing);
+        expect(find.text('ارائه لایحه بودجه ۱۴۰۶ به مجلس'), findsNothing);
+        expect(find.text('US CPI Release'), findsWidgets);
+
+        // Close modal sheet
+        Navigator.of(tester.element(find.byKey(const Key('events_filter_chip_all')))).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        // Case B: Enable Iran Markets for English user -> Iran chip & event MUST appear
+        await tester.runAsync(() async {
+          await enSettings.update(const AppSettings(
+            language: 'en',
+            iranMarketsEnabledForNonPersian: true,
+          ));
+        });
+        MarketEventsService.instance.setTestEvents(
+          sampleEvents,
+          lang: 'en',
+          includeIran: true,
+          sourceMode: 'live',
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+
+        await tester.tap(find.byKey(const Key('market_event_banner_open_sheet')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byKey(const Key('events_filter_chip_iran')), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const Key('events_filter_chip_iran')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('events_filter_chip_iran')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(find.text('ارائه لایحه بودجه ۱۴۰۶ به مجلس'), findsWidgets);
+        expect(find.text('Roshdeto'), findsOneWidget);
+      } finally {
+        safeDeleteDir(enDir);
+      }
+    });
   });
 }

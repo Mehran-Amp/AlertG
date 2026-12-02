@@ -683,8 +683,11 @@ void showEventSocialShareSheet(BuildContext context, MarketEvent event) {
 void showMarketEventsListModalSheet(BuildContext context, [List<MarketEvent>? initialEvents]) {
   EventReminderService.instance.init();
   final settingsService = Provider.of<SettingsService?>(context, listen: false);
-  final initialLang = settingsService?.settings.language ?? 'en';
-  MarketEventsService.instance.ensureFreshForLanguage(initialLang);
+  final initialSettings = settingsService?.settings ?? const AppSettings();
+  MarketEventsService.instance.ensureFreshForLanguage(
+    initialSettings.language,
+    includeIran: initialSettings.showIranMarkets,
+  );
 
   showModalBottomSheet(
     context: context,
@@ -727,18 +730,29 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
         animation: MarketEventsService.instance,
         builder: (context, _) {
           final service = MarketEventsService.instance;
+          final showIran = settings.showIranMarkets;
+          final activeCategory = (!showIran && _selectedCategory == 'iran')
+              ? 'all'
+              : _selectedCategory;
           final liveList = service.getFilteredEvents(settings);
-          final allEvents = liveList.isNotEmpty ? liveList : (widget.initialEvents ?? const <MarketEvent>[]);
-          final visibleEvents = _selectedCategory == 'all'
+          final rawFallback = (widget.initialEvents ?? const <MarketEvent>[])
+              .where((e) => e.category != 'iran' || showIran)
+              .toList();
+          final allEvents = liveList.isNotEmpty ? liveList : rawFallback;
+          final visibleEvents = activeCategory == 'all'
               ? allEvents
-              : allEvents.where((e) => e.category == _selectedCategory).toList();
+              : allEvents.where((e) => e.category == activeCategory).toList();
 
           final categories = <(String, String)>[
             ('all', AppStrings.get('events_cat_all', lang)),
+            if (showIran && lang == 'fa')
+              ('iran', AppStrings.get('events_cat_iran', lang)),
             ('macro', AppStrings.get('events_cat_macro', lang)),
             ('crypto', AppStrings.get('events_cat_crypto', lang)),
             ('energy', AppStrings.get('events_cat_energy', lang)),
             ('stocks', AppStrings.get('events_cat_stocks', lang)),
+            if (showIran && lang != 'fa')
+              ('iran', AppStrings.get('events_cat_iran', lang)),
           ];
 
           return Container(
@@ -834,7 +848,11 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                             size: 21,
                           ),
-                          onPressed: () => service.fetchEvents(lang: lang, forceRefresh: true),
+                          onPressed: () => service.fetchEvents(
+                            lang: lang,
+                            includeIran: showIran,
+                            forceRefresh: true,
+                          ),
                         ),
                       IconButton(
                         icon: Icon(
@@ -859,20 +877,24 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (context, idx) {
                       final (code, label) = categories[idx];
-                      final isSelected = _selectedCategory == code;
+                      final isSelected = activeCategory == code;
+                      final chipColor = code == 'iran'
+                          ? const Color(0xFFD97706)
+                          : const Color(0xFF6366F1);
                       return InkWell(
+                        key: Key('events_filter_chip_$code'),
                         onTap: () => setState(() => _selectedCategory = code),
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? const Color(0xFF6366F1)
+                                ? chipColor
                                 : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF6366F1)
+                                  ? chipColor
                                   : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                             ),
                           ),
@@ -1000,7 +1022,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                                   ),
                                   const SizedBox(height: 8),
 
-                                  // Calendar-formatted Date & Local Time Row
+                                  // Calendar-formatted Date & Local Time Row + optional Source label
                                   Row(
                                     children: [
                                       Icon(
@@ -1021,6 +1043,19 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                                           ),
                                         ),
                                       ),
+                                      if (ev.source != null && ev.source!.isNotEmpty) ...[
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          (ev.source == 'Roshdeto' && lang == 'fa')
+                                              ? 'رشدتو'
+                                              : ev.source!,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                   const SizedBox(height: 8),

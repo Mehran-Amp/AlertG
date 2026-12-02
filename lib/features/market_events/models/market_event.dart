@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class MarketEvent {
   final String id;
-  final String category; // 'crypto' | 'macro' | 'energy' | 'stocks'
+  final String category; // 'crypto' | 'macro' | 'energy' | 'stocks' | 'iran'
   final String market;
   final String title;
   final String summary;
@@ -15,6 +15,8 @@ class MarketEvent {
   final String? previous;
   final String? source;
   final String? lang;
+  final String? sourceUrl;
+  final String? subType;
 
   const MarketEvent({
     required this.id,
@@ -31,6 +33,8 @@ class MarketEvent {
     this.previous,
     this.source,
     this.lang,
+    this.sourceUrl,
+    this.subType,
   });
 
   factory MarketEvent.fromJson(Map<String, dynamic> json) {
@@ -64,6 +68,8 @@ class MarketEvent {
       previous: cleanOpt(json['previous']),
       source: cleanOpt(json['source']),
       lang: cleanOpt(json['lang']),
+      sourceUrl: cleanOpt(json['url']),
+      subType: cleanOpt(json['sub_type']),
     );
   }
 
@@ -82,6 +88,8 @@ class MarketEvent {
     if (previous != null) 'previous': previous,
     if (source != null) 'source': source,
     if (lang != null) 'lang': lang,
+    if (sourceUrl != null) 'url': sourceUrl,
+    if (subType != null) 'sub_type': subType,
   };
 
   /// Exact event timestamp in UTC, when provided by the live backend calendar.
@@ -106,6 +114,8 @@ class MarketEvent {
         return const Color(0xFFF59E0B); // Amber
       case 'stocks':
         return const Color(0xFF8B5CF6); // Purple
+      case 'iran':
+        return const Color(0xFFD97706); // Warm Persian Gold/Amber
       case 'macro':
       default:
         return const Color(0xFF0284C7); // Sky Blue
@@ -120,6 +130,8 @@ class MarketEvent {
         return 'ENERGY';
       case 'stocks':
         return 'STOCKS';
+      case 'iran':
+        return 'IRAN';
       case 'macro':
       default:
         return 'MACRO';
@@ -134,6 +146,8 @@ class MarketEvent {
         return '🛢️';
       case 'stocks':
         return '📈';
+      case 'iran':
+        return '🇮🇷';
       case 'macro':
       default:
         return '🌐';

@@ -148,6 +148,8 @@ class UserTelegramUpdateRequest(BaseModel):
     events_macro_enabled: Optional[bool] = None
     events_energy_enabled: Optional[bool] = None
     events_stocks_enabled: Optional[bool] = None
+    events_iran_enabled: Optional[bool] = None
+    iran_markets_enabled: Optional[bool] = None
 
 class TelegramTestRequest(BaseModel):
     chat_id: str

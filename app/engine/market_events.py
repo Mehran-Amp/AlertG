@@ -133,7 +133,8 @@ def format_telegram_market_event_card(event: Dict[str, Any], lang: str = "en") -
         'crypto': '🪙',
         'macro': '🌐',
         'energy': '🛢️',
-        'stocks': '📈'
+        'stocks': '📈',
+        'iran': '🇮🇷',
     }
     cat_emoji = category_emojis.get(event.get('category', '').lower(), '⚡')
 
@@ -178,7 +179,8 @@ def format_telegram_event_reminder_card(
         'crypto': '🪙',
         'macro': '🌐',
         'energy': '🛢️',
-        'stocks': '📈'
+        'stocks': '📈',
+        'iran': '🇮🇷',
     }
     cat_emoji = category_emojis.get(event.get('category', '').lower(), '⚡')
 
@@ -439,7 +441,8 @@ async def check_and_dispatch_30m_advance_reminders(
                 u_prof = storage.USER_PROFILES_DB.get(str(user_id).strip().lower(), {})
                 u_lang = resolve_user_lang(user_profile=u_prof, default="en")
                 localized_ev = event
-                if u_lang != "en":
+                ev_src_lang = str(event.get("source_lang") or "en").strip().lower()
+                if u_lang != ev_src_lang:
                     try:
                         from app.engine.market_events_translator import translate_events_for_language
                         translated_list = await translate_events_for_language([event], u_lang, client=c)
@@ -520,7 +523,8 @@ async def register_user_event_reminder(
     from app.i18n import resolve_user_lang
     u_lang = resolve_user_lang(user_profile=prof, default="en")
     localized_ev = event
-    if u_lang != "en":
+    ev_src_lang = str(event.get("source_lang") or "en").strip().lower()
+    if u_lang != ev_src_lang:
         try:
             from app.engine.market_events_translator import translate_events_for_language
             t_list = await translate_events_for_language([event], u_lang, client=client)
@@ -606,15 +610,20 @@ async def check_and_dispatch_event_notifications(client: httpx.AsyncClient):
             if chat_id and ev_id in USER_DISPATCHED_EVENTS.get(chat_id, set()):
                 continue
 
+            from app.i18n import resolve_user_lang, t as i18n_t
+            u_lang = resolve_user_lang(user_profile=prof, default="en")
+
             category = ev.get('category', '').lower()
+            if category == 'iran':
+                if u_lang != 'fa' and prof.get('iran_markets_enabled') is not True:
+                    continue
             cat_pref_key = f"events_{category}_enabled"
             if prof.get(cat_pref_key, True) is False:
                 continue
 
-            from app.i18n import resolve_user_lang, t as i18n_t
-            u_lang = resolve_user_lang(user_profile=prof, default="en")
             localized_ev = ev
-            if u_lang != "en":
+            ev_src_lang = str(ev.get("source_lang") or "en").strip().lower()
+            if u_lang != ev_src_lang:
                 try:
                     from app.engine.market_events_translator import translate_events_for_language
                     t_list = await translate_events_for_language([ev], u_lang, client=client)

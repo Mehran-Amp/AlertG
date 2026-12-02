@@ -98,6 +98,10 @@ async def update_user_telegram_status(user_id: str, req: UserTelegramUpdateReque
             profile["events_energy_enabled"] = req.events_energy_enabled
         if req.events_stocks_enabled is not None:
             profile["events_stocks_enabled"] = req.events_stocks_enabled
+        if req.events_iran_enabled is not None:
+            profile["events_iran_enabled"] = req.events_iran_enabled
+        if req.iran_markets_enabled is not None:
+            profile["iran_markets_enabled"] = req.iran_markets_enabled
 
         storage.USER_PROFILES_DB[clean_uid] = profile
 

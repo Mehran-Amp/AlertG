@@ -9,15 +9,19 @@ class MarketEventsSettingsPage extends StatelessWidget {
   const MarketEventsSettingsPage({super.key});
 
   static const Color _accent = Color(0xFF6366F1);
+  static const Color _iranAccent = Color(0xFFD97706);
 
   Widget _buildCategoryChip({
+    Key? chipKey,
     required String label,
     required IconData icon,
     required bool isSelected,
     required ThemeData theme,
     required VoidCallback onTap,
+    Color accentColor = _accent,
   }) {
     return InkWell(
+      key: chipKey,
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
@@ -25,11 +29,11 @@ class MarketEventsSettingsPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: isSelected
-              ? _accent.withValues(alpha: 0.16)
+              ? accentColor.withValues(alpha: 0.16)
               : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? _accent : theme.dividerColor,
+            color: isSelected ? accentColor : theme.dividerColor,
             width: isSelected ? 1.3 : 0.9,
           ),
         ),
@@ -39,7 +43,7 @@ class MarketEventsSettingsPage extends StatelessWidget {
             Icon(
               isSelected ? Icons.check_circle_rounded : icon,
               size: 15,
-              color: isSelected ? _accent : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              color: isSelected ? accentColor : theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
             const SizedBox(width: 7),
             Text(
@@ -92,9 +96,12 @@ class MarketEventsSettingsPage extends StatelessWidget {
                 title: AppStrings.get('radar_push_title', lang),
                 subtitle: AppStrings.get('radar_push_desc', lang),
                 value: settings.eventsNotificationEnabled,
-                onChanged: (val) => settingsService.updateSettings(
-                  settings.copyWith(eventsNotificationEnabled: val),
-                ),
+                onChanged: (val) async {
+                  await settingsService.updateSettings(
+                    settings.copyWith(eventsNotificationEnabled: val),
+                  );
+                  settingsService.syncMarketEventsPreferencesToServer();
+                },
               ),
             ],
           ),
@@ -118,37 +125,64 @@ class MarketEventsSettingsPage extends StatelessWidget {
                     icon: Icons.currency_bitcoin_rounded,
                     isSelected: settings.eventsCryptoEnabled,
                     theme: theme,
-                    onTap: () => settingsService.updateSettings(
-                      settings.copyWith(eventsCryptoEnabled: !settings.eventsCryptoEnabled),
-                    ),
+                    onTap: () async {
+                      await settingsService.updateSettings(
+                        settings.copyWith(eventsCryptoEnabled: !settings.eventsCryptoEnabled),
+                      );
+                      settingsService.syncMarketEventsPreferencesToServer();
+                    },
                   ),
                   _buildCategoryChip(
                     label: AppStrings.get('radar_cat_macro_title', lang),
                     icon: Icons.public_rounded,
                     isSelected: settings.eventsMacroEnabled,
                     theme: theme,
-                    onTap: () => settingsService.updateSettings(
-                      settings.copyWith(eventsMacroEnabled: !settings.eventsMacroEnabled),
-                    ),
+                    onTap: () async {
+                      await settingsService.updateSettings(
+                        settings.copyWith(eventsMacroEnabled: !settings.eventsMacroEnabled),
+                      );
+                      settingsService.syncMarketEventsPreferencesToServer();
+                    },
                   ),
                   _buildCategoryChip(
                     label: AppStrings.get('radar_cat_energy_title', lang),
                     icon: Icons.local_gas_station_rounded,
                     isSelected: settings.eventsEnergyEnabled,
                     theme: theme,
-                    onTap: () => settingsService.updateSettings(
-                      settings.copyWith(eventsEnergyEnabled: !settings.eventsEnergyEnabled),
-                    ),
+                    onTap: () async {
+                      await settingsService.updateSettings(
+                        settings.copyWith(eventsEnergyEnabled: !settings.eventsEnergyEnabled),
+                      );
+                      settingsService.syncMarketEventsPreferencesToServer();
+                    },
                   ),
                   _buildCategoryChip(
                     label: AppStrings.get('radar_cat_stocks_title', lang),
                     icon: Icons.show_chart_rounded,
                     isSelected: settings.eventsStocksEnabled,
                     theme: theme,
-                    onTap: () => settingsService.updateSettings(
-                      settings.copyWith(eventsStocksEnabled: !settings.eventsStocksEnabled),
-                    ),
+                    onTap: () async {
+                      await settingsService.updateSettings(
+                        settings.copyWith(eventsStocksEnabled: !settings.eventsStocksEnabled),
+                      );
+                      settingsService.syncMarketEventsPreferencesToServer();
+                    },
                   ),
+                  if (settings.showIranMarkets)
+                    _buildCategoryChip(
+                      chipKey: const Key('radar_cat_iran_chip'),
+                      label: AppStrings.get('radar_cat_iran_title', lang),
+                      icon: Icons.account_balance_rounded,
+                      accentColor: _iranAccent,
+                      isSelected: settings.eventsIranEnabled,
+                      theme: theme,
+                      onTap: () async {
+                        await settingsService.updateSettings(
+                          settings.copyWith(eventsIranEnabled: !settings.eventsIranEnabled),
+                        );
+                        settingsService.syncMarketEventsPreferencesToServer();
+                      },
+                    ),
                 ],
               ),
             ),
