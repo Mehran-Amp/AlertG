@@ -1,19 +1,35 @@
 import 'package:flutter/services.dart';
 
-/// Helper to send the Android activity into the background (mimicking pressing the Home button),
-/// allowing the app's Dart background timers, WebSocket connections, and periodic polling services
-/// to continue running without getting killed by the OS when the user presses Back.
+/// Helper to invoke MainActivity's native Android actions (Share Image sheet,
+/// send to background, OEM Autostart settings, App settings, Battery Optimization,
+/// and Telegram bot deep-link) on the `com.example.bitcoin_checker/widget` channel,
+/// with automatic fallback to `com.example.bitcoin_checker/app_lifecycle`.
 class AppLifecycleHelper {
-  static const MethodChannel _channel =
+  static const MethodChannel _widgetChannel =
+      MethodChannel('com.example.bitcoin_checker/widget');
+  static const MethodChannel _lifecycleChannel =
       MethodChannel('com.example.bitcoin_checker/app_lifecycle');
 
-  static Future<void> moveToBackground() async {
+  static Future<bool> _invokeBool(
+    String method, [
+    Map<String, dynamic>? arguments,
+  ]) async {
     try {
-      final success = await _channel.invokeMethod<bool>('sendToBackground');
-      if (success != true) {
-        await SystemNavigator.pop();
-      }
+      final result = await _widgetChannel.invokeMethod<bool>(method, arguments);
+      if (result == true) return true;
+    } catch (_) {}
+    try {
+      final fallback =
+          await _lifecycleChannel.invokeMethod<bool>(method, arguments);
+      return fallback == true;
     } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> moveToBackground() async {
+    final success = await _invokeBool('sendToBackground');
+    if (!success) {
       try {
         await SystemNavigator.pop();
       } catch (_) {}
@@ -22,54 +38,29 @@ class AppLifecycleHelper {
 
   /// Opens the OEM-specific Autostart permission screen directly (Xiaomi, Samsung, Huawei, Oppo, Vivo, etc.)
   static Future<bool> openAutostartSettings() async {
-    try {
-      final result = await _channel.invokeMethod<bool>('openAutostartSettings');
-      return result == true;
-    } catch (_) {
-      return false;
-    }
+    return _invokeBool('openAutostartSettings');
   }
 
   /// Opens the app's system details settings page directly
   static Future<bool> openAppSettings() async {
-    try {
-      final result = await _channel.invokeMethod<bool>('openAppSettings');
-      return result == true;
-    } catch (_) {
-      return false;
-    }
+    return _invokeBool('openAppSettings');
   }
 
   /// Opens system battery optimization settings
   static Future<bool> openBatteryOptimizationSettings() async {
-    try {
-      final result = await _channel.invokeMethod<bool>('openBatteryOptimizationSettings');
-      return result == true;
-    } catch (_) {
-      return false;
-    }
+    return _invokeBool('openBatteryOptimizationSettings');
   }
 
   /// Opens the Telegram bot directly using native deep link (tg://resolve?domain=aegkalair_bot) or browser fallback
   static Future<bool> openTelegramBot() async {
-    try {
-      final result = await _channel.invokeMethod<bool>('openTelegramBot');
-      return result == true;
-    } catch (_) {
-      return false;
-    }
+    return _invokeBool('openTelegramBot');
   }
 
-  /// Shares 1:1 image and text to native platform share sheet
+  /// Shares 1:1 / 9:16 alert image and caption text to the native platform share sheet
   static Future<bool> shareAlertImage(String filePath, String text) async {
-    try {
-      final result = await _channel.invokeMethod<bool>('shareImage', {
-        'filePath': filePath,
-        'text': text,
-      });
-      return result == true;
-    } catch (_) {
-      return false;
-    }
+    return _invokeBool('shareImage', {
+      'filePath': filePath,
+      'text': text,
+    });
   }
 }

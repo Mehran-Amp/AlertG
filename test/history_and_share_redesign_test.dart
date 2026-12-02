@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:bitcoin_checker/core/localization/app_strings.dart';
+import 'package:bitcoin_checker/core/utils/app_lifecycle_helper.dart';
 import 'package:bitcoin_checker/features/notifications/models/notification_log.dart';
 import 'package:bitcoin_checker/features/notifications/pages/notification_history_page.dart';
 import 'package:bitcoin_checker/features/notifications/repositories/notification_repository.dart';
@@ -385,6 +387,29 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text(AppStrings.get('share_studio_title', 'fa')), findsOneWidget);
       expect(find.text('@aegkalair_bot'), findsOneWidget);
+    });
+
+    test('AppLifecycleHelper.shareAlertImage invokes MainActivity widget channel and falls back to app_lifecycle', () async {
+      const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+      String? calledMethod;
+      Map<dynamic, dynamic>? calledArgs;
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(widgetChannel, (call) async {
+        calledMethod = call.method;
+        calledArgs = call.arguments as Map<dynamic, dynamic>?;
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(widgetChannel, null);
+      });
+
+      final ok = await AppLifecycleHelper.shareAlertImage('/tmp/alert_test.png', 'فولاد صف خرید');
+      expect(ok, isTrue);
+      expect(calledMethod, 'shareImage');
+      expect(calledArgs?['filePath'], '/tmp/alert_test.png');
+      expect(calledArgs?['text'], 'فولاد صف خرید');
     });
   });
 }
