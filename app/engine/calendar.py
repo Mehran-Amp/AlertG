@@ -290,8 +290,8 @@ def is_market_open(exchange: str, symbol: str, now_dt: Optional[datetime] = None
     return True
 
 
-def _iran_bourse_status(now_dt: Optional[datetime] = None) -> Dict[str, Any]:
-    """Status entry for the Bourse (IB-7). Feed info is read only when the feature is enabled."""
+def _read_iran_bourse_feed_health() -> Tuple[bool, Optional[bool], Optional[float]]:
+    """Reads IRAN_BOURSE_ENABLED and feed_health() when enabled; any exception -> (enabled, None, None)."""
     enabled = False
     fresh = seq_age = None
     try:
@@ -302,6 +302,12 @@ def _iran_bourse_status(now_dt: Optional[datetime] = None) -> Dict[str, Any]:
             fresh, seq_age = feed_health()
     except Exception:
         fresh = seq_age = None
+    return enabled, fresh, seq_age
+
+
+def _iran_bourse_status(now_dt: Optional[datetime] = None) -> Dict[str, Any]:
+    """Status entry for the Bourse (IB-7). Feed info is read only when the feature is enabled."""
+    enabled, fresh, seq_age = _read_iran_bourse_feed_health()
     is_open, state = is_iran_bourse_open(now_dt, fresh, seq_age)
     return {
         "name": "بورس ایران (TSETMC)",
@@ -546,16 +552,18 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
         }
 
     if cat == 'iran_bourse':
-        ib_open, ib_state = is_iran_bourse_open(now_dt)
+        _, fresh, seq_age = _read_iran_bourse_feed_health()
+        ib_open, ib_state = is_iran_bourse_open(now_dt, fresh, seq_age)
+        ib_fa = "باز" if ib_open else ("قدیمی" if ib_state == 'STALE' else "بسته")
         return {
             "symbol": s_upper,
             "category": "iran_bourse",
             "category_fa": "بورس ایران (TSETMC)",
             "is_open": ib_open,
             "status": "open" if ib_open else "closed",
-            "status_fa": "باز" if ib_open else "بسته",
+            "status_fa": ib_fa,
             "state": ib_state,
-            "state_fa": "باز" if ib_open else "بسته",
+            "state_fa": ib_fa,
             "schedule": "Saturday-Wednesday 08:30-19:00 IRST",
             "schedule_fa": "شنبه تا چهارشنبه ۰۸:۳۰ تا ۱۹:۰۰",
             "next_open_fa": "جلسه معاملاتی فعال است" if ib_open else "جلسه بعدی: ساعت ۰۸:۳۰ روز کاری بعد",
