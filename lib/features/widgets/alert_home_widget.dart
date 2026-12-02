@@ -263,7 +263,8 @@ class AlertHomeWidgetView extends StatelessWidget {
 
   Widget _buildCompactRichAlertCard(AlertRule rule, {required bool isDark}) {
     final vm = NativeWidgetSyncService.computeRowViewModel(rule);
-    final isGoldState = vm.isDone || vm.isNearTarget || vm.proximity >= 85;
+    final isGoldState =
+        (vm.isDone && !vm.isNeutral) || vm.isNearTarget || vm.proximity >= 85;
 
     final Color accentColor;
     final Color badgeBgColor;
@@ -282,6 +283,17 @@ class AlertHomeWidgetView extends StatelessWidget {
       barGradient = isDark
           ? const [Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFDE047)]
           : const [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)];
+    } else if (vm.isNeutral) {
+      accentColor = isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+      badgeBgColor =
+          isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+      badgeBorderColor =
+          isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
+      badgeTextColor =
+          isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+      barGradient = isDark
+          ? const [Color(0xFF475569), Color(0xFF64748B)]
+          : const [Color(0xFF94A3B8), Color(0xFFCBD5E1)];
     } else if (vm.isPositive) {
       accentColor = const Color(0xFF10B981);
       badgeBgColor =
@@ -446,16 +458,18 @@ class AlertHomeWidgetView extends StatelessWidget {
                           color: trackColor,
                           borderRadius: BorderRadius.circular(2),
                         ),
-                        child: FractionallySizedBox(
-                          alignment: AlignmentDirectional.centerStart,
-                          widthFactor: (vm.proximity.clamp(4, 100)) / 100.0,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: barGradient),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
+                        child: vm.proximity <= 0
+                            ? const SizedBox.shrink()
+                            : FractionallySizedBox(
+                                alignment: AlignmentDirectional.centerStart,
+                                widthFactor: (vm.proximity.clamp(0, 100)) / 100.0,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(colors: barGradient),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                     const SizedBox(width: 5),

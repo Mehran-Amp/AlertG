@@ -72,23 +72,26 @@ class AlarmerListRemoteViewsFactory(
             val price = item.optString("price", "—")
             val badge = item.optString("badge", "—")
             val isDone = item.optBoolean("isDone", false)
+            val isNeutral = item.optBoolean("isNeutral", false)
             val isNearTarget = item.optBoolean("isNearTarget", false)
-            val isPositive = item.optBoolean("isPositive", true)
-            val proximity = item.optInt("proximity", if (isDone) 100 else 35).coerceIn(4, 100)
+            val isPositive = item.optBoolean("isPositive", false)
+            val proximity = item.optInt("proximity", if (isDone && !isNeutral) 100 else 0).coerceIn(0, 100)
 
             // 2-Theme Card Background (Dark Obsidian vs Light Crisp White)
+            val isTriggeredRow = isDone && !isNeutral
             val rowRes = if (isDark) {
-                if (isDone) R.drawable.widget_row_bg_done else R.drawable.widget_row_bg_dark
+                if (isTriggeredRow) R.drawable.widget_row_bg_done else R.drawable.widget_row_bg_dark
             } else {
-                if (isDone) R.drawable.widget_row_bg_done_light else R.drawable.widget_row_bg_light
+                if (isTriggeredRow) R.drawable.widget_row_bg_done_light else R.drawable.widget_row_bg_light
             }
             rowView.setInt(R.id.item_root, "setBackgroundResource", rowRes)
 
-            // Determine visual state: Gold (Triggered / Near Target), Emerald (Bullish), Coral (Bearish)
-            val isGoldState = isDone || isNearTarget || proximity >= 85
+            // Determine visual state: Gold (Triggered / Near Target), Neutral (0% / Paused), Emerald (Bullish), Coral (Bearish)
+            val isGoldState = isTriggeredRow || isNearTarget || proximity >= 85
 
             val accentRes = when {
                 isGoldState -> R.drawable.widget_accent_gold
+                isNeutral -> R.drawable.widget_accent_neutral
                 isPositive -> R.drawable.widget_accent_green
                 else -> R.drawable.widget_accent_red
             }
@@ -97,9 +100,9 @@ class AlarmerListRemoteViewsFactory(
             // Line 1: Readable Symbol + Inline Source Tag + Compact Live Price
             rowView.setTextViewText(R.id.item_symbol, symbol)
             val symbolColor = if (isDark) {
-                if (isDone) 0xFFFBBF24.toInt() else 0xFFF8FAFC.toInt()
+                if (isTriggeredRow) 0xFFFBBF24.toInt() else 0xFFF8FAFC.toInt()
             } else {
-                if (isDone) 0xFFB45309.toInt() else 0xFF0F172A.toInt()
+                if (isTriggeredRow) 0xFFB45309.toInt() else 0xFF0F172A.toInt()
             }
             rowView.setTextColor(R.id.item_symbol, symbolColor)
 
@@ -117,7 +120,7 @@ class AlarmerListRemoteViewsFactory(
                 if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
             )
 
-            // Line 2: Clean Target Condition + Unified Distance/Status Badge
+            // Line 2: Clean Target Condition + True Change/Status Badge
             val line2Text = when {
                 targetText.isNotEmpty() -> targetText
                 legacySubtitle.isNotEmpty() -> legacySubtitle
@@ -141,6 +144,17 @@ class AlarmerListRemoteViewsFactory(
                     rowView.setTextColor(
                         R.id.item_badge,
                         if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
+                }
+                isNeutral -> {
+                    rowView.setInt(
+                        R.id.item_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_neutral_dark else R.drawable.badge_neutral_light
+                    )
+                    rowView.setTextColor(
+                        R.id.item_badge,
+                        if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
                     )
                 }
                 isPositive -> {
@@ -182,6 +196,10 @@ class AlarmerListRemoteViewsFactory(
                 isGoldState -> {
                     activeBarId = if (isDark) R.id.item_proximity_bar_gold else R.id.item_proximity_bar_gold_light
                     pctColor = if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                }
+                isNeutral -> {
+                    activeBarId = if (isDark) R.id.item_proximity_bar_green else R.id.item_proximity_bar_green_light
+                    pctColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
                 }
                 isPositive -> {
                     activeBarId = if (isDark) R.id.item_proximity_bar_green else R.id.item_proximity_bar_green_light
