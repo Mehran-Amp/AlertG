@@ -664,15 +664,23 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      Future<void> waitUntilNotBusy() async {
+        for (int i = 0; i < 40; i++) {
+          await tester.pump();
+          if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+            break;
+          }
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        }
+        await tester.pumpAndSettle();
+      }
+
       // Price loaded from adapter
       expect(find.text(r'$4.99 / mo'), findsOneWidget);
 
-      // Purchase Plus -> updates SettingsService (flush real file I/O & rebuild _busy=false)
+      // Purchase Plus -> updates SettingsService (flush multi-step File.writeAsString I/O)
       await tester.tap(find.byKey(const Key('sub_primary_cta_btn')));
-      await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
-      await tester.pump();
-      await tester.pumpAndSettle();
+      await waitUntilNotBusy();
       expect(fakeAdapter.purchasedProducts.length, 1);
       expect(fakeAdapter.purchasedProducts.first.skuId, SubscriptionProduct.skuPlusMonthly);
       expect(settings.settings.effectiveSubscriptionTier, SubscriptionTier.plus);
@@ -682,10 +690,7 @@ void main() {
       final restoreBtn = tester.widget<TextButton>(find.byKey(const Key('sub_restore_btn')));
       expect(restoreBtn.onPressed, isNotNull);
       await tester.tap(find.byKey(const Key('sub_restore_btn')));
-      await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
-      await tester.pump();
-      await tester.pumpAndSettle();
+      await waitUntilNotBusy();
       expect(settings.settings.effectiveSubscriptionTier, SubscriptionTier.premium);
     });
 
