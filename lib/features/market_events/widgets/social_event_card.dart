@@ -883,7 +883,12 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                           : const Color(0xFF6366F1);
                       return InkWell(
                         key: Key('events_filter_chip_$code'),
-                        onTap: () => setState(() => _selectedCategory = code),
+                        onTap: () {
+                          setState(() => _selectedCategory = code);
+                          if (code == 'iran' && service.loadedIncludeIran != true) {
+                            service.ensureFreshForLanguage(lang, includeIran: true);
+                          }
+                        },
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

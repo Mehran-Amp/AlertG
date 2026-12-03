@@ -20,6 +20,7 @@ import '../../iran_bourse/alerts/bourse_alert_flow.dart';
 import '../../settings/services/settings_service.dart';
 import '../../widgets/server_status_button.dart';
 import '../../market_events/widgets/market_event_banner.dart';
+import '../utils/check_now_feedback_helper.dart';
 import 'create_alert_flow.dart';
 
 /// The Main Screen of Alarmer: Personal Price Alerts.
@@ -322,20 +323,21 @@ class _WatchlistPageState extends State<WatchlistPage>
     if (_isRefreshingAll) return;
     setState(() => _isRefreshingAll = true);
     final theme = Theme.of(context);
-    final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
 
     try {
       final activeRules = repository.allRules.where((r) => r.isActive).toList();
       if (activeRules.isEmpty) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              content: Text(isFa ? 'هیچ هشدار فعالی برای بروزرسانی وجود ندارد.' : 'No active alerts to refresh.'),
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              duration: const Duration(seconds: 2),
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
+            CheckNowFeedbackHelper.buildStatusSnackBar(
+              context: context,
+              lang: lang,
+              message: AppStrings.get('refresh_all_none_active', lang),
+              accentColor: theme.colorScheme.primary,
+              icon: Icons.info_outline_rounded,
+              duration: const Duration(seconds: 4),
             ),
           );
         }
@@ -343,31 +345,16 @@ class _WatchlistPageState extends State<WatchlistPage>
       }
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            content: Row(
-              children: [
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: theme.colorScheme.primary),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    isFa
-                        ? 'در حال استعلام هوشمند قیمت‌ها (با سرور پشتیبان)... لطفا شکیبا باشید.'
-                        : 'Smart fetching live prices via exchange & server proxy...',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            duration: const Duration(seconds: 4),
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          CheckNowFeedbackHelper.buildStatusSnackBar(
+            context: context,
+            lang: lang,
+            message: AppStrings.get('refresh_all_in_progress', lang),
+            accentColor: theme.colorScheme.primary,
+            showSpinner: true,
+            duration: const Duration(seconds: 5),
           ),
         );
       }
@@ -384,18 +371,20 @@ class _WatchlistPageState extends State<WatchlistPage>
       }
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            content: Text(
-              isFa
-                  ? 'بروزرسانی دقیق نرخ‌ها انجام شد ($successCount از ${activeRules.length} نماد با موفقیت به‌روزرسانی شدند)'
-                  : 'Successfully verified $successCount of ${activeRules.length} symbols.',
-            ),
-            backgroundColor: theme.colorScheme.primary,
-            duration: const Duration(seconds: 2),
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          CheckNowFeedbackHelper.buildStatusSnackBar(
+            context: context,
+            lang: lang,
+            title: AppStrings.get('check_now_title_ok', lang),
+            message: AppStrings.tr('refresh_all_done', lang, {
+              'ok': '$successCount',
+              'total': '${activeRules.length}',
+            }),
+            accentColor: const Color(0xFF10B981),
+            icon: Icons.check_circle_rounded,
+            duration: const Duration(seconds: 4),
           ),
         );
       }
@@ -481,43 +470,19 @@ class _WatchlistPageState extends State<WatchlistPage>
     try {
       final outcome = await scheduler.checkRuleNow(rule);
       if (mounted) {
-        final theme = Theme.of(context);
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        final String message;
-        final Duration duration;
-        switch (outcome) {
-          case CheckOutcome.ok:
-            message = '${AppStrings.get('check_price_done', lang)}${rule.pair.displayName}';
-            duration = const Duration(seconds: 2);
-            break;
-          case CheckOutcome.marketClosed:
-            final baseClosed = AppStrings.get('check_now_market_closed', lang);
-            final nextOpenFa = rule.serverMarketNextOpenFa?.trim();
-            message = (nextOpenFa != null && nextOpenFa.isNotEmpty)
-                ? '$baseClosed ($nextOpenFa)'
-                : baseClosed;
-            duration = const Duration(seconds: 3);
-            break;
-          case CheckOutcome.serverManaged:
-            message = AppStrings.get('check_now_server_managed', lang);
-            duration = const Duration(seconds: 3);
-            break;
-          case CheckOutcome.unavailable:
-            message = AppStrings.get('check_now_price_unavailable', lang);
-            duration = const Duration(seconds: 3);
-            break;
-          case CheckOutcome.offline:
-            message = AppStrings.get('offline_error', lang);
-            duration = const Duration(seconds: 3);
-            break;
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            content: Text(message),
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            duration: duration,
+        final repo = context.read<JsonAlertRuleRepository>();
+        final latestRule = repo.allRules.firstWhere(
+          (r) => r.uuid == rule.uuid,
+          orElse: () => rule,
+        );
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          CheckNowFeedbackHelper.buildCheckNowSnackBar(
+            context: context,
+            outcome: outcome,
+            rule: latestRule,
+            lang: lang,
           ),
         );
       }

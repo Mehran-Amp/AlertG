@@ -58,8 +58,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (mounted) {
         FirstLaunchOnboardingWizard.showIfNeeded(context);
         _consumePendingWidgetAction();
-        final lang = context.read<SettingsService>().settings.language;
-        MarketEventsService.instance.ensureFreshForLanguage(lang);
+        final settings = context.read<SettingsService>().settings;
+        MarketEventsService.instance.ensureFreshForLanguage(
+          settings.language,
+          includeIran: settings.showIranMarkets,
+        );
       }
     });
   }
@@ -116,8 +119,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _checkServiceAndHeartbeatOnResume();
       _consumePendingWidgetAction();
       if (mounted) {
-        final lang = context.read<SettingsService>().settings.language;
-        MarketEventsService.instance.ensureFreshForLanguage(lang);
+        final settings = context.read<SettingsService>().settings;
+        MarketEventsService.instance.ensureFreshForLanguage(
+          settings.language,
+          includeIran: settings.showIranMarkets,
+        );
       }
     }
   }
