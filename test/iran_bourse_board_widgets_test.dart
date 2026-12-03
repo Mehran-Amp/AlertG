@@ -120,5 +120,53 @@ void main() {
       expect(find.byKey(const Key('bourse_row_volume')), findsOneWidget);
       expect(find.text('حجم امروز: 12.5 میلیون'), findsOneWidget);
     });
+
+    testWidgets('uses RTL direction for Rial price, places tag above price and separates volume into footer', (t) async {
+      const closedWithVol = BourseBoardItem(
+        id: ayarId,
+        ticker: 'عیار',
+        name: 'صندوق سرمایه‌گذاری پشتوانه طلای لوتوس پارسیان',
+        price: 65135046,
+        priceSource: BoursePriceSource.last,
+        changePct: -1.25,
+        volume: 37800000,
+        traded: true,
+        queueRaw: 'BUY',
+        group: BourseGroup.funds,
+        type: 'صندوق کالایی',
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: SizedBox(
+                width: 360,
+                child: const BourseBoardRow(
+                  item: closedWithVol,
+                  session: BourseSession.closed,
+                  alertCount: 2,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final priceFinder = find.text('65,135,046 ریال');
+      expect(priceFinder, findsOneWidget);
+      final priceText = t.widget<Text>(priceFinder);
+      expect(priceText.textDirection, TextDirection.rtl);
+
+      final tagRect = t.getRect(find.byKey(const Key('bourse_row_tag')));
+      final priceRect = t.getRect(priceFinder);
+      final pctRect = t.getRect(find.text('-1.25%'));
+      final volumeRect = t.getRect(find.byKey(const Key('bourse_row_volume')));
+
+      // "آخرین قیمت" sits directly above the price, % sits beneath price, and volume is separated in footer below.
+      expect(tagRect.center.dy, lessThan(priceRect.center.dy));
+      expect(pctRect.center.dy, greaterThan(priceRect.center.dy));
+      expect(volumeRect.center.dy, greaterThan(pctRect.center.dy));
+    });
   });
 }

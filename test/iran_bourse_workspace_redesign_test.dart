@@ -148,10 +148,20 @@ void main() {
       expect(find.byKey(const Key('bourse_band_last_marker')), findsOneWidget);
       expect(find.byKey(const Key('bourse_band_target_marker')), findsNothing);
 
-      // Quick Board tiles: close, prevClose, volume, NAV + bubble, and best_bid/best_ask
+      // Quick Board 2x2 grid: close & prev_close on row 1, volume & NAV on row 2 (never squeezed onto 1 row)
       expect(find.byKey(const Key('bourse_quick_board')), findsOneWidget);
+      expect(find.byKey(const Key('bourse_quick_metrics_grid')), findsOneWidget);
       expect(find.byKey(const Key('bourse_quick_close')), findsOneWidget);
+      expect(find.byKey(const Key('bourse_quick_prev_close')), findsOneWidget);
+      expect(find.byKey(const Key('bourse_quick_volume')), findsOneWidget);
       expect(find.byKey(const Key('bourse_quick_nav')), findsOneWidget);
+      final closeTop = t.getTopLeft(find.byKey(const Key('bourse_quick_close'))).dy;
+      final prevCloseTop = t.getTopLeft(find.byKey(const Key('bourse_quick_prev_close'))).dy;
+      final volumeTop = t.getTopLeft(find.byKey(const Key('bourse_quick_volume'))).dy;
+      final navTop = t.getTopLeft(find.byKey(const Key('bourse_quick_nav'))).dy;
+      expect(closeTop, closeTo(prevCloseTop, 1.0));
+      expect(volumeTop, closeTo(navTop, 1.0));
+      expect(volumeTop, greaterThan(closeTop + 20));
       expect(find.byKey(const Key('bourse_quick_order_book')), findsOneWidget);
       expect(find.textContaining('حباب +1.05%'), findsOneWidget);
 

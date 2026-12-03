@@ -6,9 +6,11 @@ import '../../settings/services/sound_manager.dart';
 import '../localization/bourse_strings.dart';
 import '../theme/bourse_text.dart';
 
-/// Unified notification & alarm delivery card for Bourse alerts:
-/// alarm sound picker with audition, manual sound/vibration/SOS-flash toggles,
-/// and TTS voice announcer with test button.
+/// Unified notification & alarm delivery card for Bourse alerts, matching the
+/// compact Crypto & Global Stocks alert creation style:
+/// - Single-row 4-button icon toggle bar (`صدا` / `لرزش` / `فلاش` / `گویا`).
+/// - Conditional inline TTS voice test strip when voice announcer is enabled.
+/// - Compact ringtone selector tile with instant play/stop audition & bottom-sheet picker.
 ///
 /// Important: [SoundManager] is only touched on user tap (never inside [build] or [initState])
 /// so headless widget tests run cleanly without platform audio plugins.
@@ -231,9 +233,64 @@ class _BourseNotificationOptionsCardState extends State<BourseNotificationOption
     return parts.join(' · ');
   }
 
+  Widget _buildCompactToggle({
+    required BuildContext context,
+    required Key key,
+    required IconData icon,
+    required String label,
+    required bool active,
+    required Color accent,
+    required VoidCallback? onTap,
+  }) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+          decoration: BoxDecoration(
+            color: active
+                ? accent.withValues(alpha: 0.14)
+                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: active ? accent : BourseText.borderColor(context),
+              width: active ? 1.2 : 1.0,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: active ? accent : BourseText.secondaryColor(context),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: active ? FontWeight.bold : FontWeight.w500,
+                    color: active ? accent : BourseText.secondaryColor(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final accent = BourseText.accentColor(context);
     final currentSound = _currentSoundPreset;
     final isPlaying = _playingSoundId == currentSound.id;
@@ -255,11 +312,11 @@ class _BourseNotificationOptionsCardState extends State<BourseNotificationOption
               key: const Key('bourse_notif_expand'),
               onTap: () => setState(() => _expanded = !_expanded),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppTokens.space16, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(
                   children: [
-                    Icon(Icons.notifications_active_outlined, size: 18, color: accent),
-                    const SizedBox(width: 8),
+                    Icon(Icons.notifications_active_outlined, size: 17, color: accent),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,200 +354,214 @@ class _BourseNotificationOptionsCardState extends State<BourseNotificationOption
           if (showBody)
             Padding(
               padding: widget.collapsible
-                  ? const EdgeInsets.fromLTRB(AppTokens.space16, 0, AppTokens.space16, AppTokens.space16)
-                  : const EdgeInsets.all(AppTokens.space16),
+                  ? const EdgeInsets.fromLTRB(14, 0, 14, 14)
+                  : const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!widget.collapsible) ...[
                     Row(
                       children: [
-                        Icon(Icons.notifications_active_outlined, size: 18, color: accent),
-                        const SizedBox(width: 8),
+                        Icon(Icons.notifications_active_outlined, size: 17, color: accent),
+                        const SizedBox(width: 6),
                         Text(
                           BourseStrings.alertSectionNotification,
-                          style: BourseText.sectionLabel(context).copyWith(fontSize: 13),
+                          style: BourseText.sectionLabel(context).copyWith(fontSize: 12.5),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppTokens.space12),
+                    const SizedBox(height: 10),
                   ] else ...[
                     Divider(height: 1, color: BourseText.borderColor(context)),
-                    const SizedBox(height: AppTokens.space12),
+                    const SizedBox(height: 10),
                   ],
 
-            // 1. Alarm sound selector with audition
-            Opacity(
-              opacity: widget.soundEnabled ? 1.0 : 0.5,
-              child: InkWell(
-                key: const Key('bourse_form_sound_picker'),
-                onTap: (widget.enabled && widget.soundEnabled) ? () => _openSoundPicker(context) : null,
-                borderRadius: BorderRadius.circular(BourseText.inputRadius),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: theme.scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(BourseText.inputRadius),
-                    border: Border.all(
-                      color: widget.soundEnabled
-                          ? accent.withValues(alpha: 0.35)
-                          : BourseText.borderColor(context),
-                    ),
-                  ),
-                  child: Row(
+                  // 1. Compact 4-Button Single-Row Icon Toggle Bar (exact match to Crypto & Global Stocks)
+                  Row(
+                    key: const Key('bourse_alert_toggles_bar'),
                     children: [
-                      Text(currentSound.icon, style: const TextStyle(fontSize: 20)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              BourseStrings.notifSoundTitle,
-                              style: BourseText.caption(context),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              widget.soundEnabled ? currentSound.titleFa : BourseStrings.notifSoundMuted,
-                              key: const Key('bourse_form_sound_name'),
+                      _buildCompactToggle(
+                        context: context,
+                        key: const Key('bourse_form_sound_enabled'),
+                        icon: widget.soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                        label: BourseStrings.notifToggleSound,
+                        active: widget.soundEnabled,
+                        accent: accent,
+                        onTap: widget.enabled
+                            ? () => widget.onSoundEnabledChanged(!widget.soundEnabled)
+                            : null,
+                      ),
+                      const SizedBox(width: 6),
+                      _buildCompactToggle(
+                        context: context,
+                        key: const Key('bourse_form_vibration_enabled'),
+                        icon: Icons.vibration_rounded,
+                        label: BourseStrings.notifToggleVibrate,
+                        active: widget.vibrationEnabled,
+                        accent: accent,
+                        onTap: widget.enabled
+                            ? () => widget.onVibrationEnabledChanged(!widget.vibrationEnabled)
+                            : null,
+                      ),
+                      const SizedBox(width: 6),
+                      _buildCompactToggle(
+                        context: context,
+                        key: const Key('bourse_form_flash_enabled'),
+                        icon: widget.flashEnabled ? Icons.flashlight_on_rounded : Icons.flashlight_off_rounded,
+                        label: BourseStrings.notifToggleFlash,
+                        active: widget.flashEnabled,
+                        accent: accent,
+                        onTap: widget.enabled
+                            ? () => widget.onFlashEnabledChanged(!widget.flashEnabled)
+                            : null,
+                      ),
+                      const SizedBox(width: 6),
+                      _buildCompactToggle(
+                        context: context,
+                        key: const Key('bourse_form_tts_enabled'),
+                        icon: Icons.record_voice_over_rounded,
+                        label: BourseStrings.notifToggleVoice,
+                        active: widget.ttsEnabled,
+                        accent: accent,
+                        onTap: widget.enabled
+                            ? () => widget.onTtsEnabledChanged(!widget.ttsEnabled)
+                            : null,
+                      ),
+                    ],
+                  ),
+
+                  // 2. Conditional inline Voice Test strip (only visible when Voice/TTS is active)
+                  if (widget.ttsEnabled) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: accent.withValues(alpha: 0.22)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.record_voice_over_rounded, size: 15, color: accent),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              BourseStrings.notifTtsSubtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: BourseText.body(context).copyWith(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
+                              style: BourseText.caption(context).copyWith(fontSize: 10.5),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          OutlinedButton.icon(
+                            key: const Key('bourse_form_tts_test'),
+                            onPressed: widget.enabled
+                                ? () {
+                                    try {
+                                      TtsService.instance.testVoice();
+                                    } catch (_) {}
+                                  }
+                                : null,
+                            icon: const Icon(Icons.volume_up_rounded, size: 13),
+                            label: const Text(BourseStrings.notifTtsTest, style: TextStyle(fontSize: 10.5)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // 3. Compact Ringtone Selector Tile (exact match to Crypto & Global Stocks)
+                  const SizedBox(height: 10),
+                  Opacity(
+                    opacity: widget.soundEnabled ? 1.0 : 0.45,
+                    child: InkWell(
+                      key: const Key('bourse_form_sound_picker'),
+                      onTap: (widget.enabled && widget.soundEnabled) ? () => _openSoundPicker(context) : null,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: widget.soundEnabled
+                                ? accent.withValues(alpha: 0.28)
+                                : BourseText.borderColor(context),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
                               ),
+                              child: Text(currentSound.icon, style: const TextStyle(fontSize: 15)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    BourseStrings.notifSoundTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: accent,
+                                    ),
+                                  ),
+                                  Text(
+                                    widget.soundEnabled ? currentSound.titleFa : BourseStrings.notifSoundMuted,
+                                    key: const Key('bourse_form_sound_name'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BourseText.body(context).copyWith(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (widget.soundEnabled)
+                              IconButton(
+                                key: const Key('bourse_form_sound_preview'),
+                                padding: const EdgeInsets.all(4),
+                                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                                icon: Icon(
+                                  isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
+                                  color: isPlaying ? AppTokens.negative : accent,
+                                  size: 22,
+                                ),
+                                onPressed: widget.enabled ? () => _togglePreview(currentSound.id) : null,
+                              ),
+                            Icon(
+                              Icons.chevron_left_rounded,
+                              size: 18,
+                              color: BourseText.secondaryColor(context),
                             ),
                           ],
                         ),
                       ),
-                      if (widget.soundEnabled) ...[
-                        IconButton(
-                          key: const Key('bourse_form_sound_preview'),
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
-                            color: isPlaying ? AppTokens.negative : accent,
-                            size: 24,
-                          ),
-                          onPressed: widget.enabled ? () => _togglePreview(currentSound.id) : null,
-                        ),
-                        FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          onPressed: widget.enabled ? () => _openSoundPicker(context) : null,
-                          child: const Text(
-                            BourseStrings.notifChangeSound,
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppTokens.space8),
-
-            // 3. Physical delivery toggles (Sound, Vibration, SOS Flash)
-            SwitchListTile(
-              key: const Key('bourse_form_sound_enabled'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(Icons.volume_up_rounded, size: 20, color: BourseText.secondaryColor(context)),
-              title: Text(BourseStrings.notifSoundToggle, style: BourseText.body(context)),
-              value: widget.soundEnabled,
-              onChanged: widget.enabled ? widget.onSoundEnabledChanged : null,
-            ),
-            SwitchListTile(
-              key: const Key('bourse_form_vibration_enabled'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(Icons.vibration_rounded, size: 20, color: BourseText.secondaryColor(context)),
-              title: Text(BourseStrings.notifVibrateToggle, style: BourseText.body(context)),
-              value: widget.vibrationEnabled,
-              onChanged: widget.enabled ? widget.onVibrationEnabledChanged : null,
-            ),
-            SwitchListTile(
-              key: const Key('bourse_form_flash_enabled'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(Icons.flashlight_on_rounded, size: 20, color: BourseText.secondaryColor(context)),
-              title: Text(BourseStrings.notifFlashToggle, style: BourseText.body(context)),
-              value: widget.flashEnabled,
-              onChanged: widget.enabled ? widget.onFlashEnabledChanged : null,
-            ),
-
-            const SizedBox(height: AppTokens.space8),
-
-            // 4. Dedicated TTS Voice Announcer box
-            Material(
-              color: theme.scaffoldBackgroundColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(BourseText.inputRadius),
-                side: BorderSide(
-                  color: widget.ttsEnabled ? accent.withValues(alpha: 0.45) : BourseText.borderColor(context),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SwitchListTile(
-                      key: const Key('bourse_form_tts_enabled'),
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      secondary: Icon(
-                        Icons.record_voice_over_rounded,
-                        size: 20,
-                        color: widget.ttsEnabled ? accent : BourseText.mutedColor(context),
-                      ),
-                      title: Text(
-                        BourseStrings.notifTtsTitle,
-                        style: BourseText.body(context).copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        BourseStrings.notifTtsSubtitle,
-                        style: BourseText.caption(context),
-                      ),
-                      value: widget.ttsEnabled,
-                      onChanged: widget.enabled ? widget.onTtsEnabledChanged : null,
                     ),
-                    if (widget.ttsEnabled) ...[
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: OutlinedButton.icon(
-                          key: const Key('bourse_form_tts_test'),
-                          onPressed: widget.enabled
-                              ? () {
-                                  try {
-                                    TtsService.instance.testVoice();
-                                  } catch (_) {}
-                                }
-                              : null,
-                          icon: const Icon(Icons.volume_up_rounded, size: 14),
-                          label: const Text(BourseStrings.notifTtsTest, style: TextStyle(fontSize: 11)),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
-    ],
+        ],
       ),
     );
   }

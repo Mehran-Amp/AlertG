@@ -155,10 +155,8 @@ void main() {
 
       await t.enterText(find.byKey(const Key('bourse_form_amount')), '675000');
 
-      // Expand the collapsed-by-default notification options card first
-      await _tapVisible(t, find.byKey(const Key('bourse_notif_expand')));
-
-      // Quick text preset chips must no longer exist
+      // Compact 4-button notification bar is directly visible (matching Crypto & Global Stocks)
+      expect(find.byKey(const Key('bourse_alert_toggles_bar')), findsOneWidget);
       expect(find.byKey(const Key('bourse_notif_presets')), findsNothing);
 
       // Toggle sound off manually (vibration remains enabled by default), enable flash SOS & TTS
@@ -181,6 +179,7 @@ void main() {
       await t.pumpWidget(h.page());
 
       expect(find.byKey(const Key('bourse_form_interval_card')), findsOneWidget);
+      expect(find.byKey(const Key('bourse_schedule_compact_bar')), findsOneWidget);
       await t.enterText(find.byKey(const Key('bourse_form_amount')), '675000');
       await _tapVisible(t, find.byKey(const Key('bourse_form_submit')));
 
@@ -199,11 +198,18 @@ void main() {
       expect(h.requests, hasLength(1));
     });
 
-    testWidgets('check interval supports minutes and hours (15m -> 900s, 2h -> 7200s)', (t) async {
+    testWidgets('check interval stepper and segmented units support minutes, hours and days', (t) async {
       final h = _Harness();
       await t.pumpWidget(h.page());
 
       await t.enterText(find.byKey(const Key('bourse_form_amount')), '675000');
+
+      // Step up from 3m -> 4m via '+' button -> 240s
+      await _tapVisible(t, find.byKey(const Key('bourse_interval_inc_btn')));
+      await _tapVisible(t, find.byKey(const Key('bourse_form_submit')));
+      expect(h.lastBody['check_interval_seconds'], 240);
+
+      // Direct entry 15m -> 900s
       await t.ensureVisible(find.byKey(const Key('bourse_form_interval_value')));
       await t.enterText(find.byKey(const Key('bourse_form_interval_value')), '15');
       await t.pumpAndSettle();
@@ -215,12 +221,19 @@ void main() {
       // Switch unit to hours with value 2 -> 7200s
       await t.ensureVisible(find.byKey(const Key('bourse_form_interval_value')));
       await t.enterText(find.byKey(const Key('bourse_form_interval_value')), '2');
-      await _tapVisible(t, find.byKey(const Key('bourse_form_interval_unit')));
-      await _tapVisible(t, find.text(BourseStrings.intervalHours).last);
+      await _tapVisible(t, find.byKey(const Key('bourse_unit_seg_hours')));
       await _tapVisible(t, find.byKey(const Key('bourse_form_submit')));
 
       expect(h.lastBody['check_interval_seconds'], 7200);
       expect(h.saved.last.checkIntervalSeconds, 7200);
+
+      // Switch unit to days with value 1 -> 86400s
+      await _tapVisible(t, find.byKey(const Key('bourse_interval_dec_btn')));
+      await _tapVisible(t, find.byKey(const Key('bourse_unit_seg_days')));
+      await _tapVisible(t, find.byKey(const Key('bourse_form_submit')));
+
+      expect(h.lastBody['check_interval_seconds'], 86400);
+      expect(h.saved.last.checkIntervalSeconds, 86400);
     });
 
     test('bourseAlertDescription formats bothSides rules cleanly in Persian', () {

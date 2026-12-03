@@ -40,8 +40,8 @@ double? parseBourseAmount(String input) {
   return v;
 }
 
-/// Time unit for Bourse alert evaluation interval (matches Global Stocks).
-enum BourseIntervalUnit { minutes, hours }
+/// Time unit for Bourse alert evaluation interval (matches Crypto & Global Stocks).
+enum BourseIntervalUnit { minutes, hours, days }
 
 /// Unified Symbol + Alert Workspace for one Iranian Bourse instrument.
 ///
@@ -176,7 +176,10 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
         : BoursePriceField.last;
     _recurring = rule.triggerMode == TriggerMode.recurring;
 
-    if (rule.checkIntervalSeconds >= 3600 && rule.checkIntervalSeconds % 3600 == 0) {
+    if (rule.checkIntervalSeconds >= 86400 && rule.checkIntervalSeconds % 86400 == 0) {
+      _intervalUnit = BourseIntervalUnit.days;
+      _intervalValueController.text = '${rule.checkIntervalSeconds ~/ 86400}';
+    } else if (rule.checkIntervalSeconds >= 3600 && rule.checkIntervalSeconds % 3600 == 0) {
       _intervalUnit = BourseIntervalUnit.hours;
       _intervalValueController.text = '${rule.checkIntervalSeconds ~/ 3600}';
     } else {
@@ -236,7 +239,53 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
         return (value * 60).clamp(1, 86400 * 7);
       case BourseIntervalUnit.hours:
         return (value * 3600).clamp(1, 86400 * 30);
+      case BourseIntervalUnit.days:
+        return (value * 86400).clamp(1, 86400 * 30);
     }
+  }
+
+  int _minStepperValue(BourseIntervalUnit unit) =>
+      unit == BourseIntervalUnit.minutes ? 3 : 1;
+
+  int _maxStepperValue(BourseIntervalUnit unit) {
+    switch (unit) {
+      case BourseIntervalUnit.minutes:
+        return 1440;
+      case BourseIntervalUnit.hours:
+        return 168;
+      case BourseIntervalUnit.days:
+        return 30;
+    }
+  }
+
+  void _stepIntervalValue(int delta) {
+    if (_submitting) return;
+    final minVal = _minStepperValue(_intervalUnit);
+    final maxVal = _maxStepperValue(_intervalUnit);
+    final current = _parsedIntervalValue ?? minVal;
+    final next = (current + delta).clamp(minVal, maxVal);
+    setState(() {
+      _intervalValueController.text = '$next';
+      _error = null;
+    });
+  }
+
+  void _selectIntervalUnit(BourseIntervalUnit unit) {
+    if (_submitting || _intervalUnit == unit) return;
+    setState(() {
+      _intervalUnit = unit;
+      final current = _parsedIntervalValue;
+      final minVal = _minStepperValue(unit);
+      final maxVal = _maxStepperValue(unit);
+      if (current == null || current <= 0) {
+        _intervalValueController.text = '$minVal';
+      } else if (unit == BourseIntervalUnit.minutes && current < minVal) {
+        _intervalValueController.text = '$minVal';
+      } else if (current > maxVal) {
+        _intervalValueController.text = '$maxVal';
+      }
+      _error = null;
+    });
   }
 
   BourseAlertDraft get _draft => BourseAlertDraft.fromQuote(
@@ -383,106 +432,239 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
     );
   }
 
+  String _intervalUnitLabel(BourseIntervalUnit unit) {
+    switch (unit) {
+      case BourseIntervalUnit.minutes:
+        return BourseStrings.intervalMinutes;
+      case BourseIntervalUnit.hours:
+        return BourseStrings.intervalHours;
+      case BourseIntervalUnit.days:
+        return BourseStrings.intervalDays;
+    }
+  }
+
+  Widget _buildUnitSegment(
+    BuildContext context, {
+    required Key key,
+    required String label,
+    required BourseIntervalUnit unit,
+    required ThemeData theme,
+    required Color accent,
+  }) {
+    final isSelected = _intervalUnit == unit;
+    return Expanded(
+      child: TextButton(
+        key: key,
+        onPressed: _submitting ? null : () => _selectIntervalUnit(unit),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 34),
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          backgroundColor: isSelected ? accent : Colors.transparent,
+          foregroundColor: isSelected
+              ? theme.colorScheme.onPrimary
+              : BourseText.secondaryColor(context),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildIntervalSection(BuildContext context, ThemeData theme, Color accent, bool persianDigits) {
     final val = _parsedIntervalValue;
-    final unitText = _intervalUnit == BourseIntervalUnit.minutes
-        ? BourseStrings.intervalMinutes
-        : BourseStrings.intervalHours;
+    final unitText = _intervalUnitLabel(_intervalUnit);
     final seconds = _checkIntervalSeconds;
     final isValidInterval = seconds >= minBourseCheckIntervalSeconds;
+    final minVal = _minStepperValue(_intervalUnit);
+    final maxVal = _maxStepperValue(_intervalUnit);
     final displayVal = val != null && val > 0
         ? (persianDigits ? BourseFormat.toPersianDigits('$val') : '$val')
         : (persianDigits ? BourseFormat.toPersianDigits('3') : '3');
+    final canDec = !_submitting && (val ?? minVal) > minVal;
+    final canInc = !_submitting && (val ?? minVal) < maxVal;
 
-    return _sectionCard(
-      context,
+    return Column(
       key: const Key('bourse_form_interval_card'),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.schedule_rounded, size: 17, color: accent),
-              const SizedBox(width: 6),
-              Text(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Header row matching Crypto & Global Stocks: section title + compact summary badge
+        Row(
+          children: [
+            Icon(Icons.schedule_rounded, size: 16, color: accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
                 BourseStrings.alertSectionInterval,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: BourseText.sectionLabel(context).copyWith(fontSize: 12.5),
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  key: const Key('bourse_form_interval_value'),
-                  controller: _intervalValueController,
-                  enabled: !_submitting,
-                  keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    color: BourseText.primaryColor(context),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (isValidInterval ? accent : AppTokens.negative).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: (isValidInterval ? accent : AppTokens.negative).withValues(alpha: 0.25),
                   ),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]'))],
-                  decoration: BourseText.inputDecoration(
-                    context,
-                    labelText: BourseStrings.intervalUnitCount,
-                  ).copyWith(fillColor: theme.scaffoldBackgroundColor),
-                  onChanged: (_) => setState(() => _error = null),
+                ),
+                child: Text(
+                  isValidInterval
+                      ? BourseStrings.intervalBadge(displayVal, unitText)
+                      : BourseStrings.alertProblem(BourseAlertProblem.intervalTooShort),
+                  key: const Key('bourse_form_interval_preview'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: isValidInterval ? accent : AppTokens.negative,
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 3,
-                child: DropdownButtonFormField<BourseIntervalUnit>(
-                  key: const Key('bourse_form_interval_unit'),
-                  initialValue: _intervalUnit,
-                  decoration: BourseText.inputDecoration(
-                    context,
-                    labelText: BourseStrings.intervalTimeUnit,
-                  ).copyWith(fillColor: theme.scaffoldBackgroundColor),
-                  items: const [
-                    DropdownMenuItem(
-                      value: BourseIntervalUnit.minutes,
-                      child: Text(BourseStrings.intervalMinutes),
-                    ),
-                    DropdownMenuItem(
-                      value: BourseIntervalUnit.hours,
-                      child: Text(BourseStrings.intervalHours),
-                    ),
-                  ],
-                  onChanged: _submitting
-                      ? null
-                      : (val) {
-                          if (val != null) {
-                            setState(() {
-                              _intervalUnit = val;
-                              _error = null;
-                            });
-                          }
-                        },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isValidInterval
-                ? BourseStrings.intervalSummary(displayVal, unitText)
-                : BourseStrings.alertProblem(BourseAlertProblem.intervalTooShort),
-            key: const Key('bourse_form_interval_preview'),
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              color: isValidInterval ? accent : AppTokens.negative,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Compact inline stepper + 3-option segmented unit selector (Min | Hour | Day)
+        Container(
+          key: const Key('bourse_schedule_compact_bar'),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: BourseText.cardColor(context),
+            borderRadius: BorderRadius.circular(BourseText.cardRadius),
+            border: Border.all(
+              color: isValidInterval
+                  ? BourseText.borderColor(context)
+                  : AppTokens.negative.withValues(alpha: 0.55),
             ),
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              // Compact Numeric Stepper + Editable Field
+              Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      key: const Key('bourse_interval_dec_btn'),
+                      onTap: canDec ? () => _stepIntervalValue(-1) : null,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Icon(
+                          Icons.remove_rounded,
+                          size: 16,
+                          color: canDec
+                              ? BourseText.primaryColor(context)
+                              : BourseText.mutedColor(context),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 40,
+                      child: TextField(
+                        key: const Key('bourse_form_interval_value'),
+                        controller: _intervalValueController,
+                        enabled: !_submitting,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: BourseText.primaryColor(context),
+                        ),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]'))],
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(vertical: 6),
+                          border: InputBorder.none,
+                        ),
+                        onChanged: (_) => setState(() => _error = null),
+                      ),
+                    ),
+                    InkWell(
+                      key: const Key('bourse_interval_inc_btn'),
+                      onTap: canInc ? () => _stepIntervalValue(1) : null,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: 16,
+                          color: canInc
+                              ? BourseText.primaryColor(context)
+                              : BourseText.mutedColor(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // 3-Option Inline Segmented Unit Selector (Min | Hour | Day)
+              Expanded(
+                child: Container(
+                  key: const Key('bourse_form_interval_unit'),
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      _buildUnitSegment(
+                        context,
+                        key: const Key('bourse_unit_seg_minutes'),
+                        label: BourseStrings.intervalMinutes,
+                        unit: BourseIntervalUnit.minutes,
+                        theme: theme,
+                        accent: accent,
+                      ),
+                      _buildUnitSegment(
+                        context,
+                        key: const Key('bourse_unit_seg_hours'),
+                        label: BourseStrings.intervalHours,
+                        unit: BourseIntervalUnit.hours,
+                        theme: theme,
+                        accent: accent,
+                      ),
+                      _buildUnitSegment(
+                        context,
+                        key: const Key('bourse_unit_seg_days'),
+                        label: BourseStrings.intervalDays,
+                        unit: BourseIntervalUnit.days,
+                        theme: theme,
+                        accent: accent,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -531,6 +713,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
                 child: Text(
                   '${BourseStrings.lastPrice}: ${BourseFormat.rial(widget.quote.price, persianDigits: d)}',
                   key: const Key('bourse_form_last_price'),
+                  textDirection: TextDirection.rtl,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: BourseText.body(context).copyWith(
@@ -1683,7 +1866,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
 
           const SizedBox(height: 10),
 
-          // Collapsible Notification & Alarm Delivery Options (Sound, Vibrate, Flash SOS, TTS)
+          // Compact Notification & Alarm Delivery Options (exact match to Crypto & Global Stocks)
           BourseNotificationOptionsCard(
             selectedSound: _selectedSound,
             soundEnabled: _soundEnabled,
@@ -1691,8 +1874,8 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
             flashEnabled: _flashEnabled,
             ttsEnabled: _ttsEnabled,
             enabled: !_submitting,
-            collapsible: true,
-            initiallyExpanded: false,
+            collapsible: false,
+            initiallyExpanded: true,
             onSoundChanged: (s) => setState(() => _selectedSound = s),
             onSoundEnabledChanged: (v) => setState(() => _soundEnabled = v),
             onVibrationEnabledChanged: (v) => setState(() => _vibrationEnabled = v),

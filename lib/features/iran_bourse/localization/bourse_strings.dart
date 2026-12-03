@@ -212,6 +212,9 @@ class BourseStrings {
   static const String intervalTimeUnit = 'واحد زمان';
   static const String intervalMinutes = 'دقیقه';
   static const String intervalHours = 'ساعت';
+  static const String intervalDays = 'روز';
+  static String intervalBadge(String valueText, String unitText) =>
+      'هر $valueText $unitText یک‌بار';
   static String intervalSummary(String valueText, String unitText) =>
       'بررسی قیمت هر $valueText $unitText یک‌بار در پس‌زمینه انجام خواهد شد.';
   static const String alertSectionBehavior = 'رفتار هشدار و یادداشت';
@@ -251,6 +254,10 @@ class BourseStrings {
   static const String notifSoundToggle = 'پخش صدای آلارم';
   static const String notifVibrateToggle = 'لرزش گوشی (ویبره)';
   static const String notifFlashToggle = 'فلاش دوربین (SOS)';
+  static const String notifToggleSound = 'صدا';
+  static const String notifToggleVibrate = 'لرزش';
+  static const String notifToggleFlash = 'فلاش';
+  static const String notifToggleVoice = 'گویا';
   static const String notifTtsTitle = 'اعلام صوتی (TTS)';
   static const String notifTtsSubtitle = 'خواندن نام نماد و قیمت هنگام فعال شدن هشدار';
   static const String notifTtsTest = 'تست صدا';
