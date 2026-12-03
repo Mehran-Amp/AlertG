@@ -94,6 +94,23 @@
                 android:resource="@xml/alarmer_widget_info" />
         </receiver>
 
+        <!-- Modern 4x2 Bento Grid (2x2 Tiles) Home Screen AppWidget -->
+        <receiver
+            android:name=".AlarmerBentoWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_bento_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_BENTO_REFRESH" />
+                <action android:name="com.example.bitcoin_checker.ACTION_BENTO_NEXT_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_BENTO_PREV_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/alarmer_bento_widget_info" />
+        </receiver>
+
         <!-- RemoteViewsService for Scrollable Widget ListView -->
         <service
             android:name=".AlarmerWidgetService"

@@ -1,0 +1,886 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bento_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background_dark"
+    android:orientation="vertical"
+    android:paddingLeft="8dp"
+    android:paddingStart="8dp"
+    android:paddingTop="7dp"
+    android:paddingRight="8dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="7dp">
+
+    <!-- Ultra-Slim Bento Top Bar (leaves maximum vertical room for the 2x2 tiles) -->
+    <LinearLayout
+        android:id="@+id/bento_header_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="2dp"
+        android:paddingStart="2dp"
+        android:paddingRight="2dp"
+        android:paddingEnd="2dp"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:id="@+id/bento_header_brand"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/bento_live_dot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="●"
+                android:textColor="#10B981"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/bento_header_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="4dp"
+                android:layout_marginStart="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="AlertG"
+                android:textColor="#F8FAFC"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/bento_time_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="5dp"
+                android:layout_marginStart="5dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="• LIVE"
+                android:textColor="#94A3B8"
+                android:textSize="8.5sp" />
+        </LinearLayout>
+
+        <!-- Compact Page Controls (only visible when user has > 4 alerts) -->
+        <LinearLayout
+            android:id="@+id/bento_pager_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginRight="4dp"
+            android:layout_marginEnd="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/bento_prev_btn"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="@drawable/widget_add_pill_dark"
+                android:gravity="center"
+                android:text="‹"
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/bento_page_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:text="1/2"
+                android:textColor="#94A3B8"
+                android:textSize="8.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/bento_next_btn"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="@drawable/widget_add_pill_dark"
+                android:gravity="center"
+                android:text="›"
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Quick Add Alert Button (+) -->
+        <TextView
+            android:id="@+id/bento_add_btn"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:layout_marginRight="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/widget_add_pill_dark"
+            android:gravity="center"
+            android:text="＋"
+            android:textColor="#38BDF8"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <!-- Silent Parallel Refresh Button (⟳) -->
+        <TextView
+            android:id="@+id/bento_refresh_btn"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:background="@drawable/widget_live_pill_dark"
+            android:gravity="center"
+            android:text="⟳"
+            android:textColor="#10B981"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Bento Grid Row 1 (Tile 0 | Tile 1) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- TILE 0 -->
+        <FrameLayout
+            android:id="@+id/bento_tile_0"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginRight="3dp"
+            android:layout_marginEnd="3dp"
+            android:layout_marginBottom="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bento_tile_green_dark"
+            android:paddingLeft="8dp"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingRight="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/bento_content_0"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/bento_symbol_0"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="BTC/USDT"
+                        android:textColor="#F8FAFC"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_badge_0"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="4dp"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/badge_green_dark"
+                        android:maxLines="1"
+                        android:paddingLeft="4dp"
+                        android:paddingTop="1dp"
+                        android:paddingRight="4dp"
+                        android:paddingBottom="1dp"
+                        android:text="+1.8% ▲"
+                        android:textColor="#10B981"
+                        android:textSize="8sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/bento_price_0"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="$94,250"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_target_0"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="Target: ▲ $95,000"
+                        android:textColor="#94A3B8"
+                        android:textSize="8.5sp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="3.5dp">
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_0"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="60"
+                        android:progressDrawable="@drawable/widget_progress_green"
+                        android:visibility="visible" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_0"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="60"
+                        android:progressDrawable="@drawable/widget_progress_red"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_0"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="90"
+                        android:progressDrawable="@drawable/widget_progress_gold"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_light_0"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="60"
+                        android:progressDrawable="@drawable/widget_progress_green_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_light_0"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="60"
+                        android:progressDrawable="@drawable/widget_progress_red_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_light_0"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="90"
+                        android:progressDrawable="@drawable/widget_progress_gold_light"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/bento_empty_0"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/bento_empty_plus_0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="＋"
+                    android:textColor="#64748B"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/bento_empty_label_0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="افزودن آلارم"
+                    android:textColor="#64748B"
+                    android:textSize="8.5sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- TILE 1 -->
+        <FrameLayout
+            android:id="@+id/bento_tile_1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginLeft="3dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginBottom="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bento_tile_neutral_dark"
+            android:paddingLeft="8dp"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingRight="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/bento_content_1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/bento_symbol_1"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="دلار آزاد"
+                        android:textColor="#F8FAFC"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_badge_1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="4dp"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/badge_neutral_dark"
+                        android:maxLines="1"
+                        android:paddingLeft="4dp"
+                        android:paddingTop="1dp"
+                        android:paddingRight="4dp"
+                        android:paddingBottom="1dp"
+                        android:text="• 0.0%"
+                        android:textColor="#94A3B8"
+                        android:textSize="8sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/bento_price_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="—"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_target_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="آلارم فعال"
+                        android:textColor="#94A3B8"
+                        android:textSize="8.5sp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="3.5dp">
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_1"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_green"
+                        android:visibility="visible" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_1"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_red"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_1"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_gold"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_light_1"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_green_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_light_1"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_red_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_light_1"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_gold_light"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/bento_empty_1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/bento_empty_plus_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="＋"
+                    android:textColor="#64748B"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/bento_empty_label_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="افزودن آلارم"
+                    android:textColor="#64748B"
+                    android:textSize="8.5sp" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Bento Grid Row 2 (Tile 2 | Tile 3) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- TILE 2 -->
+        <FrameLayout
+            android:id="@+id/bento_tile_2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginTop="3dp"
+            android:layout_marginRight="3dp"
+            android:layout_marginEnd="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bento_tile_neutral_dark"
+            android:paddingLeft="8dp"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingRight="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/bento_content_2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/bento_symbol_2"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="طلای ۱۸ عیار"
+                        android:textColor="#F8FAFC"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_badge_2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="4dp"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/badge_neutral_dark"
+                        android:maxLines="1"
+                        android:paddingLeft="4dp"
+                        android:paddingTop="1dp"
+                        android:paddingRight="4dp"
+                        android:paddingBottom="1dp"
+                        android:text="• 0.0%"
+                        android:textColor="#94A3B8"
+                        android:textSize="8sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/bento_price_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="—"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_target_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="آلارم فعال"
+                        android:textColor="#94A3B8"
+                        android:textSize="8.5sp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="3.5dp">
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_2"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_green"
+                        android:visibility="visible" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_2"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_red"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_2"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_gold"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_light_2"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_green_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_light_2"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_red_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_light_2"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_gold_light"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/bento_empty_2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/bento_empty_plus_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="＋"
+                    android:textColor="#64748B"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/bento_empty_label_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="افزودن آلارم"
+                    android:textColor="#64748B"
+                    android:textSize="8.5sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- TILE 3 -->
+        <FrameLayout
+            android:id="@+id/bento_tile_3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginLeft="3dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginTop="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bento_tile_empty_dark"
+            android:paddingLeft="8dp"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingRight="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/bento_content_3"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/bento_symbol_3"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="فولاد"
+                        android:textColor="#F8FAFC"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_badge_3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="4dp"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/badge_neutral_dark"
+                        android:maxLines="1"
+                        android:paddingLeft="4dp"
+                        android:paddingTop="1dp"
+                        android:paddingRight="4dp"
+                        android:paddingBottom="1dp"
+                        android:text="• 0.0%"
+                        android:textColor="#94A3B8"
+                        android:textSize="8sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/bento_price_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="—"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/bento_target_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="آلارم فعال"
+                        android:textColor="#94A3B8"
+                        android:textSize="8.5sp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="3.5dp">
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_3"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_green"
+                        android:visibility="visible" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_3"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_red"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_3"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_gold"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_green_light_3"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_green_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_red_light_3"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_red_light"
+                        android:visibility="gone" />
+
+                    <ProgressBar
+                        android:id="@+id/bento_bar_gold_light_3"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="3.5dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/widget_progress_gold_light"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/bento_empty_3"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="visible">
+
+                <TextView
+                    android:id="@+id/bento_empty_plus_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="＋"
+                    android:textColor="#64748B"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/bento_empty_label_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="افزودن آلارم"
+                    android:textColor="#64748B"
+                    android:textSize="8.5sp" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -108,7 +108,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         const val EXTRA_OPEN_CREATE_ALERT = "open_create_alert"
         private const val AUTO_REFRESH_MIN_INTERVAL_MS = 60_000L
 
-        private fun shouldAutoRefresh(context: Context): Boolean {
+        internal fun shouldAutoRefresh(context: Context): Boolean {
             return try {
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                 val jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return false
@@ -154,7 +154,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
          * Silently fetches latest quotes from server API in PARALLEL with symbol deduplication
          * so even 10+ alerts refresh in ~1 second well within BroadcastReceiver goAsync limits.
          */
-        private fun refreshPricesInBackground(context: Context) {
+        internal fun refreshPricesInBackground(context: Context) {
             val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
             val jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return
             if (jsonStr.isEmpty()) return
@@ -691,6 +691,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_listview)
                 }
             } catch (_: Exception) {}
+            AlarmerBentoWidgetProvider.updateAllWidgets(context)
         }
     }
 }
