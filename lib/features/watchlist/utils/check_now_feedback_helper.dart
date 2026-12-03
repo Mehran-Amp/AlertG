@@ -254,15 +254,19 @@ class CheckNowFeedbackHelper {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  IconButton(
-                    key: const Key('check_now_snackbar_close'),
-                    padding: const EdgeInsets.all(6),
-                    constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 17, color: closeColor),
-                    onPressed: () {
-                      ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
-                    },
+                  Builder(
+                    builder: (innerContext) => IconButton(
+                      key: const Key('check_now_snackbar_close'),
+                      padding: const EdgeInsets.all(6),
+                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.close_rounded, size: 17, color: closeColor),
+                      onPressed: () {
+                        (ScaffoldMessenger.maybeOf(innerContext) ??
+                                ScaffoldMessenger.maybeOf(context))
+                            ?.hideCurrentSnackBar();
+                      },
+                    ),
                   ),
                 ],
               ),

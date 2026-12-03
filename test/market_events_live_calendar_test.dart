@@ -309,6 +309,8 @@ void main() {
         expect(find.byKey(const Key('market_events_refresh_btn')), findsOneWidget);
 
         // Switch category filter to Crypto ('کریپتو')
+        await tester.ensureVisible(find.text('کریپتو'));
+        await tester.pump();
         await tester.tap(find.text('کریپتو'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -505,10 +507,10 @@ void main() {
         expect(find.text('ارائه لایحه بودجه ۱۴۰۶ به مجلس'), findsWidgets);
         expect(find.text('Roshdeto'), findsOneWidget);
         final iranTitleFinder = find.text('ارائه لایحه بودجه ۱۴۰۶ به مجلس').last;
-        final iranDir = tester.widget<Directionality>(
-          find.ancestor(of: iranTitleFinder, matching: find.byType(Directionality)).first,
+        expect(
+          Directionality.of(tester.element(iranTitleFinder)),
+          TextDirection.rtl,
         );
-        expect(iranDir.textDirection, TextDirection.rtl);
       } finally {
         safeDeleteDir(enDir);
       }

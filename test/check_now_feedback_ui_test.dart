@@ -138,6 +138,7 @@ void main() {
       for (final rtlLang in ['fa', 'ar', 'ckb']) {
         await tester.pumpWidget(
           MaterialApp(
+            key: ValueKey('app_$rtlLang'),
             home: Scaffold(
               body: Builder(
                 builder: (context) => ElevatedButton(
@@ -160,21 +161,23 @@ void main() {
 
         await tester.tap(find.text('Trigger'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 350));
 
         final cardFinder = find.byKey(const Key('check_now_feedback_marketClosed'));
         expect(cardFinder, findsOneWidget);
-        final dir = tester.widget<Directionality>(
-          find.ancestor(of: cardFinder, matching: find.byType(Directionality)).first,
+        expect(
+          Directionality.of(tester.element(cardFinder)),
+          TextDirection.rtl,
+          reason: '$rtlLang must render RTL',
         );
-        expect(dir.textDirection, TextDirection.rtl, reason: '$rtlLang must render RTL');
 
         expect(find.text(AppStrings.get('check_now_title_closed', rtlLang)), findsOneWidget);
         expect(find.byKey(const Key('check_now_snackbar_close')), findsOneWidget);
 
         // Tap close button to dismiss cleanly
         await tester.tap(find.byKey(const Key('check_now_snackbar_close')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
         expect(cardFinder, findsNothing);
       }
     });
@@ -206,14 +209,11 @@ void main() {
 
       await tester.tap(find.text('Trigger'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 350));
 
       final cardFinder = find.byKey(const Key('check_now_feedback_marketClosed'));
       expect(cardFinder, findsOneWidget);
-      final dir = tester.widget<Directionality>(
-        find.ancestor(of: cardFinder, matching: find.byType(Directionality)).first,
-      );
-      expect(dir.textDirection, TextDirection.ltr);
+      expect(Directionality.of(tester.element(cardFinder)), TextDirection.ltr);
 
       expect(find.text('Market Closed'), findsOneWidget);
       expect(

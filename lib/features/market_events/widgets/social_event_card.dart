@@ -745,14 +745,12 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
 
           final categories = <(String, String)>[
             ('all', AppStrings.get('events_cat_all', lang)),
-            if (showIran && lang == 'fa')
-              ('iran', AppStrings.get('events_cat_iran', lang)),
             ('macro', AppStrings.get('events_cat_macro', lang)),
             ('crypto', AppStrings.get('events_cat_crypto', lang)),
+            if (showIran)
+              ('iran', AppStrings.get('events_cat_iran', lang)),
             ('energy', AppStrings.get('events_cat_energy', lang)),
             ('stocks', AppStrings.get('events_cat_stocks', lang)),
-            if (showIran && lang != 'fa')
-              ('iran', AppStrings.get('events_cat_iran', lang)),
           ];
 
           return Container(
