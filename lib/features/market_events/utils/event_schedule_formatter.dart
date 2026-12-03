@@ -32,6 +32,39 @@ class EventScheduleFormatter {
     return useFaDigits ? _toPersianDigits(raw) : raw;
   }
 
+  /// Formats a [Duration] timezone offset as `UTC+HH:MM` or `UTC-HH:MM` (or `UTC` when 0).
+  static String formatUtcOffset(Duration offset) {
+    final totalMin = offset.inMinutes;
+    if (totalMin == 0) return 'UTC';
+    final sign = totalMin >= 0 ? '+' : '-';
+    final absMin = totalMin.abs();
+    final hh = (absMin ~/ 60).toString().padLeft(2, '0');
+    final mm = (absMin % 60).toString().padLeft(2, '0');
+    return 'UTC$sign$hh:$mm';
+  }
+
+  /// Formats [event] into the user's local device timezone with an explicit `(UTC±HH:MM)` badge
+  /// for 1:1 social share cards and advance notifications.
+  static String formatLocalCardTime(
+    MarketEvent event, {
+    DateTime? localDateOverride,
+    Duration? localOffsetOverride,
+  }) {
+    final localDt = localDateOverride ?? event.startDateTimeLocal;
+    if (localDt == null) return event.timeUtc;
+
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final wd = weekdays[(localDt.weekday - 1).clamp(0, 6)];
+    final mo = months[(localDt.month - 1).clamp(0, 11)];
+    final clock = _formatClock(localDt, useFaDigits: false);
+    final offset = localOffsetOverride ?? localDt.timeZoneOffset;
+    return '$wd, ${localDt.day} $mo ${localDt.year} · $clock (${formatUtcOffset(offset)})';
+  }
+
   /// Full calendar-aware date + local time string (e.g. `جمعه · ۱۵ آبان ۱۴۰۵ · ۱۸:۳۰`).
   static String formatFullDateTime(
     MarketEvent event,

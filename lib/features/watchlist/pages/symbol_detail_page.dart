@@ -7,6 +7,7 @@ import '../../../core/utils/format_utils.dart';
 import '../../alert_engine/repositories/json_alert_rule_repository.dart';
 import '../../exchanges/registry/exchange_registry.dart';
 import '../services/watchlist_service.dart';
+import '../utils/check_now_feedback_helper.dart';
 import 'create_alert_flow.dart';
 
 /// Full-screen or modal Symbol Detail Page (Phase 8 Requirement)
@@ -104,7 +105,8 @@ class _SymbolDetailPageState extends State<SymbolDetailPage> {
     final bool isOpen = marketInfo?['is_open'] ?? (widget.category == 'crypto');
     final String statusFa = marketInfo?['status_fa'] ?? (isOpen ? 'باز' : 'بسته');
     final String scheduleFa = marketInfo?['schedule_fa'] ?? 'دوشنبه تا جمعه ۰۹:۳۰ تا ۱۶:۰۰ به وقت نیویورک';
-    final String nextOpenFa = marketInfo?['next_open_fa'] ?? (isOpen ? 'معاملات هم‌اکنون فعال است' : 'جلسه معاملاتی بعدی: ساعت ۱۸:۰۰');
+    final String rawNextOpenFa = marketInfo?['next_open_fa'] ?? (isOpen ? 'معاملات هم‌اکنون فعال است' : 'جلسه معاملاتی بعدی: ساعت ۱۸:۰۰');
+    final String nextOpenFa = CheckNowFeedbackHelper.localizeMarketNextOpen(rawNextOpenFa, 'fa') ?? rawNextOpenFa;
     final String sourceLabel = marketInfo?['source'] ?? 'Yahoo Finance / FRED';
     final String delayLabel = marketInfo?['delay'] ?? 'تأخیر ۱۵ دقیقه (15m Delayed)';
 

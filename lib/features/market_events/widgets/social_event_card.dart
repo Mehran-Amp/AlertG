@@ -269,7 +269,7 @@ class SocialEventCard1x1 extends StatelessWidget {
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
-                                event.timeUtc,
+                                EventScheduleFormatter.formatLocalCardTime(event),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -635,7 +635,7 @@ void showEventSocialShareSheet(BuildContext context, MarketEvent event) {
                         final shareText =
                             '🚨 [MARKET CATALYST] ${event.title}\n'
                             'Category: ${event.category.toUpperCase()} (${event.market})\n'
-                            'Time: ${event.timeUtc}\n'
+                            'Time: ${EventScheduleFormatter.formatLocalCardTime(event)}\n'
                             '${event.summary}\n'
                             '⚡ Real-time alerts on Telegram: @aegkalair_bot';
 

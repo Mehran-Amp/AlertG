@@ -29,15 +29,39 @@ class CheckNowFeedbackHelper {
     }
   }
 
+  /// Permanent UTC offset of Iran Standard Time (Asia/Tehran = UTC+03:30 = +210 minutes).
+  static const int tehranUtcOffsetMinutes = 210;
+
+  static const List<String> _orderedWeekdays = [
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+    'sat',
+    'sun',
+  ];
+
+  /// Formats a [Duration] timezone offset as `UTC+HH:MM` or `UTC-HH:MM` (or `UTC` when 0).
+  static String formatUtcOffset(Duration offset) {
+    final totalMin = offset.inMinutes;
+    if (totalMin == 0) return 'UTC';
+    final sign = totalMin >= 0 ? '+' : '-';
+    final absMin = totalMin.abs();
+    final hh = (absMin ~/ 60).toString().padLeft(2, '0');
+    final mm = (absMin % 60).toString().padLeft(2, '0');
+    return 'UTC$sign$hh:$mm';
+  }
+
   /// Resolves the localized body text for a [CheckOutcome].
   ///
-  /// For Persian (`fa`), preserves the exact server `serverMarketNextOpenFa` string.
-  /// For all other 9 languages, translates structured server next-open schedules
-  /// into the user's selected language so raw Persian text never leaks into non-Persian UIs.
+  /// Converts server market next-open schedules from Tehran time (UTC+03:30)
+  /// to the user's local device timezone across all 10 supported languages.
   static String buildMessage({
     required CheckOutcome outcome,
     required AlertRule rule,
     required String lang,
+    Duration? localOffsetOverride,
   }) {
     switch (outcome) {
       case CheckOutcome.ok:
@@ -47,6 +71,7 @@ class CheckNowFeedbackHelper {
         final localizedNextOpen = localizeMarketNextOpen(
           rule.serverMarketNextOpenFa,
           lang,
+          localOffsetOverride: localOffsetOverride,
         );
         return (localizedNextOpen != null && localizedNextOpen.isNotEmpty)
             ? '$baseClosed ($localizedNextOpen)'
@@ -277,17 +302,27 @@ class CheckNowFeedbackHelper {
     );
   }
 
-  /// Localizes structured server `market_next_open_fa` strings into the active app language.
+  /// Localizes structured server `market_next_open_fa` strings into the active app language
+  /// and converts the schedule from Tehran time (`UTC+03:30`) to the user's device local timezone.
   ///
-  /// - In Persian (`fa`), returns the trimmed original server text untouched.
-  /// - In all other 9 languages, parses known server calendar templates (weekday,
-  ///   HH:MM, next business day, IRST/ET suffix, FRED) and renders clean localized text.
+  /// - When the device is in Iran (`UTC+03:30`) and `lang == 'fa'`, returns the original server string untouched.
+  /// - When the device is outside Iran (e.g. Canada `UTC-05:00` / `UTC-08:00`, Europe `UTC+01:00`),
+  ///   shifts both the clock (`HH:MM`) and the weekday to the user's local timezone and appends `(UTC±HH:MM)`.
   /// - Returns `null` if the string is empty or cannot be cleanly localized into a
   ///   non-Persian language (preventing raw Persian strings from leaking into non-Persian UIs).
-  static String? localizeMarketNextOpen(String? rawNextOpenFa, String lang) {
+  static String? localizeMarketNextOpen(
+    String? rawNextOpenFa,
+    String lang, {
+    Duration? localOffsetOverride,
+  }) {
     final trimmed = rawNextOpenFa?.trim();
     if (trimmed == null || trimmed.isEmpty) return null;
-    if (lang == 'fa') return trimmed;
+
+    final Duration localOffset =
+        localOffsetOverride ?? DateTime.now().timeZoneOffset;
+    final int targetOffsetMinutes = localOffset.inMinutes;
+    final int deltaMinutes = targetOffsetMinutes - tehranUtcOffsetMinutes;
+    final bool isTehranLocal = deltaMinutes == 0;
 
     final normalized = _normalizeDigits(trimmed)
         .replaceAll('ي', 'ی')
@@ -295,6 +330,43 @@ class CheckNowFeedbackHelper {
         .replaceAll('\u200c', ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+
+    final timeMatch = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(normalized);
+    final weekdayKey = _detectPersianWeekday(normalized);
+
+    String? localTimeStr;
+    int dayShift = 0;
+    if (timeMatch != null) {
+      final tehHour = int.tryParse(timeMatch.group(1)!) ?? 0;
+      final tehMin = int.tryParse(timeMatch.group(2)!) ?? 0;
+      final tehTotalMin = tehHour * 60 + tehMin;
+      final shiftedMin = tehTotalMin + deltaMinutes;
+      dayShift = (shiftedMin / 1440).floor();
+      final localMinOfDay = shiftedMin - (dayShift * 1440);
+      final localHour = (localMinOfDay ~/ 60).toString().padLeft(2, '0');
+      final localMin = (localMinOfDay % 60).toString().padLeft(2, '0');
+      localTimeStr = '$localHour:$localMin';
+    }
+
+    if (lang == 'fa') {
+      if (isTehranLocal || !normalized.contains('ساعت') || localTimeStr == null) {
+        return trimmed;
+      }
+      final faClock = _toPersianDigits(localTimeStr);
+      final tzBadge = '(${formatUtcOffset(localOffset)})';
+      if (normalized.contains('روز کاری بعد')) {
+        final prefix = normalized.contains('جلسه بعدی') ? 'جلسه بعدی: ' : '';
+        return '${prefix}ساعت $faClock روز کاری بعد $tzBadge';
+      }
+      if (weekdayKey != null) {
+        final shiftedKey = _shiftWeekdayKey(weekdayKey, dayShift);
+        final localDayFa = _weekdayLabel(shiftedKey, 'fa');
+        final prefix = normalized.contains('جلسه بعدی') ? 'جلسه بعدی: ' : '';
+        return '$prefix$localDayFa ساعت $faClock $tzBadge';
+      }
+      final prefix = normalized.contains('جلسه') ? 'جلسه بعدی: ' : '';
+      return '${prefix}ساعت $faClock $tzBadge';
+    }
 
     // If the server already sent a non-Persian string (no Arabic/Persian script), keep it.
     if (!RegExp(r'[\u0600-\u06FF]').hasMatch(normalized)) {
@@ -305,33 +377,31 @@ class CheckNowFeedbackHelper {
     final etMatch = RegExp(r'\((\d{1,2}:\d{2}\s*ET)\)').firstMatch(normalized);
     final etSuffix = etMatch != null ? ' (${etMatch.group(1)})' : '';
 
-    // Extract HH:MM if present
-    final timeMatch = RegExp(r'(\d{1,2}:\d{2})').firstMatch(normalized);
-    final timeStr = timeMatch?.group(1);
-
     // Detect Iran/Tehran timezone mention
     final hasIranTz = normalized.contains('به وقت ایران') ||
         normalized.contains('به وقت تهران');
-    final tzLabel = hasIranTz ? ' ${_tzIrst(lang)}' : '';
+    final String suffix = isTehranLocal
+        ? '${hasIranTz ? ' ${_tzIrst(lang)}' : ''}$etSuffix'
+        : ' (${formatUtcOffset(localOffset)})';
 
     // Case 1: "روز کاری بعد" (e.g. "جلسه بعدی: ساعت ۰۸:۳۰ روز کاری بعد" or "۰۹:۰۰ روز کاری بعد")
     if (normalized.contains('روز کاری بعد')) {
       final nextBiz = _nextBusinessDayLabel(lang);
-      if (timeStr != null) {
-        return '${_nextSessionPrefix(lang)}$nextBiz $timeStr$tzLabel$etSuffix';
+      if (localTimeStr != null) {
+        return '${_nextSessionPrefix(lang)}$nextBiz $localTimeStr$suffix';
       }
       return '${_nextSessionPrefix(lang)}$nextBiz';
     }
 
     // Case 2: Specific Persian weekday (e.g. "جلسه بعدی: شنبه ساعت ۰۹:۰۰", "یکشنبه ساعت ۲۱:۳۰ به وقت ایران (17:00 ET)", "دوشنبه ۰۰:۳۰ بامداد")
-    final weekdayKey = _detectPersianWeekday(normalized);
     if (weekdayKey != null) {
-      final localDay = _weekdayLabel(weekdayKey, lang);
+      final shiftedKey = _shiftWeekdayKey(weekdayKey, dayShift);
+      final localDay = _weekdayLabel(shiftedKey, lang);
       final prefix = normalized.contains('جلسه بعدی') ? _nextSessionPrefix(lang) : '';
-      if (timeStr != null) {
-        return '$prefix$localDay $timeStr$tzLabel$etSuffix';
+      if (localTimeStr != null) {
+        return '$prefix$localDay $localTimeStr$suffix';
       }
-      return '$prefix$localDay$tzLabel$etSuffix';
+      return '$prefix$localDay$suffix';
     }
 
     // Case 3: FRED periodic macro schedule
@@ -346,6 +416,25 @@ class CheckNowFeedbackHelper {
 
     // Unknown untranslatable Persian text -> omit rather than leaking raw Persian in non-Persian UI
     return null;
+  }
+
+  static String _shiftWeekdayKey(String weekdayKey, int dayShift) {
+    if (dayShift == 0) return weekdayKey;
+    final idx = _orderedWeekdays.indexOf(weekdayKey);
+    if (idx == -1) return weekdayKey;
+    final shiftedIdx = (idx + dayShift) % 7;
+    return _orderedWeekdays[shiftedIdx];
+  }
+
+  static String _toPersianDigits(String input) {
+    const en = '0123456789';
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    final buf = StringBuffer();
+    for (int i = 0; i < input.length; i++) {
+      final idx = en.indexOf(input[i]);
+      buf.write(idx >= 0 ? fa[idx] : input[i]);
+    }
+    return buf.toString();
   }
 
   static String _normalizeDigits(String input) {
@@ -375,7 +464,7 @@ class CheckNowFeedbackHelper {
     if (normalized.contains('دوشنبه') || normalized.contains('دو شنبه')) return 'mon';
     if (normalized.contains('سه شنبه') || normalized.contains('سه‌شنبه')) return 'tue';
     if (normalized.contains('چهارشنبه') || normalized.contains('چهار شنبه')) return 'wed';
-    if (normalized.contains('پنجشنبه') || normalized.contains('پنج شنبه')) return 'thu';
+    if (normalized.contains('پنجشنبه') || normalized.contains('پنج شنبه') || normalized.contains('پنج‌شنبه')) return 'thu';
     if (normalized.contains('جمعه')) return 'fri';
     if (normalized.contains('شنبه')) return 'sat';
     return null;
@@ -491,6 +580,15 @@ class CheckNowFeedbackHelper {
   }
 
   static const Map<String, Map<String, String>> _weekdays = {
+    'fa': {
+      'sat': 'شنبه',
+      'sun': 'یکشنبه',
+      'mon': 'دوشنبه',
+      'tue': 'سه‌شنبه',
+      'wed': 'چهارشنبه',
+      'thu': 'پنج‌شنبه',
+      'fri': 'جمعه',
+    },
     'en': {
       'sat': 'Saturday',
       'sun': 'Sunday',

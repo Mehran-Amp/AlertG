@@ -92,9 +92,80 @@ class MarketEvent {
     if (subType != null) 'sub_type': subType,
   };
 
-  /// Exact event timestamp in UTC, when provided by the live backend calendar.
-  DateTime? get startDateTimeUtc =>
-      startUtc != null ? DateTime.fromMillisecondsSinceEpoch(startUtc! * 1000, isUtc: true) : null;
+  static final RegExp _isoUtcRegex = RegExp(
+    r'^(\d{4})-(\d{2})-(\d{2})[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?',
+    caseSensitive: false,
+  );
+
+  static final RegExp _weekdayUtcRegex = RegExp(
+    r'^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\s+(\d{1,2}):(\d{2})',
+    caseSensitive: false,
+  );
+
+  static const Map<String, int> _weekdayMap = {
+    'monday': DateTime.monday,
+    'mon': DateTime.monday,
+    'tuesday': DateTime.tuesday,
+    'tue': DateTime.tuesday,
+    'wednesday': DateTime.wednesday,
+    'wed': DateTime.wednesday,
+    'thursday': DateTime.thursday,
+    'thu': DateTime.thursday,
+    'friday': DateTime.friday,
+    'fri': DateTime.friday,
+    'saturday': DateTime.saturday,
+    'sat': DateTime.saturday,
+    'sunday': DateTime.sunday,
+    'sun': DateTime.sunday,
+  };
+
+  /// Parses an ISO UTC string (e.g. `2026-11-06 18:30 UTC`) or recurring weekday UTC string
+  /// (e.g. `Wednesday 18:00 UTC`) into an exact UTC [DateTime].
+  static DateTime? tryParseTimeUtcString(String raw, [DateTime? nowUtcOverride]) {
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+
+    final isoMatch = _isoUtcRegex.firstMatch(text);
+    if (isoMatch != null) {
+      final year = int.tryParse(isoMatch.group(1)!);
+      final month = int.tryParse(isoMatch.group(2)!);
+      final day = int.tryParse(isoMatch.group(3)!);
+      final hour = int.tryParse(isoMatch.group(4)!);
+      final minute = int.tryParse(isoMatch.group(5)!);
+      final second = int.tryParse(isoMatch.group(6) ?? '0') ?? 0;
+      if (year != null && month != null && day != null && hour != null && minute != null) {
+        return DateTime.utc(year, month, day, hour, minute, second);
+      }
+    }
+
+    final wdMatch = _weekdayUtcRegex.firstMatch(text);
+    if (wdMatch != null) {
+      final targetWeekday = _weekdayMap[wdMatch.group(1)!.toLowerCase()];
+      final hour = int.tryParse(wdMatch.group(2)!);
+      final minute = int.tryParse(wdMatch.group(3)!);
+      if (targetWeekday != null && hour != null && minute != null) {
+        final nowUtc = (nowUtcOverride ?? DateTime.now()).toUtc();
+        int daysAhead = (targetWeekday - nowUtc.weekday) % 7;
+        var candidate = DateTime.utc(
+          nowUtc.year,
+          nowUtc.month,
+          nowUtc.day,
+          hour,
+          minute,
+        ).add(Duration(days: daysAhead));
+        if (!candidate.isAfter(nowUtc)) {
+          candidate = candidate.add(const Duration(days: 7));
+        }
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  /// Exact event timestamp in UTC, from either [startUtc] or a structured [timeUtc] string.
+  DateTime? get startDateTimeUtc => startUtc != null
+      ? DateTime.fromMillisecondsSinceEpoch(startUtc! * 1000, isUtc: true)
+      : tryParseTimeUtcString(timeUtc);
 
   /// Exact event timestamp converted to the user's local device timezone.
   DateTime? get startDateTimeLocal => startDateTimeUtc?.toLocal();

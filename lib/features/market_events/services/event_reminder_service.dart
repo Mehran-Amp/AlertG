@@ -8,8 +8,10 @@ import 'package:provider/provider.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../notifications/services/notification_service.dart';
+import '../../settings/models/app_settings.dart';
 import '../../settings/services/settings_service.dart';
 import '../models/market_event.dart';
+import '../utils/event_schedule_formatter.dart';
 
 /// Service responsible for managing, persisting, and triggering
 /// 30-minute advance reminders for high-impact Market Events.
@@ -92,7 +94,12 @@ class EventReminderService {
     _syncReminderWithServer(event, cancel: false);
 
     if (context.mounted) {
-      final lang = Provider.of<SettingsService?>(context, listen: false)?.settings.language ?? 'en';
+      final settings =
+          Provider.of<SettingsService?>(context, listen: false)?.settings ??
+              const AppSettings();
+      final lang = settings.language;
+      final localTimeLabel =
+          EventScheduleFormatter.formatFullDateTime(event, settings);
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -104,7 +111,7 @@ class EventReminderService {
                 child: Text(
                   AppStrings.tr('events_reminder_set_snack', lang, {
                     'symbol': event.symbol,
-                    'time': event.timeUtc,
+                    'time': localTimeLabel,
                   }),
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
@@ -177,10 +184,11 @@ class EventReminderService {
   }
 
   void _triggerAdvanceNotification(MarketEvent event) {
+    final localTimeLabel = EventScheduleFormatter.formatLocalCardTime(event);
     NotificationService().enqueueCriticalAlert(
       id: _generateNotificationId(event.id),
       title: '⏰ Upcoming Catalyst in 30 Mins: ${event.symbol}',
-      body: '${event.title} begins in 30 minutes (${event.timeUtc}). High market volatility expected.',
+      body: '${event.title} begins in 30 minutes ($localTimeLabel). High market volatility expected.',
       soundEnabled: true,
       vibrationEnabled: true,
       ttsEnabled: true,

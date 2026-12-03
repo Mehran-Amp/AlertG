@@ -21,6 +21,7 @@ import '../../../core/services/catalog_sync_service.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/symbol_filter_helper.dart';
+import '../utils/check_now_feedback_helper.dart';
 
 enum CheckUnit { seconds, minutes, hours, days }
 
@@ -3400,7 +3401,10 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                     if (!isTseAsset || !isTseClosed) return const SizedBox.shrink();
 
                     final scheduleFa = tseInfo?['schedule_fa'] as String? ?? 'شنبه تا چهارشنبه، ۰۹:۰۰ تا ۱۲:۳۰ (وقت تهران)';
-                    final nextOpenFa = tseInfo?['next_open_fa'] as String? ?? tseInfo?['next_open'] as String?;
+                    final rawNextOpenFa = tseInfo?['next_open_fa'] as String? ?? tseInfo?['next_open'] as String?;
+                    final nextOpenFa = rawNextOpenFa != null
+                        ? (CheckNowFeedbackHelper.localizeMarketNextOpen(rawNextOpenFa, 'fa') ?? rawNextOpenFa)
+                        : null;
                     final exchangeStateFa = tseInfo?['exchange_state_fa'] as String?;
 
                     return Container(

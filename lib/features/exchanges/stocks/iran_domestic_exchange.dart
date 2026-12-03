@@ -47,8 +47,8 @@ class IranDomesticExchange implements Exchange {
     },
     {
       'symbol': 'GERAM24',
-      'name': 'Gold 24K (1 Gram)',
-      'nameFa': 'طلای ۲۴ عیار (هر گرم)',
+      'name': 'Gold 24K (1 Gram, calculated)',
+      'nameFa': 'طلای ۲۴ عیار (هر گرم، محاسبه‌ای)',
       'cat': 'Gold',
       'icon': '✨',
       'price': 35650000.0,
@@ -65,8 +65,8 @@ class IranDomesticExchange implements Exchange {
     },
     {
       'symbol': 'GOLD_USED',
-      'name': 'Second-hand Gold (No Making Charge)',
-      'nameFa': 'طلای دست دوم (بدون اجرت)',
+      'name': 'Second-hand Gold (calculated, No Making Charge)',
+      'nameFa': 'طلای دست دوم (محاسبه‌ای، بدون اجرت)',
       'cat': 'Gold',
       'icon': '💍',
       'price': 26350000.0,
