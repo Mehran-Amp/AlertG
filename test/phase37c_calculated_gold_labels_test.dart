@@ -18,6 +18,7 @@ AlertRule _buildGoldRule(String symbol) {
     targetPrice: 30000000,
     basePrice: 25000000,
     lastCheckedPrice: 26000000,
+    createdAt: DateTime.utc(2026, 12, 2),
   );
 }
 
