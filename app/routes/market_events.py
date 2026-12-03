@@ -39,14 +39,17 @@ async def fetch_market_events(
 
     events = me.get_market_events(categories=category, now_dt=now)
     norm_lang = (lang or "en").strip().lower()
-    requested_cats = {c.strip().lower() for c in (category or []) if c}
-    allow_iran = bool(include_iran or norm_lang == "fa" or "iran" in requested_cats)
+    allow_iran = bool(include_iran or norm_lang == "fa")
     if not allow_iran:
         events = [e for e in events if str(e.get("category") or "").strip().lower() != "iran"]
 
-    needs_translation = bool(events) and (
+    translatable_events = [
+        e for e in events
+        if str(e.get("category") or "").strip().lower() != "iran"
+    ]
+    needs_translation = bool(translatable_events) and (
         norm_lang != "en"
-        or any(str(e.get("source_lang") or "en").strip().lower() != norm_lang for e in events)
+        or any(str(e.get("source_lang") or "en").strip().lower() != norm_lang for e in translatable_events)
     )
     if needs_translation:
         events = await translate_events_for_language(

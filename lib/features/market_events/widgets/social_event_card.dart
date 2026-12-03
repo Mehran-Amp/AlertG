@@ -730,7 +730,7 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
         animation: MarketEventsService.instance,
         builder: (context, _) {
           final service = MarketEventsService.instance;
-          final showIran = settings.showIranMarkets;
+          final showIran = settings.showIranEvents;
           final activeCategory = (!showIran && _selectedCategory == 'iran')
               ? 'all'
               : _selectedCategory;
@@ -1065,27 +1065,59 @@ class _MarketEventsListSheetBodyState extends State<_MarketEventsListSheetBody> 
                                   ),
                                   const SizedBox(height: 8),
 
-                                  // Title
-                                  Text(
-                                    ev.title,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                      height: 1.35,
+                                  // Title & Summary (Iran economic calendar stays original Persian with RTL direction)
+                                  if (ev.category == 'iran')
+                                    Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              ev.title,
+                                              textAlign: TextAlign.start,
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                height: 1.35,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 5),
+                                            Text(
+                                              ev.summary,
+                                              textAlign: TextAlign.start,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                                height: 1.45,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    )
+                                  else ...[
+                                    Text(
+                                      ev.title,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        height: 1.35,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 5),
-
-                                  // Summary
-                                  Text(
-                                    ev.summary,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
-                                      height: 1.45,
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      ev.summary,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                        height: 1.45,
+                                      ),
                                     ),
-                                  ),
+                                  ],
 
                                   // Forecast & Previous metrics (when available from live feeds)
                                   if (ev.forecast != null || ev.previous != null) ...[

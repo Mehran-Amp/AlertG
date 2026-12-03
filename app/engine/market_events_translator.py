@@ -210,6 +210,11 @@ async def _call_deepseek_batch(
             await c.aclose()
 
 
+def _skip_ai_translation(ev: Dict[str, Any]) -> bool:
+    """Iran economic calendar events are never sent to AI translation APIs."""
+    return str(ev.get("category") or "").strip().lower() == "iran"
+
+
 async def translate_events_for_language(
     events: List[Dict[str, Any]],
     lang: Optional[str],
@@ -219,9 +224,8 @@ async def translate_events_for_language(
     Returns copies of `events` with `title`, `summary`, and `market` translated into `lang`
     via DeepSeek + persistent disk cache. Never mutates input events.
 
-    Supports both English-source global events (default `source_lang='en'`) and
-    Persian-source Iran events (`source_lang='fa'`). Events already in `lang` are
-    returned directly with zero API calls.
+    Iran economic calendar events (`category == 'iran'`) are ALWAYS returned verbatim
+    in their original source text with zero AI/translation API calls regardless of `lang`.
     """
     norm_lang = (lang or "en").strip().lower()
     if not events or (norm_lang != "en" and norm_lang not in SUPPORTED_LANG_NAMES):
@@ -230,9 +234,17 @@ async def translate_events_for_language(
     def _source_lang(ev: Dict[str, Any]) -> str:
         return str(ev.get("source_lang") or "en").strip().lower()
 
-    needs_translation = [ev for ev in events if _source_lang(ev) != norm_lang]
+    needs_translation = [
+        ev for ev in events
+        if not _skip_ai_translation(ev) and _source_lang(ev) != norm_lang
+    ]
     if not needs_translation:
-        return [dict(e) for e in events]
+        out: List[Dict[str, Any]] = []
+        for ev in events:
+            copy = dict(ev)
+            copy["lang"] = _source_lang(ev)
+            out.append(copy)
+        return out
 
     _load_translation_cache()
 
@@ -279,7 +291,7 @@ async def translate_events_for_language(
     for ev in events:
         copy = dict(ev)
         src_lang = _source_lang(ev)
-        if src_lang == norm_lang:
+        if _skip_ai_translation(ev) or src_lang == norm_lang:
             copy["lang"] = src_lang
         else:
             cached = _TRANSLATION_CACHE.get(_cache_key(ev, norm_lang))

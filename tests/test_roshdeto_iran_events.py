@@ -159,7 +159,7 @@ class TestIranEventsTranslationAndGating(unittest.IsolatedAsyncioTestCase):
             if os.path.exists(p):
                 os.remove(p)
 
-    async def test_persian_iran_events_skip_deepseek_for_fa_and_translate_to_en(self):
+    async def test_iran_events_never_call_deepseek_or_translate_in_any_language(self):
         # SUPPORTED_LANG_NAMES must stay strictly the 9 non-en languages
         self.assertNotIn("en", translator.SUPPORTED_LANG_NAMES)
         self.assertEqual(len(translator.SUPPORTED_LANG_NAMES), 9)
@@ -173,6 +173,15 @@ class TestIranEventsTranslationAndGating(unittest.IsolatedAsyncioTestCase):
             "source_lang": "fa",
             "lang": "fa",
         }
+        macro_ev = {
+            "id": "macro_cpi_1",
+            "category": "macro",
+            "market": "US Macro",
+            "title": "US CPI Release",
+            "summary": "Monthly inflation report.",
+            "source_lang": "en",
+            "lang": "en",
+        }
         config.DEEPSEEK_API_KEY = "test_key"
 
         mock_resp = MagicMock()
@@ -182,10 +191,10 @@ class TestIranEventsTranslationAndGating(unittest.IsolatedAsyncioTestCase):
                 {
                     "message": {
                         "content": json.dumps({
-                            "iran_budget_1406": {
-                                "title": "Iran 1406 Budget Bill Submission to Parliament",
-                                "summary": "Government submits the annual national budget bill to Majlis.",
-                                "market": "Iran Macro & Budget",
+                            "macro_cpi_1": {
+                                "title": "إصدار مؤشر CPI الأمريكي",
+                                "summary": "تقرير التضخم الشهري.",
+                                "market": "الاقتصاد الكلي الأمريكي",
                             }
                         })
                     }
@@ -195,16 +204,23 @@ class TestIranEventsTranslationAndGating(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         mock_client.post = AsyncMock(return_value=mock_resp)
 
-        # Persian user -> zero DeepSeek calls
-        res_fa = await translator.translate_events_for_language([iran_ev], "fa", client=mock_client)
-        self.assertEqual(mock_client.post.await_count, 0)
-        self.assertEqual(res_fa[0]["title"], "ارائه لایحه بودجه ۱۴۰۶ به مجلس")
+        # Iran events alone -> ZERO DeepSeek calls across ALL languages (fa, en, ar, tr, de, etc.)
+        for target_lang in ("fa", "en", "ar", "ckb", "tr", "de", "fr", "es", "ru", "zh"):
+            res = await translator.translate_events_for_language([iran_ev], target_lang, client=mock_client)
+            self.assertEqual(mock_client.post.await_count, 0, msg=f"AI called for Iran event in lang={target_lang}")
+            self.assertEqual(res[0]["title"], "ارائه لایحه بودجه ۱۴۰۶ به مجلس")
+            self.assertEqual(res[0]["summary"], "تقدیم لایحه بودجه به مجلس.")
+            self.assertEqual(res[0]["lang"], "fa")
 
-        # Non-Persian opt-in English user -> translates fa -> en and caches
-        res_en = await translator.translate_events_for_language([iran_ev], "en", client=mock_client)
+        # Mixed batch [macro_ev, iran_ev] for Arabic -> ONLY macro_ev is sent to DeepSeek; iran_ev stays untouched
+        mixed_ar = await translator.translate_events_for_language([macro_ev, iran_ev], "ar", client=mock_client)
         self.assertEqual(mock_client.post.await_count, 1)
-        self.assertEqual(res_en[0]["title"], "Iran 1406 Budget Bill Submission to Parliament")
-        self.assertEqual(res_en[0]["lang"], "en")
+        sent_body = mock_client.post.await_args.kwargs["json"]
+        sent_user_items = json.loads(sent_body["messages"][1]["content"])
+        self.assertEqual([item["id"] for item in sent_user_items], ["macro_cpi_1"])
+        self.assertEqual(mixed_ar[0]["title"], "إصدار مؤشر CPI الأمريكي")
+        self.assertEqual(mixed_ar[1]["title"], "ارائه لایحه بودجه ۱۴۰۶ به مجلس")
+        self.assertEqual(mixed_ar[1]["lang"], "fa")
 
     async def test_market_events_route_gates_iran_events_strictly(self):
         future_ts = int(datetime.now(timezone.utc).timestamp()) + 86400
@@ -236,21 +252,31 @@ class TestIranEventsTranslationAndGating(unittest.IsolatedAsyncioTestCase):
             },
         ]
         me.LAST_EVENTS_UPDATE = datetime.now(timezone.utc)
-        config.DEEPSEEK_API_KEY = ""
+        config.DEEPSEEK_API_KEY = "test_key"
 
-        # English without include_iran -> Iran event MUST NOT appear
+        # English without include_iran -> Iran event MUST NOT appear (even if category=['iran'] is passed)
         res_en_default = await me_route.fetch_market_events(
             category=None, lang="en", include_iran=False, refresh=False
         )
         self.assertEqual([e["id"] for e in res_en_default["events"]], ["macro_1"])
 
-        # English WITH include_iran=True -> Iran event appears
-        res_en_opt_in = await me_route.fetch_market_events(
-            category=None, lang="en", include_iran=True, refresh=False
+        res_en_cat_blocked = await me_route.fetch_market_events(
+            category=["iran"], lang="en", include_iran=False, refresh=False
         )
+        self.assertEqual(res_en_cat_blocked["events"], [])
+
+        # English WITH include_iran=True -> Iran event appears verbatim with ZERO AI translation calls
+        with patch.object(me_route, "translate_events_for_language", new_callable=AsyncMock) as mock_tr:
+            res_en_opt_in = await me_route.fetch_market_events(
+                category=None, lang="en", include_iran=True, refresh=False
+            )
+            mock_tr.assert_not_awaited()
         self.assertEqual([e["id"] for e in res_en_opt_in["events"]], ["macro_1", "iran_1"])
+        iran_item = next(e for e in res_en_opt_in["events"] if e["id"] == "iran_1")
+        self.assertEqual(iran_item["title"], "انتشار نرخ تورم آبان")
 
         # Persian lang=fa -> Iran event appears automatically even if include_iran=False
+        config.DEEPSEEK_API_KEY = ""
         res_fa = await me_route.fetch_market_events(
             category=None, lang="fa", include_iran=False, refresh=False
         )

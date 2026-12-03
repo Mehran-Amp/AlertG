@@ -441,8 +441,9 @@ async def check_and_dispatch_30m_advance_reminders(
                 u_prof = storage.USER_PROFILES_DB.get(str(user_id).strip().lower(), {})
                 u_lang = resolve_user_lang(user_profile=u_prof, default="en")
                 localized_ev = event
+                ev_cat = str(event.get("category") or "").strip().lower()
                 ev_src_lang = str(event.get("source_lang") or "en").strip().lower()
-                if u_lang != ev_src_lang:
+                if ev_cat != "iran" and u_lang != ev_src_lang:
                     try:
                         from app.engine.market_events_translator import translate_events_for_language
                         translated_list = await translate_events_for_language([event], u_lang, client=c)
@@ -523,8 +524,9 @@ async def register_user_event_reminder(
     from app.i18n import resolve_user_lang
     u_lang = resolve_user_lang(user_profile=prof, default="en")
     localized_ev = event
+    ev_cat = str(event.get("category") or "").strip().lower()
     ev_src_lang = str(event.get("source_lang") or "en").strip().lower()
-    if u_lang != ev_src_lang:
+    if ev_cat != "iran" and u_lang != ev_src_lang:
         try:
             from app.engine.market_events_translator import translate_events_for_language
             t_list = await translate_events_for_language([event], u_lang, client=client)
@@ -623,7 +625,7 @@ async def check_and_dispatch_event_notifications(client: httpx.AsyncClient):
 
             localized_ev = ev
             ev_src_lang = str(ev.get("source_lang") or "en").strip().lower()
-            if u_lang != ev_src_lang:
+            if category != "iran" and u_lang != ev_src_lang:
                 try:
                     from app.engine.market_events_translator import translate_events_for_language
                     t_list = await translate_events_for_language([ev], u_lang, client=client)
@@ -782,12 +784,17 @@ async def refresh_market_events(client: Optional[httpx.AsyncClient] = None):
                 EVENTS_SOURCE_MODE = "fallback"
                 print(f"📅 [Market Events] Fallback catalog loaded ({len(MARKET_EVENTS_CACHE)} events).")
 
-        # Pre-warm Persian ('fa') translation cache in background if DeepSeek API key is configured
+        # Pre-warm Persian ('fa') translation cache in background for global (non-Iran) events only
         if config.DEEPSEEK_API_KEY and MARKET_EVENTS_CACHE:
-            try:
-                await translate_events_for_language(MARKET_EVENTS_CACHE, "fa", client=c)
-            except Exception as tr_err:
-                print(f"⚠️ [Market Events] Pre-warm FA translation skipped: {_scrub(tr_err)}")
+            non_iran_events = [
+                e for e in MARKET_EVENTS_CACHE
+                if str(e.get("category") or "").strip().lower() != "iran"
+            ]
+            if non_iran_events:
+                try:
+                    await translate_events_for_language(non_iran_events, "fa", client=c)
+                except Exception as tr_err:
+                    print(f"⚠️ [Market Events] Pre-warm FA translation skipped: {_scrub(tr_err)}")
 
         # Dispatch Telegram & FCM notifications to subscribed users
         await check_and_dispatch_event_notifications(c)

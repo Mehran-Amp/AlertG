@@ -504,6 +504,11 @@ void main() {
 
         expect(find.text('ارائه لایحه بودجه ۱۴۰۶ به مجلس'), findsWidgets);
         expect(find.text('Roshdeto'), findsOneWidget);
+        final iranTitleFinder = find.text('ارائه لایحه بودجه ۱۴۰۶ به مجلس').last;
+        final iranDir = tester.widget<Directionality>(
+          find.ancestor(of: iranTitleFinder, matching: find.byType(Directionality)).first,
+        );
+        expect(iranDir.textDirection, TextDirection.rtl);
       } finally {
         safeDeleteDir(enDir);
       }
