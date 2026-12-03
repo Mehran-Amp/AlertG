@@ -422,7 +422,7 @@ class CheckNowFeedbackHelper {
     if (dayShift == 0) return weekdayKey;
     final idx = _orderedWeekdays.indexOf(weekdayKey);
     if (idx == -1) return weekdayKey;
-    final shiftedIdx = (idx + dayShift) % 7;
+    final shiftedIdx = ((idx + dayShift) % 7 + 7) % 7;
     return _orderedWeekdays[shiftedIdx];
   }
 

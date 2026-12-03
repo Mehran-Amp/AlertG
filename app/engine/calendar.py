@@ -460,6 +460,71 @@ def get_all_markets_status(now_dt: Optional[datetime] = None) -> Dict[str, Any]:
     }
 
 
+def _format_tehran_next_open_fa(next_open_dt: datetime, tz_suffix: str = "") -> str:
+    """Formats a datetime in Asia/Tehran as 'جلسه بعدی: <روز هفته فارسی> ساعت <HH:MM فارسی> به وقت ایران[ (suffix)]'."""
+    teh_dt = next_open_dt.astimezone(TEHRAN_TZ)
+    weekday_fa = _FA_WEEKDAYS[teh_dt.weekday()]
+    hhmm_fa = teh_dt.strftime("%H:%M").translate(_FA_DIGITS)
+    base = f"جلسه بعدی: {weekday_fa} ساعت {hhmm_fa} به وقت ایران"
+    return f"{base} ({tz_suffix})" if tz_suffix else base
+
+
+def _compute_next_us_open(now_dt: Optional[datetime] = None) -> datetime:
+    """Returns the next NYSE/NASDAQ regular session open (Mon-Fri 09:30 America/New_York)."""
+    ny_now = get_ny_now(now_dt)
+    candidate_date = ny_now.date()
+    if ny_now.weekday() == 5:  # Saturday -> Monday
+        candidate_date += timedelta(days=2)
+    elif ny_now.weekday() == 6:  # Sunday -> Monday
+        candidate_date += timedelta(days=1)
+    elif ny_now.time() >= dtime(9, 30):
+        candidate_date += timedelta(days=3 if ny_now.weekday() == 4 else 1)
+    return datetime(
+        candidate_date.year, candidate_date.month, candidate_date.day,
+        9, 30, tzinfo=NY_TZ
+    )
+
+
+def _compute_next_forex_open(now_dt: Optional[datetime] = None) -> datetime:
+    """Returns the next Forex weekly session open (Sunday 17:00 America/New_York)."""
+    ny_now = get_ny_now(now_dt)
+    days_to_sunday = (6 - ny_now.weekday()) % 7
+    candidate_date = ny_now.date() + timedelta(days=days_to_sunday)
+    candidate = datetime(
+        candidate_date.year, candidate_date.month, candidate_date.day,
+        17, 0, tzinfo=NY_TZ
+    )
+    if candidate <= ny_now:
+        candidate_date += timedelta(days=7)
+        candidate = datetime(
+            candidate_date.year, candidate_date.month, candidate_date.day,
+            17, 0, tzinfo=NY_TZ
+        )
+    return candidate
+
+
+def _compute_next_commodity_open(now_dt: Optional[datetime] = None) -> datetime:
+    """Returns the next CME/COMEX open (today 18:00 ET during Mon-Thu daily break, else Sunday 18:00 ET)."""
+    ny_now = get_ny_now(now_dt)
+    wd = ny_now.weekday()
+    if wd in (0, 1, 2, 3) and dtime(17, 0) <= ny_now.time() < dtime(18, 0):
+        candidate_date = ny_now.date()
+    else:
+        days_to_sunday = (6 - wd) % 7
+        candidate_date = ny_now.date() + timedelta(days=days_to_sunday)
+    candidate = datetime(
+        candidate_date.year, candidate_date.month, candidate_date.day,
+        18, 0, tzinfo=NY_TZ
+    )
+    if candidate <= ny_now:
+        candidate_date += timedelta(days=7)
+        candidate = datetime(
+            candidate_date.year, candidate_date.month, candidate_date.day,
+            18, 0, tzinfo=NY_TZ
+        )
+    return candidate
+
+
 def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[datetime] = None) -> Dict[str, Any]:
     """
     Returns rich symbol market information (Phase 8):
@@ -493,6 +558,11 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
 
     if cat == 'forex':
         fx_open, fx_state = is_forex_market_open(now_dt)
+        next_fx_fa = (
+            "معاملات فعال است"
+            if fx_open
+            else _format_tehran_next_open_fa(_compute_next_forex_open(now_dt), "17:00 ET")
+        )
         return {
             "symbol": s_upper,
             "category": "forex",
@@ -504,13 +574,18 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
             "state_fa": "باز" if fx_open else "بسته",
             "schedule": "24/5 Sunday 17:00 ET - Friday 17:00 ET",
             "schedule_fa": "۲۴ ساعته از یکشنبه شب تا جمعه شب",
-            "next_open_fa": "معاملات فعال است" if fx_open else "یکشنبه ساعت ۲۱:۳۰ به وقت ایران (17:00 ET)",
+            "next_open_fa": next_fx_fa,
             "source": "Yahoo Finance / Twelve Data",
             "delay": "بلادرنگ (Real-Time)"
         }
 
     if cat == 'commodity':
         com_open, com_state = is_commodity_market_open(now_dt)
+        next_com_fa = (
+            "معاملات فعال است"
+            if com_open
+            else _format_tehran_next_open_fa(_compute_next_commodity_open(now_dt))
+        )
         return {
             "symbol": s_upper,
             "category": "commodity",
@@ -522,13 +597,18 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
             "state_fa": "باز" if com_open else "بسته",
             "schedule": "24/5 Sunday 18:00 ET - Friday 17:00 ET",
             "schedule_fa": "۲۴/۵ یکشنبه تا جمعه (با وقفه روزانه ۱۷:۰۰ تا ۱۸:۰۰ ET)",
-            "next_open_fa": "معاملات فعال است" if com_open else "یکشنبه ساعت ۲۲:۳۰ به وقت ایران",
+            "next_open_fa": next_com_fa,
             "source": "CME / COMEX / Yahoo Finance",
             "delay": "تأخیر ۱۵ دقیقه (15m Delayed)"
         }
 
     if cat in ('stock', 'index'):
         us_open, us_state = is_us_market_open(now_dt)
+        next_us_fa = (
+            "جلسه معاملاتی فعال است"
+            if us_open
+            else _format_tehran_next_open_fa(_compute_next_us_open(now_dt))
+        )
         return {
             "symbol": s_upper,
             "category": cat,
@@ -540,7 +620,7 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
             "state_fa": "باز" if us_open else "بسته",
             "schedule": "Monday-Friday 09:30-16:00 ET",
             "schedule_fa": "دوشنبه تا جمعه ۰۹:۳۰ تا ۱۶:۰۰ به وقت نیویورک (۱۸:۰۰ تا ۰۰:۳۰ به وقت ایران)",
-            "next_open_fa": "جلسه معاملاتی فعال است" if us_open else "جلسه بعدی: دوشنبه ساعت ۱۸:۰۰ به وقت ایران",
+            "next_open_fa": next_us_fa,
             "source": "Yahoo Finance / Finnhub",
             "delay": "تأخیر ۱۵ دقیقه (15m Delayed)"
         }
