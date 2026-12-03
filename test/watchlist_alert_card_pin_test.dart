@@ -259,7 +259,8 @@ void main() {
         find.text('Crosses above \u202A\$100,000\u202C'),
         findsOneWidget,
       );
-      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('50%'), findsNothing);
+      expect(find.byKey(const Key('watchlist_card_progress_done')), findsNothing);
       expect(find.text('1 Min'), findsOneWidget);
       expect(find.byIcon(Icons.record_voice_over_rounded), findsOneWidget);
       expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
@@ -297,7 +298,7 @@ void main() {
       expect(find.text('\u202A\$225\u202C'), findsOneWidget);
       expect(find.text('▲ +12.50%'), findsOneWidget);
       expect(find.text('Crosses above \u202A\$250\u202C'), findsOneWidget);
-      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('50%'), findsNothing);
       expect(find.text('3 Min'), findsOneWidget);
       expect(find.text('Check Now'), findsOneWidget);
 
@@ -330,7 +331,7 @@ void main() {
       expect(find.text('۵,۴۰۰ ریال', findRichText: true), findsOneWidget);
       expect(find.text('▲ +8.00%'), findsOneWidget);
       expect(find.text('Crosses above 6,000 IRR'), findsOneWidget);
-      expect(find.text('40%'), findsOneWidget);
+      expect(find.text('40%'), findsNothing);
       expect(find.text('3 Min'), findsOneWidget);
       expect(find.text('Check Now'), findsOneWidget);
 
@@ -362,7 +363,7 @@ void main() {
       expect(find.text('4,900 IRR'), findsOneWidget);
       expect(find.text('۵,۰۰۰ ریال', findRichText: true), findsOneWidget);
       expect(find.text('Vol 3,500,000 / 10,000,000'), findsOneWidget);
-      expect(find.text('35%'), findsOneWidget);
+      expect(find.text('35%'), findsNothing);
       expect(find.text('3 Min'), findsOneWidget);
       expect(find.text('Check Now'), findsOneWidget);
 
@@ -419,6 +420,21 @@ void main() {
           );
         }
       }
+    });
+
+    testWidgets('shows Done badge on triggered one-shot alert strip', (tester) async {
+      _setPhoneViewport(tester);
+      final triggeredRule = _cryptoRule(isActive: false).copyWith(
+        isTriggered: true,
+        lastTriggeredAt: DateTime(2026, 11, 29, 10, 5),
+        lastCheckedPrice: 100500.0,
+      );
+
+      await tester.pumpWidget(_wrapWatchlistPage([triggeredRule], language: 'en'));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('watchlist_card_progress_done')), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('100%'), findsNothing);
     });
   });
 }

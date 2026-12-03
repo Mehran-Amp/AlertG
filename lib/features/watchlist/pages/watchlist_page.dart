@@ -1026,7 +1026,7 @@ class _WatchlistPageState extends State<WatchlistPage>
                           ],
                         ),
 
-                        // === ROW 3: Target Proximity Progress Strip (Embedded Background Progress) ===
+                        // === ROW 3: Target Proximity Progress Strip (Embedded Condition + Vivid Directional Fill) ===
                         const SizedBox(height: 5.5),
                         SizedBox(
                           key: const Key('watchlist_card_progress_strip'),
@@ -1038,8 +1038,8 @@ class _WatchlistPageState extends State<WatchlistPage>
                               Positioned.fill(
                                 child: Container(
                                   color: isTriggeredOneShot
-                                      ? AppTokens.warning.withValues(alpha: 0.08)
-                                      : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                                      ? AppTokens.warning.withValues(alpha: 0.12)
+                                      : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
                                 ),
                               ),
                               if (progState.color != null && progState.progressFactor > 0)
@@ -1049,9 +1049,29 @@ class _WatchlistPageState extends State<WatchlistPage>
                                     child: FractionallySizedBox(
                                       widthFactor: progState.progressFactor.clamp(0.0, 1.0),
                                       child: Container(
-                                        color: isTriggeredOneShot
-                                            ? AppTokens.warning.withValues(alpha: 0.22)
-                                            : progState.color!.withValues(alpha: 0.20),
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.centerLeft,
+                                            end: Alignment.centerRight,
+                                            colors: isTriggeredOneShot
+                                                ? [
+                                                    AppTokens.warning.withValues(alpha: 0.22),
+                                                    AppTokens.warning.withValues(alpha: 0.38),
+                                                  ]
+                                                : [
+                                                    progState.color!.withValues(alpha: 0.24),
+                                                    progState.color!.withValues(alpha: 0.42),
+                                                  ],
+                                          ),
+                                          border: (!isTriggeredOneShot && progState.progressFactor < 0.995)
+                                              ? Border(
+                                                  right: BorderSide(
+                                                    color: progState.color!,
+                                                    width: 2.0,
+                                                  ),
+                                                )
+                                              : null,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1063,10 +1083,12 @@ class _WatchlistPageState extends State<WatchlistPage>
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
                                     color: isTriggeredOneShot
-                                        ? AppTokens.warning.withValues(alpha: 0.25)
+                                        ? AppTokens.warning.withValues(alpha: 0.35)
                                         : (progState.color != null && progState.percentageInt >= 85
-                                            ? progState.color!.withValues(alpha: 0.35)
-                                            : theme.colorScheme.primary.withValues(alpha: 0.12)),
+                                            ? progState.color!.withValues(alpha: 0.55)
+                                            : (progState.color != null && progState.progressFactor > 0
+                                                ? progState.color!.withValues(alpha: 0.28)
+                                                : theme.colorScheme.primary.withValues(alpha: 0.14))),
                                     width: 1,
                                   ),
                                 ),
@@ -1101,22 +1123,37 @@ class _WatchlistPageState extends State<WatchlistPage>
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      isTriggeredOneShot ? 'Done' : '${progState.percentageInt}%',
-                                      strutStyle: const StrutStyle(
-                                        fontSize: 9.0,
-                                        height: 1.05,
-                                        forceStrutHeight: true,
+                                    if (isTriggeredOneShot) ...[
+                                      const SizedBox(width: 6),
+                                      Row(
+                                        key: const Key('watchlist_card_progress_done'),
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.center,
+                                        children: [
+                                          const Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 10,
+                                            color: AppTokens.warning,
+                                          ),
+                                          const SizedBox(width: 2.5),
+                                          Text(
+                                            'Done',
+                                            strutStyle: const StrutStyle(
+                                              fontSize: 9.0,
+                                              height: 1.05,
+                                              forceStrutHeight: true,
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 9.0,
+                                              height: 1.05,
+                                              fontWeight: FontWeight.bold,
+                                              fontFamily: 'monospace',
+                                              color: AppTokens.warning,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      style: TextStyle(
-                                        fontSize: 9.0,
-                                        height: 1.05,
-                                        fontWeight: FontWeight.bold,
-                                        fontFamily: 'monospace',
-                                        color: isTriggeredOneShot ? AppTokens.warning : (progState.color ?? textMuted),
-                                      ),
-                                    ),
+                                    ],
                                   ],
                                 ),
                               ),
