@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../subscription/models/subscription_tier.dart';
 
 enum AppThemePalette {
   darkGreen,
@@ -28,6 +29,9 @@ class AppSettings {
   final String? userDisplayName;
   final String? userPhotoUrl;
   final bool isPremium;
+  final SubscriptionTier subscriptionTier;
+  final DateTime? subscriptionExpiresAtUtc;
+  final StoreChannel subscriptionStoreChannel;
   final String accountType; // 'guest' | 'google'
   final String? telegramChatId;
   final bool telegramAlertsEnabled;
@@ -63,6 +67,9 @@ class AppSettings {
     this.userDisplayName,
     this.userPhotoUrl,
     this.isPremium = false,
+    this.subscriptionTier = SubscriptionTier.free,
+    this.subscriptionExpiresAtUtc,
+    this.subscriptionStoreChannel = StoreChannel.direct,
     this.accountType = 'guest',
     this.telegramChatId,
     this.telegramAlertsEnabled = false,
@@ -105,6 +112,26 @@ class AppSettings {
   String get effectiveTtsLanguage =>
       ttsVoiceLanguage == 'app_default' ? language : ttsVoiceLanguage;
 
+  /// Store-agnostic snapshot of the persisted subscription state.
+  SubscriptionSnapshot get subscriptionSnapshot {
+    final raw = (subscriptionTier == SubscriptionTier.free && isPremium)
+        ? SubscriptionTier.premium
+        : subscriptionTier;
+    return SubscriptionSnapshot(
+      rawTier: raw,
+      expiresAtUtc: subscriptionExpiresAtUtc,
+      storeChannel: subscriptionStoreChannel,
+    );
+  }
+
+  /// Active tier taking optional UTC expiry into account.
+  SubscriptionTier get effectiveSubscriptionTier =>
+      subscriptionSnapshot.effectiveTierAt(DateTime.now().toUtc());
+
+  /// Entitlement matrix for the user's current effective tier.
+  PlanEntitlements get planEntitlements =>
+      PlanEntitlements.forTier(effectiveSubscriptionTier);
+
   static const Object _sentinel = Object();
 
   AppSettings copyWith({
@@ -122,6 +149,9 @@ class AppSettings {
     Object? userDisplayName = _sentinel,
     Object? userPhotoUrl = _sentinel,
     bool? isPremium,
+    SubscriptionTier? subscriptionTier,
+    Object? subscriptionExpiresAtUtc = _sentinel,
+    StoreChannel? subscriptionStoreChannel,
     String? accountType,
     Object? telegramChatId = _sentinel,
     bool? telegramAlertsEnabled,
@@ -152,6 +182,12 @@ class AppSettings {
       userDisplayName: identical(userDisplayName, _sentinel) ? this.userDisplayName : (userDisplayName as String?),
       userPhotoUrl: identical(userPhotoUrl, _sentinel) ? this.userPhotoUrl : (userPhotoUrl as String?),
       isPremium: isPremium ?? this.isPremium,
+      subscriptionTier: subscriptionTier ?? this.subscriptionTier,
+      subscriptionExpiresAtUtc: identical(subscriptionExpiresAtUtc, _sentinel)
+          ? this.subscriptionExpiresAtUtc
+          : (subscriptionExpiresAtUtc as DateTime?),
+      subscriptionStoreChannel:
+          subscriptionStoreChannel ?? this.subscriptionStoreChannel,
       accountType: accountType ?? this.accountType,
       telegramChatId: identical(telegramChatId, _sentinel) ? this.telegramChatId : (telegramChatId as String?),
       telegramAlertsEnabled: telegramAlertsEnabled ?? this.telegramAlertsEnabled,
@@ -184,6 +220,10 @@ class AppSettings {
         'userDisplayName': userDisplayName,
         'userPhotoUrl': userPhotoUrl,
         'isPremium': isPremium,
+        'subscriptionTier': subscriptionTier.storageKey,
+        'subscriptionExpiresAtUtc':
+            subscriptionExpiresAtUtc?.toUtc().toIso8601String(),
+        'subscriptionStoreChannel': subscriptionStoreChannel.storageKey,
         'accountType': accountType,
         'telegramChatId': telegramChatId,
         'telegramAlertsEnabled': telegramAlertsEnabled,
@@ -217,6 +257,19 @@ class AppSettings {
       }
     }
 
+    final legacyIsPremium = (json['isPremium'] as bool?) ?? false;
+    final parsedTier = SubscriptionTier.fromStorage(
+      json['subscriptionTier'] as String?,
+      legacyIsPremium: legacyIsPremium,
+    );
+    final rawExpires = json['subscriptionExpiresAtUtc'] as String?;
+    final parsedExpiresAt = (rawExpires != null && rawExpires.trim().isNotEmpty)
+        ? DateTime.tryParse(rawExpires)?.toUtc()
+        : null;
+    final parsedChannel = StoreChannel.fromStorage(
+      json['subscriptionStoreChannel'] as String?,
+    );
+
     return AppSettings(
       themePalette: palette,
       language: (json['language'] as String?) ?? 'en',
@@ -231,7 +284,10 @@ class AppSettings {
       userEmail: json['userEmail'] as String?,
       userDisplayName: json['userDisplayName'] as String?,
       userPhotoUrl: json['userPhotoUrl'] as String?,
-      isPremium: (json['isPremium'] as bool?) ?? false,
+      isPremium: legacyIsPremium || parsedTier != SubscriptionTier.free,
+      subscriptionTier: parsedTier,
+      subscriptionExpiresAtUtc: parsedExpiresAt,
+      subscriptionStoreChannel: parsedChannel,
       accountType: (json['accountType'] as String?) ?? 'guest',
       telegramChatId: json['telegramChatId'] as String?,
       telegramAlertsEnabled: (json['telegramAlertsEnabled'] as bool?) ?? false,

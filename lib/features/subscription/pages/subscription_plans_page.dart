@@ -1,0 +1,998 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/localization/app_strings.dart';
+import '../../../core/theme/tokens.dart';
+import '../../settings/services/settings_service.dart';
+import '../models/subscription_tier.dart';
+import '../services/billing_adapter.dart';
+
+/// Clean, store-agnostic Free / Plus / Premium plan comparison and upgrade page.
+///
+/// Supports CafeBazaar, Myket, Google Play, and App Store via [BillingAdapter]
+/// without hardcoding prices or faking purchases before store SDK activation.
+class SubscriptionPlansPage extends StatefulWidget {
+  final BillingAdapter? billingAdapter;
+  final SubscriptionTier? initialSelectedTier;
+
+  const SubscriptionPlansPage({
+    super.key,
+    this.billingAdapter,
+    this.initialSelectedTier,
+  });
+
+  @override
+  State<SubscriptionPlansPage> createState() => _SubscriptionPlansPageState();
+}
+
+class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
+  late BillingAdapter _adapter;
+  late SubscriptionTier _selectedTier;
+  BillingPeriod _selectedPeriod = BillingPeriod.monthly;
+  List<SubscriptionProduct> _products = SubscriptionProduct.canonicalCatalog;
+  bool _busy = false;
+  bool _initializedTier = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _adapter = widget.billingAdapter ?? StoreBillingRegistry.activeAdapter;
+    _selectedTier = widget.initialSelectedTier ?? SubscriptionTier.plus;
+    _loadCatalog();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initializedTier && widget.initialSelectedTier == null) {
+      final current = context.read<SettingsService>().settings.effectiveSubscriptionTier;
+      _selectedTier = current == SubscriptionTier.free ? SubscriptionTier.plus : current;
+      _initializedTier = true;
+    }
+  }
+
+  Future<void> _loadCatalog() async {
+    try {
+      final list = await _adapter.fetchProducts();
+      if (!mounted) return;
+      if (list.isNotEmpty) {
+        setState(() => _products = list);
+      }
+    } catch (_) {
+      // Fallback safely to canonical catalog if store query fails.
+    }
+  }
+
+  String _storeDisplayName(StoreChannel channel, String lang) {
+    final isFa = lang == 'fa';
+    switch (channel) {
+      case StoreChannel.cafeBazaar:
+        return isFa ? 'کافه‌بازار' : 'CafeBazaar';
+      case StoreChannel.myket:
+        return isFa ? 'مایکت' : 'Myket';
+      case StoreChannel.googlePlay:
+        return isFa ? 'گوگل‌پلی' : 'Google Play';
+      case StoreChannel.appStore:
+        return isFa ? 'اپ‌استور' : 'App Store';
+      case StoreChannel.direct:
+        return isFa ? 'استور رسمی' : 'Official Store';
+    }
+  }
+
+  String _tierLabel(SubscriptionTier tier, String lang) {
+    switch (tier) {
+      case SubscriptionTier.free:
+        return AppStrings.get('sub_tier_free', lang);
+      case SubscriptionTier.plus:
+        return AppStrings.get('sub_tier_plus', lang);
+      case SubscriptionTier.premium:
+        return AppStrings.get('sub_tier_premium', lang);
+    }
+  }
+
+  Color _tierAccent(SubscriptionTier tier, ThemeData theme) {
+    switch (tier) {
+      case SubscriptionTier.free:
+        return theme.colorScheme.onSurface.withValues(alpha: 0.65);
+      case SubscriptionTier.plus:
+        return theme.colorScheme.primary;
+      case SubscriptionTier.premium:
+        return AppTokens.warning;
+    }
+  }
+
+  IconData _tierIcon(SubscriptionTier tier) {
+    switch (tier) {
+      case SubscriptionTier.free:
+        return Icons.bolt_outlined;
+      case SubscriptionTier.plus:
+        return Icons.auto_awesome_rounded;
+      case SubscriptionTier.premium:
+        return Icons.workspace_premium_rounded;
+    }
+  }
+
+  SubscriptionProduct? _productFor(SubscriptionTier tier, BillingPeriod period) {
+    if (tier == SubscriptionTier.free) return null;
+    for (final p in _products) {
+      if (p.tier == tier && p.period == period) return p;
+    }
+    return SubscriptionProduct.forSelection(tier, period);
+  }
+
+  Future<void> _handlePurchase(String lang) async {
+    if (_busy || _selectedTier == SubscriptionTier.free) return;
+    final product = _productFor(_selectedTier, _selectedPeriod);
+    if (product == null) return;
+
+    setState(() => _busy = true);
+    try {
+      final outcome = await _adapter.purchase(product);
+      if (!mounted) return;
+      if (outcome.status == PurchaseStatus.purchased && outcome.grantedTier != null) {
+        await context.read<SettingsService>().setSubscriptionTier(
+              outcome.grantedTier!,
+              expiresAtUtc: outcome.expiresAtUtc,
+              storeChannel: _adapter.channel,
+            );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(outcome.grantedTier!, lang)}',
+            ),
+          ),
+        );
+      } else {
+        final storeName = _storeDisplayName(_adapter.channel, lang);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppStrings.tr('sub_store_pending_snack', lang, {'store': storeName}),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _handleRestore(String lang) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final outcome = await _adapter.restorePurchases();
+      if (!mounted) return;
+      if (outcome.restored && outcome.tier != SubscriptionTier.free) {
+        await context.read<SettingsService>().setSubscriptionTier(
+              outcome.tier,
+              expiresAtUtc: outcome.expiresAtUtc,
+              storeChannel: _adapter.channel,
+            );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(outcome.tier, lang)}',
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppStrings.get('sub_restore_none_snack', lang)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<_PlanFeatureSpec> _buildFeatureSpecs(SubscriptionTier tier, String lang) {
+    final ent = PlanEntitlements.forTier(tier);
+    final isPlusOrHigher = tier.isAtLeast(SubscriptionTier.plus);
+    final isPremium = tier == SubscriptionTier.premium;
+
+    return [
+      _PlanFeatureSpec(
+        icon: Icons.notifications_active_outlined,
+        label: AppStrings.get('sub_feat_active_alerts', lang),
+        value: AppStrings.tr('sub_val_alerts_count', lang, {'count': '${ent.maxActiveAlerts}'}),
+        included: true,
+        highlight: isPlusOrHigher,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.public_rounded,
+        label: AppStrings.get('sub_feat_markets', lang),
+        value: AppStrings.get('sub_val_all_markets', lang),
+        included: ent.allMarketsAccess,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.tune_rounded,
+        label: AppStrings.get('sub_feat_conditions', lang),
+        value: isPremium
+            ? AppStrings.get('sub_val_cond_premium', lang)
+            : AppStrings.get('sub_val_cond_core', lang),
+        included: true,
+        highlight: isPremium,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.repeat_rounded,
+        label: AppStrings.get('sub_feat_trigger_mode', lang),
+        value: isPremium
+            ? AppStrings.get('sub_val_mode_premium', lang)
+            : isPlusOrHigher
+                ? AppStrings.get('sub_val_mode_recurring', lang)
+                : AppStrings.get('sub_val_mode_oneshot', lang),
+        included: true,
+        highlight: isPlusOrHigher,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.speed_rounded,
+        label: AppStrings.get('sub_feat_crypto_speed', lang),
+        value: isPremium
+            ? AppStrings.get('sub_val_speed_2s', lang)
+            : isPlusOrHigher
+                ? AppStrings.get('sub_val_speed_30s', lang)
+                : AppStrings.get('sub_val_speed_5m', lang),
+        included: true,
+        highlight: isPlusOrHigher,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.schedule_rounded,
+        label: AppStrings.get('sub_feat_market_speed', lang),
+        value: isPlusOrHigher
+            ? AppStrings.get('sub_val_speed_3m', lang)
+            : AppStrings.get('sub_val_speed_15m', lang),
+        included: true,
+        highlight: isPlusOrHigher,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.campaign_outlined,
+        label: AppStrings.get('sub_feat_phone_delivery', lang),
+        value: isPremium
+            ? AppStrings.get('sub_val_phone_premium', lang)
+            : isPlusOrHigher
+                ? AppStrings.get('sub_val_phone_plus', lang)
+                : AppStrings.get('sub_val_phone_free', lang),
+        included: true,
+        highlight: isPlusOrHigher,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.send_rounded,
+        label: AppStrings.get('sub_feat_telegram', lang),
+        value: isPremium
+            ? AppStrings.get('sub_val_tg_premium', lang)
+            : isPlusOrHigher
+                ? AppStrings.get('sub_val_tg_plus', lang)
+                : AppStrings.get('sub_val_none', lang),
+        included: ent.allowTelegramAlerts,
+        highlight: isPremium,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.event_available_rounded,
+        label: AppStrings.get('sub_feat_events', lang),
+        value: isPremium
+            ? AppStrings.get('sub_val_events_premium', lang)
+            : isPlusOrHigher
+                ? AppStrings.get('sub_val_events_plus', lang)
+                : AppStrings.get('sub_val_events_free', lang),
+        included: true,
+        highlight: isPlusOrHigher,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.widgets_outlined,
+        label: AppStrings.get('sub_feat_widget', lang),
+        value: ent.allowHomeWidget
+            ? AppStrings.get('sub_val_widget_live', lang)
+            : AppStrings.get('sub_val_locked', lang),
+        included: ent.allowHomeWidget,
+        highlight: ent.allowHomeWidget,
+      ),
+      _PlanFeatureSpec(
+        icon: Icons.palette_outlined,
+        label: AppStrings.get('sub_feat_themes', lang),
+        value: isPlusOrHigher
+            ? AppStrings.get('sub_val_themes_all', lang)
+            : AppStrings.get('sub_val_themes_free', lang),
+        included: true,
+        highlight: isPlusOrHigher,
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settingsService = context.watch<SettingsService>();
+    final settings = settingsService.settings;
+    final lang = settings.language;
+    final isRtl = AppStrings.isRtl(lang);
+    final theme = Theme.of(context);
+    final currentTier = settings.effectiveSubscriptionTier;
+    final selectedAccent = _tierAccent(_selectedTier, theme);
+    final selectedProduct = _productFor(_selectedTier, _selectedPeriod);
+    final specs = _buildFeatureSpecs(_selectedTier, lang);
+    final storeName = _storeDisplayName(_adapter.channel, lang);
+
+    return Directionality(
+      textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: theme.colorScheme.surface,
+          elevation: 0,
+          scrolledUnderElevation: 0.5,
+          title: Text(
+            AppStrings.get('sub_plans_title', lang),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 12),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: theme.dividerColor.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Text(
+                    AppStrings.tr('sub_store_channel_label', lang, {'store': storeName}),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          children: [
+            Text(
+              AppStrings.get('sub_plans_subtitle', lang),
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.45,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Monthly / Yearly toggle
+            _buildBillingPeriodToggle(theme, lang),
+            const SizedBox(height: 14),
+
+            // 3-tier selector bar (Free / Plus / Premium)
+            _buildTierSelectorRow(theme, lang, currentTier),
+            const SizedBox(height: 14),
+
+            // Selected tier hero summary card
+            _buildSelectedTierHero(
+              theme: theme,
+              lang: lang,
+              tier: _selectedTier,
+              isCurrent: _selectedTier == currentTier,
+              accent: selectedAccent,
+              product: selectedProduct,
+            ),
+            const SizedBox(height: 14),
+
+            // Complete 11-row feature matrix card
+            _buildFeatureSpecsCard(
+              theme: theme,
+              specs: specs,
+              accent: selectedAccent,
+            ),
+            const SizedBox(height: 12),
+
+            // Non-destructive downgrade guarantee banner
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: theme.dividerColor.withValues(alpha: 0.8),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 18,
+                    color: AppTokens.positive,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      AppStrings.get('sub_downgrade_notice', lang),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.45,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: _buildBottomBar(
+          theme: theme,
+          lang: lang,
+          currentTier: currentTier,
+          accent: selectedAccent,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBillingPeriodToggle(ThemeData theme, String lang) {
+    Widget buildSegment(BillingPeriod period, String label, Key key) {
+      final selected = _selectedPeriod == period;
+      return Expanded(
+        child: GestureDetector(
+          key: key,
+          onTap: () => setState(() => _selectedPeriod = period),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: selected ? theme.colorScheme.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected
+                    ? theme.colorScheme.onPrimary
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.85)),
+      ),
+      child: Row(
+        children: [
+          buildSegment(
+            BillingPeriod.monthly,
+            AppStrings.get('sub_period_monthly', lang),
+            const Key('sub_period_monthly_btn'),
+          ),
+          buildSegment(
+            BillingPeriod.yearly,
+            AppStrings.get('sub_period_yearly', lang),
+            const Key('sub_period_yearly_btn'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTierSelectorRow(
+    ThemeData theme,
+    String lang,
+    SubscriptionTier currentTier,
+  ) {
+    return Row(
+      children: SubscriptionTier.values.map((tier) {
+        final isSelected = _selectedTier == tier;
+        final isCurrent = currentTier == tier;
+        final accent = _tierAccent(tier, theme);
+        final ent = PlanEntitlements.forTier(tier);
+        final isPlus = tier == SubscriptionTier.plus;
+
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(
+              end: tier == SubscriptionTier.premium ? 0 : 8,
+            ),
+            child: InkWell(
+              key: Key('sub_tier_tab_${tier.name}'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() => _selectedTier = tier),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? accent.withValues(alpha: theme.brightness == Brightness.dark ? 0.16 : 0.10)
+                      : theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSelected
+                        ? accent
+                        : theme.dividerColor.withValues(alpha: 0.85),
+                    width: isSelected ? 1.6 : 1.0,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _tierIcon(tier),
+                          size: 16,
+                          color: isSelected
+                              ? accent
+                              : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            _tierLabel(tier, lang),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: isSelected
+                                  ? accent
+                                  : theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      AppStrings.tr('sub_val_alerts_count', lang, {
+                        'count': '${ent.maxActiveAlerts}',
+                      }),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isCurrent
+                            ? AppTokens.positive.withValues(alpha: 0.14)
+                            : isPlus
+                                ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                                : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isCurrent
+                            ? AppStrings.get('sub_badge_current', lang)
+                            : isPlus
+                                ? AppStrings.get('sub_badge_popular', lang)
+                                : ' ',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: isCurrent
+                              ? AppTokens.positive
+                              : theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildSelectedTierHero({
+    required ThemeData theme,
+    required String lang,
+    required SubscriptionTier tier,
+    required bool isCurrent,
+    required Color accent,
+    required SubscriptionProduct? product,
+  }) {
+    final ent = PlanEntitlements.forTier(tier);
+    final priceText = tier == SubscriptionTier.free
+        ? AppStrings.get('sub_price_free', lang)
+        : (product?.localizedPrice ?? AppStrings.get('sub_price_store_pending', lang));
+    final speedBadge = tier == SubscriptionTier.premium
+        ? '2s'
+        : tier == SubscriptionTier.plus
+            ? '30s'
+            : '5m';
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: accent.withValues(alpha: 0.55),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                alignment: Alignment.center,
+                child: Icon(_tierIcon(tier), size: 20, color: accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _tierLabel(tier, lang),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        if (isCurrent) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTokens.positive.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              AppStrings.get('sub_badge_current', lang),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppTokens.positive,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      priceText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // 3 concise scannable metrics
+          Row(
+            children: [
+              _buildMetricPill(
+                theme: theme,
+                accent: accent,
+                value: '${ent.maxActiveAlerts}',
+                label: AppStrings.get('sub_feat_active_alerts', lang),
+              ),
+              const SizedBox(width: 8),
+              _buildMetricPill(
+                theme: theme,
+                accent: accent,
+                value: speedBadge,
+                label: AppStrings.get('sub_feat_crypto_speed', lang),
+              ),
+              const SizedBox(width: 8),
+              _buildMetricPill(
+                theme: theme,
+                accent: accent,
+                value: '${ent.allowedThemePalettes.length}',
+                label: AppStrings.get('sub_feat_themes', lang),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricPill({
+    required ThemeData theme,
+    required Color accent,
+    required String value,
+    required String label,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: accent,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFeatureSpecsCard({
+    required ThemeData theme,
+    required List<_PlanFeatureSpec> specs,
+    required Color accent,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        children: [
+          for (int i = 0; i < specs.length; i++) ...[
+            _buildFeatureRow(theme, specs[i], accent),
+            if (i < specs.length - 1)
+              Divider(
+                height: 1,
+                indent: 54,
+                endIndent: 14,
+                color: theme.dividerColor.withValues(alpha: 0.45),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeatureRow(
+    ThemeData theme,
+    _PlanFeatureSpec spec,
+    Color accent,
+  ) {
+    final statusColor = spec.included
+        ? (spec.highlight ? accent : AppTokens.positive)
+        : theme.colorScheme.onSurface.withValues(alpha: 0.35);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: spec.included
+                  ? statusColor.withValues(alpha: 0.12)
+                  : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              spec.icon,
+              size: 15,
+              color: spec.included
+                  ? statusColor
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.42),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  spec.label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  spec.value,
+                  style: TextStyle(
+                    fontSize: 12.8,
+                    fontWeight: spec.included ? FontWeight.w700 : FontWeight.w500,
+                    color: spec.included
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            spec.included ? Icons.check_circle_rounded : Icons.lock_outline_rounded,
+            size: 17,
+            color: statusColor,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomBar({
+    required ThemeData theme,
+    required String lang,
+    required SubscriptionTier currentTier,
+    required Color accent,
+  }) {
+    final isCurrent = _selectedTier == currentTier;
+    final isFreeSelected = _selectedTier == SubscriptionTier.free;
+    final canUpgrade = !isCurrent && !isFreeSelected;
+    final ctaLabel = isCurrent
+        ? AppStrings.get('sub_cta_current', lang)
+        : isFreeSelected
+            ? _tierLabel(SubscriptionTier.free, lang)
+            : AppStrings.tr('sub_cta_upgrade', lang, {
+                'tier': _tierLabel(_selectedTier, lang),
+              });
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.8)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton(
+                  key: const Key('sub_primary_cta_btn'),
+                  onPressed: (canUpgrade && !_busy) ? () => _handlePurchase(lang) : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: canUpgrade
+                        ? accent
+                        : theme.colorScheme.surfaceContainerHighest,
+                    foregroundColor: canUpgrade
+                        ? (_selectedTier == SubscriptionTier.premium
+                            ? Colors.black
+                            : theme.colorScheme.onPrimary)
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                    disabledBackgroundColor:
+                        theme.colorScheme.surfaceContainerHighest,
+                    disabledForegroundColor:
+                        theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(
+                          ctaLabel,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                key: const Key('sub_restore_btn'),
+                onPressed: _busy ? null : () => _handleRestore(lang),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                ),
+                child: Text(
+                  AppStrings.get('sub_cta_restore', lang),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanFeatureSpec {
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool included;
+  final bool highlight;
+
+  const _PlanFeatureSpec({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.included,
+    this.highlight = false,
+  });
+}

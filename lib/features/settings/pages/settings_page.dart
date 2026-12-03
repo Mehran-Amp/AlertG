@@ -25,6 +25,8 @@ import 'subpages/alarm_sound_settings_page.dart';
 import 'subpages/appearance_settings_page.dart';
 import 'subpages/market_events_settings_page.dart';
 import 'subpages/reliability_settings_page.dart';
+import '../../subscription/models/subscription_tier.dart';
+import '../../subscription/pages/subscription_plans_page.dart';
 import 'subpages/telegram_settings_page.dart';
 
 /// Clean, grouped mobile Settings Hub.
@@ -556,7 +558,18 @@ class _SettingsPageState extends State<SettingsPage> {
     bool isFa,
   ) {
     final isSignedIn = settings.isSignedInWithGoogle;
-    final isPremium = settings.isPremium || isSignedIn;
+    final activeTier = settings.effectiveSubscriptionTier;
+    final isPremium = activeTier != SubscriptionTier.free || isSignedIn;
+    final tierBadgeLabel = activeTier == SubscriptionTier.premium
+        ? AppStrings.get('sub_tier_premium', lang)
+        : activeTier == SubscriptionTier.plus
+            ? AppStrings.get('sub_tier_plus', lang)
+            : (isSignedIn ? 'VIP' : AppStrings.get('settings_free_badge', lang));
+    final tierBadgeColor = activeTier == SubscriptionTier.premium || isSignedIn
+        ? AppTokens.warning
+        : activeTier == SubscriptionTier.plus
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurface.withValues(alpha: 0.55);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -564,7 +577,7 @@ class _SettingsPageState extends State<SettingsPage> {
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isPremium ? AppTokens.warning.withValues(alpha: 0.5) : theme.dividerColor.withValues(alpha: 0.85),
+          color: isPremium ? tierBadgeColor.withValues(alpha: 0.5) : theme.dividerColor.withValues(alpha: 0.85),
           width: isPremium ? 1.2 : 1.0,
         ),
       ),
@@ -576,17 +589,17 @@ class _SettingsPageState extends State<SettingsPage> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isPremium
-                  ? AppTokens.warning.withValues(alpha: 0.14)
+                  ? tierBadgeColor.withValues(alpha: 0.14)
                   : theme.colorScheme.primary.withValues(alpha: 0.12),
               border: Border.all(
-                color: isPremium ? AppTokens.warning : theme.colorScheme.primary.withValues(alpha: 0.35),
+                color: isPremium ? tierBadgeColor : theme.colorScheme.primary.withValues(alpha: 0.35),
                 width: 1.3,
               ),
             ),
             alignment: Alignment.center,
             child: Icon(
               isPremium ? Icons.workspace_premium_rounded : Icons.person_outline_rounded,
-              color: isPremium ? AppTokens.warning : theme.colorScheme.primary,
+              color: isPremium ? tierBadgeColor : theme.colorScheme.primary,
               size: 22,
             ),
           ),
@@ -613,8 +626,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const SizedBox(width: 6),
                     SettingsStatusChip(
-                      label: isPremium ? 'VIP' : AppStrings.get('settings_free_badge', lang),
-                      color: isPremium ? AppTokens.warning : theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                      label: tierBadgeLabel,
+                      color: tierBadgeColor,
                       showDot: false,
                     ),
                   ],
@@ -781,6 +794,42 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           // Compact Profile & VIP Header
           _buildCompactAccountHeader(context, settingsService, settings, theme, lang, isFa),
+          const SizedBox(height: 12),
+
+          // Subscription & Plans quick entry
+          SettingsCardGroup(
+            children: [
+              SettingsNavRow(
+                key: const Key('settings_nav_subscription'),
+                icon: Icons.workspace_premium_rounded,
+                iconColor: settings.effectiveSubscriptionTier == SubscriptionTier.premium
+                    ? AppTokens.warning
+                    : theme.colorScheme.primary,
+                title: AppStrings.get('sub_settings_row_title', lang),
+                subtitle: AppStrings.tr('sub_val_alerts_count', lang, {
+                  'count': '${settings.planEntitlements.maxActiveAlerts}',
+                }),
+                trailing: SettingsStatusChip(
+                  label: settings.effectiveSubscriptionTier == SubscriptionTier.premium
+                      ? AppStrings.get('sub_tier_premium', lang)
+                      : settings.effectiveSubscriptionTier == SubscriptionTier.plus
+                          ? AppStrings.get('sub_tier_plus', lang)
+                          : AppStrings.get('sub_tier_free', lang),
+                  color: settings.effectiveSubscriptionTier == SubscriptionTier.premium
+                      ? AppTokens.warning
+                      : settings.effectiveSubscriptionTier == SubscriptionTier.plus
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                  showDot: false,
+                ),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+                  );
+                },
+              ),
+            ],
+          ),
           const SizedBox(height: 20),
 
           // Group 1: Alerts & Delivery

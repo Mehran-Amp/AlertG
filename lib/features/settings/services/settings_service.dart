@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../models/app_settings.dart';
+import '../../subscription/models/subscription_tier.dart';
 
 /// Local-First Persistent Settings Service.
 /// Stores user preferences in `<storageDirectoryPath>/settings.json`.
@@ -181,7 +182,26 @@ class SettingsService extends ChangeNotifier {
   }
 
   Future<void> setPremium(bool isPremium) async {
-    await update(_settings.copyWith(isPremium: isPremium));
+    await update(_settings.copyWith(
+      isPremium: isPremium,
+      subscriptionTier: isPremium ? SubscriptionTier.premium : SubscriptionTier.free,
+      subscriptionExpiresAtUtc: isPremium ? _settings.subscriptionExpiresAtUtc : null,
+    ));
+  }
+
+  /// Persists the user's subscription tier, expiry timestamp, and store channel.
+  Future<void> setSubscriptionTier(
+    SubscriptionTier tier, {
+    DateTime? expiresAtUtc,
+    StoreChannel? storeChannel,
+  }) async {
+    await update(_settings.copyWith(
+      subscriptionTier: tier,
+      isPremium: tier != SubscriptionTier.free,
+      subscriptionExpiresAtUtc:
+          tier == SubscriptionTier.free ? null : expiresAtUtc?.toUtc(),
+      subscriptionStoreChannel: storeChannel ?? _settings.subscriptionStoreChannel,
+    ));
   }
 
   Future<void> signInWithGoogle({
@@ -205,6 +225,8 @@ class SettingsService extends ChangeNotifier {
       userDisplayName: null,
       userPhotoUrl: null,
       isPremium: false,
+      subscriptionTier: SubscriptionTier.free,
+      subscriptionExpiresAtUtc: null,
       telegramChatId: null,
       telegramAlertsEnabled: false,
     ));
