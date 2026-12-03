@@ -667,21 +667,25 @@ void main() {
       // Price loaded from adapter
       expect(find.text(r'$4.99 / mo'), findsOneWidget);
 
-      // Purchase Plus -> updates SettingsService (flush real file I/O)
+      // Purchase Plus -> updates SettingsService (flush real file I/O & rebuild _busy=false)
       await tester.tap(find.byKey(const Key('sub_primary_cta_btn')));
       await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
       await tester.pump();
+      await tester.pumpAndSettle();
       expect(fakeAdapter.purchasedProducts.length, 1);
       expect(fakeAdapter.purchasedProducts.first.skuId, SubscriptionProduct.skuPlusMonthly);
       expect(settings.settings.effectiveSubscriptionTier, SubscriptionTier.plus);
       expect(settings.settings.subscriptionStoreChannel, StoreChannel.googlePlay);
 
       // Restore Purchases -> upgrades to Premium
+      final restoreBtn = tester.widget<TextButton>(find.byKey(const Key('sub_restore_btn')));
+      expect(restoreBtn.onPressed, isNotNull);
       await tester.tap(find.byKey(const Key('sub_restore_btn')));
       await tester.pump();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
       await tester.pump();
+      await tester.pumpAndSettle();
       expect(settings.settings.effectiveSubscriptionTier, SubscriptionTier.premium);
     });
 

@@ -326,6 +326,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           scrolledUnderElevation: 0.5,
           title: Text(
             AppStrings.get('sub_plans_title', lang),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,

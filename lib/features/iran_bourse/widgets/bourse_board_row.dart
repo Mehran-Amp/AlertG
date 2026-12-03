@@ -244,10 +244,14 @@ class BourseBoardRow extends StatelessWidget {
                     color: BourseText.borderColor(context).withValues(alpha: 0.65),
                   ),
                 ),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    Expanded(
-                      child: Wrap(
+                    if (typeChipLabel.isNotEmpty || alertCount > 0)
+                      Wrap(
                         spacing: 6,
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
@@ -262,6 +266,8 @@ class BourseBoardRow extends StatelessWidget {
                               ),
                               child: Text(
                                 typeChipLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
@@ -289,14 +295,18 @@ class BourseBoardRow extends StatelessWidget {
                                     color: BourseText.primaryColor(context),
                                   ),
                                   const SizedBox(width: 3),
-                                  Text(
-                                    BourseStrings.rowAlertBadge(
-                                      BourseFormat.number(alertCount, persianDigits: d),
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: BourseText.primaryColor(context),
+                                  Flexible(
+                                    child: Text(
+                                      BourseStrings.rowAlertBadge(
+                                        BourseFormat.number(alertCount, persianDigits: d),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: BourseText.primaryColor(context),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -304,9 +314,7 @@ class BourseBoardRow extends StatelessWidget {
                             ),
                         ],
                       ),
-                    ),
-                    if (volumeLabel != null) ...[
-                      const SizedBox(width: 8),
+                    if (volumeLabel != null)
                       Text(
                         volumeLabel,
                         key: const Key('bourse_row_volume'),
@@ -317,7 +325,6 @@ class BourseBoardRow extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
                   ],
                 ),
               ],
