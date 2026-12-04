@@ -562,5 +562,10 @@ const Map<String, String> stringsEn = {
   'delete_all_data_confirm_btn': 'Permanently delete all data',
   'delete_all_data_offline_error': 'Could not reach the server. Local data was NOT wiped; please check your connection and try again.',
   'delete_all_data_success': 'All your server and local data has been permanently deleted.',
+  'countdown_unit_d': 'd',
+  'countdown_unit_h': 'h',
+  'countdown_unit_m': 'm',
+  'countdown_in_wrapper': 'in {countdown}',
+  'countdown_tehran_tz_suffix': 'Tehran',
 };
 

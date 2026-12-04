@@ -107,6 +107,39 @@ class ServerAlertService {
   static DateTime? _lastServerStatusRefreshAt;
   static bool _serverStatusRefreshInFlight = false;
 
+  /// Phase 39 / E2: in-memory clock offset in seconds (`serverNowUtc - deviceNowUtcSeconds`).
+  static int _serverClockOffsetSeconds = 0;
+  static bool _clockOffsetInitialized = false;
+
+  /// Current in-memory clock offset in seconds (`serverNow - deviceNow`).
+  static int get serverClockOffsetSeconds => _serverClockOffsetSeconds;
+
+  /// Whether [updateServerClockOffset] has been called since app start / test reset.
+  static bool get isClockOffsetInitialized => _clockOffsetInitialized;
+
+  /// Updates the in-memory clock offset (`serverNow - deviceNow`) from a server UTC epoch timestamp.
+  static void updateServerClockOffset(
+    int? serverNowUtcSeconds, {
+    DateTime? deviceNow,
+  }) {
+    if (serverNowUtcSeconds == null || serverNowUtcSeconds <= 0) return;
+    final refNow = (deviceNow ?? (clockForTesting ?? DateTime.now)()).toUtc();
+    final deviceNowSec = refNow.millisecondsSinceEpoch ~/ 1000;
+    _serverClockOffsetSeconds = serverNowUtcSeconds - deviceNowSec;
+    _clockOffsetInitialized = true;
+  }
+
+  /// Returns `deviceNow + clockOffset` in UTC.
+  static DateTime adjustedNowUtc([DateTime? deviceNow, int? fallbackServerNowUtc]) {
+    if (!_clockOffsetInitialized &&
+        fallbackServerNowUtc != null &&
+        fallbackServerNowUtc > 0) {
+      updateServerClockOffset(fallbackServerNowUtc, deviceNow: deviceNow);
+    }
+    final refNow = (deviceNow ?? (clockForTesting ?? DateTime.now)()).toUtc();
+    return refNow.add(Duration(seconds: _serverClockOffsetSeconds));
+  }
+
   /// Read-only view of the retry backoff index (for tests).
   @visibleForTesting
   static int get retryIndexForTesting => _retryIndex;
@@ -256,6 +289,8 @@ class ServerAlertService {
     clockForTesting = null;
     _lastServerStatusRefreshAt = null;
     _serverStatusRefreshInFlight = false;
+    _serverClockOffsetSeconds = 0;
+    _clockOffsetInitialized = false;
   }
 
   /// Strips spaces and dashes and uppercases a transfer code.
@@ -573,6 +608,8 @@ class ServerAlertService {
     _lastServerStatusRefreshAt = null;
     _serverStatusRefreshInFlight = false;
     clockForTesting = null;
+    _serverClockOffsetSeconds = 0;
+    _clockOffsetInitialized = false;
   }
 
   static bool? _parseServerNeedsAttention(Map<String, dynamic> item) {
@@ -1175,6 +1212,11 @@ class ServerAlertService {
                 final serverMarketOpen = _parseServerMarketOpen(item);
                 final serverMarketState = _parseServerMarketState(item);
                 final serverMarketNextOpenFa = _parseServerMarketNextOpenFa(item);
+                final serverMarketNextOpenUtc = _parseServerMarketNextOpenUtc(item);
+                final serverNowUtc = _parseServerNowUtc(item);
+                if (serverNowUtc != null) {
+                  updateServerClockOffset(serverNowUtc);
+                }
                 if (item['raw_rule'] is Map) {
                   final rawMap = Map<String, dynamic>.from(item['raw_rule'] as Map);
                   var rule = AlertRule.fromJson(rawMap);
@@ -1197,6 +1239,10 @@ class ServerAlertService {
                     clearServerMarketState: serverMarketState == null,
                     serverMarketNextOpenFa: serverMarketNextOpenFa,
                     clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
+                    serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+                    clearServerMarketNextOpenUtc: serverMarketNextOpenUtc == null,
+                    serverNowUtc: serverNowUtc,
+                    clearServerNowUtc: serverNowUtc == null,
                   );
                   await repo.saveRule(rule, syncToServer: false);
                   imported++;
@@ -1301,6 +1347,8 @@ class ServerAlertService {
                   serverMarketOpen: serverMarketOpen,
                   serverMarketState: serverMarketState,
                   serverMarketNextOpenFa: serverMarketNextOpenFa,
+                  serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+                  serverNowUtc: serverNowUtc,
                   createdAt: DateTime.now(),
                 );
 
@@ -1582,6 +1630,11 @@ class ServerAlertService {
         final serverMarketOpen = _parseServerMarketOpen(item);
         final serverMarketState = _parseServerMarketState(item);
         final serverMarketNextOpenFa = _parseServerMarketNextOpenFa(item);
+        final serverMarketNextOpenUtc = _parseServerMarketNextOpenUtc(item);
+        final serverNowUtc = _parseServerNowUtc(item);
+        if (serverNowUtc != null) {
+          updateServerClockOffset(serverNowUtc, deviceNow: currentTime);
+        }
         final isTsetmc = rule.exchangeId.toLowerCase() == 'tsetmc';
         final rawVol = isTsetmc ? (item['current_volume'] as num?)?.toDouble() : null;
         final liveVol = (rawVol != null && rawVol >= 0) ? rawVol : null;
@@ -1610,6 +1663,10 @@ class ServerAlertService {
           clearServerMarketState: serverMarketState == null,
           serverMarketNextOpenFa: serverMarketNextOpenFa,
           clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
+          serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+          clearServerMarketNextOpenUtc: serverMarketNextOpenUtc == null,
+          serverNowUtc: serverNowUtc,
+          clearServerNowUtc: serverNowUtc == null,
         );
         if (nextRule != rule) {
           await repository.updateRule(
@@ -1629,6 +1686,10 @@ class ServerAlertService {
               clearServerMarketState: serverMarketState == null,
               serverMarketNextOpenFa: serverMarketNextOpenFa,
               clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
+              serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+              clearServerMarketNextOpenUtc: serverMarketNextOpenUtc == null,
+              serverNowUtc: serverNowUtc,
+              clearServerNowUtc: serverNowUtc == null,
             ),
             syncToServer: false,
           );

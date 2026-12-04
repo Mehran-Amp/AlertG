@@ -562,5 +562,10 @@ const Map<String, String> stringsEs = {
   'delete_all_data_confirm_btn': 'Eliminar todos los datos permanentemente',
   'delete_all_data_offline_error': 'No se pudo conectar con el servidor. Los datos locales NO se borraron; revisa tu conexión e inténtalo de nuevo.',
   'delete_all_data_success': 'Todos tus datos del servidor y del dispositivo se han eliminado permanentemente.',
+  'countdown_unit_d': 'd',
+  'countdown_unit_h': 'h',
+  'countdown_unit_m': 'm',
+  'countdown_in_wrapper': 'en {countdown}',
+  'countdown_tehran_tz_suffix': 'Teherán',
 };
 

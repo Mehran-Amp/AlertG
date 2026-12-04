@@ -502,6 +502,8 @@ class BourseAlertDraft {
         serverMarketOpen: existingRule.serverMarketOpen,
         serverMarketState: existingRule.serverMarketState,
         serverMarketNextOpenFa: existingRule.serverMarketNextOpenFa,
+        serverMarketNextOpenUtc: existingRule.serverMarketNextOpenUtc,
+        serverNowUtc: existingRule.serverNowUtc,
         createdAt: existingRule.createdAt,
       );
     }

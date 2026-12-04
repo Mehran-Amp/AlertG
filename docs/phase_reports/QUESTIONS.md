@@ -4,24 +4,27 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
-## CHECKPOINT 3 (Required before starting Group E)
+## CHECKPOINT 4 (Required before starting Group F & Group G)
 
 1. **PC — Run Flutter analyzer + tests:**
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\check.ps1
    ```
-   Paste the `SUMMARY` block (including passed/skipped/failed counts; `test/about_and_delete_data_test.dart` adds 9 new tests).
+   Paste the `SUMMARY` block (`test/phase39_next_open_countdown_test.dart` adds 10 new unit/widget tests for E2–E5).
 
-2. **`server360` — Pull & run server test suite:**
+2. **`server360` — Run server test suite:**
    ```bash
    IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
    ```
-   Paste the final summary line (`tests/test_device_erase.py` adds 3 new tests for `POST /api/device/erase`).
-   *(Note: Phase D2 added a new route module `app/routes/device_erase.py` and did **not** touch `app/engine/checker.py`, `app/storage.py`, or `app/routes/alerts.py`.)*
+   Paste the final summary line (`tests/test_market_next_open_utc.py` adds 7 new tests for E1).
+   *(Note: Phase E1 touches `app/models.py` and `app/routes/alerts.py`, which are PR-gated files under Section 0.2 — keep E1 on a separate PR branch when merging to `main`.)*
 
-3. **Phase D1 (`NEEDS_USER` when ready for release):**
-   - What values should be set for `AppConfig.privacyPolicyUrl`, `AppConfig.termsUrl`, and `AppConfig.supportEmail` in `lib/core/config.dart` (or passed via `--dart-define`)?
-   - Until provided, all three values default to `''` and their rows stay hidden in Settings → "درباره و قوانین", while the App Version row (`3.7.0+35`) is displayed.
+---
+
+## CHECKPOINT 3 — COMPLETED (GREEN)
+- PC Flutter (`check.ps1`, commit `55e6318`): `analyze: No issues found`, `test: +665 passed, 0 skipped, 0 failed` (39s) — **GREEN**
+- Server (`server360`): `1061 passed, 1 skipped, 0 failed` — **GREEN**
+- Phase D1 (`NEEDS_USER` when ready for release): `AppConfig.privacyPolicyUrl`, `AppConfig.termsUrl`, and `AppConfig.supportEmail` in `lib/core/config.dart` remain `''` by default (hiding those rows) until you supply the production URLs and support email.
 
 ---
 

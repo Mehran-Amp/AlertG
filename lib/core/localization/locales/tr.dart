@@ -562,5 +562,10 @@ const Map<String, String> stringsTr = {
   'delete_all_data_confirm_btn': 'Tüm verileri kalıcı olarak sil',
   'delete_all_data_offline_error': 'Sunucuya ulaşılamadı. Yerel veriler SİLİLMEDİ; lütfen internet bağlantınızı kontrol edip tekrar deneyin.',
   'delete_all_data_success': 'Tüm sunucu ve yerel verileriniz kalıcı olarak silindi.',
+  'countdown_unit_d': 'g',
+  'countdown_unit_h': 'sa',
+  'countdown_unit_m': 'dk',
+  'countdown_in_wrapper': '{countdown} sonra',
+  'countdown_tehran_tz_suffix': 'Tahran',
 };
 

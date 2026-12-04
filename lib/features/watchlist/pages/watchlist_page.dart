@@ -361,11 +361,14 @@ class _WatchlistPageState extends State<WatchlistPage>
 
       int successCount = 0;
       for (final rule in activeRules) {
-        final outcome = await scheduler.checkRuleNow(rule);
+        final outcome = await scheduler.checkRuleNow(rule, clock: widget.clock);
         if (outcome == CheckOutcome.ok) successCount++;
       }
       final serverUpdated =
-          await ServerAlertService.refreshServerAlertStatuses(repository);
+          await ServerAlertService.refreshServerAlertStatuses(
+        repository,
+        now: widget.clock,
+      );
       if (serverUpdated > 0) {
         successCount = (successCount + serverUpdated).clamp(0, activeRules.length);
       }
@@ -471,13 +474,16 @@ class _WatchlistPageState extends State<WatchlistPage>
   Future<void> _manualCheck(AlertRule rule, SchedulerService scheduler, String lang) async {
     setState(() => _checkingRuleUuids.add(rule.uuid));
     try {
-      final outcome = await scheduler.checkRuleNow(rule);
+      final outcome = await scheduler.checkRuleNow(rule, clock: widget.clock);
       if (mounted) {
         final repo = context.read<JsonAlertRuleRepository>();
         final latestRule = repo.allRules.firstWhere(
           (r) => r.uuid == rule.uuid,
           orElse: () => rule,
         );
+        final now = (widget.clock ?? DateTime.now)();
+        final usePersianDigits =
+            context.read<SettingsService>().settings.usePersianPriceDigits;
         final messenger = ScaffoldMessenger.of(context);
         messenger.hideCurrentSnackBar();
         messenger.showSnackBar(
@@ -486,6 +492,8 @@ class _WatchlistPageState extends State<WatchlistPage>
             outcome: outcome,
             rule: latestRule,
             lang: lang,
+            now: now,
+            persianDigits: usePersianDigits,
           ),
         );
       }
@@ -1081,6 +1089,7 @@ class _WatchlistPageState extends State<WatchlistPage>
       rule,
       lang: lang,
       now: now,
+      persianDigits: usePersianDigits,
     );
 
     return Dismissible(

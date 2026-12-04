@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/app_strings.dart';
+import '../../../core/services/server_alert_service.dart';
+import '../../../core/utils/countdown_formatter.dart';
 import '../../alert_engine/models/alert_rule.dart';
 import '../../alert_engine/scheduler/scheduler_service.dart';
+import '../../iran_bourse/alerts/bourse_alert_draft.dart' show bourseExchangeId;
 
 /// Semantic styling and localized copy for manual "Check Now" feedback toasts.
 class CheckNowFeedbackHelper {
@@ -53,21 +56,99 @@ class CheckNowFeedbackHelper {
     return 'UTC$sign$hh:$mm';
   }
 
+  /// Phase 39 / E4: Formats the compact countdown + next opening weekday & clock
+  /// from `rule.serverMarketNextOpenUtc` and `deviceNow + clockOffset`.
+  ///
+  /// - Global markets (`exchangeId != 'tsetmc'`):
+  ///   `"در ۲d ۵h دیگر · دوشنبه ۰۹:۳۰"` (device local wall clock, or [localOffsetOverride]).
+  /// - Tehran Bourse (`exchangeId == 'tsetmc'`):
+  ///   `"در ۲d ۵h دیگر · شنبه ۰۹:۰۰ تهران"` (always Tehran time `UTC+03:30`).
+  /// - Returns `null` when `rule.serverMarketNextOpenUtc` is missing, non-positive,
+  ///   or not strictly in the future relative to `deviceNow + clockOffset`
+  ///   (never guesses; caller falls back to existing text).
+  static String? formatNextOpenCountdownLine(
+    AlertRule rule, {
+    required String lang,
+    DateTime? deviceNow,
+    bool? persianDigits,
+    Duration? localOffsetOverride,
+  }) {
+    final nextOpenEpoch = rule.serverMarketNextOpenUtc;
+    if (nextOpenEpoch == null || nextOpenEpoch <= 0) return null;
+
+    final adjustedNow = ServerAlertService.adjustedNowUtc(
+      deviceNow,
+      rule.serverNowUtc,
+    );
+    final nextOpenUtc = DateTime.fromMillisecondsSinceEpoch(
+      nextOpenEpoch * 1000,
+      isUtc: true,
+    );
+    final remaining = nextOpenUtc.difference(adjustedNow);
+    if (remaining <= Duration.zero) return null;
+
+    final useFaDigits = persianDigits ?? (lang == 'fa');
+    final inPhrase = formatCountdownInPhrase(
+      remaining,
+      lang: lang,
+      persianDigits: useFaDigits,
+    );
+    if (inPhrase.isEmpty) return null;
+
+    final isBourse = rule.exchangeId.trim().toLowerCase() == bourseExchangeId;
+    final DateTime targetWall;
+    if (isBourse) {
+      targetWall = nextOpenUtc.add(
+        const Duration(minutes: tehranUtcOffsetMinutes),
+      );
+    } else if (localOffsetOverride != null) {
+      targetWall = nextOpenUtc.add(localOffsetOverride);
+    } else {
+      targetWall = nextOpenUtc.toLocal();
+    }
+
+    final weekdayKey = _orderedWeekdays[(targetWall.weekday - 1).clamp(0, 6)];
+    final weekdayStr = _weekdayLabel(weekdayKey, lang);
+    final hh = targetWall.hour.toString().padLeft(2, '0');
+    final mm = targetWall.minute.toString().padLeft(2, '0');
+    final rawClock = '$hh:$mm';
+    final clockStr = useFaDigits ? _toPersianDigits(rawClock) : rawClock;
+
+    if (isBourse) {
+      final tehranLabel = AppStrings.get('countdown_tehran_tz_suffix', lang);
+      return '$inPhrase · $weekdayStr $clockStr $tehranLabel';
+    }
+    return '$inPhrase · $weekdayStr $clockStr';
+  }
+
   /// Resolves the localized body text for a [CheckOutcome].
   ///
-  /// Converts server market next-open schedules from Tehran time (UTC+03:30)
-  /// to the user's local device timezone across all 10 supported languages.
+  /// When `rule.serverMarketNextOpenUtc` is present and in the future relative
+  /// to `deviceNow + clockOffset`, displays the Phase E4 countdown + opening time;
+  /// otherwise falls back to the existing `serverMarketNextOpenFa` text.
   static String buildMessage({
     required CheckOutcome outcome,
     required AlertRule rule,
     required String lang,
     Duration? localOffsetOverride,
+    DateTime? now,
+    bool? persianDigits,
   }) {
     switch (outcome) {
       case CheckOutcome.ok:
         return '${AppStrings.get('check_price_done', lang)}${rule.pair.displayName}';
       case CheckOutcome.marketClosed:
         final baseClosed = AppStrings.get('check_now_market_closed', lang);
+        final countdownLine = formatNextOpenCountdownLine(
+          rule,
+          lang: lang,
+          deviceNow: now,
+          persianDigits: persianDigits,
+          localOffsetOverride: localOffsetOverride,
+        );
+        if (countdownLine != null && countdownLine.isNotEmpty) {
+          return '$baseClosed ($countdownLine)';
+        }
         final localizedNextOpen = localizeMarketNextOpen(
           rule.serverMarketNextOpenFa,
           lang,
@@ -77,7 +158,20 @@ class CheckNowFeedbackHelper {
             ? '$baseClosed ($localizedNextOpen)'
             : baseClosed;
       case CheckOutcome.serverManaged:
-        return AppStrings.get('check_now_server_managed', lang);
+        final baseServer = AppStrings.get('check_now_server_managed', lang);
+        if (rule.serverMarketOpen == false) {
+          final countdownLine = formatNextOpenCountdownLine(
+            rule,
+            lang: lang,
+            deviceNow: now,
+            persianDigits: persianDigits,
+            localOffsetOverride: localOffsetOverride,
+          );
+          if (countdownLine != null && countdownLine.isNotEmpty) {
+            return '$baseServer ($countdownLine)';
+          }
+        }
+        return baseServer;
       case CheckOutcome.unavailable:
         return AppStrings.get('check_now_price_unavailable', lang);
       case CheckOutcome.offline:
@@ -136,8 +230,18 @@ class CheckNowFeedbackHelper {
     required CheckOutcome outcome,
     required AlertRule rule,
     required String lang,
+    DateTime? now,
+    bool? persianDigits,
+    Duration? localOffsetOverride,
   }) {
-    final message = buildMessage(outcome: outcome, rule: rule, lang: lang);
+    final message = buildMessage(
+      outcome: outcome,
+      rule: rule,
+      lang: lang,
+      now: now,
+      persianDigits: persianDigits,
+      localOffsetOverride: localOffsetOverride,
+    );
     final title = _titleFor(outcome, lang);
     final accent = _accentFor(outcome);
     final icon = _iconFor(outcome);

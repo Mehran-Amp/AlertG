@@ -105,9 +105,11 @@ def _to_alert_public(alert: Alert, now_dt: Optional[datetime] = None) -> AlertPu
     market_open: Optional[bool] = None
     market_state: Optional[str] = None
     market_next_open_fa: Optional[str] = None
+    market_next_open_utc: Optional[int] = None
+    server_now_utc: Optional[int] = None
     try:
         if ex_raw and sym_raw and EXCHANGE_RE.match(ex_lower) and SYMBOL_RE.match(sym_raw):
-            from app.engine.calendar import get_symbol_market_detail
+            from app.engine.calendar import get_symbol_market_detail, get_symbol_next_open_utc
             try:
                 detail = get_symbol_market_detail(ex_lower, sym_raw, now_dt=now_dt)
             except TypeError:
@@ -122,14 +124,33 @@ def _to_alert_public(alert: Alert, now_dt: Optional[datetime] = None) -> AlertPu
                     market_state = state_val
                 if isinstance(next_open_val, str) and next_open_val:
                     market_next_open_fa = next_open_val
+            if now_dt is not None:
+                ref_utc = (
+                    now_dt.replace(tzinfo=timezone.utc)
+                    if now_dt.tzinfo is None
+                    else now_dt.astimezone(timezone.utc)
+                )
+            else:
+                ref_utc = datetime.now(timezone.utc)
+            server_now_utc = int(ref_utc.timestamp())
+            if market_open is False:
+                next_open_dt = get_symbol_next_open_utc(ex_lower, sym_raw, now_dt=now_dt)
+                if isinstance(next_open_dt, datetime) and next_open_dt.tzinfo is not None:
+                    next_ts = int(next_open_dt.astimezone(timezone.utc).timestamp())
+                    if next_ts > server_now_utc:
+                        market_next_open_utc = next_ts
     except Exception:
         market_open = None
         market_state = None
         market_next_open_fa = None
+        market_next_open_utc = None
+        server_now_utc = None
 
     data["market_open"] = market_open
     data["market_state"] = market_state
     data["market_next_open_fa"] = market_next_open_fa
+    data["market_next_open_utc"] = market_next_open_utc
+    data["server_now_utc"] = server_now_utc
     return AlertPublic(**data)
 
 @router.post("/api/alerts", response_model=AlertPublic, dependencies=API_DEP)

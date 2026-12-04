@@ -562,5 +562,10 @@ const Map<String, String> stringsZh = {
   'delete_all_data_confirm_btn': '永久删除全部数据',
   'delete_all_data_offline_error': '无法连接服务器。本地数据未被清除；请检查网络连接后重试。',
   'delete_all_data_success': '您的服务器与本地数据已全部永久删除。',
+  'countdown_unit_d': '天',
+  'countdown_unit_h': '时',
+  'countdown_unit_m': '分',
+  'countdown_in_wrapper': '{countdown}后',
+  'countdown_tehran_tz_suffix': '德黑兰',
 };
 

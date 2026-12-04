@@ -139,7 +139,7 @@ void main() {
 
       expect(
         EventScheduleFormatter.formatCountdown(sampleEvent, faSettings, nowUtcOverride: nowUtc),
-        'تا ۳ ساعت و ۳۰ دقیقه دیگر',
+        'در ۳h ۳۰m دیگر',
       );
       expect(
         EventScheduleFormatter.formatCountdown(sampleEvent, enSettings, nowUtcOverride: nowUtc),

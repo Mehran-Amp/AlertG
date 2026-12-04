@@ -562,5 +562,10 @@ const Map<String, String> stringsAr = {
   'delete_all_data_confirm_btn': 'حذف جميع البيانات نهائياً',
   'delete_all_data_offline_error': 'تعذر الاتصال بالخادم. لم يتم مسح البيانات المحلية؛ يرجى التحقق من الإنترنت والمحاولة مرة أخرى.',
   'delete_all_data_success': 'تم حذف جميع بياناتك من الخادم والهاتف بنجاح.',
+  'countdown_unit_d': 'ي',
+  'countdown_unit_h': 'س',
+  'countdown_unit_m': 'د',
+  'countdown_in_wrapper': 'خلال {countdown}',
+  'countdown_tehran_tz_suffix': 'طهران',
 };
 

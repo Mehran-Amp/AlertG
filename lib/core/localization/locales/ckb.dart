@@ -562,5 +562,10 @@ const Map<String, String> stringsCkb = {
   'delete_all_data_confirm_btn': 'سڕینەوەی هەمیشەیی هەموو داتاکان',
   'delete_all_data_offline_error': 'پەیوەندی بە سێرڤەر نەکرا. داتای ناوخۆیی نەسڕایەوە؛ تکایە ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵ بدەرەوە.',
   'delete_all_data_success': 'هەموو داتاکانت بە سەرکەوتوویی لە سێرڤەر و مۆبایل سڕانەوە.',
+  'countdown_unit_d': 'ڕ',
+  'countdown_unit_h': 'ک',
+  'countdown_unit_m': 'خ',
+  'countdown_in_wrapper': 'لە {countdown}دا',
+  'countdown_tehran_tz_suffix': 'تاران',
 };
 

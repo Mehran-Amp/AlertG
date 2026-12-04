@@ -1,6 +1,7 @@
 import '../../../core/localization/app_strings.dart';
 import '../../../core/utils/format_utils.dart';
 import '../../iran_bourse/alerts/bourse_alert_draft.dart' show bourseExchangeId;
+import '../../watchlist/utils/check_now_feedback_helper.dart';
 import '../models/alert_rule.dart';
 
 /// Selects the authoritative timestamp to display on an alert card (Phase 29e).
@@ -62,12 +63,29 @@ String? formatLastCheckedRelative(
       .replaceAll('{n}', formatCount(diff.inDays));
 }
 
-/// Convenience helper combining [effectiveLastCheckedAt] and [formatLastCheckedRelative].
+/// Convenience helper combining [effectiveLastCheckedAt] and [formatLastCheckedRelative],
+/// plus the Phase 39 / E4 closed-market countdown + next-open line when
+/// `rule.serverMarketOpen == false` and `rule.serverMarketNextOpenUtc` is in the future.
+/// When `serverMarketNextOpenUtc` is missing or in the past, returns the existing text.
 String? formatAlertLastCheckedLine(
   AlertRule rule, {
   required String lang,
   DateTime? now,
+  bool? persianDigits,
+  Duration? localOffsetOverride,
 }) {
+  if (rule.serverMarketOpen == false && rule.serverMarketNextOpenUtc != null) {
+    final nextOpenLine = CheckNowFeedbackHelper.formatNextOpenCountdownLine(
+      rule,
+      lang: lang,
+      deviceNow: now,
+      persianDigits: persianDigits,
+      localOffsetOverride: localOffsetOverride,
+    );
+    if (nextOpenLine != null && nextOpenLine.isNotEmpty) {
+      return nextOpenLine;
+    }
+  }
   return formatLastCheckedRelative(
     effectiveLastCheckedAt(rule),
     lang: lang,

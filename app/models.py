@@ -137,6 +137,8 @@ class AlertPublic(BaseModel):
     market_open: Optional[bool] = None
     market_state: Optional[str] = None
     market_next_open_fa: Optional[str] = None
+    market_next_open_utc: Optional[int] = None
+    server_now_utc: Optional[int] = None
 
 class UserTelegramUpdateRequest(BaseModel):
     chat_id: Optional[str] = None

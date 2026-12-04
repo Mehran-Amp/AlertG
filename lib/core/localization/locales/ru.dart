@@ -562,5 +562,10 @@ const Map<String, String> stringsRu = {
   'delete_all_data_confirm_btn': 'Навсегда удалить все данные',
   'delete_all_data_offline_error': 'Нет связи с сервером. Локальные данные НЕ были удалены; проверьте подключение к интернету и повторите попытку.',
   'delete_all_data_success': 'Все ваши данные на сервере и устройстве безвозвратно удалены.',
+  'countdown_unit_d': 'д',
+  'countdown_unit_h': 'ч',
+  'countdown_unit_m': 'м',
+  'countdown_in_wrapper': 'через {countdown}',
+  'countdown_tehran_tz_suffix': 'Тегеран',
 };
 

@@ -424,15 +424,24 @@ class SchedulerService {
   /// 4. If price is `null` or `<= 0` without a network/timeout exception: returns
   ///    [CheckOutcome.unavailable].
   /// 5. If a valid positive price is fetched and evaluated: returns [CheckOutcome.ok].
-  Future<CheckOutcome> checkRuleNow(AlertRule rule) async {
+  Future<CheckOutcome> checkRuleNow(
+    AlertRule rule, {
+    DateTime Function()? clock,
+  }) async {
     if (rule.exchangeId.trim().toLowerCase() == 'tsetmc') {
-      await ServerAlertService.refreshServerAlertStatuses(_alertRuleRepository);
+      await ServerAlertService.refreshServerAlertStatuses(
+        _alertRuleRepository,
+        now: clock,
+      );
       return CheckOutcome.serverManaged;
     }
 
     var effectiveRule = rule;
     if (effectiveRule.serverMarketOpen == false) {
-      await ServerAlertService.refreshServerAlertStatuses(_alertRuleRepository);
+      await ServerAlertService.refreshServerAlertStatuses(
+        _alertRuleRepository,
+        now: clock,
+      );
       for (final candidate in _alertRuleRepository.allRules) {
         if (candidate.uuid == effectiveRule.uuid) {
           effectiveRule = candidate;
@@ -444,7 +453,7 @@ class SchedulerService {
       }
     }
 
-    final now = DateTime.now();
+    final now = (clock ?? DateTime.now)();
     final MarketTicker? ticker;
     try {
       ticker = await _getLiveTicker(

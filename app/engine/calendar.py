@@ -742,6 +742,71 @@ def get_symbol_market_detail(exchange: str, symbol: str, now_dt: Optional[dateti
     }
 
 
+def get_symbol_next_open_utc(
+    exchange: str,
+    symbol: str,
+    now_dt: Optional[datetime] = None,
+) -> Optional[datetime]:
+    """Returns the next market opening as an aware UTC datetime (Phase 39 / E1).
+
+    Rules:
+    - Returns None when the market is currently open, 24/7 (crypto, iran_crypto,
+      Iranian free market), periodic/unknown (macro, bond, iran_market), or when
+      the candidate timestamp is missing, stale, or not strictly after `now_dt`.
+    - Tehran Bourse (`iran_bourse` / `tsetmc`): uses `_read_cached_tse_next_open(now_dt)`
+      with the same 900-second freshness rule as `next_open_fa`; never guesses when
+      the bridge cache is missing or stale.
+    - Global markets (`stock`, `index`, `forex`, `commodity`): uses the DST-aware
+      `America/New_York` schedule helpers converted to UTC (`timezone.utc`).
+    """
+    if now_dt is not None:
+        ref_utc = (
+            now_dt.replace(tzinfo=timezone.utc)
+            if now_dt.tzinfo is None
+            else now_dt.astimezone(timezone.utc)
+        )
+    else:
+        ref_utc = datetime.now(timezone.utc)
+
+    cat = resolve_symbol_category(exchange, symbol)
+
+    if cat in ("crypto", "iran_crypto", "iran_market", "macro", "bond"):
+        return None
+
+    candidate: Optional[datetime] = None
+
+    if cat == "iran_bourse":
+        _, fresh, seq_age = _read_iran_bourse_feed_health()
+        ib_open, _ = is_iran_bourse_open(now_dt, fresh, seq_age)
+        if ib_open:
+            return None
+        cached_next_open = _read_cached_tse_next_open(now_dt)
+        if cached_next_open is None:
+            return None
+        candidate = cached_next_open.astimezone(timezone.utc)
+    elif cat == "forex":
+        fx_open, _ = is_forex_market_open(now_dt)
+        if fx_open:
+            return None
+        candidate = _compute_next_forex_open(now_dt).astimezone(timezone.utc)
+    elif cat == "commodity":
+        com_open, _ = is_commodity_market_open(now_dt)
+        if com_open:
+            return None
+        candidate = _compute_next_commodity_open(now_dt).astimezone(timezone.utc)
+    elif cat in ("stock", "index"):
+        us_open, _ = is_us_market_open(now_dt)
+        if us_open:
+            return None
+        candidate = _compute_next_us_open(now_dt).astimezone(timezone.utc)
+    else:
+        return None
+
+    if candidate is None or candidate <= ref_utc:
+        return None
+    return candidate
+
+
 # ===================================================================
 # 6. MARKET EVENTS CALENDAR PARSER (Phase 2B-1: start_utc Epoch)
 # ===================================================================

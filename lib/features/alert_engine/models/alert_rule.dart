@@ -184,6 +184,12 @@ class AlertRule extends Equatable {
   /// Server-reported Persian description of when the market next opens (Phase 31b).
   final String? serverMarketNextOpenFa;
 
+  /// Server-reported UTC unix epoch (seconds) when the market next opens (Phase 39 / E2).
+  final int? serverMarketNextOpenUtc;
+
+  /// Server-reported UTC unix epoch (seconds) of the server clock when status was computed (Phase 39 / E2).
+  final int? serverNowUtc;
+
   /// Timestamp when the rule was created
   final DateTime createdAt;
 
@@ -319,6 +325,8 @@ class AlertRule extends Equatable {
     this.serverMarketOpen,
     this.serverMarketState,
     this.serverMarketNextOpenFa,
+    this.serverMarketNextOpenUtc,
+    this.serverNowUtc,
     required this.createdAt,
   });
 
@@ -483,6 +491,10 @@ class AlertRule extends Equatable {
     bool clearServerMarketState = false,
     String? serverMarketNextOpenFa,
     bool clearServerMarketNextOpenFa = false,
+    int? serverMarketNextOpenUtc,
+    bool clearServerMarketNextOpenUtc = false,
+    int? serverNowUtc,
+    bool clearServerNowUtc = false,
   }) {
     return AlertRule(
       uuid: uuid,
@@ -545,6 +557,12 @@ class AlertRule extends Equatable {
       serverMarketNextOpenFa: clearServerMarketNextOpenFa
           ? null
           : (serverMarketNextOpenFa ?? this.serverMarketNextOpenFa),
+      serverMarketNextOpenUtc: clearServerMarketNextOpenUtc
+          ? null
+          : (serverMarketNextOpenUtc ?? this.serverMarketNextOpenUtc),
+      serverNowUtc: clearServerNowUtc
+          ? null
+          : (serverNowUtc ?? this.serverNowUtc),
       createdAt: createdAt,
     );
   }
@@ -602,6 +620,9 @@ class AlertRule extends Equatable {
         if (serverMarketState != null) 'serverMarketState': serverMarketState,
         if (serverMarketNextOpenFa != null)
           'serverMarketNextOpenFa': serverMarketNextOpenFa,
+        if (serverMarketNextOpenUtc != null)
+          'serverMarketNextOpenUtc': serverMarketNextOpenUtc,
+        if (serverNowUtc != null) 'serverNowUtc': serverNowUtc,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -682,6 +703,13 @@ class AlertRule extends Equatable {
         serverMarketNextOpenFa: json['serverMarketNextOpenFa'] is String
             ? repairMojibake(json['serverMarketNextOpenFa'] as String)
             : null,
+        serverMarketNextOpenUtc:
+            (json['serverMarketNextOpenUtc'] is num && json['serverMarketNextOpenUtc'] is! bool)
+                ? (json['serverMarketNextOpenUtc'] as num).toInt()
+                : null,
+        serverNowUtc: (json['serverNowUtc'] is num && json['serverNowUtc'] is! bool)
+            ? (json['serverNowUtc'] as num).toInt()
+            : null,
         createdAt: json['createdAt'] != null
             ? DateTime.parse(json['createdAt'] as String)
             : DateTime.now(),
@@ -737,6 +765,8 @@ class AlertRule extends Equatable {
         serverMarketOpen,
         serverMarketState,
         serverMarketNextOpenFa,
+        serverMarketNextOpenUtc,
+        serverNowUtc,
         createdAt,
       ];
 }

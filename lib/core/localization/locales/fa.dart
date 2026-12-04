@@ -562,5 +562,10 @@ const Map<String, String> stringsFa = {
   'delete_all_data_confirm_btn': 'حذف دائمی همه داده‌ها',
   'delete_all_data_offline_error': 'اتصال به سرور برقرار نشد. برای جلوگیری از ناهماهنگی، داده‌های محلی پاک نشدند؛ لطفاً پس از اتصال به اینترنت دوباره تلاش کنید.',
   'delete_all_data_success': 'همه‌ی داده‌های شما با موفقیت از سرور و گوشی حذف شد.',
+  'countdown_unit_d': 'd',
+  'countdown_unit_h': 'h',
+  'countdown_unit_m': 'm',
+  'countdown_in_wrapper': 'در {countdown} دیگر',
+  'countdown_tehran_tz_suffix': 'تهران',
 };
 

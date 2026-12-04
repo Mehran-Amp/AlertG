@@ -1,4 +1,5 @@
 import '../../../core/localization/app_strings.dart';
+import '../../../core/utils/countdown_formatter.dart' as compact_countdown;
 import '../../notifications/background/persistent_notification_text.dart';
 import '../../settings/models/app_settings.dart';
 import '../models/market_event.dart';
@@ -18,11 +19,6 @@ class EventScheduleFormatter {
       buf.write(idx >= 0 ? fa[idx] : s[i]);
     }
     return buf.toString();
-  }
-
-  static String _localizeNumber(int value, String lang) {
-    final s = '$value';
-    return lang == 'fa' ? _toPersianDigits(s) : s;
   }
 
   static String _formatClock(DateTime dt, {required bool useFaDigits}) {
@@ -86,7 +82,10 @@ class EventScheduleFormatter {
     return '$datePart · $clockPart';
   }
 
-  /// Short countdown pill label localized across all 10 languages.
+  /// Short countdown pill label localized across all 10 languages (Phase 39 / E5).
+  ///
+  /// Uses the unified [compact_countdown.formatCountdownInPhrase] formatter:
+  /// `<1h` -> `45m`, `<24h` -> `5h 20m`, `<=7d` -> `2d 5h`, `>7d` -> `10d`.
   static String? formatCountdown(
     MarketEvent event,
     AppSettings settings, {
@@ -106,29 +105,11 @@ class EventScheduleFormatter {
       return AppStrings.get('event_released', lang);
     }
 
-    if (diff.inMinutes < 60) {
-      final m = diff.inMinutes.clamp(1, 59);
-      return AppStrings.tr('event_in_minutes', lang, {'m': _localizeNumber(m, lang)});
-    }
-
-    if (diff.inHours < 24) {
-      final h = diff.inHours;
-      final m = diff.inMinutes % 60;
-      if (m > 0) {
-        return AppStrings.tr('event_in_hours_minutes', lang, {
-          'h': _localizeNumber(h, lang),
-          'm': _localizeNumber(m, lang),
-        });
-      }
-      return AppStrings.tr('event_in_hours', lang, {'h': _localizeNumber(h, lang)});
-    }
-
-    final d = diff.inDays;
-    if (d == 1) {
-      final clock = _formatClock(startUtc.toLocal(), useFaDigits: lang == 'fa');
-      return AppStrings.tr('event_tomorrow', lang, {'clock': clock});
-    }
-    return AppStrings.tr('event_in_days', lang, {'d': _localizeNumber(d, lang)});
+    return compact_countdown.formatCountdownInPhrase(
+      diff,
+      lang: lang,
+      persianDigits: settings.usePersianPriceDigits,
+    );
   }
 
   /// Concise ticker label for the scrolling top banner.

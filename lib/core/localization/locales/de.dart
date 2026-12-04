@@ -562,5 +562,10 @@ const Map<String, String> stringsDe = {
   'delete_all_data_confirm_btn': 'Alle Daten dauerhaft löschen',
   'delete_all_data_offline_error': 'Server nicht erreichbar. Lokale Daten wurden NICHT gelöscht; bitte Verbindung prüfen und erneut versuchen.',
   'delete_all_data_success': 'Alle Ihre Server- und lokalen Daten wurden dauerhaft gelöscht.',
+  'countdown_unit_d': 'T',
+  'countdown_unit_h': 'Std',
+  'countdown_unit_m': 'Min',
+  'countdown_in_wrapper': 'in {countdown}',
+  'countdown_tehran_tz_suffix': 'Teheran',
 };
 
