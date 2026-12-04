@@ -547,11 +547,8 @@ void main() {
           isFalse,
         );
 
-        // Flush queued disk writes cleanly, then toggle Persian digits OFF.
-        await tester.runAsync(() async {
-          await settingsService.flushPendingWrites();
-          await settingsService.setPersianPriceDigits(false);
-        });
+        // Toggle Persian digits OFF -> Latin digits rendered immediately.
+        await tester.runAsync(() => settingsService.setPersianPriceDigits(false));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         expect(
@@ -565,10 +562,7 @@ void main() {
 
         // Verify persistence by reloading a brand-new SettingsService from disk.
         final reloaded = SettingsService(tmpDir.path);
-        await tester.runAsync(() async {
-          await settingsService.flushPendingWrites();
-          await reloaded.load();
-        });
+        await tester.runAsync(() => reloaded.load());
         expect(reloaded.settings.quietHoursEnabled, isTrue);
         expect(reloaded.settings.quietStartMinutes, 22 * 60 + 30);
         expect(reloaded.settings.quietEndMinutes, 6 * 60 + 15);
