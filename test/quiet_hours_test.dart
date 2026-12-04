@@ -467,12 +467,14 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
 
         final settingsService = SettingsService(tmpDir.path);
-        await settingsService.update(
-          const AppSettings(
-            language: 'fa',
-            persianPriceDigits: true,
-          ),
-        );
+        await tester.runAsync(() async {
+          await settingsService.update(
+            const AppSettings(
+              language: 'fa',
+              persianPriceDigits: true,
+            ),
+          );
+        });
 
         final queuedPicks = <TimeOfDay>[
           const TimeOfDay(hour: 22, minute: 30),
@@ -499,7 +501,8 @@ void main() {
         // Enable Quiet Hours.
         await tester.ensureVisible(find.byKey(const Key('quiet_hours_enable_switch')));
         await tester.tap(find.byKey(const Key('quiet_hours_enable_switch')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
         expect(settingsService.settings.quietHoursEnabled, isTrue);
         expect(find.byKey(const Key('quiet_hours_start_btn')), findsOneWidget);
@@ -518,10 +521,12 @@ void main() {
         // Pick new start (22:30) and end (06:15).
         await tester.ensureVisible(find.byKey(const Key('quiet_hours_start_btn')));
         await tester.tap(find.byKey(const Key('quiet_hours_start_btn')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         await tester.ensureVisible(find.byKey(const Key('quiet_hours_end_btn')));
         await tester.tap(find.byKey(const Key('quiet_hours_end_btn')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
         expect(
           tester.widget<Text>(find.byKey(const Key('quiet_hours_start_text'))).data,
@@ -535,15 +540,20 @@ void main() {
         // Toggle Friday chip off.
         await tester.ensureVisible(find.byKey(const Key('quiet_day_chip_5')));
         await tester.tap(find.byKey(const Key('quiet_day_chip_5')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
         expect(
           isQuietDayEnabled(settingsService.settings.quietDaysMask, DateTime.friday),
           isFalse,
         );
 
-        // Turn Persian digits OFF -> Latin digits rendered immediately.
-        await settingsService.setPersianPriceDigits(false);
-        await tester.pumpAndSettle();
+        // Let tap-triggered disk writes settle, then toggle Persian digits OFF.
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await settingsService.setPersianPriceDigits(false);
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
         expect(
           tester.widget<Text>(find.byKey(const Key('quiet_hours_start_text'))).data,
           '22:30',
@@ -555,7 +565,9 @@ void main() {
 
         // Verify persistence by reloading a brand-new SettingsService from disk.
         final reloaded = SettingsService(tmpDir.path);
-        await reloaded.load();
+        await tester.runAsync(() async {
+          await reloaded.load();
+        });
         expect(reloaded.settings.quietHoursEnabled, isTrue);
         expect(reloaded.settings.quietStartMinutes, 22 * 60 + 30);
         expect(reloaded.settings.quietEndMinutes, 6 * 60 + 15);
