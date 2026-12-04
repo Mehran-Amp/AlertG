@@ -8,8 +8,11 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../../core/config.dart';
 import '../../../core/localization/app_strings.dart';
+import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/google_auth_service.dart';
+import '../../../core/services/server_alert_service.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/utils/app_lifecycle_helper.dart';
 import '../../alert_engine/bloc/alert_rules_bloc.dart';
 import '../../alert_engine/bloc/alert_rules_event.dart';
 import '../../alert_engine/repositories/json_alert_rule_repository.dart';
@@ -19,6 +22,7 @@ import '../../notifications/repositories/notification_repository.dart';
 import '../models/app_settings.dart';
 import '../services/settings_service.dart';
 import '../services/sound_manager.dart';
+import '../widgets/first_launch_onboarding_wizard.dart';
 import '../widgets/settings_group_widgets.dart';
 import 'debug_diagnostics_page.dart';
 import 'subpages/alarm_sound_settings_page.dart';
@@ -38,7 +42,19 @@ class SettingsPage extends StatefulWidget {
   /// Test-only override for [SubscriptionPolicy.isSubscriptionUiEnabled].
   final bool? subscriptionUiOverride;
 
-  const SettingsPage({super.key, this.subscriptionUiOverride});
+  /// Optional test overrides for [AppConfig.privacyPolicyUrl], [AppConfig.termsUrl],
+  /// and [AppConfig.supportEmail] (Phase D1).
+  final String? privacyPolicyUrlOverride;
+  final String? termsUrlOverride;
+  final String? supportEmailOverride;
+
+  const SettingsPage({
+    super.key,
+    this.subscriptionUiOverride,
+    this.privacyPolicyUrlOverride,
+    this.termsUrlOverride,
+    this.supportEmailOverride,
+  });
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -554,6 +570,217 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// Phase D2 (42): Two-step confirmation to permanently erase all server and local data
+  /// for this device, reset the FCM token, and return to first-launch onboarding.
+  /// If the server is unreachable, local data is NOT wiped and a retry message is shown.
+  Future<void> _deleteAllMyData(
+    BuildContext context,
+    SettingsService settingsService,
+    String lang,
+  ) async {
+    final theme = Theme.of(context);
+    final isRtl = AppStrings.isRtl(lang);
+
+    // Step 1: Explain everything that will be erased (server alerts, Telegram link, local data).
+    final step1Confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          key: const Key('delete_all_data_step1_dialog'),
+          backgroundColor: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            AppStrings.get('delete_all_data_step1_title', lang),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          content: Text(
+            AppStrings.get('delete_all_data_step1_body', lang),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('delete_all_data_step1_cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(
+                AppStrings.get('cancel', lang),
+                style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+              ),
+            ),
+            FilledButton(
+              key: const Key('delete_all_data_step1_continue'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTokens.negative,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(AppStrings.get('delete_all_data_step1_continue', lang)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (step1Confirmed != true || !context.mounted) return;
+
+    // Step 2: Final irreversible confirmation.
+    final step2Confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          key: const Key('delete_all_data_step2_dialog'),
+          backgroundColor: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            AppStrings.get('delete_all_data_step2_title', lang),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: AppTokens.negative,
+            ),
+          ),
+          content: Text(
+            AppStrings.get('delete_all_data_step2_body', lang),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('delete_all_data_step2_cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(
+                AppStrings.get('cancel', lang),
+                style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+              ),
+            ),
+            FilledButton(
+              key: const Key('delete_all_data_step2_confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTokens.negative,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(AppStrings.get('delete_all_data_confirm_btn', lang)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (step2Confirmed != true || !context.mounted) return;
+
+    // 1. Call token-scoped POST /api/device/erase first.
+    // If the server is unreachable, do NOT wipe local data; show retry message.
+    final eraseResult = await ServerAlertService.eraseDeviceDataOnServer();
+    if (!eraseResult.ok) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('delete_all_data_offline_snackbar'),
+            content: Text(AppStrings.get('delete_all_data_offline_error', lang)),
+            backgroundColor: AppTokens.negative,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2. Wipe local rules, notification history, sync baseline, and aux files.
+    JsonAlertRuleRepository? ruleRepo;
+    NotificationRepository? notifRepo;
+    AlertRulesBloc? rulesBloc;
+    if (context.mounted) {
+      try {
+        ruleRepo = context.read<JsonAlertRuleRepository>();
+      } catch (_) {}
+      try {
+        notifRepo = context.read<NotificationRepository>();
+      } catch (_) {}
+      try {
+        rulesBloc = context.read<AlertRulesBloc>();
+      } catch (_) {}
+    }
+
+    if (ruleRepo != null) {
+      await ruleRepo.clearLocalOnly();
+    }
+    if (notifRepo != null) {
+      await notifRepo.clearAllLogs();
+    }
+    await ServerAlertService.deleteBaseline();
+
+    String? docsPath;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      docsPath = dir.path;
+      for (final name in const [
+        'alerts.json',
+        'alerts.json.bak',
+        'notifications.json',
+        'sync_baseline.json',
+        'sync_pending.flag',
+        'pending_acks.json',
+        'last_telegram_chat.txt',
+      ]) {
+        final f = File('${dir.path}/$name');
+        if (f.existsSync()) {
+          try {
+            f.deleteSync();
+          } catch (_) {}
+        }
+      }
+      for (final entity in dir.listSync()) {
+        if (entity is File) {
+          final baseName = entity.uri.pathSegments.isNotEmpty
+              ? entity.uri.pathSegments.last
+              : '';
+          if (baseName.startsWith('account_profile_') && baseName.endsWith('.json')) {
+            try {
+              entity.deleteSync();
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 3. Reset FCM token.
+    await FCMNotificationService.resetToken(storageDirectoryPath: docsPath);
+
+    // 4. Reset settings to factory defaults (hasCompletedLanguageSetup: false).
+    await settingsService.resetToFactoryDefaults();
+    rulesBloc?.add(const LoadAlertRules());
+
+    // 5. Show success notice and return to first-launch onboarding wizard.
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: const Key('delete_all_data_success_snackbar'),
+          content: Text(AppStrings.get('delete_all_data_success', lang)),
+          backgroundColor: AppTokens.positive,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      await FirstLaunchOnboardingWizard.showIfNeeded(context);
+    }
+  }
+
   Widget _buildCompactAccountHeader(
     BuildContext context,
     SettingsService settingsService,
@@ -1034,35 +1261,92 @@ class _SettingsPageState extends State<SettingsPage> {
                 subtitle: AppStrings.get('clear_history_desc', lang),
                 onTap: () => _clearHistory(context, lang),
               ),
+              SettingsNavRow(
+                key: const Key('settings_action_delete_all_data'),
+                icon: Icons.delete_forever_rounded,
+                iconColor: AppTokens.negative,
+                title: AppStrings.get('delete_all_data_title', lang),
+                subtitle: AppStrings.get('delete_all_data_subtitle', lang),
+                onTap: () => _deleteAllMyData(context, settingsService, lang),
+              ),
             ],
           ),
           const SizedBox(height: 20),
 
-          // Group 4: Advanced & Legal
+          // Group 4: Advanced & Legal (About)
           SettingsSectionTitle(title: AppStrings.get('settings_group_about', lang)),
-          SettingsCardGroup(
-            children: [
-              SettingsNavRow(
-                key: const Key('settings_nav_diagnostics'),
-                icon: Icons.bug_report_rounded,
-                iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                title: AppStrings.get('settings_row_diagnostics_title', lang),
-                subtitle: AppStrings.get('device_health_title', lang),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const DebugDiagnosticsPage()),
-                  );
-                },
-              ),
-              SettingsNavRow(
-                key: const Key('settings_nav_legal'),
-                icon: Icons.gavel_rounded,
-                iconColor: Colors.amber,
-                title: AppStrings.get('settings_row_legal_title', lang),
-                subtitle: AppStrings.get('legal_disclaimer_short', lang),
-                onTap: () => _showLegalDisclaimerSheet(context, lang),
-              ),
-            ],
+          Builder(
+            builder: (context) {
+              final privacyUrl = (widget.privacyPolicyUrlOverride ?? AppConfig.privacyPolicyUrl).trim();
+              final termsUrl = (widget.termsUrlOverride ?? AppConfig.termsUrl).trim();
+              final supportEmail = (widget.supportEmailOverride ?? AppConfig.supportEmail).trim();
+
+              return SettingsCardGroup(
+                children: [
+                  SettingsNavRow(
+                    key: const Key('settings_nav_diagnostics'),
+                    icon: Icons.bug_report_rounded,
+                    iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                    title: AppStrings.get('settings_row_diagnostics_title', lang),
+                    subtitle: AppStrings.get('device_health_title', lang),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const DebugDiagnosticsPage()),
+                      );
+                    },
+                  ),
+                  SettingsNavRow(
+                    key: const Key('settings_nav_legal'),
+                    icon: Icons.gavel_rounded,
+                    iconColor: Colors.amber,
+                    title: AppStrings.get('settings_row_legal_title', lang),
+                    subtitle: AppStrings.get('legal_disclaimer_short', lang),
+                    onTap: () => _showLegalDisclaimerSheet(context, lang),
+                  ),
+                  if (privacyUrl.isNotEmpty)
+                    SettingsNavRow(
+                      key: const Key('settings_about_privacy_policy'),
+                      icon: Icons.privacy_tip_rounded,
+                      iconColor: theme.colorScheme.primary,
+                      title: AppStrings.get('about_privacy_policy_title', lang),
+                      subtitle: privacyUrl,
+                      onTap: () => AppLifecycleHelper.openExternalUrl(privacyUrl),
+                    ),
+                  if (termsUrl.isNotEmpty)
+                    SettingsNavRow(
+                      key: const Key('settings_about_terms'),
+                      icon: Icons.description_rounded,
+                      iconColor: theme.colorScheme.secondary,
+                      title: AppStrings.get('about_terms_title', lang),
+                      subtitle: termsUrl,
+                      onTap: () => AppLifecycleHelper.openExternalUrl(termsUrl),
+                    ),
+                  if (supportEmail.isNotEmpty)
+                    SettingsNavRow(
+                      key: const Key('settings_about_support_email'),
+                      icon: Icons.alternate_email_rounded,
+                      iconColor: theme.colorScheme.primary,
+                      title: AppStrings.get('about_support_email_title', lang),
+                      subtitle: supportEmail,
+                      onTap: () {
+                        final uri = supportEmail.startsWith('mailto:')
+                            ? supportEmail
+                            : 'mailto:$supportEmail';
+                        AppLifecycleHelper.openExternalUrl(uri);
+                      },
+                    ),
+                  SettingsNavRow(
+                    key: const Key('settings_about_app_version'),
+                    icon: Icons.info_outline_rounded,
+                    iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                    title: AppStrings.get('about_app_version_title', lang),
+                    subtitle: AppConfig.appVersionBuild,
+                    showChevron: false,
+                    onTap: () {},
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

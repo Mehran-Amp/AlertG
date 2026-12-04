@@ -351,4 +351,18 @@ class SettingsService extends ChangeNotifier {
       telegramAlertsEnabled: false,
     ));
   }
+
+  /// Phase D2: Wipes `settings.json` and resets all in-memory settings to factory
+  /// defaults (`hasCompletedLanguageSetup: false`), returning the user to first-launch onboarding.
+  Future<void> resetToFactoryDefaults() async {
+    if (_storageDirectoryPath.isNotEmpty) {
+      try {
+        final f = _file;
+        if (f.existsSync()) {
+          f.deleteSync();
+        }
+      } catch (_) {}
+    }
+    await update(const AppSettings(hasCompletedLanguageSetup: false));
+  }
 }

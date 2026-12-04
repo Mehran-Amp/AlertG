@@ -256,6 +256,26 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 }
                 result.success(opened)
             }
+            "openExternalUrl" -> {
+                val ctx = context
+                val rawUrl = call.argument<String>("url")?.trim() ?: ""
+                if (ctx == null || rawUrl.isEmpty()) {
+                    result.success(false)
+                    return
+                }
+                try {
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(rawUrl)
+                    ).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    ctx.startActivity(intent)
+                    result.success(true)
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
             else -> {
                 result.notImplemented()
             }

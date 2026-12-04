@@ -164,6 +164,31 @@ def get_transfer_record(token: Optional[str]) -> Optional[Dict[str, Any]]:
         return dict(rec) if rec is not None else None
 
 
+def erase_transfer_records_for_token(token: Optional[str]) -> int:
+    """Removes any persisted transfer ledger records where `token` is the source
+    (`old_hash`) or destination (`new_hash`). Returns the number of entries removed.
+    """
+    if not token:
+        return 0
+    clean = str(token).strip()
+    if not clean:
+        return 0
+    token_hash = hash_token(clean)
+    with _lock:
+        records = _ensure_loaded_locked()
+        keys_to_remove = [
+            k
+            for k, v in records.items()
+            if k == token_hash or (isinstance(v, dict) and v.get("new_hash") == token_hash)
+        ]
+        if not keys_to_remove:
+            return 0
+        for k in keys_to_remove:
+            records.pop(k, None)
+        _save_to_disk_locked(get_transfer_file_path(), records)
+        return len(keys_to_remove)
+
+
 def reset_cache_for_testing() -> None:
     """Clears the in-memory cache so tests can isolate DATA_DIR cleanly."""
     global _loaded_path, _cache

@@ -1,4 +1,4 @@
-﻿/// App-wide feature flags.
+/// App-wide feature flags.
 ///
 /// AUTH-OFF-1: Google Sign-In is hidden until the server verifies
 /// Google ID tokens (currently the server only trusts the user_id/email
@@ -13,4 +13,23 @@ class AppConfig {
   ///   1. The server verifies Google ID tokens (server-side auth).
   ///   2. A real build on a physical device has been tested.
   static const bool kCloudAccountEnabled = false;
+
+  /// Phase D1 (42): Store About section links & contact email.
+  /// Empty by default (hides the corresponding row in Settings → About);
+  /// populated by the owner or via `--dart-define` before store submission.
+  static const String privacyPolicyUrl = String.fromEnvironment(
+    'PRIVACY_POLICY_URL',
+    defaultValue: '',
+  );
+  static const String termsUrl = String.fromEnvironment(
+    'TERMS_URL',
+    defaultValue: '',
+  );
+  static const String supportEmail = String.fromEnvironment(
+    'SUPPORT_EMAIL',
+    defaultValue: '',
+  );
+
+  /// App version + build number matching `pubspec.yaml` (`version: 3.7.0+35`).
+  static const String appVersionBuild = '3.7.0+35';
 }

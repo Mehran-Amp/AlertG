@@ -561,4 +561,38 @@ class FCMNotificationService {
     await initialize();
     return _cachedToken ?? 'dev_${DateTime.now().millisecondsSinceEpoch}';
   }
+
+  /// Phase D2: Resets the device FCM token on "Delete all my data":
+  /// deletes the local `device_token.txt`, attempts `FirebaseMessaging.instance.deleteToken()`
+  /// if Firebase is initialized, generates a fresh token, and saves it without triggering
+  /// `onTokenChanged` sync of erased data.
+  static Future<String> resetToken({String? storageDirectoryPath}) async {
+    _stopBackgroundTokenRetry();
+    final dirPath = storageDirectoryPath ?? _storageDir;
+    if (dirPath != null) {
+      _storageDir = dirPath;
+      try {
+        final f = File('$dirPath/device_token.txt');
+        if (f.existsSync()) {
+          f.deleteSync();
+        }
+      } catch (_) {}
+    }
+
+    String? freshToken;
+    if (_firebaseInitialized && !forceFirebaseInitializedForTesting) {
+      try {
+        final fcm = FirebaseMessaging.instance;
+        await fcm.deleteToken().timeout(const Duration(seconds: 4));
+        freshToken = await fcm.getToken().timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
+
+    if (freshToken == null || freshToken.trim().isEmpty) {
+      freshToken = 'dev_${const Uuid().v4().replaceAll('-', '').substring(0, 16)}';
+    }
+    _cachedToken = freshToken.trim();
+    await _saveTokenToDisk(_cachedToken!);
+    return _cachedToken!;
+  }
 }

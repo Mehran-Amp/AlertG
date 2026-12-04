@@ -4,32 +4,31 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
-## CHECKPOINT 2 (Required before starting Group D)
+## CHECKPOINT 3 (Required before starting Group E)
 
-1. **Separate PR for Server C1 + C2 (PR-ONLY rule):**
-   - Because Phase C2 adds a minimal 409 hook to `app/routes/alerts.py`, please put these server files in a **separate PR** (do NOT push directly to `main`):
-     - `app/storage_transfer.py`
-     - `app/routes/transfer.py`
-     - `app/routes/alerts.py`
-     - `server.py`
-     - `tests/test_transfer.py`
-
-2. **`server360` — Run server test suite:**
-   ```bash
-   IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
-   ```
-   Paste the final summary line (passed / skipped / failed).
-
-3. **PC — Run Flutter analyzer + tests:**
+1. **PC — Run Flutter analyzer + tests:**
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\check.ps1
    ```
-   Paste the `SUMMARY` block (including passed/skipped/failed counts).
+   Paste the `SUMMARY` block (including passed/skipped/failed counts; `test/about_and_delete_data_test.dart` adds 9 new tests).
 
-4. **Two real phones smoke test (after deploying C1+C2 to `server360`):**
-   - Phone A (old): has ≥1 active alert (optionally with Telegram linked) → Settings → «انتقال به گوشی جدید» → «ساخت کد» → verify 8-char code (`XXXX-XXXX`), 10-minute countdown, and Copy button.
-   - Phone B (new): Settings → «انتقال به گوشی جدید» → enter code (try lowercase/spaces/dashes) → «دریافت با کد» → verify «N هشدار منتقل شد» and alerts appear immediately (any existing alert on Phone B stays intact, and Telegram link on moved alerts still works).
-   - Phone A (old): resume/trigger sync → verify local rules are cleared, one-time dialog «هشدارها به گوشی جدید منتقل شدند» appears once, and triggering an alert sends **1 notification only** (to Phone B, zero to Phone A).
+2. **`server360` — Pull & run server test suite:**
+   ```bash
+   IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
+   ```
+   Paste the final summary line (`tests/test_device_erase.py` adds 3 new tests for `POST /api/device/erase`).
+   *(Note: Phase D2 added a new route module `app/routes/device_erase.py` and did **not** touch `app/engine/checker.py`, `app/storage.py`, or `app/routes/alerts.py`.)*
+
+3. **Phase D1 (`NEEDS_USER` when ready for release):**
+   - What values should be set for `AppConfig.privacyPolicyUrl`, `AppConfig.termsUrl`, and `AppConfig.supportEmail` in `lib/core/config.dart` (or passed via `--dart-define`)?
+   - Until provided, all three values default to `''` and their rows stay hidden in Settings → "درباره و قوانین", while the App Version row (`3.7.0+35`) is displayed.
+
+---
+
+## CHECKPOINT 2 — COMPLETED (GREEN)
+- Server (`server360`): `1058 passed, 1 skipped, 0 failed` — **GREEN**
+- PC Flutter (`check.ps1`): `analyze: No issues found`, `test: +656 passed, 0 skipped, 0 failed` — **GREEN**
+- Reminder: C1+C2 touched `app/routes/alerts.py` (PR-only file) and Owner 2-phone transfer smoke test remains in checklist.
 
 ---
 
@@ -56,9 +55,3 @@ crontab -l 2>/dev/null | grep -E 'venv_verify|trash' || true
 
 Per the Master Plan default decision, `SettingsPage` ("اشتراک و پلن‌ها" + header tier badge) and the home-widget `openSubscriptionPlans` deep link are hidden when `ENFORCE_SUBSCRIPTION=false` (default release build), while all code and tests remain intact and re-enable cleanly under `--dart-define=ENFORCE_SUBSCRIPTION=true`.
 - **Confirm or veto:** Let us know if you want to keep this default (recommended for Play Store / Bazaar review) or revert it.
-
----
-
-## Upcoming (Group D — needed after Checkpoint 2 is GREEN)
-
-- Privacy Policy URL (`privacyPolicyUrl`), Terms of Use URL (`termsUrl`), and Support Email (`supportEmail`) for Phase D1 (`lib/core/config.dart`). (Empty by default hides those rows until supplied.)

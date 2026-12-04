@@ -49,6 +49,23 @@ class TransferRedeemResult {
   });
 }
 
+/// Result of `POST /api/device/erase` (Phase D2).
+class DeviceEraseResult {
+  final bool ok;
+  final int alertsRemoved;
+  final int outboxRemoved;
+  final int journalRemoved;
+  final int transferRecordsRemoved;
+
+  const DeviceEraseResult({
+    required this.ok,
+    this.alertsRemoved = 0,
+    this.outboxRemoved = 0,
+    this.journalRemoved = 0,
+    this.transferRecordsRemoved = 0,
+  });
+}
+
 /// ServerAlertService handles communication with the Python Alert Engine backend
 class ServerAlertService {
   // Configurable base URL for the Python server
@@ -474,6 +491,65 @@ class ServerAlertService {
         ok: false,
         errorCode: TransferErrorCode.serverError,
       );
+    }
+  }
+
+  /// Phase D2: Calls token-scoped `POST /api/device/erase` `{fcm_token}` to remove all
+  /// alerts, outbox/journal entries, and transfer records bound to this device's FCM token.
+  /// Returns `ok: false` if the server is unreachable or returns a non-200 status.
+  static Future<DeviceEraseResult> eraseDeviceDataOnServer({
+    String? fcmTokenOverride,
+  }) async {
+    try {
+      final token = (fcmTokenOverride ?? await FCMNotificationService.getFCMToken()).trim();
+      if (token.isEmpty) {
+        return const DeviceEraseResult(ok: false);
+      }
+
+      final url = Uri.parse('$effectiveBaseUrl/api/device/erase');
+      final client = httpClientForTesting;
+      final response = client != null
+          ? await client
+              .post(
+                url,
+                headers: _buildHeaders(),
+                body: jsonEncode({'fcm_token': token}),
+              )
+              .timeout(const Duration(seconds: 15))
+          : await http
+              .post(
+                url,
+                headers: _buildHeaders(),
+                body: jsonEncode({'fcm_token': token}),
+              )
+              .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        int alertsRemoved = 0;
+        int outboxRemoved = 0;
+        int journalRemoved = 0;
+        int transferRemoved = 0;
+        try {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map) {
+            alertsRemoved = (decoded['alerts_removed'] as num?)?.toInt() ?? 0;
+            outboxRemoved = (decoded['outbox_removed'] as num?)?.toInt() ?? 0;
+            journalRemoved = (decoded['journal_removed'] as num?)?.toInt() ?? 0;
+            transferRemoved = (decoded['transfer_records_removed'] as num?)?.toInt() ?? 0;
+          }
+        } catch (_) {}
+        return DeviceEraseResult(
+          ok: true,
+          alertsRemoved: alertsRemoved,
+          outboxRemoved: outboxRemoved,
+          journalRemoved: journalRemoved,
+          transferRecordsRemoved: transferRemoved,
+        );
+      }
+      return const DeviceEraseResult(ok: false);
+    } catch (e) {
+      debugPrint('⚠️ [DeviceErase] eraseDeviceDataOnServer error: $e');
+      return const DeviceEraseResult(ok: false);
     }
   }
 

@@ -147,6 +147,22 @@ class MainActivity : FlutterActivity() {
                         result.success(opened)
                     }
                 }
+                "openExternalUrl" -> {
+                    val rawUrl = call.argument<String>("url")?.trim() ?: ""
+                    if (rawUrl.isEmpty()) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
                 "updateWidgetList" -> {
                     val json = call.argument<String>("json") ?: ""
                     val themeExplicit = call.argument<Boolean>("themeExplicit") ?: false

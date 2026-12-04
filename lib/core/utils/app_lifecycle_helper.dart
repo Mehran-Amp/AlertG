@@ -70,4 +70,12 @@ class AppLifecycleHelper {
       'text': text,
     });
   }
+
+  /// Opens an external `https://` or `mailto:` URI via the native Android `ACTION_VIEW` intent
+  /// without adding any third-party URL launcher package (Phase D1).
+  static Future<bool> openExternalUrl(String url) async {
+    final clean = url.trim();
+    if (clean.isEmpty) return false;
+    return _invokeBool('openExternalUrl', {'url': clean});
+  }
 }

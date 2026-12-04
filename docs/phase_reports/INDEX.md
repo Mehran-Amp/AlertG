@@ -10,8 +10,13 @@
 | B2 | DONE | `20fc523` (CP1 GREEN) | NOT RUN (app-only; `raw_rule` round-trip verified read-only) | `check.ps1` (`20fc523`): analyze 0 issues; test 646/0/0 (GREEN) | No |
 | B3 | DONE | `20fc523` (CP1 GREEN) | NOT RUN (app-only) | `check.ps1` (`20fc523`): analyze 0 issues; test 646/0/0 (GREEN) | No |
 | **CP1** | **GREEN** | `20fc523` | **1041/1/0 (GREEN)** | **analyze 0 issues; 646/0/0 (GREEN)** | Completed |
-| C1 | DONE (PR) | workspace (open separate PR — do not direct-push) | NOT RUN (`pytest` missing in container; `py_compile` + `storage_transfer` script OK) | NOT RUN (server-only) | Yes — open separate PR & run `pytest` on `server360` |
-| C2 | DONE (PR) | workspace (touches `app/routes/alerts.py` — PR-only!) | NOT RUN (`pytest` missing in container; `py_compile` OK) | NOT RUN (server-only) | Yes — open separate PR & run `pytest` on `server360` |
-| C3 | DONE | workspace (ready after CP2 checks) | NOT RUN (app-only) | NOT RUN (Flutter SDK missing in container; 10-locale parity 548 keys & Dart import checks OK) | Yes — run `check.ps1` + 2-phone real-device test |
+| C1 | DONE (PR) | CP2 GREEN | pytest (`server360`): 1058/1/0 (GREEN) | NOT RUN (server-only) | Completed (CP2 GREEN) |
+| C2 | DONE (PR) | CP2 GREEN (touches `app/routes/alerts.py` — PR-only) | pytest (`server360`): 1058/1/0 (GREEN) | NOT RUN (server-only) | Completed (CP2 GREEN) |
+| C3 | DONE | CP2 GREEN | NOT RUN (app-only) | `check.ps1`: analyze 0 issues; test 656/0/0 (GREEN) | 2-phone real-device smoke test by owner |
+| **CP2** | **GREEN** | CP2 verified | **1058/1/0 (GREEN)** | **analyze 0 issues; 656/0/0 (GREEN)** | Completed |
+| D1 | DONE | workspace (ready for CP3) | NOT RUN (app-only) | NOT RUN in container (562-key 10-locale parity OK; run `check.ps1` at CP3) | Supply `PRIVACY_POLICY_URL`, `TERMS_URL`, `SUPPORT_EMAIL` when ready (empty by default hides rows) |
+| D2 | DONE | workspace (ready for CP3; no PR-only files touched) | NOT RUN in container (`py_compile` OK; run `pytest` on `server360` at CP3) | NOT RUN in container (562-key 10-locale parity OK; run `check.ps1` at CP3) | Yes — run `check.ps1` (PC) & `pytest` (`server360`) at CP3 |
+| D3 | DONE | report only (`docs/STORE_DATA_SAFETY.md`) | NOT RUN (report only) | NOT RUN (report only) | No |
+| D4 | DONE | report only (`docs/PLAY_PERMISSIONS.md`) | NOT RUN (report only) | NOT RUN (report only) | No (manifest untouched per spec) |
 
-> **CHECKPOINT 2 reached** after C1–C3. Paused awaiting owner's `check.ps1` (PC), `IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests` (`server360`), PR review for C1+C2 (`app/routes/alerts.py`), and 2-phone transfer confirmation before starting Group D.
+> **CHECKPOINT 3 reached** after D1–D4. Paused awaiting owner's `check.ps1` (PC) and `IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests` (`server360`) before starting Group E (E1–E5).

@@ -89,6 +89,7 @@ from app.routes.deliveries import router as deliveries_router
 from app.routes.devices import router as devices_router
 from app.routes.ws import router as ws_router
 from app.routes.transfer import router as transfer_router
+from app.routes.device_erase import router as device_erase_router
 from app.engine.market_events import refresh_market_events, check_and_dispatch_30m_advance_reminders
 
 def setup_scheduler_jobs(sched):
@@ -480,6 +481,7 @@ app.include_router(deliveries_router)
 app.include_router(devices_router)
 app.include_router(ws_router)
 app.include_router(transfer_router)
+app.include_router(device_erase_router)
 
 # -------------------------------------------------------------------
 # Compatibility Re-exports & Constants so existing tests and scripts continue working seamlessly
