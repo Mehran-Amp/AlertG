@@ -4,20 +4,33 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
-## CHECKPOINT 4 (Required before starting Group F & Group G)
+## CHECKPOINT 5 — Awaiting Owner Verification (After F1–G5 Docs/Reports)
+Phases **F1, F2 (skipped), G1, G2, G3, G4, G5** are documentation/audit phases only (zero product code modified since **CP4** commit `7edda00`).
+Before writing `docs/phase_reports/FINAL_SUMMARY.md`, please verify CP5:
+- PC (`powershell -ExecutionPolicy Bypass -File .\check.ps1`)
+- Server (`IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests`)
+- Group H (iOS) remains **LOCKED** until you explicitly say `"start iOS"`.
 
-1. **PC — Run Flutter analyzer + tests:**
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\check.ps1
-   ```
-   Paste the `SUMMARY` block (`test/phase39_next_open_countdown_test.dart` adds 10 new unit/widget tests for E2–E5).
+### Group F & G Action Items (`NEEDS_USER` / Pre-Release Decisions)
+1. **Phase G1 (`NEEDS_USER`) — Pre-Release Key Rotation (`docs/KEY_ROTATION_RUNBOOK.md`):**
+   - Execute the runbook on `server360`, `aegkala.com`, Firebase/Telegram, and GitHub (plus enable branch protection on `main`) before cutting the public store build.
+2. **Phase G3 (`NEEDS_USER`) — TSETMC Licensing Review (`docs/TSETMC_USAGE_NOTES.md`):**
+   - Review the factual endpoints/cadence/caching/redistribution sheet to resolve any TSETMC permission/licensing requirement before wide launch.
+3. **Phase G4 (`NEEDS_USER`) — Live Crypto Soak Date Check on `server360` (`docs/phase_reports/G4.md`):**
+   - Because this container has no `.git` history or live `server360` logs, run the read-only `git log` / `grep '^CRYPTO_' .env` / `zgrep server.log*` / `/api/status` commands in `docs/phase_reports/G4.md` on `server360` to confirm exact `T_cutover + 14d` / `28d` eligibility before removing any legacy crypto fallbacks.
+4. **Phase G5 (`docs/RELEASE_CHECKLIST.md`) — Release Build Decisions & Blockers:**
+   - Replace `signingConfigs.debug` in `android/app/build.gradle` with a release `.jks` keystore (+ 2 offline backups).
+   - Confirm final `applicationId` (`com.example.bitcoin_checker` vs custom domain package ID) before generating release Firebase config.
+   - Supply live `API_KEY`, `PRIVACY_POLICY_URL`, `TERMS_URL`, and `SUPPORT_EMAIL` via `--dart-define` when running `flutter build appbundle --release`.
+5. **Phase F1 (Optional non-blocking polish):**
+   - Confirm whether Share Studio cards should unify `"Alarmer"` vs `"AlertG"` and `@aegkalair_bot` vs `@Profi_car_bot`.
 
-2. **`server360` — Run server test suite:**
-   ```bash
-   IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
-   ```
-   Paste the final summary line (`tests/test_market_next_open_utc.py` adds 7 new tests for E1).
-   *(Note: Phase E1 touches `app/models.py` and `app/routes/alerts.py`, which are PR-gated files under Section 0.2 — keep E1 on a separate PR branch when merging to `main`.)*
+---
+
+## CHECKPOINT 4 — COMPLETED (GREEN)
+- PC Flutter (`check.ps1`, commit `7edda00`): `analyze: No issues found`, `test: +675 passed, 0 skipped, 0 failed` (36s) — **GREEN**
+- Server (`server360`): **GREEN** (`tests/test_market_next_open_utc.py` passed)
+- Reminder: Phase E1 touched `app/models.py` and `app/routes/alerts.py` (PR-only files under Section 0.2 — keep on a separate PR branch when merging to `main`).
 
 ---
 
