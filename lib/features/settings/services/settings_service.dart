@@ -152,7 +152,7 @@ class SettingsService extends ChangeNotifier {
 
   /// Toggles Persian digits (۰–۹) for displayed prices and percentages when app language is Persian ('fa').
   Future<void> setPersianPriceDigits(bool enabled) async {
-    await update(_settings.copyWith(persianPriceDigits: enabled));
+    await update(settings.copyWith(persianPriceDigits: enabled));
   }
 
   /// Enables local-only Silent Mode for [hours] (clamped 1..12h). Zero server calls.
@@ -163,7 +163,7 @@ class SettingsService extends ChangeNotifier {
     final clampedHours = hours.clamp(1, 12).toInt();
     final baseUtc = (nowUtc ?? DateTime.now()).toUtc();
     await update(
-      _settings.copyWith(
+      settings.copyWith(
         silentModeUntilUtc: baseUtc.add(Duration(hours: clampedHours)),
       ),
     );
@@ -171,7 +171,7 @@ class SettingsService extends ChangeNotifier {
 
   /// Immediately turns off local Silent Mode. Zero server calls.
   Future<void> disableSilentMode() async {
-    await update(_settings.copyWith(silentModeUntilUtc: null));
+    await update(settings.copyWith(silentModeUntilUtc: null));
   }
 
   /// Syncs current market event radar & Iran markets visibility flags to the backend profile.
