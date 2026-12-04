@@ -440,6 +440,7 @@ void main() {
 
         // Tap when OFF -> opens 1..12h duration bottom sheet.
         await tester.tap(toggleFinder);
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
 
         expect(find.byKey(const Key('silent_mode_duration_sheet')), findsOneWidget);
@@ -447,8 +448,10 @@ void main() {
         expect(find.byKey(const Key('silent_preset_12h')), findsOneWidget);
 
         // Select 6h preset, then decrement once to 5h.
+        await tester.ensureVisible(find.byKey(const Key('silent_preset_6h')));
         await tester.tap(find.byKey(const Key('silent_preset_6h')));
         await tester.pump();
+        await tester.ensureVisible(find.byKey(const Key('silent_duration_minus')));
         await tester.tap(find.byKey(const Key('silent_duration_minus')));
         await tester.pump();
 
@@ -458,7 +461,10 @@ void main() {
         expect(selectedText.data, contains('۵'));
 
         // Confirm -> activates Silent Mode with live countdown and 0 server calls.
+        await tester.ensureVisible(find.byKey(const Key('silent_duration_confirm_btn')));
         await tester.tap(find.byKey(const Key('silent_duration_confirm_btn')));
+        await tester.pump();
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
 
         expect(find.byKey(const Key('silent_mode_duration_sheet')), findsNothing);
@@ -478,6 +484,7 @@ void main() {
 
         // Tap active toggle once -> immediately turns OFF in 1 tap (no confirmation dialog).
         await tester.tap(toggleFinder);
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
 
         expect(settingsService.settings.silentModeUntilUtc, isNull);
@@ -497,6 +504,7 @@ void main() {
 
         currentNow = currentNow.add(const Duration(hours: 1, seconds: 2));
         await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
         expect(
           find.byKey(const Key('watchlist_silent_mode_remaining')),
           findsNothing,
