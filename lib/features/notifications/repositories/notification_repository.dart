@@ -22,9 +22,13 @@ class NotificationRepository {
   Future<void> load() async {
     try {
       final file = _file;
-      if (file.existsSync()) {
+      if (!file.existsSync()) {
+        _logs.clear();
+      } else {
         final content = file.readAsStringSync();
-        if (content.trim().isNotEmpty) {
+        if (content.trim().isEmpty) {
+          _logs.clear();
+        } else {
           final dynamic decoded = jsonDecode(content);
           if (decoded is Map<String, dynamic> && decoded['logs'] is List) {
             final list = decoded['logs'] as List<dynamic>;

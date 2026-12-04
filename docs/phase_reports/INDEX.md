@@ -32,4 +32,7 @@
 | G3 | NEEDS_USER | report only (`docs/TSETMC_USAGE_NOTES.md`) | NOT RUN (report only) | NOT RUN (report only) | Yes — TSETMC licensing/permission review |
 | G4 | NEEDS_USER | report only (`docs/phase_reports/G4.md`) | NOT RUN (report only) | NOT RUN (report only) | Yes — run read-only `server360` log/status check for cutover date |
 | G5 | DONE | checklist only (`docs/RELEASE_CHECKLIST.md`) | NOT RUN (docs only) | NOT RUN (docs only) | Pre-build items: keystore, `applicationId`, D1 URLs, rotated `API_KEY` |
-| **CP5** | **PENDING_USER** | Docs/reports only since CP4 (`7edda00`) | Pending (`IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests`) | Pending (`check.ps1`) | Run CP5 verification before `FINAL_SUMMARY.md` |
+| **CP5** | **GREEN** | Docs/reports only since CP4 (`7edda00`) | Owner reported `RESULT : GREEN` (no code changes since CP4) | Owner reported `RESULT : GREEN` (no code changes since CP4 `7edda00`: 675/0/0) | See `NEEDS_USER` pre-release items below |
+| **FINAL** | **DONE** | `docs/phase_reports/FINAL_SUMMARY.md` | — | — | Pre-release `NEEDS_USER` checklist consolidated |
+| **Group H** | **LOCKED (NOT STARTED)** | — | — | — | Locked until owner says `"start iOS"` |
+

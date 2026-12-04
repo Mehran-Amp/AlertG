@@ -700,7 +700,10 @@ class _SettingsPageState extends State<SettingsPage> {
       return;
     }
 
-    // 2. Wipe local rules, notification history, sync baseline, and aux files.
+    // 2. Cancel any armed/in-flight sync retries and wipe local rules,
+    //    notification history, sync baseline, and aux files.
+    await ServerAlertService.clearPendingSyncStateForReset();
+
     JsonAlertRuleRepository? ruleRepo;
     NotificationRepository? notifRepo;
     AlertRulesBloc? rulesBloc;
@@ -759,10 +762,14 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (_) {}
 
     // 3. Reset FCM token.
-    await FCMNotificationService.resetToken(storageDirectoryPath: docsPath);
+    final newToken =
+        await FCMNotificationService.resetToken(storageDirectoryPath: docsPath);
 
-    // 4. Reset settings to factory defaults (hasCompletedLanguageSetup: false).
+    // 4. Reset settings to factory defaults (hasCompletedLanguageSetup: false)
+    //    and tell the separate background service isolate to drop all stale
+    //    in-memory rules/logs/token/sync timers immediately.
     await settingsService.resetToFactoryDefaults();
+    BackgroundServiceManager.notifyLocalDataWiped(newFcmToken: newToken);
     rulesBloc?.add(const LoadAlertRules());
 
     // 5. Show success notice and return to first-launch onboarding wizard.

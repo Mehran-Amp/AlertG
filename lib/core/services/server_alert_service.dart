@@ -179,6 +179,7 @@ class ServerAlertService {
 
   static bool _deviceTransferred = false;
   static bool _transferredNoticeShown = false;
+  static int _resetEpoch = 0;
 
   /// True once the server returns `409 {"status":"transferred"}` for this device.
   /// While true, all push/sync calls are stopped to prevent ping-pong.
@@ -192,6 +193,24 @@ class ServerAlertService {
   static void markTransferredNoticeConsumed() {
     _transferredNoticeShown = true;
     transferredNoticePending.value = false;
+  }
+
+  /// Phase D2 fix: cancels any armed sync retry timer, invalidates in-flight syncs,
+  /// and deletes pending-sync / baseline markers when the user erases all device data.
+  static Future<void> clearPendingSyncStateForReset() async {
+    _resetEpoch++;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryIndex = 0;
+    _syncDirty = false;
+    _pendingRules = null;
+    _pendingUserId = null;
+    _syncPending = false;
+    _deviceTransferred = false;
+    _transferredNoticeShown = false;
+    transferredNoticePending.value = false;
+    await _clearSyncFlag();
+    await deleteBaseline();
   }
 
   /// Public getter for the registered rules provider (used by the service
@@ -935,16 +954,19 @@ class ServerAlertService {
   }
 
   static Future<bool> _doSyncAllRulesToServer(List<AlertRule> rules, {String? userId}) async {
+    final startEpoch = _resetEpoch;
     if (!isServerAvailable) {
       // Circuit breaker is open: still write the pending flag and schedule a
       // retry so the alert is not silently lost for the whole breaker window.
       await _writeSyncFlag();
+      if (_resetEpoch != startEpoch) return false;
       _scheduleRetry();
       return false;
     }
 
     // Write the pending flag BEFORE the request.
     await _writeSyncFlag();
+    if (_resetEpoch != startEpoch) return false;
 
     try {
       final fcmToken = await FCMNotificationService.getFCMToken();
@@ -1059,6 +1081,10 @@ class ServerAlertService {
               .post(url, headers: _buildHeaders(), body: jsonEncode(payload))
               .timeout(const Duration(seconds: 30));
 
+      if (_resetEpoch != startEpoch) {
+        return false;
+      }
+
       if (response.statusCode == 200) {
         _circuitBreakerUntil = null;
         lastSyncOk = DateTime.now();
@@ -1083,6 +1109,9 @@ class ServerAlertService {
         _scheduleRetry();
       }
     } catch (e) {
+      if (_resetEpoch != startEpoch) {
+        return false;
+      }
       debugPrint('⚠️ Network/Sync Exception: $e');
       _scheduleRetry();
     }

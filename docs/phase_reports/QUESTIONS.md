@@ -4,14 +4,12 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
-## CHECKPOINT 5 — Awaiting Owner Verification (After F1–G5 Docs/Reports)
-Phases **F1, F2 (skipped), G1, G2, G3, G4, G5** are documentation/audit phases only (zero product code modified since **CP4** commit `7edda00`).
-Before writing `docs/phase_reports/FINAL_SUMMARY.md`, please verify CP5:
-- PC (`powershell -ExecutionPolicy Bypass -File .\check.ps1`)
-- Server (`IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests`)
-- Group H (iOS) remains **LOCKED** until you explicitly say `"start iOS"`.
+## CHECKPOINT 5 — COMPLETED (GREEN)
+Owner confirmed `RESULT : GREEN` at CHECKPOINT 5 after documentation/audit phases **F1, F2 (skipped), G1, G2, G3, G4, G5** (zero product code modified since **CP4** commit `7edda00`, where PC Flutter passed `675/0/0` with 0 analyzer issues and `server360` pytest passed GREEN).
+- `docs/phase_reports/FINAL_SUMMARY.md` is now complete.
+- Group H (iOS) remains **LOCKED / NOT STARTED** until you explicitly say `"start iOS"`.
 
-### Group F & G Action Items (`NEEDS_USER` / Pre-Release Decisions)
+### Pre-Release Owner Action Items (`NEEDS_USER` / Before Store Release)
 1. **Phase G1 (`NEEDS_USER`) — Pre-Release Key Rotation (`docs/KEY_ROTATION_RUNBOOK.md`):**
    - Execute the runbook on `server360`, `aegkala.com`, Firebase/Telegram, and GitHub (plus enable branch protection on `main`) before cutting the public store build.
 2. **Phase G3 (`NEEDS_USER`) — TSETMC Licensing Review (`docs/TSETMC_USAGE_NOTES.md`):**

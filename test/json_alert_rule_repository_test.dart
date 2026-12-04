@@ -177,5 +177,49 @@ void main() {
       expect(content.contains('{ broken json'), isTrue,
           reason: 'updateRule must not overwrite corrupt file when _loadFailed is active');
     });
+
+    test('7) deleting alerts.json + .bak clears stale second instance on load and blocks updateRule resurrection', () async {
+      await repoA.load(syncToServer: false);
+      await repoA.saveRule(_makeRule(uuid: 'rule-wipe-1'), syncToServer: false);
+      await repoA.saveRule(_makeRule(uuid: 'rule-wipe-2'), syncToServer: false);
+
+      // Simulate background isolate repo holding the rules in memory.
+      await repoB.load(syncToServer: false);
+      expect(repoB.allRules.length, 2);
+
+      // Simulate Delete All My Data wiping disk files.
+      final mainFile = File('${tmp.path}/alerts.json');
+      final bakFile = File('${tmp.path}/alerts.json.bak');
+      if (mainFile.existsSync()) mainFile.deleteSync();
+      if (bakFile.existsSync()) bakFile.deleteSync();
+
+      // Background scheduler tick calls updateRule before load(): must return false and NOT recreate alerts.json.
+      final updated = await repoB.updateRule(
+        'rule-wipe-1',
+        (current) => current.copyWith(lastCheckedPrice: 51000),
+        syncToServer: false,
+      );
+      expect(updated, isFalse);
+      expect(mainFile.existsSync(), isFalse,
+          reason: 'updateRule must not resurrect deleted alerts.json from stale isolate memory');
+      expect(repoB.allRules, isEmpty);
+
+      // Even if a stale isolate still had items and called load(), missing alerts.json must clear memory.
+      await repoA.load(syncToServer: false);
+      expect(repoA.allRules, isEmpty);
+      expect(mainFile.existsSync(), isFalse);
+    });
+
+    test('8) clearInMemoryOnly empties in-memory rules without creating alerts.json on disk', () async {
+      await repoA.load(syncToServer: false);
+      await repoA.saveRule(_makeRule(uuid: 'rule-mem-1'), syncToServer: false);
+      final mainFile = File('${tmp.path}/alerts.json');
+      expect(mainFile.existsSync(), isTrue);
+      mainFile.deleteSync();
+
+      await repoA.clearInMemoryOnly();
+      expect(repoA.allRules, isEmpty);
+      expect(mainFile.existsSync(), isFalse);
+    });
   });
 }

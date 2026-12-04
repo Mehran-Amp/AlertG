@@ -194,6 +194,7 @@ class JsonAlertRuleRepository {
       }
     }
 
+    var effectiveSyncToServer = syncToServer;
     try {
       // 1. Try the main file.
       var parsed = await _tryParse(mainFile);
@@ -248,12 +249,17 @@ class JsonAlertRuleRepository {
           debugPrint('⚠️ [Repo] Could not preserve corrupt file: $ce');
         }
         _loadFailed = true;
+        effectiveSyncToServer = false;
+      } else {
+        // No file at all (first launch or wiped via Delete All Data):
+        // clear stale in-memory rules and never push to server from empty disk.
+        _rules.clear();
+        effectiveSyncToServer = false;
       }
-      // No file at all -> normal first run, start empty, do NOT set _loadFailed.
     } finally {
       _isLoaded = true;
       _registerForServerSync();
-      _notify(syncToServer: syncToServer);
+      _notify(syncToServer: effectiveSyncToServer);
     }
   }
 
@@ -372,6 +378,14 @@ class JsonAlertRuleRepository {
     _rules.clear();
     _notify(syncToServer: false);
     await _persist();
+  }
+
+  /// Clears in-memory rules and notifies local listeners/widget without recreating
+  /// `alerts.json` on disk (used by background isolate after full device data erase).
+  Future<void> clearInMemoryOnly() async {
+    _loadFailed = false;
+    _rules.clear();
+    _notify(syncToServer: false);
   }
 
   /// Deletes an alert rule by UUID and persists to disk
@@ -612,7 +626,10 @@ class JsonAlertRuleRepository {
   Future<void> _reloadFromDiskUnderLock() async {
     try {
       final f = _file;
-      if (!f.existsSync()) return;
+      if (!f.existsSync()) {
+        _rules.clear();
+        return;
+      }
       final content = f.readAsStringSync();
       if (content.trim().isEmpty) return;
       final dynamic decoded = jsonDecode(content);

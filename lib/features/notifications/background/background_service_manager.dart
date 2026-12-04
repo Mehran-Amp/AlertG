@@ -159,6 +159,36 @@ class BackgroundServiceManager {
     } catch (_) {}
   }
 
+  /// Called from the UI isolate after "Delete All My Data" wipes local files
+  /// and rotates the FCM token, so the separate background service isolate
+  /// immediately drops stale in-memory alerts, logs, token, pending sync state,
+  /// WebSocket connection, and native widget state without resurrecting them.
+  static void notifyLocalDataWiped({String? newFcmToken}) {
+    _lastPriceFromServer = false;
+    _calendarPref = PersistentNotificationText.prefAuto;
+    _hijriOffset = 0;
+    _lastLang = 'fa';
+
+    if (_currentServiceInstance != null) {
+      unawaited(ServerAlertService.clearPendingSyncStateForReset());
+      unawaited(FCMNotificationService.applyExternalTokenReset(newFcmToken));
+      WebSocketClientService.stop();
+      return;
+    }
+
+    try {
+      FlutterBackgroundService().invoke('resetAllData', {
+        if (newFcmToken != null && newFcmToken.isNotEmpty) 'fcmToken': newFcmToken,
+      });
+      ServiceLogger.log(
+        'bg.reset',
+        'resetAllData dispatched from UI isolate',
+      ).ignore();
+    } catch (e, st) {
+      ServiceLogger.logError('notifyLocalDataWiped', e, st).ignore();
+    }
+  }
+
   static Future<void> initializeService() async {
     if (kIsWeb) return;
 
@@ -246,6 +276,59 @@ class BackgroundServiceManager {
     final serviceStartTime = DateTime.now();
     // FIX-6b: no disk I/O before setAsForegroundService(). The lifecycle log
     // is written after startForeground succeeds, without await.
+
+    JsonAlertRuleRepository? resetAlertRepo;
+    NotificationRepository? resetNotifRepo;
+    SettingsService? resetSettingsService;
+    bool pendingResetAfterInit = false;
+    String? pendingResetToken;
+
+    Future<void> applyIsolateDataReset(String? newFcmToken) async {
+      await ServerAlertService.clearPendingSyncStateForReset();
+      await resetAlertRepo?.clearInMemoryOnly();
+      await resetNotifRepo?.load();
+      await resetSettingsService?.load();
+      final lang = resetSettingsService?.settings.language ?? 'fa';
+      _calendarPref = PersistentNotificationText.sanitizePref(
+        resetSettingsService?.settings.notificationCalendar ??
+            PersistentNotificationText.prefAuto,
+      );
+      _hijriOffset =
+          (resetSettingsService?.settings.hijriOffsetDays ?? 0).clamp(-1, 1).toInt();
+      _lastPriceFromServer = false;
+      _applyNotificationInfo(isFromServer: false, lang: lang);
+      await FCMNotificationService.applyExternalTokenReset(newFcmToken);
+      WebSocketClientService.stop();
+      await NativeWidgetSyncService.syncAlerts(
+        const [],
+        themePalette: resetSettingsService?.settings.themePalette,
+        subscriptionTier: resetSettingsService?.settings.effectiveSubscriptionTier,
+        persianDigits: resetSettingsService?.settings.usePersianPriceDigits,
+      );
+    }
+
+    service.on('resetAllData').listen((event) async {
+      final token = event?['fcmToken'] as String?;
+      if (resetAlertRepo == null ||
+          resetNotifRepo == null ||
+          resetSettingsService == null) {
+        pendingResetAfterInit = true;
+        pendingResetToken = token;
+        await ServerAlertService.clearPendingSyncStateForReset();
+        await FCMNotificationService.applyExternalTokenReset(token);
+        WebSocketClientService.stop();
+        return;
+      }
+      try {
+        await applyIsolateDataReset(token);
+        await ServiceLogger.log(
+          'bg.reset',
+          'background isolate wiped in-memory state after Delete All Data',
+        );
+      } catch (e, st) {
+        await ServiceLogger.logError('bg.resetAllData', e, st);
+      }
+    });
 
     if (service is AndroidServiceInstance) {
       service.on('setAsForeground').listen((event) {
@@ -344,6 +427,7 @@ class BackgroundServiceManager {
     }
 
     final alertRuleRepository = JsonAlertRuleRepository(dir.path);
+    resetAlertRepo = alertRuleRepository;
     try {
       await alertRuleRepository.load();
       await ServiceLogger.log(
@@ -353,6 +437,7 @@ class BackgroundServiceManager {
     }
 
     final notificationRepository = NotificationRepository(dir.path);
+    resetNotifRepo = notificationRepository;
     try {
       await notificationRepository.load();
       FCMNotificationService.sharedNotificationRepository ??= notificationRepository;
@@ -362,6 +447,7 @@ class BackgroundServiceManager {
     }
 
     final settingsService = SettingsService(dir.path);
+    resetSettingsService = settingsService;
     try {
       await settingsService.load();
       await ServiceLogger.log('init', 'settingsService.load OK');
@@ -385,10 +471,12 @@ class BackgroundServiceManager {
 
     try {
       FCMNotificationService.onTokenChanged = (newToken) {
-        ServerAlertService.syncAllRulesToServer(
-          alertRuleRepository.allRules,
-          userId: settingsService.settings.userEmail,
-        );
+        if (alertRuleRepository.allRules.isNotEmpty) {
+          ServerAlertService.syncAllRulesToServer(
+            alertRuleRepository.allRules,
+            userId: settingsService.settings.userEmail,
+          );
+        }
       };
     } catch (e, st) {
       await ServiceLogger.logError('init.fcmOnTokenChanged', e, st);
@@ -403,6 +491,15 @@ class BackgroundServiceManager {
       await ServiceLogger.log('init', 'FCMNotificationService.initialize OK');
     } catch (e, st) {
       await ServiceLogger.logError('init.fcmNotificationService', e, st);
+    }
+
+    if (pendingResetAfterInit) {
+      pendingResetAfterInit = false;
+      try {
+        await applyIsolateDataReset(pendingResetToken);
+      } catch (e, st) {
+        await ServiceLogger.logError('bg.pendingResetAfterInit', e, st);
+      }
     }
 
     // Scheduler: ALWAYS started, even if everything above failed.
@@ -428,7 +525,7 @@ class BackgroundServiceManager {
 
     Timer.periodic(const Duration(seconds: 10), (timer) async {
       try {
-        await alertRuleRepository.load();
+        await alertRuleRepository.load(syncToServer: false);
         if (service is AndroidServiceInstance) {
           final hasActiveServer = ServerAlertService.isServerAvailable &&
               FCMNotificationService.isRealFCMActive;

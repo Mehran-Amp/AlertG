@@ -595,4 +595,16 @@ class FCMNotificationService {
     await _saveTokenToDisk(_cachedToken!);
     return _cachedToken!;
   }
+
+  /// Applies a token reset performed by another isolate (e.g. UI "Delete all my data")
+  /// without firing [onTokenChanged] sync.
+  static Future<void> applyExternalTokenReset([String? newToken]) async {
+    _stopBackgroundTokenRetry();
+    final trimmed = newToken?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) {
+      _cachedToken = trimmed;
+      return;
+    }
+    _cachedToken = await _loadTokenFromDisk();
+  }
 }

@@ -583,6 +583,100 @@ void main() {
         ServerAlertService.resetSyncStateForTesting();
       },
     );
+
+    testWidgets(
+      'Background isolate repo with stale in-memory rules cannot resurrect alerts or re-sync after Delete All My Data',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2600);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final settingsService = SettingsService(activeDocsDir.path);
+        await settingsService.load();
+        await settingsService.update(
+          settingsService.settings.copyWith(
+            language: 'fa',
+            hasCompletedLanguageSetup: true,
+          ),
+        );
+
+        final uiRepo = JsonAlertRuleRepository(activeDocsDir.path);
+        await uiRepo.load(syncToServer: false);
+        await uiRepo.saveRule(_makeRule(uuid: 'resurrect_guard_1'), syncToServer: false);
+        await uiRepo.saveRule(_makeRule(uuid: 'resurrect_guard_2', symbol: 'ETHUSDT', base: 'ETH'), syncToServer: false);
+
+        // Simulated separate Android FGS isolate holding the alerts in memory.
+        final bgRepo = JsonAlertRuleRepository(activeDocsDir.path);
+        await bgRepo.load(syncToServer: false);
+        expect(bgRepo.allRules.length, 2);
+
+        final notifRepo = NotificationRepository(activeDocsDir.path);
+        await notifRepo.load();
+
+        int eraseCalls = 0;
+        int syncCallsAfterErase = 0;
+        bool erased = false;
+        ServerAlertService.httpClientForTesting = MockClient((request) async {
+          if (request.url.path == '/api/device/erase') {
+            eraseCalls++;
+            erased = true;
+            return http.Response(jsonEncode({'status': 'erased'}), 200);
+          }
+          if (request.url.path == '/api/alerts/sync' && erased) {
+            syncCallsAfterErase++;
+          }
+          return http.Response(jsonEncode({'status': 'ok'}), 200);
+        });
+
+        await tester.pumpWidget(
+          buildSettingsApp(
+            settingsService: settingsService,
+            ruleRepo: uiRepo,
+            notifRepo: notifRepo,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final deleteRow = find.byKey(const Key('settings_action_delete_all_data'));
+        await tester.scrollUntilVisible(
+          deleteRow,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(deleteRow);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('delete_all_data_step1_continue')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('delete_all_data_step2_confirm')));
+        await tester.pumpAndSettle();
+
+        expect(eraseCalls, 1);
+
+        // Simulate background FGS timers firing after UI wipe:
+        // 1) 1s scheduler tick trying to update price on a previously loaded rule
+        final bgUpdated = await bgRepo.updateRule(
+          'resurrect_guard_1',
+          (r) => r.copyWith(lastCheckedPrice: 101000),
+        );
+        expect(bgUpdated, isFalse);
+
+        // 2) 10s periodic tick calling load(syncToServer: false) and even load()
+        await bgRepo.load(syncToServer: false);
+        await bgRepo.load();
+
+        expect(bgRepo.allRules, isEmpty);
+        expect(File('${activeDocsDir.path}/alerts.json').existsSync(), isFalse);
+        expect(File('${activeDocsDir.path}/alerts.json.bak').existsSync(), isFalse);
+        expect(syncCallsAfterErase, 0);
+
+        ServerAlertService.resetSyncStateForTesting();
+      },
+    );
   });
 
   group('Phase D1 & D2 — 10-locale parity check', () {
