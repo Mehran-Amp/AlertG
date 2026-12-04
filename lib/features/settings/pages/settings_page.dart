@@ -954,6 +954,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 subtitle: calendarPreview,
                 onTap: () => _showNotificationCalendarPicker(context, settingsService, lang),
               ),
+              if (lang == 'fa')
+                SettingsSwitchRow(
+                  key: const Key('settings_persian_price_digits_tile'),
+                  switchKey: const Key('settings_persian_price_digits_switch'),
+                  icon: Icons.pin_rounded,
+                  iconColor: theme.colorScheme.primary,
+                  title: AppStrings.get('persian_price_digits_title', lang),
+                  subtitle: AppStrings.get('persian_price_digits_desc', lang),
+                  value: settings.persianPriceDigits,
+                  onChanged: (val) => settingsService.setPersianPriceDigits(val),
+                ),
               if (lang != 'fa')
                 SettingsSwitchRow(
                   key: const Key('settings_iran_markets_tile'),

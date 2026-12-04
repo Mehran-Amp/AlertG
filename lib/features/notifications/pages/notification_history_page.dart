@@ -145,7 +145,13 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
 
     // Present all logs once so search, today summary, and cards share normalized data.
     final presentedLogs = _logs
-        .map((log) => HistoryLogPresenter.present(log, lang: lang))
+        .map(
+          (log) => HistoryLogPresenter.present(
+            log,
+            lang: lang,
+            persianDigits: settings.usePersianPriceDigits,
+          ),
+        )
         .toList();
 
     final now = DateTime.now();
@@ -539,24 +545,19 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
     final hasSecondaryVolume = vm.formattedVolumeText != null &&
         vm.formattedVolumeText != vm.formattedTriggeredValue;
     final fallbackScaleCurrency = _resolveLogCurrency(log);
+    final usePersianDigits =
+        context.read<SettingsService>().settings.usePersianPriceDigits;
     final displayHeroValue = (!vm.isBourse &&
             !vm.isIranDomestic &&
             (log.counterCurrency == null || log.counterCurrency!.isEmpty) &&
             fallbackScaleCurrency != null &&
             !(vm.conditionKind == 'volumeAbove' && log.triggeredPrice <= 0))
-        ? (lang == 'fa'
-            ? FormatUtils.toPersianDigits(
-                FormatUtils.formatPrice(
-                  log.triggeredPrice,
-                  currencySymbol: _resolveLogCurrency(log),
-                  lang: lang,
-                ),
-              )
-            : FormatUtils.formatPrice(
-                log.triggeredPrice,
-                currencySymbol: _resolveLogCurrency(log),
-                lang: lang,
-              ))
+        ? FormatUtils.formatPrice(
+            log.triggeredPrice,
+            currencySymbol: _resolveLogCurrency(log),
+            lang: lang,
+            persianDigits: usePersianDigits,
+          )
         : vm.formattedTriggeredValue;
 
     return Padding(

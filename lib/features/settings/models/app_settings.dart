@@ -51,6 +51,13 @@ class AppSettings {
   /// Opt-in flag to show Iran Markets (Iran Bourse + Gold/Coins/FX) when app language is not Persian ('fa').
   /// For Persian ('fa'), Iran Markets are always enabled via [showIranMarkets].
   final bool iranMarketsEnabledForNonPersian;
+  /// Whether displayed prices and percentages should use Persian digits (۰–۹) when language is Persian ('fa').
+  /// Never affects ticker symbols, exchange names, or numeric text inputs.
+  final bool persianPriceDigits;
+  /// Local-only UTC timestamp until which all incoming alerts are muted
+  /// (notifications appear silently without sound, vibration, TTS voice, or flash).
+  /// Null or past timestamps mean Silent Mode is inactive. Zero server load.
+  final DateTime? silentModeUntilUtc;
 
   const AppSettings({
     this.themePalette = AppThemePalette.lightPurpleBlue,
@@ -84,6 +91,8 @@ class AppSettings {
     this.notificationCalendar = 'auto',
     this.hijriOffsetDays = 0,
     this.iranMarketsEnabledForNonPersian = false,
+    this.persianPriceDigits = true,
+    this.silentModeUntilUtc,
   });
 
   /// Helper whether user is logged in with Google
@@ -107,6 +116,41 @@ class AppSettings {
   /// Iran economic & political events are strictly gated behind [showIranMarkets]
   /// and the user's radar category toggle [eventsIranEnabled].
   bool get showIranEvents => showIranMarkets && eventsIranEnabled;
+
+  /// Whether displayed prices and percentages should render with Persian digits (۰–۹).
+  /// Active only when app language is Persian ('fa') and [persianPriceDigits] is enabled.
+  bool get usePersianPriceDigits => language == 'fa' && persianPriceDigits;
+
+  /// Whether local Silent Mode is active at [utcNow].
+  bool isSilentModeActiveAt(DateTime utcNow) {
+    final until = silentModeUntilUtc;
+    if (until == null) return false;
+    return utcNow.toUtc().isBefore(until.toUtc());
+  }
+
+  /// Whether local Silent Mode is currently active.
+  bool get isSilentModeActive => isSilentModeActiveAt(DateTime.now().toUtc());
+
+  /// Remaining silent mode duration at [utcNow], or null when inactive/expired.
+  Duration? silentModeRemainingAt(DateTime utcNow) {
+    final until = silentModeUntilUtc;
+    if (until == null) return null;
+    final diff = until.toUtc().difference(utcNow.toUtc());
+    return diff > Duration.zero ? diff : null;
+  }
+
+  /// Cross-isolate check on raw decoded `settings.json` map (used by NotificationService).
+  static bool isSilentUntilMapActive(
+    Map<String, dynamic> masterJson, {
+    DateTime? nowUtc,
+  }) {
+    final raw = masterJson['silentModeUntilUtc'];
+    if (raw is! String || raw.trim().isEmpty) return false;
+    final parsed = DateTime.tryParse(raw.trim())?.toUtc();
+    if (parsed == null) return false;
+    final ref = (nowUtc ?? DateTime.now()).toUtc();
+    return ref.isBefore(parsed);
+  }
 
   /// Resolves effective TTS voice language code ('fa', 'en', 'ar', etc.)
   String get effectiveTtsLanguage =>
@@ -166,6 +210,8 @@ class AppSettings {
     String? notificationCalendar,
     int? hijriOffsetDays,
     bool? iranMarketsEnabledForNonPersian,
+    bool? persianPriceDigits,
+    Object? silentModeUntilUtc = _sentinel,
   }) {
     return AppSettings(
       themePalette: themePalette ?? this.themePalette,
@@ -202,6 +248,10 @@ class AppSettings {
       notificationCalendar: notificationCalendar ?? this.notificationCalendar,
       hijriOffsetDays: hijriOffsetDays ?? this.hijriOffsetDays,
       iranMarketsEnabledForNonPersian: iranMarketsEnabledForNonPersian ?? this.iranMarketsEnabledForNonPersian,
+      persianPriceDigits: persianPriceDigits ?? this.persianPriceDigits,
+      silentModeUntilUtc: identical(silentModeUntilUtc, _sentinel)
+          ? this.silentModeUntilUtc
+          : (silentModeUntilUtc as DateTime?),
     );
   }
 
@@ -238,6 +288,8 @@ class AppSettings {
         'notificationCalendar': notificationCalendar,
         'hijriOffsetDays': hijriOffsetDays,
         'iranMarketsEnabledForNonPersian': iranMarketsEnabledForNonPersian,
+        'persianPriceDigits': persianPriceDigits,
+        'silentModeUntilUtc': silentModeUntilUtc?.toUtc().toIso8601String(),
       };
 
   static String _sanitizeCalendarPref(Object? v) {
@@ -302,6 +354,12 @@ class AppSettings {
       notificationCalendar: _sanitizeCalendarPref(json['notificationCalendar']),
       hijriOffsetDays: ((json['hijriOffsetDays'] as num?)?.toInt() ?? 0).clamp(-1, 1).toInt(),
       iranMarketsEnabledForNonPersian: (json['iranMarketsEnabledForNonPersian'] as bool?) ?? false,
+      persianPriceDigits: (json['persianPriceDigits'] as bool?) ?? true,
+      silentModeUntilUtc: () {
+        final raw = json['silentModeUntilUtc'] as String?;
+        if (raw == null || raw.trim().isEmpty) return null;
+        return DateTime.tryParse(raw.trim())?.toUtc();
+      }(),
     );
   }
 

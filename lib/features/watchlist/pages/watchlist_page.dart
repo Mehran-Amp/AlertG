@@ -415,9 +415,12 @@ class _WatchlistPageState extends State<WatchlistPage>
   void _openEditFlow(AlertRule rule) {
     final repository = context.read<JsonAlertRuleRepository>();
     if (rule.exchangeId.trim().toLowerCase() == bourseExchangeId) {
+      final usePersianDigits =
+          context.read<SettingsService>().settings.usePersianPriceDigits;
       BourseAlertFlow.openEdit(
         context,
         rule: rule,
+        persianDigits: usePersianDigits,
         saveRule: (updated) => repository.saveRule(updated, syncToServer: false),
       );
       return;
@@ -506,45 +509,8 @@ class _WatchlistPageState extends State<WatchlistPage>
       appBar: AppBar(
         backgroundColor: theme.colorScheme.surface,
         elevation: 0,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppTokens.space6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                borderRadius: AppTokens.borderSmall,
-              ),
-              child: Icon(Icons.alarm_on_rounded, color: theme.colorScheme.primary, size: 20),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    AppStrings.get('my_alerts', lang),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    AppStrings.get('smart_alerts_desc', lang),
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        titleSpacing: 12,
+        title: _buildSilentModeHeaderControl(settingsService, lang, theme),
         actions: [
           ServerStatusButton(lang: lang),
           IconButton(
@@ -651,6 +617,377 @@ class _WatchlistPageState extends State<WatchlistPage>
 );
 }
 
+  Widget _buildSilentModeHeaderControl(
+    SettingsService settingsService,
+    String lang,
+    ThemeData theme,
+  ) {
+    final settings = settingsService.settings;
+    final nowUtc = (widget.clock?.call() ?? DateTime.now()).toUtc();
+    final remaining = settings.silentModeRemainingAt(nowUtc);
+    final isActive = remaining != null;
+    final useFaDigits = settings.usePersianPriceDigits;
+
+    String formatCountdown(Duration d) {
+      final totalSeconds = d.inSeconds.clamp(0, 12 * 3600);
+      final h = totalSeconds ~/ 3600;
+      final m = (totalSeconds % 3600) ~/ 60;
+      final s = totalSeconds % 60;
+      final raw = h > 0
+          ? '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}'
+          : '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+      return useFaDigits ? FormatUtils.toPersianDigits(raw) : raw;
+    }
+
+    final Color accentColor = isActive
+        ? AppTokens.warning
+        : theme.colorScheme.onSurface.withValues(alpha: 0.78);
+    final Color bgColor = isActive
+        ? AppTokens.warning.withValues(alpha: 0.14)
+        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55);
+    final Color borderColor = isActive
+        ? AppTokens.warning.withValues(alpha: 0.45)
+        : theme.dividerColor.withValues(alpha: 0.7);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const Key('watchlist_silent_mode_button'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          if (isActive) {
+            settingsService.disableSilentMode();
+          } else {
+            _showSilentModeDurationSheet(context, settingsService, lang, theme);
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isActive
+                    ? Icons.notifications_off_rounded
+                    : Icons.notifications_paused_outlined,
+                size: 18,
+                color: accentColor,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      AppStrings.get('silent_mode_title', lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                        color: isActive ? accentColor : theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    if (isActive)
+                      Text(
+                        formatCountdown(remaining),
+                        key: const Key('watchlist_silent_mode_remaining'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          height: 1.15,
+                          color: accentColor,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: 26,
+                height: 15,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? AppTokens.warning
+                      : theme.colorScheme.onSurface.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Align(
+                  alignment: isActive
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showSilentModeDurationSheet(
+    BuildContext context,
+    SettingsService settingsService,
+    String lang,
+    ThemeData theme,
+  ) async {
+    int selectedHours = 2;
+    const presets = [1, 2, 4, 6, 8, 12];
+    final useFaDigits = settingsService.settings.usePersianPriceDigits;
+    String fmtNum(int n) =>
+        useFaDigits ? FormatUtils.toPersianDigits(n.toString()) : n.toString();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final baseUtc = (widget.clock?.call() ?? DateTime.now()).toUtc();
+            final untilLocal =
+                baseUtc.add(Duration(hours: selectedHours)).toLocal();
+            final hh = untilLocal.hour.toString().padLeft(2, '0');
+            final mm = untilLocal.minute.toString().padLeft(2, '0');
+            final untilClock =
+                useFaDigits ? FormatUtils.toPersianDigits('$hh:$mm') : '$hh:$mm';
+            final unitLabel = selectedHours == 1
+                ? AppStrings.get('silent_mode_hour_singular', lang)
+                : AppStrings.get('silent_mode_hours_label', lang);
+
+            return SafeArea(
+              child: Padding(
+                key: const Key('silent_mode_duration_sheet'),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: theme.dividerColor,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTokens.warning.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.notifications_off_rounded,
+                            color: AppTokens.warning,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppStrings.get('silent_mode_duration_title', lang),
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                AppStrings.get('silent_mode_sheet_desc', lang),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.35,
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.65),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                            color: theme.dividerColor.withValues(alpha: 0.6)),
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            key: const Key('silent_duration_minus'),
+                            onPressed: selectedHours > 1
+                                ? () => setSheetState(() => selectedHours--)
+                                : null,
+                            icon: const Icon(Icons.remove_circle_outline_rounded),
+                            color: AppTokens.warning,
+                          ),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  '${fmtNum(selectedHours)} $unitLabel',
+                                  key: const Key('silent_duration_selected_label'),
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${AppStrings.get('silent_mode_until_prefix', lang)} $untilClock',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTokens.warning,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('silent_duration_plus'),
+                            onPressed: selectedHours < 12
+                                ? () => setSheetState(() => selectedHours++)
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline_rounded),
+                            color: AppTokens.warning,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Slider(
+                      key: const Key('silent_duration_slider'),
+                      value: selectedHours.toDouble(),
+                      min: 1,
+                      max: 12,
+                      divisions: 11,
+                      activeColor: AppTokens.warning,
+                      onChanged: (v) =>
+                          setSheetState(() => selectedHours = v.round().clamp(1, 12)),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: presets.map((h) {
+                        final isSelected = h == selectedHours;
+                        final hUnit = h == 1
+                            ? AppStrings.get('silent_mode_hour_singular', lang)
+                            : AppStrings.get('silent_mode_hours_label', lang);
+                        return InkWell(
+                          key: Key('silent_preset_${h}h'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => setSheetState(() => selectedHours = h),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppTokens.warning.withValues(alpha: 0.18)
+                                  : theme.colorScheme.surfaceContainerHighest
+                                      .withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppTokens.warning
+                                    : theme.dividerColor.withValues(alpha: 0.6),
+                                width: isSelected ? 1.5 : 1,
+                              ),
+                            ),
+                            child: Text(
+                              '${fmtNum(h)} $hUnit',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight:
+                                    isSelected ? FontWeight.w800 : FontWeight.w600,
+                                color: isSelected
+                                    ? AppTokens.warning
+                                    : theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      key: const Key('silent_duration_confirm_btn'),
+                      onPressed: () async {
+                        await settingsService.enableSilentMode(
+                          hours: selectedHours,
+                          nowUtc: baseUtc,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      },
+                      icon: const Icon(Icons.notifications_off_rounded, size: 18),
+                      label: Text(
+                        '${AppStrings.get('silent_mode_confirm_btn', lang)} (${fmtNum(selectedHours)} $unitLabel)',
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.bold),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTokens.warning,
+                        foregroundColor: Colors.black,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildUndoToast(String lang, ThemeData theme, JsonAlertRuleRepository repository) {
     if (_recentlyDeletedRule == null) return const SizedBox.shrink();
 
@@ -720,6 +1057,8 @@ class _WatchlistPageState extends State<WatchlistPage>
     String lang,
   ) {
     final theme = Theme.of(context);
+    final usePersianDigits =
+        context.read<SettingsService>().settings.usePersianPriceDigits;
     final isTriggeredOneShot = rule.isTriggered && rule.triggerMode == TriggerMode.oneShot;
     final isChecking = _checkingRuleUuids.contains(rule.uuid);
     final textMuted = theme.colorScheme.onSurface.withValues(alpha: 0.45);
@@ -955,7 +1294,12 @@ class _WatchlistPageState extends State<WatchlistPage>
                                           fit: BoxFit.scaleDown,
                                           alignment: Alignment.centerRight,
                                           child: Text(
-                                            FormatUtils.formatPrice(prevPrice, currencySymbol: rule.counterCurrency, lang: cardLang),
+                                            FormatUtils.formatPrice(
+                                              prevPrice,
+                                              currencySymbol: rule.counterCurrency,
+                                              lang: cardLang,
+                                              persianDigits: usePersianDigits,
+                                            ),
                                             maxLines: 1,
                                             style: TextStyle(
                                               fontSize: 9.5,
@@ -969,7 +1313,14 @@ class _WatchlistPageState extends State<WatchlistPage>
                                         )
                                       : const SizedBox.shrink(),
                                 ),
-                                _buildPriceWidget(rule, displayPrice, theme, lang, textMuted),
+                                _buildPriceWidget(
+                                  rule,
+                                  displayPrice,
+                                  theme,
+                                  lang,
+                                  textMuted,
+                                  persianDigits: usePersianDigits,
+                                ),
                                 const SizedBox(height: 2.5),
                                 if (isTriggeredOneShot)
                                   Container(
@@ -1007,7 +1358,10 @@ class _WatchlistPageState extends State<WatchlistPage>
                                         borderRadius: BorderRadius.circular(5),
                                       ),
                                       child: Text(
-                                        '$prefix${cp.abs().toStringAsFixed(2)}%',
+                                        FormatUtils.localizeNumericDisplay(
+                                          '$prefix${cp.abs().toStringAsFixed(2)}%',
+                                          persianDigits: usePersianDigits,
+                                        ),
                                         maxLines: 1,
                                         style: TextStyle(
                                           fontSize: 9.5,
@@ -1107,7 +1461,11 @@ class _WatchlistPageState extends State<WatchlistPage>
                                     const SizedBox(width: 4),
                                     Expanded(
                                       child: Text(
-                                        _buildConditionSummary(rule, cardLang),
+                                        _buildConditionSummary(
+                                          rule,
+                                          cardLang,
+                                          persianDigits: usePersianDigits,
+                                        ),
                                         strutStyle: const StrutStyle(
                                           fontSize: 9.5,
                                           height: 1.05,
@@ -1315,8 +1673,9 @@ class _WatchlistPageState extends State<WatchlistPage>
     double? displayPrice,
     ThemeData theme,
     String lang,
-    Color textMuted,
-  ) {
+    Color textMuted, {
+    bool persianDigits = false,
+  }) {
     if (displayPrice == null) {
       return Text(
         '---',
@@ -1347,7 +1706,7 @@ class _WatchlistPageState extends State<WatchlistPage>
           : (displayPrice == displayPrice.roundToDouble()
               ? displayPrice.toInt().toString()
               : displayPrice.toStringAsFixed(2));
-      final displayNum = (lang == 'fa') ? FormatUtils.toPersianDigits(numStr) : numStr;
+      final displayNum = persianDigits ? FormatUtils.toPersianDigits(numStr) : numStr;
       final displayUnit = FormatUtils.resolveCurrencyDisplayName(counter, lang: lang);
 
       return RichText(
@@ -1387,8 +1746,19 @@ class _WatchlistPageState extends State<WatchlistPage>
       );
     }
 
-    final scaled = FormatUtils.formatScaledCurrencyPrice(displayPrice, counter);
-    final formatted = scaled ?? FormatUtils.formatPrice(displayPrice, currencySymbol: counter, lang: lang);
+    final scaled = FormatUtils.formatScaledCurrencyPrice(
+      displayPrice,
+      counter,
+      lang: lang,
+      persianDigits: persianDigits,
+    );
+    final formatted = scaled ??
+        FormatUtils.formatPrice(
+          displayPrice,
+          currencySymbol: counter,
+          lang: lang,
+          persianDigits: persianDigits,
+        );
 
     return Text(
       formatted,
@@ -1495,13 +1865,27 @@ class _WatchlistPageState extends State<WatchlistPage>
     }
   }
 
-  String _buildConditionSummary(AlertRule rule, String lang) {
+  String _buildConditionSummary(
+    AlertRule rule,
+    String lang, {
+    bool persianDigits = false,
+  }) {
     final isFa = AppStrings.isRtl(lang);
     switch (rule.conditionType) {
       case AlertConditionType.priceThreshold:
         if (rule.direction == AlertDirection.bothSides) {
-          final up = FormatUtils.formatPrice(rule.upperTargetPrice ?? 0, currencySymbol: rule.counterCurrency, lang: lang);
-          final down = FormatUtils.formatPrice(rule.lowerTargetPrice ?? 0, currencySymbol: rule.counterCurrency, lang: lang);
+          final up = FormatUtils.formatPrice(
+            rule.upperTargetPrice ?? 0,
+            currencySymbol: rule.counterCurrency,
+            lang: lang,
+            persianDigits: persianDigits,
+          );
+          final down = FormatUtils.formatPrice(
+            rule.lowerTargetPrice ?? 0,
+            currencySymbol: rule.counterCurrency,
+            lang: lang,
+            persianDigits: persianDigits,
+          );
           return isFa ? '▲ بالا: $up | ▼ پایین: $down' : '▲ Up: $up | ▼ Down: $down';
         }
         final String dirStr;
@@ -1512,7 +1896,7 @@ class _WatchlistPageState extends State<WatchlistPage>
         } else {
           dirStr = AppStrings.get('target_price_summary', lang);
         }
-        return '$dirStr ${FormatUtils.formatPrice(rule.targetPrice ?? 0, currencySymbol: rule.counterCurrency, lang: lang)}';
+        return '$dirStr ${FormatUtils.formatPrice(rule.targetPrice ?? 0, currencySymbol: rule.counterCurrency, lang: lang, persianDigits: persianDigits)}';
 
       case AlertConditionType.percentChange:
         final p = rule.percent ?? 0;
@@ -1524,13 +1908,19 @@ class _WatchlistPageState extends State<WatchlistPage>
         } else {
           dirStr = AppStrings.get('price_fluctuation', lang);
         }
-        return '$dirStr ${p.toStringAsFixed(1)}%';
+        final pctStr = FormatUtils.formatPercent(
+          p,
+          decimals: 1,
+          persianDigits: persianDigits,
+        );
+        return '$dirStr $pctStr';
 
       case AlertConditionType.absolutePriceChange:
         final deltaFormatted = FormatUtils.formatPrice(
           rule.deltaAbsolute ?? 0,
           currencySymbol: rule.counterCurrency,
           lang: lang,
+          persianDigits: persianDigits,
         );
         if (rule.direction == AlertDirection.above) {
           return '${AppStrings.get('price_surge', lang)} +$deltaFormatted';
@@ -1540,7 +1930,12 @@ class _WatchlistPageState extends State<WatchlistPage>
         return '${AppStrings.get('price_fluctuation', lang)} ±$deltaFormatted';
 
       case AlertConditionType.volumeChange:
-        return '${AppStrings.get('volume_surge_summary', lang)} ${(rule.volumePercent ?? 0).toStringAsFixed(1)}%';
+        final volPct = FormatUtils.formatPercent(
+          rule.volumePercent ?? 0,
+          decimals: 1,
+          persianDigits: persianDigits,
+        );
+        return '${AppStrings.get('volume_surge_summary', lang)} $volPct';
 
       case AlertConditionType.queueBuy:
         return isFa ? 'صف خرید' : 'Buy queue';

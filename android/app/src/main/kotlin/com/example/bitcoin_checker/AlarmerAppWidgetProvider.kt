@@ -350,10 +350,24 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     else -> "USDT"
                 }
 
+                val usePersianDigits = if (prefs.contains("flutter.widget_persian_digits")) {
+                    prefs.getBoolean("flutter.widget_persian_digits", false)
+                } else {
+                    root.optBoolean("persianDigits", false)
+                }
                 item.put("counterCurrency", effectiveCurrency)
                 item.put("isBourseAsset", isBourseAsset)
                 item.put("isIranAsset", isIranAsset)
-                item.put("price", formatPriceForWidget(livePrice, effectiveCurrency, isIranAsset, isBourseAsset))
+                item.put(
+                    "price",
+                    formatPriceForWidget(
+                        livePrice,
+                        effectiveCurrency,
+                        isIranAsset,
+                        isBourseAsset,
+                        usePersianDigits
+                    )
+                )
                 item.put("lastCheckedEpochMs", now)
 
                 if (quote.marketOpen != null) {
@@ -427,14 +441,17 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
 
                         if (changePct == null || abs(changePct) < 0.005) {
                             isNeutral = true
-                            badge = if (isNearTarget) "🔥 • 0.00%" else "• 0.00%"
+                            val zeroPct = if (usePersianDigits) toPersianDigits("• 0.00%") else "• 0.00%"
+                            badge = if (isNearTarget) "🔥 $zeroPct" else zeroPct
                         } else if (changePct > 0.0) {
                             isPositive = true
-                            val core = String.format(Locale.US, "+%.2f%% ▲", changePct)
+                            val rawCore = String.format(Locale.US, "+%.2f%% ▲", changePct)
+                            val core = if (usePersianDigits) toPersianDigits(rawCore) else rawCore
                             badge = if (isNearTarget) "🔥 $core" else core
                         } else {
                             isNegative = true
-                            val core = String.format(Locale.US, "%.2f%% ▼", changePct)
+                            val rawCore = String.format(Locale.US, "%.2f%% ▼", changePct)
+                            val core = if (usePersianDigits) toPersianDigits(rawCore) else rawCore
                             badge = if (isNearTarget) "🔥 $core" else core
                         }
                     }
@@ -618,12 +635,27 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        private fun toPersianDigits(input: String): String {
+            if (input.isEmpty()) return input
+            val sb = StringBuilder(input.length)
+            for (ch in input) {
+                if (ch in '0'..'9') {
+                    sb.append(('۰'.code + (ch - '0')).toChar())
+                } else {
+                    sb.append(ch)
+                }
+            }
+            return sb.toString()
+        }
+
         private fun formatPriceForWidget(
             price: Double,
             counterCurrency: String,
             isIranAsset: Boolean,
-            isBourseAsset: Boolean
+            isBourseAsset: Boolean,
+            persianDigits: Boolean = false
         ): String {
+            fun finish(raw: String): String = if (persianDigits) toPersianDigits(raw) else raw
             val usSymbols = DecimalFormatSymbols(Locale.US)
             val upperCurr = counterCurrency.uppercase(Locale.ROOT).trim()
             val explicitToman = upperCurr == "TMN" || upperCurr == "IRT" || counterCurrency.contains("تومان")
@@ -631,20 +663,20 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
 
             if (isRial) {
                 val df = DecimalFormat("#,###", usSymbols)
-                return "${df.format(price.roundToLong())} ریال"
+                return finish("${df.format(price.roundToLong())} ریال")
             }
 
             val isToman = isIranAsset || explicitToman
             if (isToman) {
                 val df = DecimalFormat("#,###", usSymbols)
-                return "${df.format(price.roundToLong())} ت"
+                return finish("${df.format(price.roundToLong())} ت")
             }
 
             if (upperCurr == "%") {
-                return "${DecimalFormat("#,##0.00", usSymbols).format(price)}%"
+                return finish("${DecimalFormat("#,##0.00", usSymbols).format(price)}%")
             }
             if (upperCurr == "B USD" || upperCurr == "M USD") {
-                return "${DecimalFormat("#,##0.###", usSymbols).format(price)} $upperCurr"
+                return finish("${DecimalFormat("#,##0.###", usSymbols).format(price)} $upperCurr")
             }
 
             val prefix = if (upperCurr == "USD" || upperCurr == "USDT" || upperCurr == "USDC") "$" else ""
@@ -654,7 +686,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 price >= 0.01 -> DecimalFormat("0.0000", usSymbols).format(price)
                 else -> DecimalFormat("0.000000", usSymbols).format(price)
             }
-            return if (prefix.isNotEmpty()) "$prefix$formatted" else "$formatted $upperCurr".trim()
+            val raw = if (prefix.isNotEmpty()) "$prefix$formatted" else "$formatted $upperCurr".trim()
+            return finish(raw)
         }
 
         fun updateAppWidget(

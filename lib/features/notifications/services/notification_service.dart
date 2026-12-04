@@ -7,15 +7,19 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../models/alert_dispatch_result.dart';
+import '../../settings/models/app_settings.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/service_logger.dart';
 import 'notification_service_interface.dart';
 
+@visibleForTesting
+Directory? notificationSettingsDirOverride;
 
 /// Reads persisted master settings (settings.json). Shared by every isolate.
 Future<Map<String, dynamic>> loadMasterSettingsFromDisk() async {
   try {
-    final dir = await getApplicationDocumentsDirectory();
+    final dir = notificationSettingsDirOverride ??
+        await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/settings.json');
     if (await file.exists()) {
       final content = await file.readAsString();
@@ -131,6 +135,15 @@ class NotificationService implements NotificationServiceInterface {
 
   @visibleForTesting
   static bool? areNotificationsEnabledOverride;
+
+  @visibleForTesting
+  static void Function({
+    required bool soundEnabled,
+    required bool vibrationEnabled,
+    required bool flashEnabled,
+    required bool ttsEnabled,
+    required bool silentModeActive,
+  })? onDispatchFeedbackForTesting;
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -382,6 +395,7 @@ class NotificationService implements NotificationServiceInterface {
     bool inAppFeedback = true,
     bool waitForSpeech = false,
     Duration maxWait = const Duration(seconds: 12),
+    bool respectSilentMode = true,
   }) async {
     final hasDedupeKey = dedupeKey != null && dedupeKey.trim().isNotEmpty;
     final List<String> claimedKeys = [];
@@ -435,12 +449,26 @@ class NotificationService implements NotificationServiceInterface {
     }
 
     final master = await loadMasterSettingsFromDisk();
-    final effSound = (master['soundEnabled'] as bool? ?? true) && soundEnabled;
-    final effVibration =
-        (master['vibrationEnabled'] as bool? ?? true) && vibrationEnabled;
-    final effTts = (master['ttsEnabled'] as bool? ?? true) && ttsEnabled;
+    final isSilentMode =
+        respectSilentMode && AppSettings.isSilentUntilMapActive(master);
+    final effSound =
+        !isSilentMode && (master['soundEnabled'] as bool? ?? true) && soundEnabled;
+    final effVibration = !isSilentMode &&
+        (master['vibrationEnabled'] as bool? ?? true) &&
+        vibrationEnabled;
+    final effTts =
+        !isSilentMode && (master['ttsEnabled'] as bool? ?? true) && ttsEnabled;
+    final effFlash = !isSilentMode && flashEnabled;
     final vol = (master['alarmVolume'] as num?)?.toDouble() ?? volume;
     final sound = soundName ?? master['soundName'] as String? ?? 'alarm_siren';
+
+    onDispatchFeedbackForTesting?.call(
+      soundEnabled: effSound,
+      vibrationEnabled: effVibration,
+      flashEnabled: effFlash,
+      ttsEnabled: effTts && speechText != null && speechText.trim().isNotEmpty,
+      silentModeActive: isSilentMode,
+    );
 
     try {
       // 3. Banner FIRST.
@@ -461,19 +489,20 @@ class NotificationService implements NotificationServiceInterface {
           volume: vol,
           soundEnabled: effSound,
           vibrationEnabled: effVibration,
-          flashEnabled: flashEnabled,
+          flashEnabled: effFlash,
           inAppFeedback: inAppFeedback,
           master: master,
+          respectSilentMode: respectSilentMode,
         );
-        debugPrint('🔍 [Enqueue] flashEnabled = $flashEnabled');
-    }
+        debugPrint('🔍 [Enqueue] flashEnabled = $effFlash (silent=$isSilentMode)');
+      }
     } catch (e) {
       debugPrint('❌ [NotificationService] banner failed: $e');
       await releaseAllClaims(); // let a retry/redelivery through
       return AlertDispatchResult.failed;
     }
 
-    // 4. Voice (serialized, capped).
+    // 4. Voice (serialized, capped). Suppressed completely in Silent Mode.
     if (effTts && speechText != null && speechText.trim().isNotEmpty) {
       final f = _enqueueSpeech(speechText);
       if (waitForSpeech) {
@@ -498,11 +527,17 @@ class NotificationService implements NotificationServiceInterface {
     bool flashEnabled = false,
     bool inAppFeedback = true,
     Map<String, dynamic>? master,
+    bool respectSilentMode = true,
   }) async {
     final m = master ?? await loadMasterSettingsFromDisk();
-    final effSound = (m['soundEnabled'] as bool? ?? true) && soundEnabled;
-    final effVibration =
-        (m['vibrationEnabled'] as bool? ?? true) && vibrationEnabled;
+    final isSilentMode =
+        respectSilentMode && AppSettings.isSilentUntilMapActive(m);
+    final effSound =
+        !isSilentMode && (m['soundEnabled'] as bool? ?? true) && soundEnabled;
+    final effVibration = !isSilentMode &&
+        (m['vibrationEnabled'] as bool? ?? true) &&
+        vibrationEnabled;
+    final effFlash = !isSilentMode && flashEnabled;
 
     // 3C-2: always use the silent channel. playAlarm handles sound + vibration.
     final String channelId = chSilentVoice;
@@ -513,8 +548,6 @@ class NotificationService implements NotificationServiceInterface {
         .replaceAll('.mp3', '')
         .toLowerCase()
         .trim();
-
-
 
     final androidDetails = AndroidNotificationDetails(
       channelId,
@@ -532,7 +565,7 @@ class NotificationService implements NotificationServiceInterface {
       visibility: NotificationVisibility.public,
       showWhen: true,
       when: DateTime.now().millisecondsSinceEpoch,
-      enableLights: true,
+      enableLights: effFlash || effSound || effVibration,
       ledColor: const Color.fromARGB(255, 255, 0, 0),
       ledOnMs: 1000,
       ledOffMs: 500,
@@ -545,10 +578,10 @@ class NotificationService implements NotificationServiceInterface {
       ),
     );
 
-    const darwinDetails = DarwinNotificationDetails(
+    final darwinDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
-      presentSound: true,
+      presentSound: effSound,
       interruptionLevel: InterruptionLevel.timeSensitive,
     );
 
@@ -564,8 +597,8 @@ class NotificationService implements NotificationServiceInterface {
       await _plugin.show(id, title, body, details, payload: payload);
     }
 
-    // FLASH-1: independent of sound/vibration/TTS. Runs even if all audio is off.
-    if (flashEnabled) {
+    // FLASH-1: independent of sound/vibration/TTS, but muted cleanly in Silent Mode.
+    if (effFlash) {
       unawaited(() async {
         try {
           const mChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');

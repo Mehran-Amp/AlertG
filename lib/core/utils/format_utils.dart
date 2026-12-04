@@ -7,6 +7,69 @@ class FormatUtils {
   static final NumberFormat _noDecimal = NumberFormat('#,###', 'en_US');
   static final NumberFormat _twoDecimal = NumberFormat('#,###.00', 'en_US');
 
+  static bool _persianDigitsConfigured = false;
+  static bool _persianPriceDigitsEnabled = false;
+
+  /// Configures the app-wide Persian digit preference for displayed prices & percentages.
+  /// Called by SettingsService on load/update and by the background service isolate.
+  static void configurePriceDigits({
+    required String lang,
+    required bool enabled,
+  }) {
+    _persianDigitsConfigured = true;
+    _persianPriceDigitsEnabled = (lang == 'fa' && enabled);
+  }
+
+  /// Resets runtime configuration (for unit test isolation).
+  static void resetPriceDigitsConfigForTest() {
+    _persianDigitsConfigured = false;
+    _persianPriceDigitsEnabled = false;
+  }
+
+  /// Returns true when displayed prices & percentages should render with Persian digits (۰–۹).
+  /// Preserves backward compatibility for headless unit tests that have not configured SettingsService.
+  static bool shouldUsePersianDigits({
+    String? lang,
+    bool? persianDigits,
+  }) {
+    if (persianDigits != null) return persianDigits;
+    if (lang != null && lang != 'fa') return false;
+    return _persianPriceDigitsEnabled;
+  }
+
+  /// Converts only ASCII digits (`0–9`) in a formatted price/percent display string to Persian (`۰–۹`)
+  /// when Persian price digits are enabled, keeping `,`, `.`, currency signs, and LTR isolates intact.
+  static String localizeNumericDisplay(
+    String formatted, {
+    String? lang,
+    bool? persianDigits,
+  }) {
+    return shouldUsePersianDigits(lang: lang, persianDigits: persianDigits)
+        ? toPersianDigits(formatted)
+        : formatted;
+  }
+
+  /// Formats a percentage value (e.g. `+2.45%`, `-1.20%`, `5.0%`) respecting Persian digit settings.
+  static String formatPercent(
+    double value, {
+    int decimals = 2,
+    bool signed = false,
+    String? lang,
+    bool? persianDigits,
+  }) {
+    if (value.isNaN || value.isInfinite) {
+      final zero = decimals > 0 ? '0.${'0' * decimals}%' : '0%';
+      return localizeNumericDisplay(zero, lang: lang, persianDigits: persianDigits);
+    }
+    final absStr = value.abs().toStringAsFixed(decimals);
+    final sign = value < 0 ? '-' : (signed && value > 0 ? '+' : '');
+    return localizeNumericDisplay(
+      '$sign$absStr%',
+      lang: lang,
+      persianDigits: persianDigits,
+    );
+  }
+
   /// Resolves currency symbol display name based on the current app language.
   /// Rule:
   /// - TMN, IRT, TOMAN, تومان, ت: "تومان" in Farsi (fa), "IRT" in all other languages.
@@ -41,7 +104,12 @@ class FormatUtils {
   /// Formats scaled currency abbreviations like 'B USD', 'M USD', 'Billion USD'
   /// without rounding or altering the original numerical precision of the price.
   /// Format pattern: <CurrencySymbol><FormattedNumber><ScaleLetter> (e.g. $2,450.37B, -$1.2B)
-  static String? formatScaledCurrencyPrice(double price, String currencySymbol) {
+  static String? formatScaledCurrencyPrice(
+    double price,
+    String currencySymbol, {
+    String? lang,
+    bool? persianDigits,
+  }) {
     final trimmed = currencySymbol.trim();
     final upper = trimmed.toUpperCase();
 
@@ -111,7 +179,8 @@ class FormatUtils {
     final isNegative = price < 0;
     final prefix = isNegative ? '-$sym' : sym;
     // Wrapped in LTR isolate (\u202A ... \u202C) so $ always stays locked in front in RTL contexts
-    return '\u202A$prefix$formattedNum$scaleLetter\u202C';
+    final out = '\u202A$prefix$formattedNum$scaleLetter\u202C';
+    return localizeNumericDisplay(out, lang: lang, persianDigits: persianDigits);
   }
 
   /// Formats raw numeric value for text input fields without currency symbols or thousand separators:
@@ -227,20 +296,37 @@ class FormatUtils {
     String? currencySymbol,
     bool showSymbol = true,
     String lang = 'fa',
+    bool? persianDigits,
   }) {
-    if (price.isNaN || price.isInfinite) return '0.00';
+    String finish(String raw) => localizeNumericDisplay(
+          raw,
+          lang: lang,
+          persianDigits: persianDigits,
+        );
+
+    if (price.isNaN || price.isInfinite) return finish('0.00');
 
     // 1. Check for scaled currency abbreviation (e.g. 'B USD', 'M USD', 'Billion USD', 'TOTAL')
     if (currencySymbol != null && currencySymbol.isNotEmpty) {
       if (showSymbol) {
-        final scaled = formatScaledCurrencyPrice(price, currencySymbol);
+        final scaled = formatScaledCurrencyPrice(
+          price,
+          currencySymbol,
+          lang: lang,
+          persianDigits: persianDigits,
+        );
         if (scaled != null) {
           return scaled;
         }
       } else {
-        final scaled = formatScaledCurrencyPrice(price, currencySymbol);
+        final scaled = formatScaledCurrencyPrice(
+          price,
+          currencySymbol,
+          lang: lang,
+          persianDigits: persianDigits,
+        );
         if (scaled != null) {
-          return formatInputNumberForUnit(price, currencySymbol);
+          return finish(formatInputNumberForUnit(price, currencySymbol));
         }
       }
     }
@@ -249,7 +335,7 @@ class FormatUtils {
     final upperSym = currencySymbol?.trim().toUpperCase();
     if (upperSym != null && (upperSym == '%' || upperSym == 'BTC.D' || upperSym == 'USDT.D' || upperSym == 'ETH.D' || upperSym.endsWith('.D'))) {
       final fixed = price.toStringAsFixed(2);
-      return showSymbol ? '$fixed%' : fixed;
+      return finish(showSymbol ? '$fixed%' : fixed);
     }
 
     String formattedNumber;
@@ -275,7 +361,7 @@ class FormatUtils {
     }
 
     if (!showSymbol || currencySymbol == null || currencySymbol.isEmpty) {
-      return formattedNumber;
+      return finish(formattedNumber);
     }
 
     final trimmed = currencySymbol.trim();
@@ -295,12 +381,12 @@ class FormatUtils {
     if (isToman) {
       final tmnNumber = absPrice >= 1 ? _noDecimal.format(price) : formattedNumber;
       final displayUnit = resolveCurrencyDisplayName(currencySymbol, lang: lang);
-      return '$tmnNumber $displayUnit';
+      return finish('$tmnNumber $displayUnit');
     }
     if (isRial) {
       final rialNumber = absPrice >= 1 ? _noDecimal.format(price) : formattedNumber;
       final displayUnit = resolveCurrencyDisplayName(currencySymbol, lang: lang);
-      return '$rialNumber $displayUnit';
+      return finish('$rialNumber $displayUnit');
     }
 
     final isNegative = price < 0;
@@ -313,26 +399,26 @@ class FormatUtils {
       case 'USD':
       case 'USDT':
       case 'USDC':
-        return isNegative ? '\u202A-\$$cleanNum\u202C' : '\u202A\$$formattedNumber\u202C';
+        return finish(isNegative ? '\u202A-\$$cleanNum\u202C' : '\u202A\$$formattedNumber\u202C');
       case 'EUR':
-        return isNegative ? '\u202A-€$cleanNum\u202C' : '\u202A€$formattedNumber\u202C';
+        return finish(isNegative ? '\u202A-€$cleanNum\u202C' : '\u202A€$formattedNumber\u202C');
       case 'GBP':
-        return isNegative ? '\u202A-£$cleanNum\u202C' : '\u202A£$formattedNumber\u202C';
+        return finish(isNegative ? '\u202A-£$cleanNum\u202C' : '\u202A£$formattedNumber\u202C');
       case 'JPY':
       case 'CNY':
-        return isNegative ? '\u202A-¥$cleanNum\u202C' : '\u202A¥$formattedNumber\u202C';
+        return finish(isNegative ? '\u202A-¥$cleanNum\u202C' : '\u202A¥$formattedNumber\u202C');
       case 'BTC':
-        return isNegative ? '\u202A-₿$cleanNum\u202C' : '\u202A₿$formattedNumber\u202C';
+        return finish(isNegative ? '\u202A-₿$cleanNum\u202C' : '\u202A₿$formattedNumber\u202C');
       case 'SAT':
       case 'SATOSHI':
-        return '${_noDecimal.format(price)} sats';
+        return finish('${_noDecimal.format(price)} sats');
       default:
         // Rule 5: If unknown currency is non-Latin or length > 6, do not append to price
         final isCleanLatin = RegExp(r'^[A-Za-z0-9%$#€£¥₿]+$').hasMatch(trimmed);
         if (trimmed.length > 6 || !isCleanLatin) {
-          return formattedNumber;
+          return finish(formattedNumber);
         }
-        return '$formattedNumber $trimmed';
+        return finish('$formattedNumber $trimmed');
     }
   }
 
@@ -376,11 +462,18 @@ class FormatUtils {
     return result;
   }
 
-  /// Formats prices specifically for the Iran Market UI (respects lang for unit & digits)
-  static String formatIranPrice(double price, {String unit = 'TMN', String lang = 'fa'}) {
+  /// Formats prices specifically for the Iran Market UI (respects lang & Persian digits switch)
+  static String formatIranPrice(
+    double price, {
+    String unit = 'TMN',
+    String lang = 'fa',
+    bool? persianDigits,
+  }) {
     final displayUnit = resolveCurrencyDisplayName(unit, lang: lang);
+    final useFa = persianDigits ??
+        (lang == 'fa' && (!_persianDigitsConfigured || _persianPriceDigitsEnabled));
     if (price.isNaN || price.isInfinite) {
-      return (lang == 'fa') ? '۰ $displayUnit' : '0 $displayUnit';
+      return useFa ? '۰ $displayUnit' : '0 $displayUnit';
     }
     final absPrice = price.abs();
     String formattedEn;
@@ -391,12 +484,17 @@ class FormatUtils {
     } else {
       formattedEn = price.toStringAsFixed(4);
     }
-    final numStr = (lang == 'fa') ? toPersianDigits(formattedEn) : formattedEn;
+    final numStr = useFa ? toPersianDigits(formattedEn) : formattedEn;
     return '$numStr $displayUnit';
   }
 
   /// Formats prices for Alert List / Card rows with dynamic language sensitivity
-  static String formatAlertCardPrice(double price, String quoteCurrency, {String lang = 'fa'}) {
+  static String formatAlertCardPrice(
+    double price,
+    String quoteCurrency, {
+    String lang = 'fa',
+    bool? persianDigits,
+  }) {
     final trimmed = quoteCurrency.trim();
     final upper = trimmed.toUpperCase();
     final isToman = upper == 'TMN' ||
@@ -413,9 +511,18 @@ class FormatUtils {
           ? _noDecimal.format(price)
           : (price == price.roundToDouble() ? price.toInt().toString() : price.toStringAsFixed(2));
       final displayUnit = resolveCurrencyDisplayName(quoteCurrency, lang: lang);
-      return '$numStr $displayUnit';
+      return localizeNumericDisplay(
+        '$numStr $displayUnit',
+        lang: lang,
+        persianDigits: persianDigits,
+      );
     }
-    return formatPrice(price, currencySymbol: quoteCurrency, lang: lang);
+    return formatPrice(
+      price,
+      currencySymbol: quoteCurrency,
+      lang: lang,
+      persianDigits: persianDigits,
+    );
   }
 
   /// Formats volume with compact SI units (K, M, B)

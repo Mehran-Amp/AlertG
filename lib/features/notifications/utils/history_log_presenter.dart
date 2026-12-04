@@ -74,7 +74,9 @@ class HistoryLogPresenter {
   static HistoryLogViewModel present(
     NotificationLog log, {
     required String lang,
+    bool? persianDigits,
   }) {
+    final useFaDigits = persianDigits ?? (lang == 'fa');
     final exLower = log.exchangeId.trim().toLowerCase();
     final isSuppressed = log.isSuppressed ||
         log.message.contains('Suppressed') ||
@@ -119,7 +121,11 @@ class HistoryLogPresenter {
       movePct = ((log.triggeredPrice - refPrev) / refPrev) * 100.0;
     }
 
-    final formattedMovePercent = _formatMovePercent(movePct, lang: lang);
+    final formattedMovePercent = _formatMovePercent(
+      movePct,
+      lang: lang,
+      persianDigits: useFaDigits,
+    );
 
     final formattedVolumeText = (log.triggeredVolume != null && log.triggeredVolume! > 0)
         ? formatVolumeValue(log.triggeredVolume!, isBourse: isBourse, lang: lang)
@@ -135,6 +141,7 @@ class HistoryLogPresenter {
             isBourse: isBourse,
             isIranDomestic: isIranDomestic,
             lang: lang,
+            persianDigits: useFaDigits,
           );
 
     final formattedPreviousPrice = hasDistinctPrev
@@ -144,6 +151,7 @@ class HistoryLogPresenter {
             isBourse: isBourse,
             isIranDomestic: isIranDomestic,
             lang: lang,
+            persianDigits: useFaDigits,
           )
         : null;
 
@@ -154,6 +162,7 @@ class HistoryLogPresenter {
       isBourse: isBourse,
       isIranDomestic: isIranDomestic,
       lang: lang,
+      persianDigits: useFaDigits,
     );
 
     final conditionBadge = _formatConditionBadge(
@@ -209,25 +218,32 @@ class HistoryLogPresenter {
     required bool isBourse,
     required bool isIranDomestic,
     required String lang,
+    bool? persianDigits,
   }) {
     final isFa = lang == 'fa';
+    final useFaDigits = persianDigits ?? isFa;
     if (isBourse || currency.toUpperCase() == 'IRR') {
       if (isFa) {
-        return BourseFormat.rial(value, persianDigits: true);
+        return BourseFormat.rial(value, persianDigits: useFaDigits);
       }
       final grouped = BourseFormat.number(value, persianDigits: false);
       return '$grouped IRR';
     }
     final upperCurr = currency.toUpperCase();
     if (upperCurr == 'TMN' || upperCurr == 'IRT' || upperCurr == 'TOMAN' || currency == 'تومان') {
-      return FormatUtils.formatIranPrice(value, unit: 'TMN', lang: lang);
+      return FormatUtils.formatIranPrice(
+        value,
+        unit: 'TMN',
+        lang: lang,
+        persianDigits: useFaDigits,
+      );
     }
-    final formatted = FormatUtils.formatPrice(
+    return FormatUtils.formatPrice(
       value,
       currencySymbol: currency.isEmpty ? null : currency,
       lang: lang,
+      persianDigits: useFaDigits,
     );
-    return isFa ? FormatUtils.toPersianDigits(formatted) : formatted;
   }
 
   /// Formats trading or queue share/coin volume cleanly.
@@ -639,11 +655,16 @@ class HistoryLogPresenter {
     return (false, false);
   }
 
-  static String? _formatMovePercent(double? movePct, {required String lang}) {
+  static String? _formatMovePercent(
+    double? movePct, {
+    required String lang,
+    bool? persianDigits,
+  }) {
     if (movePct == null || movePct.isNaN || movePct.isInfinite) return null;
+    final useFaDigits = persianDigits ?? (lang == 'fa');
     final absStr = movePct.abs().toStringAsFixed(2);
     final raw = movePct >= 0 ? '▲ +$absStr%' : '▼ -$absStr%';
-    return lang == 'fa' ? FormatUtils.toPersianDigits(raw) : raw;
+    return useFaDigits ? FormatUtils.toPersianDigits(raw) : raw;
   }
 
   static String? _formatTargetText(
@@ -653,22 +674,24 @@ class HistoryLogPresenter {
     required bool isBourse,
     required bool isIranDomestic,
     required String lang,
+    bool? persianDigits,
   }) {
     final target = log.targetValue;
     if (target == null || target <= 0) return null;
     final isFa = lang == 'fa';
+    final useFaDigits = persianDigits ?? isFa;
 
     switch (conditionKind) {
       case 'percentChange':
         final numStr = target.toStringAsFixed(target == target.roundToDouble() ? 1 : 2);
-        return isFa ? '${FormatUtils.toPersianDigits(numStr)}٪' : '$numStr%';
+        return useFaDigits ? '${FormatUtils.toPersianDigits(numStr)}٪' : '$numStr%';
       case 'volumeAbove':
       case 'queueBuy':
       case 'queueSell':
         return formatVolumeValue(target, isBourse: isBourse, lang: lang);
       case 'volumeChange':
         final numStr = target.toStringAsFixed(0);
-        return isFa ? '${FormatUtils.toPersianDigits(numStr)}٪' : '$numStr%';
+        return useFaDigits ? '${FormatUtils.toPersianDigits(numStr)}٪' : '$numStr%';
       case 'absolutePriceChange':
       case 'priceThreshold':
       default:
@@ -678,6 +701,7 @@ class HistoryLogPresenter {
           isBourse: isBourse,
           isIranDomestic: isIranDomestic,
           lang: lang,
+          persianDigits: useFaDigits,
         );
     }
   }

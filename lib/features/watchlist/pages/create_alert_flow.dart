@@ -365,49 +365,78 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
   }
 
   String _formatSmartPrice(double price, String quoteCurrency) {
+    final settings = context.read<SettingsService>().settings;
+    final lang = settings.language;
+    final usePersianDigits = settings.usePersianPriceDigits;
+    String finish(String raw) => FormatUtils.localizeNumericDisplay(
+          raw,
+          lang: lang,
+          persianDigits: usePersianDigits,
+        );
+
     // 1. Check for scaled currency abbreviation (e.g. quoteCurrency == 'Billion USD', 'B USD', 'M USD', 'TOTAL')
-    final scaled = FormatUtils.formatScaledCurrencyPrice(price, quoteCurrency);
+    final scaled = FormatUtils.formatScaledCurrencyPrice(
+      price,
+      quoteCurrency,
+      lang: lang,
+      persianDigits: usePersianDigits,
+    );
     if (scaled != null) {
       return scaled;
     }
     if (quoteCurrency == 'Billion USD' || quoteCurrency == 'B USD') {
-      return FormatUtils.formatScaledCurrencyPrice(price, 'B USD') ?? '\$${_formatInputNumber(price, 'B USD')}B';
+      return FormatUtils.formatScaledCurrencyPrice(
+            price,
+            'B USD',
+            lang: lang,
+            persianDigits: usePersianDigits,
+          ) ??
+          finish('\$${_formatInputNumber(price, 'B USD')}B');
     }
 
-    final lang = context.read<SettingsService>().settings.language;
     final upper = quoteCurrency.toUpperCase();
     final isToman = upper == 'TMN' || upper == 'IRT' || upper == 'TOMAN' || quoteCurrency == 'تومان' || quoteCurrency == 'ت';
     if (_flowType == MarketFlowType.iran || isToman) {
-      return FormatUtils.formatIranPrice(price, unit: quoteCurrency, lang: lang);
+      return FormatUtils.formatIranPrice(
+        price,
+        unit: quoteCurrency,
+        lang: lang,
+        persianDigits: usePersianDigits,
+      );
     }
     final numStr = _formatInputNumber(price, quoteCurrency);
     final isRials = upper == 'IRR' || upper == 'RLS' || quoteCurrency == 'ریال';
     if (isRials) {
-      final faNum = lang == 'fa' ? FormatUtils.toPersianDigits(FormatUtils.formatPrice(price, showSymbol: false, lang: lang)) : FormatUtils.formatPrice(price, showSymbol: false, lang: lang);
+      final rNum = FormatUtils.formatPrice(
+        price,
+        showSymbol: false,
+        lang: lang,
+        persianDigits: usePersianDigits,
+      );
       final rUnit = FormatUtils.resolveCurrencyDisplayName(quoteCurrency, lang: lang);
-      return '$faNum $rUnit';
+      return '$rNum $rUnit';
     } else if (quoteCurrency == 'EUR') {
-      return '€$numStr';
+      return finish('\u202A€$numStr\u202C');
     } else if (quoteCurrency == 'GBP') {
-      return '£$numStr';
+      return finish('\u202A£$numStr\u202C');
     } else if (quoteCurrency == 'BTC') {
-      return '₿${price.toStringAsFixed(8)}';
+      return finish('\u202A₿${price.toStringAsFixed(8)}\u202C');
     } else if (quoteCurrency == '%' || upper == 'BTC.D' || upper == 'USDT.D' || upper == 'ETH.D') {
-      return '${price.toStringAsFixed(2)}%';
+      return finish('${price.toStringAsFixed(2)}%');
     } else if (quoteCurrency == 'pts') {
-      return '$numStr pts';
+      return finish('$numStr pts');
     } else if (quoteCurrency == 'JPY' || quoteCurrency == 'CNY') {
-      return '¥$numStr';
+      return finish('\u202A¥$numStr\u202C');
     } else if (quoteCurrency == 'CHF') {
-      return '$numStr CHF';
+      return finish('$numStr CHF');
     } else if (quoteCurrency == 'CAD') {
-      return 'C\$$numStr';
+      return finish('\u202AC\$$numStr\u202C');
     } else if (quoteCurrency == 'TRY') {
-      return '₺$numStr';
+      return finish('\u202A₺$numStr\u202C');
     } else if (quoteCurrency == 'AED') {
-      return '$numStr AED';
+      return finish('$numStr AED');
     } else {
-      return '\$$numStr';
+      return finish('\u202A\$$numStr\u202C');
     }
   }
 
@@ -1238,9 +1267,12 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         bourseAlertCounts[r.marketSymbol] = (bourseAlertCounts[r.marketSymbol] ?? 0) + 1;
       }
     }
+    final usePersianDigits =
+        context.read<SettingsService>().settings.usePersianPriceDigits;
     final created = await BourseAlertFlow.open(
       context,
       alertCounts: bourseAlertCounts,
+      persianDigits: usePersianDigits,
       saveRule: (rule) => widget.repository.saveRule(rule, syncToServer: false),
     );
     if (created == true && mounted) {
@@ -3877,7 +3909,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                       children: [
                         if (_direction == AlertDirection.bothSides || _direction == AlertDirection.above)
                           Text(
-                            '▲ ${FormatUtils.formatPrice(upperPreview!, currencySymbol: activeQuote, lang: lang)}',
+                            '▲ ${FormatUtils.formatPrice(upperPreview!, currencySymbol: activeQuote, lang: lang, persianDigits: context.read<SettingsService>().settings.usePersianPriceDigits)}',
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,
@@ -3896,7 +3928,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                         if ((_direction == AlertDirection.bothSides || _direction == AlertDirection.below) &&
                             lowerPreview! > 0)
                           Text(
-                            '▼ ${FormatUtils.formatPrice(lowerPreview, currencySymbol: activeQuote, lang: lang)}',
+                            '▼ ${FormatUtils.formatPrice(lowerPreview, currencySymbol: activeQuote, lang: lang, persianDigits: context.read<SettingsService>().settings.usePersianPriceDigits)}',
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,

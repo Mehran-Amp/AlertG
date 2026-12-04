@@ -61,6 +61,7 @@ class NativeWidgetSyncService {
   static List<AlertRule> _cachedRules = [];
   static bool _isDarkTheme = true;
   static bool _isWidgetLocked = false;
+  static bool _persianPriceDigits = false;
 
   /// Resolves any of the 10 app palettes into the widget's 2-theme model:
   /// Dark (true) for all dark* palettes, Light (false) for all light* palettes.
@@ -99,6 +100,9 @@ class NativeWidgetSyncService {
   /// Current resolved Home Screen widget lock state (`true` = Free plan locked).
   static bool get currentIsWidgetLocked => _isWidgetLocked;
 
+  /// Current resolved Persian digit setting for Home Screen widget prices & percentages.
+  static bool get currentPersianPriceDigits => _persianPriceDigits;
+
   /// Updates this isolate's cached widget theme without triggering a native write.
   /// Used to keep the background service isolate aligned with UI theme switches.
   static void setCachedDarkTheme(bool isDark) {
@@ -108,6 +112,11 @@ class NativeWidgetSyncService {
   /// Updates this isolate's cached widget plan lock without triggering a native write.
   static void setCachedWidgetLocked(bool isLocked) {
     _isWidgetLocked = isLocked;
+  }
+
+  /// Updates this isolate's cached Persian digit preference without triggering a native write.
+  static void setCachedPersianPriceDigits(bool enabled) {
+    _persianPriceDigits = enabled;
   }
 
   static const Map<String, String> _conciseIranNames = {
@@ -394,7 +403,9 @@ class NativeWidgetSyncService {
     AlertRule rule,
     bool isIran, {
     bool isBourse = false,
+    bool? persianDigits,
   }) {
+    final useFaDigits = persianDigits ?? _persianPriceDigits;
     switch (rule.conditionType) {
       case AlertConditionType.priceThreshold:
         if (rule.direction == AlertDirection.bothSides &&
@@ -405,12 +416,14 @@ class NativeWidgetSyncService {
             rule.counterCurrency,
             isIran,
             isBourse: isBourse,
+            persianDigits: useFaDigits,
           );
           final lowStr = _formatCompactTarget(
             rule.lowerTargetPrice!,
             rule.counterCurrency,
             isIran,
             isBourse: isBourse,
+            persianDigits: useFaDigits,
           );
           return isIran
               ? 'هدف: ▲$upStr / ▼$lowStr'
@@ -426,6 +439,7 @@ class NativeWidgetSyncService {
             rule.counterCurrency,
             isIran,
             isBourse: isBourse,
+            persianDigits: useFaDigits,
           );
           final dirArrow = rule.direction == AlertDirection.below ? '▼' : '▲';
           return isIran ? 'هدف: $dirArrow $tpStr' : 'Target: $dirArrow $tpStr';
@@ -437,9 +451,13 @@ class NativeWidgetSyncService {
           final dirPrefix = rule.direction == AlertDirection.bothSides
               ? '±'
               : (rule.direction == AlertDirection.below ? '-' : '+');
+          final pctStr = FormatUtils.localizeNumericDisplay(
+            '${pct.toStringAsFixed(1)}%',
+            persianDigits: useFaDigits,
+          );
           return isIran
-              ? 'هدف نوسان: $dirPrefix${pct.toStringAsFixed(1)}%'
-              : 'Target: $dirPrefix${pct.toStringAsFixed(1)}%';
+              ? 'هدف نوسان: $dirPrefix$pctStr'
+              : 'Target: $dirPrefix$pctStr';
         }
         return isIran ? 'نوسان درصدی' : 'Percent Alert';
       case AlertConditionType.absolutePriceChange:
@@ -453,6 +471,7 @@ class NativeWidgetSyncService {
             rule.counterCurrency,
             isIran,
             isBourse: isBourse,
+            persianDigits: useFaDigits,
           );
           return isIran ? 'نوسان هدف: $dirPrefix$dStr' : 'Delta: $dirPrefix$dStr';
         }
@@ -492,24 +511,33 @@ class NativeWidgetSyncService {
     String counterCurrency,
     bool isIran, {
     bool isBourse = false,
+    bool? persianDigits,
   }) {
     if (price <= 0) return '—';
+    final useFaDigits = persianDigits ?? _persianPriceDigits;
     final upper = counterCurrency.toUpperCase().trim();
     final explicitToman =
         upper == 'TMN' || upper == 'IRT' || counterCurrency.contains('تومان');
     final isRial = !explicitToman &&
         (isBourse || upper == 'IRR' || counterCurrency.contains('ریال'));
     if (isRial) {
-      return '${NumberFormat('#,###', 'en_US').format(price.round())} ریال';
+      return FormatUtils.localizeNumericDisplay(
+        '${NumberFormat('#,###', 'en_US').format(price.round())} ریال',
+        persianDigits: useFaDigits,
+      );
     }
     final isToman = isIran || explicitToman;
     if (isToman) {
-      return '${NumberFormat('#,###', 'en_US').format(price.round())} ت';
+      return FormatUtils.localizeNumericDisplay(
+        '${NumberFormat('#,###', 'en_US').format(price.round())} ت',
+        persianDigits: useFaDigits,
+      );
     }
     return FormatUtils.formatPrice(
       price,
       currencySymbol: counterCurrency,
       lang: 'en',
+      persianDigits: useFaDigits,
     );
   }
 
@@ -518,29 +546,39 @@ class NativeWidgetSyncService {
     String counterCurrency,
     bool isIran, {
     bool isBourse = false,
+    bool? persianDigits,
   }) {
+    final useFaDigits = persianDigits ?? _persianPriceDigits;
     final upper = counterCurrency.toUpperCase().trim();
     final explicitToman =
         upper == 'TMN' || upper == 'IRT' || counterCurrency.contains('تومان');
     final isRial = !explicitToman &&
         (isBourse || upper == 'IRR' || counterCurrency.contains('ریال'));
     if (isRial) {
-      return '${NumberFormat('#,###', 'en_US').format(value.round())} ریال';
+      return FormatUtils.localizeNumericDisplay(
+        '${NumberFormat('#,###', 'en_US').format(value.round())} ریال',
+        persianDigits: useFaDigits,
+      );
     }
     final isToman = isIran || explicitToman;
     if (isToman) {
-      return '${NumberFormat('#,###', 'en_US').format(value.round())} ت';
+      return FormatUtils.localizeNumericDisplay(
+        '${NumberFormat('#,###', 'en_US').format(value.round())} ت',
+        persianDigits: useFaDigits,
+      );
     }
     final prefix = (upper == 'USD' || upper == 'USDT' || upper == 'USDC')
         ? '\$'
         : '';
+    final String raw;
     if (value >= 1000) {
-      return '$prefix${NumberFormat('#,##0.##', 'en_US').format(value)}';
+      raw = '$prefix${NumberFormat('#,##0.##', 'en_US').format(value)}';
     } else if (value >= 1) {
-      return '$prefix${NumberFormat('#,##0.####', 'en_US').format(value)}';
+      raw = '$prefix${NumberFormat('#,##0.####', 'en_US').format(value)}';
     } else {
-      return '$prefix${value.toStringAsFixed(5)}';
+      raw = '$prefix${value.toStringAsFixed(5)}';
     }
+    return FormatUtils.localizeNumericDisplay(raw, persianDigits: useFaDigits);
   }
 
   /// Computes progress toward target (0..100) using the exact same formula as
@@ -656,12 +694,21 @@ class NativeWidgetSyncService {
 
   /// Computes the complete presentation view model for a single alert row
   /// (100% consistent across WatchlistPage, Native Android AppWidget, Kotlin background refresh, and In-App Preview).
-  static WidgetAlertItemViewModel computeRowViewModel(AlertRule rule) {
+  static WidgetAlertItemViewModel computeRowViewModel(
+    AlertRule rule, {
+    bool? persianDigits,
+  }) {
+    final useFaDigits = persianDigits ?? _persianPriceDigits;
     final isBourse = isBourseRule(rule);
     final isIran = isIranMarketRule(rule);
     final symbolTitle = resolveReadableSymbolTitle(rule);
     final sourceLabel = resolveSourceLabel(rule);
-    final targetText = resolveTargetText(rule, isIran, isBourse: isBourse);
+    final targetText = resolveTargetText(
+      rule,
+      isIran,
+      isBourse: isBourse,
+      persianDigits: useFaDigits,
+    );
     final subtitle = '$sourceLabel • $targetText';
 
     final currentPrice = rule.currentDisplayPrice ?? 0.0;
@@ -670,6 +717,7 @@ class NativeWidgetSyncService {
       rule.pair.counterCurrency,
       isIran,
       isBourse: isBourse,
+      persianDigits: useFaDigits,
     );
 
     final isPermanentRecurring =
@@ -717,14 +765,24 @@ class NativeWidgetSyncService {
 
         if (changePct == null || changePct.abs() < 0.005) {
           isNeutral = true;
-          badgeText = isNearTarget ? '🔥 • 0.00%' : '• 0.00%';
+          final zeroPct = FormatUtils.localizeNumericDisplay(
+            '• 0.00%',
+            persianDigits: useFaDigits,
+          );
+          badgeText = isNearTarget ? '🔥 $zeroPct' : zeroPct;
         } else if (changePct > 0) {
           isPositive = true;
-          final pctCore = '+${changePct.toStringAsFixed(2)}% ▲';
+          final pctCore = FormatUtils.localizeNumericDisplay(
+            '+${changePct.toStringAsFixed(2)}% ▲',
+            persianDigits: useFaDigits,
+          );
           badgeText = isNearTarget ? '🔥 $pctCore' : pctCore;
         } else {
           isNegative = true;
-          final pctCore = '${changePct.toStringAsFixed(2)}% ▼';
+          final pctCore = FormatUtils.localizeNumericDisplay(
+            '${changePct.toStringAsFixed(2)}% ▼',
+            persianDigits: useFaDigits,
+          );
           badgeText = isNearTarget ? '🔥 $pctCore' : pctCore;
         }
       }
@@ -754,6 +812,7 @@ class NativeWidgetSyncService {
     AppThemePalette? themePalette,
     SubscriptionTier? subscriptionTier,
     bool? enforcePlanOverride,
+    bool? persianDigits,
     String? lang,
     bool themeOnly = false,
   }) async {
@@ -772,9 +831,13 @@ class NativeWidgetSyncService {
           enforceOverride: enforcePlanOverride,
         );
       }
+      final bool digitsExplicit = persianDigits != null;
+      if (persianDigits != null) {
+        _persianPriceDigits = persianDigits;
+      }
 
       final items = rules.map((rule) {
-        final vm = computeRowViewModel(rule);
+        final vm = computeRowViewModel(rule, persianDigits: _persianPriceDigits);
         final isBourse = vm.isBourseAsset;
         final isPermanentRecurring =
             (rule.conditionType == AlertConditionType.percentChange &&
@@ -854,6 +917,8 @@ class NativeWidgetSyncService {
         'themeExplicit': themeExplicit,
         'widgetLocked': _isWidgetLocked,
         'planExplicit': planExplicit,
+        'persianDigits': _persianPriceDigits,
+        'digitsExplicit': digitsExplicit,
         'theme': buildWidgetThemeMap(isDark: _isDarkTheme),
         'items': items,
       };
@@ -865,6 +930,8 @@ class NativeWidgetSyncService {
         'isDark': _isDarkTheme,
         'planExplicit': planExplicit,
         'widgetLocked': _isWidgetLocked,
+        'digitsExplicit': digitsExplicit,
+        'persianDigits': _persianPriceDigits,
         'themeOnly': themeOnly,
       };
 
@@ -911,20 +978,35 @@ class NativeWidgetSyncService {
     );
   }
 
-  /// Sync both theme and subscription plan lock in a single atomic broadcast.
+  /// Sync Persian price & percentage digit preference to Home Screen widgets.
+  static Future<void> syncPersianDigits(bool enabled) async {
+    _persianPriceDigits = enabled;
+    await syncAlerts(
+      _cachedRules,
+      persianDigits: enabled,
+      themeOnly: _cachedRules.isEmpty,
+    );
+  }
+
+  /// Sync theme, subscription plan lock, and optional Persian digits in a single atomic broadcast.
   static Future<void> syncThemeAndPlan({
     required AppThemePalette palette,
     required SubscriptionTier tier,
     bool? enforceOverride,
+    bool? persianDigits,
   }) async {
     _isDarkTheme = isDarkPalette(palette);
     _isWidgetLocked =
         isWidgetLockedForTier(tier, enforceOverride: enforceOverride);
+    if (persianDigits != null) {
+      _persianPriceDigits = persianDigits;
+    }
     await syncAlerts(
       _cachedRules,
       themePalette: palette,
       subscriptionTier: tier,
       enforcePlanOverride: enforceOverride,
+      persianDigits: persianDigits,
       themeOnly: _cachedRules.isEmpty,
     );
   }

@@ -23,6 +23,7 @@ class BourseAlertFlow {
     IranBourseService? service,
     BourseAlertApi? api,
     Map<String, int> alertCounts = const {},
+    bool persianDigits = false,
   }) {
     return Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -30,7 +31,15 @@ class BourseAlertFlow {
         builder: (browseContext) => BourseBrowsePage(
           service: service,
           alertCounts: alertCounts,
-          onSelected: (item) => _openWorkspace(browseContext, item, saveRule, service, api),
+          persianDigits: persianDigits,
+          onSelected: (item) => _openWorkspace(
+            browseContext,
+            item,
+            saveRule,
+            service,
+            api,
+            persianDigits: persianDigits,
+          ),
         ),
       ),
     );
@@ -44,6 +53,7 @@ class BourseAlertFlow {
     required Future<void> Function(AlertRule rule) saveRule,
     IranBourseService? service,
     BourseAlertApi? api,
+    bool persianDigits = false,
   }) async {
     final rule = await Navigator.of(context).push<AlertRule>(
       MaterialPageRoute<AlertRule>(
@@ -53,6 +63,7 @@ class BourseAlertFlow {
           title: item.displayTicker,
           service: service,
           api: api,
+          persianDigits: persianDigits,
           onCreated: saveRule,
         ),
       ),
@@ -68,6 +79,7 @@ class BourseAlertFlow {
     required Future<void> Function(AlertRule updatedRule) saveRule,
     IranBourseService? service,
     BourseAlertApi? api,
+    bool persianDigits = false,
   }) async {
     final updated = await Navigator.of(context).push<AlertRule>(
       MaterialPageRoute<AlertRule>(
@@ -78,6 +90,7 @@ class BourseAlertFlow {
           initialRule: rule,
           service: service,
           api: api,
+          persianDigits: persianDigits,
           onCreated: saveRule,
         ),
       ),
@@ -90,8 +103,9 @@ class BourseAlertFlow {
     BourseBoardItem item,
     Future<void> Function(AlertRule rule) saveRule,
     IranBourseService? service,
-    BourseAlertApi? api,
-  ) async {
+    BourseAlertApi? api, {
+    bool persianDigits = false,
+  }) async {
     final rule = await Navigator.of(context).push<AlertRule>(
       MaterialPageRoute<AlertRule>(
         builder: (_) => BourseSymbolWorkspacePage(
@@ -99,6 +113,7 @@ class BourseAlertFlow {
           title: item.displayTicker,
           service: service,
           api: api,
+          persianDigits: persianDigits,
           onCreated: saveRule,
         ),
       ),

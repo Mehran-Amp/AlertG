@@ -10,6 +10,7 @@ import '../../../core/services/delivery_ack_service.dart';
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/native_widget_sync_service.dart';
+import '../../../core/utils/format_utils.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/services/service_logger.dart';
 import '../../../core/services/websocket_client_service.dart';
@@ -128,13 +129,24 @@ class BackgroundServiceManager {
     }
   }
 
-  /// Keeps the background service isolate's cached widget theme & plan lock synchronized
-  /// whenever the user changes Dark/Light palette or subscription plan in the UI isolate.
-  static void updateWidgetTheme({required bool isDark, bool? widgetLocked}) {
+  /// Keeps the background service isolate's cached widget theme, plan lock, & digit mode synchronized
+  /// whenever the user changes Dark/Light palette, subscription plan, language, or Persian digits in the UI isolate.
+  static void updateWidgetTheme({
+    required bool isDark,
+    bool? widgetLocked,
+    bool? persianDigits,
+  }) {
     if (_currentServiceInstance != null) {
       NativeWidgetSyncService.setCachedDarkTheme(isDark);
       if (widgetLocked != null) {
         NativeWidgetSyncService.setCachedWidgetLocked(widgetLocked);
+      }
+      if (persianDigits != null) {
+        NativeWidgetSyncService.setCachedPersianPriceDigits(persianDigits);
+        FormatUtils.configurePriceDigits(
+          lang: persianDigits ? 'fa' : 'en',
+          enabled: persianDigits,
+        );
       }
       return;
     }
@@ -142,6 +154,7 @@ class BackgroundServiceManager {
       FlutterBackgroundService().invoke('updateWidgetTheme', {
         'isDark': isDark,
         if (widgetLocked != null) 'widgetLocked': widgetLocked,
+        if (persianDigits != null) 'persianDigits': persianDigits,
       });
     } catch (_) {}
   }
@@ -277,6 +290,14 @@ class BackgroundServiceManager {
           if (event['widgetLocked'] is bool) {
             NativeWidgetSyncService.setCachedWidgetLocked(
               event['widgetLocked'] as bool,
+            );
+          }
+          if (event['persianDigits'] is bool) {
+            final enabled = event['persianDigits'] as bool;
+            NativeWidgetSyncService.setCachedPersianPriceDigits(enabled);
+            FormatUtils.configurePriceDigits(
+              lang: enabled ? 'fa' : 'en',
+              enabled: enabled,
             );
           }
         }

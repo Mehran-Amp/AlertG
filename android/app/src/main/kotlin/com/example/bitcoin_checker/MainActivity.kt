@@ -153,6 +153,8 @@ class MainActivity : FlutterActivity() {
                     val explicitIsDark = call.argument<Boolean>("isDark")
                     val planExplicit = call.argument<Boolean>("planExplicit") ?: false
                     val explicitLocked = call.argument<Boolean>("widgetLocked")
+                    val digitsExplicit = call.argument<Boolean>("digitsExplicit") ?: false
+                    val explicitPersianDigits = call.argument<Boolean>("persianDigits")
                     val themeOnly = call.argument<Boolean>("themeOnly") ?: false
                     val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                     val editor = prefs.edit()
@@ -196,6 +198,23 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    val resolvedPersianDigits: Boolean = when {
+                        digitsExplicit && explicitPersianDigits != null -> {
+                            editor.putBoolean("flutter.widget_persian_digits", explicitPersianDigits)
+                            explicitPersianDigits
+                        }
+                        prefs.contains("flutter.widget_persian_digits") -> {
+                            prefs.getBoolean("flutter.widget_persian_digits", false)
+                        }
+                        else -> {
+                            try {
+                                org.json.JSONObject(json).optBoolean("persianDigits", false)
+                            } catch (_: Exception) {
+                                explicitPersianDigits ?: false
+                            }
+                        }
+                    }
+
                     val existingJson = prefs.getString("flutter.widget_alerts_json", null)
                     val finalJson = try {
                         val baseJson = if (themeOnly && !existingJson.isNullOrEmpty()) existingJson else json
@@ -203,6 +222,7 @@ class MainActivity : FlutterActivity() {
                             val root = org.json.JSONObject(baseJson)
                             root.put("isDark", resolvedIsDark)
                             root.put("widgetLocked", resolvedLocked)
+                            root.put("persianDigits", resolvedPersianDigits)
                             val themeObj = root.optJSONObject("theme") ?: org.json.JSONObject()
                             themeObj.put("isDark", if (resolvedIsDark) 1 else 0)
                             root.put("theme", themeObj)

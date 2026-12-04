@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
+import '../../../core/utils/format_utils.dart';
 import '../../notifications/background/background_service_manager.dart';
 import '../models/app_settings.dart';
 import '../../subscription/models/subscription_tier.dart';
@@ -27,10 +28,15 @@ class SettingsService extends ChangeNotifier {
         if (content.trim().isNotEmpty) {
           final decoded = jsonDecode(content) as Map<String, dynamic>;
           _settings = AppSettings.fromJson(decoded);
+          FormatUtils.configurePriceDigits(
+            lang: _settings.language,
+            enabled: _settings.persianPriceDigits,
+          );
           notifyListeners();
           NativeWidgetSyncService.syncThemeAndPlan(
             palette: _settings.themePalette,
             tier: _settings.effectiveSubscriptionTier,
+            persianDigits: _settings.usePersianPriceDigits,
           );
           return;
         }
@@ -39,6 +45,10 @@ class SettingsService extends ChangeNotifier {
       debugPrint('Failed to load settings.json: $e');
     }
     _settings = const AppSettings();
+    FormatUtils.configurePriceDigits(
+      lang: _settings.language,
+      enabled: _settings.persianPriceDigits,
+    );
     notifyListeners();
     NativeWidgetSyncService.setCachedDarkTheme(
       NativeWidgetSyncService.isDarkPalette(_settings.themePalette),
@@ -48,33 +58,54 @@ class SettingsService extends ChangeNotifier {
         _settings.effectiveSubscriptionTier,
       ),
     );
+    NativeWidgetSyncService.setCachedPersianPriceDigits(
+      _settings.usePersianPriceDigits,
+    );
   }
 
   Future<void> update(AppSettings newSettings) async {
     final themeChanged = _settings.themePalette != newSettings.themePalette;
     final tierChanged = _settings.effectiveSubscriptionTier !=
         newSettings.effectiveSubscriptionTier;
+    final digitsChanged =
+        _settings.usePersianPriceDigits != newSettings.usePersianPriceDigits;
     _settings = newSettings;
+    FormatUtils.configurePriceDigits(
+      lang: _settings.language,
+      enabled: _settings.persianPriceDigits,
+    );
     notifyListeners();
-    if (themeChanged || tierChanged) {
+    if (themeChanged || tierChanged || digitsChanged) {
       final isDark =
           NativeWidgetSyncService.isDarkPalette(_settings.themePalette);
       final isLocked = NativeWidgetSyncService.isWidgetLockedForTier(
         _settings.effectiveSubscriptionTier,
       );
+      final usePersianDigits = _settings.usePersianPriceDigits;
       if (themeChanged && tierChanged) {
         NativeWidgetSyncService.syncThemeAndPlan(
           palette: _settings.themePalette,
           tier: _settings.effectiveSubscriptionTier,
+          persianDigits: usePersianDigits,
         );
       } else if (themeChanged) {
-        NativeWidgetSyncService.syncTheme(_settings.themePalette);
-      } else {
+        NativeWidgetSyncService.syncThemeAndPlan(
+          palette: _settings.themePalette,
+          tier: _settings.effectiveSubscriptionTier,
+          persianDigits: usePersianDigits,
+        );
+      } else if (tierChanged) {
         NativeWidgetSyncService.syncPlan(_settings.effectiveSubscriptionTier);
+        if (digitsChanged) {
+          NativeWidgetSyncService.syncPersianDigits(usePersianDigits);
+        }
+      } else if (digitsChanged) {
+        NativeWidgetSyncService.syncPersianDigits(usePersianDigits);
       }
       BackgroundServiceManager.updateWidgetTheme(
         isDark: isDark,
         widgetLocked: isLocked,
+        persianDigits: usePersianDigits,
       );
     }
     try {
@@ -117,6 +148,30 @@ class SettingsService extends ChangeNotifier {
   Future<void> setIranMarketsEnabledForNonPersian(bool enabled) async {
     await update(_settings.copyWith(iranMarketsEnabledForNonPersian: enabled));
     syncMarketEventsPreferencesToServer();
+  }
+
+  /// Toggles Persian digits (۰–۹) for displayed prices and percentages when app language is Persian ('fa').
+  Future<void> setPersianPriceDigits(bool enabled) async {
+    await update(_settings.copyWith(persianPriceDigits: enabled));
+  }
+
+  /// Enables local-only Silent Mode for [hours] (clamped 1..12h). Zero server calls.
+  Future<void> enableSilentMode({
+    required int hours,
+    DateTime? nowUtc,
+  }) async {
+    final clampedHours = hours.clamp(1, 12).toInt();
+    final baseUtc = (nowUtc ?? DateTime.now()).toUtc();
+    await update(
+      _settings.copyWith(
+        silentModeUntilUtc: baseUtc.add(Duration(hours: clampedHours)),
+      ),
+    );
+  }
+
+  /// Immediately turns off local Silent Mode. Zero server calls.
+  Future<void> disableSilentMode() async {
+    await update(_settings.copyWith(silentModeUntilUtc: null));
   }
 
   /// Syncs current market event radar & Iran markets visibility flags to the backend profile.

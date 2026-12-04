@@ -196,6 +196,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
       volume: settingsService.settings.alarmVolume,
       soundEnabled: settingsService.settings.soundEnabled,
       vibrationEnabled: settingsService.settings.vibrationEnabled,
+      respectSilentMode: false,
     );
 
     if (context.mounted) {
