@@ -649,40 +649,43 @@ class _WatchlistPageState extends State<WatchlistPage>
         ? AppTokens.warning.withValues(alpha: 0.45)
         : theme.dividerColor.withValues(alpha: 0.7);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const Key('watchlist_silent_mode_button'),
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          if (isActive) {
-            settingsService.disableSilentMode();
-          } else {
-            _showSilentModeDurationSheet(context, settingsService, lang, theme);
-          }
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: borderColor, width: 1),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                isActive
-                    ? Icons.notifications_off_rounded
-                    : Icons.notifications_paused_outlined,
-                size: 18,
-                color: accentColor,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Column(
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('watchlist_silent_mode_button'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            if (isActive) {
+              settingsService.disableSilentMode();
+            } else {
+              _showSilentModeDurationSheet(context, settingsService, lang, theme);
+            }
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor, width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isActive
+                      ? Icons.notifications_off_rounded
+                      : Icons.notifications_paused_outlined,
+                  size: 18,
+                  color: accentColor,
+                ),
+                const SizedBox(width: 6),
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -713,33 +716,33 @@ class _WatchlistPageState extends State<WatchlistPage>
                       ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                width: 26,
-                height: 15,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? AppTokens.warning
-                      : theme.colorScheme.onSurface.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Align(
-                  alignment: isActive
-                      ? AlignmentDirectional.centerEnd
-                      : AlignmentDirectional.centerStart,
-                  child: Container(
-                    width: 11,
-                    height: 11,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+                const SizedBox(width: 6),
+                Container(
+                  width: 26,
+                  height: 15,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: isActive
+                        ? AppTokens.warning
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Align(
+                    alignment: isActive
+                        ? AlignmentDirectional.centerEnd
+                        : AlignmentDirectional.centerStart,
+                    child: Container(
+                      width: 11,
+                      height: 11,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -780,10 +783,10 @@ class _WatchlistPageState extends State<WatchlistPage>
                 : AppStrings.get('silent_mode_hours_label', lang);
 
             return SafeArea(
-              child: Padding(
-                key: const Key('silent_mode_duration_sheet'),
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                 child: Column(
+                  key: const Key('silent_mode_duration_sheet'),
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

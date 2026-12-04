@@ -327,10 +327,10 @@ void main() {
       expect(tester.getSize(dismissible).height, 115.0);
 
       expect(find.text('فولاد / IRR'), findsOneWidget);
-      expect(find.text('5,000 IRR'), findsOneWidget);
+      expect(find.text('۵,۰۰۰ IRR'), findsOneWidget);
       expect(find.text('۵,۴۰۰ ریال', findRichText: true), findsOneWidget);
-      expect(find.text('▲ +8.00%'), findsOneWidget);
-      expect(find.text('Crosses above 6,000 IRR'), findsOneWidget);
+      expect(find.text('▲ +۸.۰۰%'), findsOneWidget);
+      expect(find.text('Crosses above ۶,۰۰۰ IRR'), findsOneWidget);
       expect(find.text('40%'), findsNothing);
       expect(find.text('3 Min'), findsOneWidget);
       expect(find.text('Check Now'), findsOneWidget);
@@ -360,7 +360,7 @@ void main() {
       expect(tester.getSize(dismissible).height, 115.0);
 
       expect(find.text('توریل / IRR'), findsOneWidget);
-      expect(find.text('4,900 IRR'), findsOneWidget);
+      expect(find.text('۴,۹۰۰ IRR'), findsOneWidget);
       expect(find.text('۵,۰۰۰ ریال', findRichText: true), findsOneWidget);
       expect(find.text('Vol 3,500,000 / 10,000,000'), findsOneWidget);
       expect(find.text('35%'), findsNothing);

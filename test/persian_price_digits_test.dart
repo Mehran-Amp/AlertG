@@ -10,7 +10,6 @@ import 'package:bitcoin_checker/core/localization/app_strings.dart';
 import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
 import 'package:bitcoin_checker/core/utils/format_utils.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/exchanges/models/currency_pair.dart';
 import 'package:bitcoin_checker/features/notifications/models/notification_log.dart';
 import 'package:bitcoin_checker/features/notifications/utils/history_log_presenter.dart';
 import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
@@ -42,20 +41,21 @@ AlertRule _makeRule({
 }) {
   return AlertRule(
     uuid: uuid,
+    baseCurrency: baseCurrency,
+    counterCurrency: counterCurrency,
+    marketSymbol: marketSymbol,
     exchangeId: exchangeId,
-    pair: CurrencyPair(
-      baseCurrency: baseCurrency,
-      counterCurrency: counterCurrency,
-      marketSymbol: marketSymbol,
-    ),
+    checkIntervalSeconds: 60,
     conditionType: conditionType,
     direction: direction,
+    triggerMode: TriggerMode.oneShot,
     targetPrice: targetPrice,
     percent: percent,
-    currentDisplayPrice: currentPrice,
+    lastCheckedPrice: currentPrice,
     basePrice: basePrice,
     isActive: true,
     isTriggered: false,
+    createdAt: DateTime.utc(2026, 12, 1, 10, 0),
   );
 }
 
@@ -315,7 +315,7 @@ void main() {
     test('HistoryLogPresenter respects explicit persianDigits=false even in lang=fa', () {
       final log = NotificationLog(
         uuid: 'log-1',
-        alertRuleUuid: 'rule-1',
+        ruleUuid: 'rule-1',
         marketSymbol: 'BTC/USDT',
         exchangeId: 'binance',
         title: 'BTC Alert',
