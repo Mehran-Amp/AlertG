@@ -75,6 +75,16 @@ class SubscriptionDowngradeResult {
 
 /// Pure, testable entitlement & downgrade policy engine for Free / Plus / Premium.
 class SubscriptionPolicy {
+  /// Whether the subscription plans UI (Settings entry, tier badge, and widget
+  /// deep links) is reachable by users.
+  ///
+  /// Defaults to `false` (mirrors [kSubscriptionPaywallEnforced]) so store
+  /// reviewers never encounter pricing / buy buttons while store billing is
+  /// inactive. Pass `--dart-define=ENFORCE_SUBSCRIPTION=true` to expose it.
+  static bool isSubscriptionUiEnabled({bool? enforceOverride}) {
+    return enforceOverride ?? kSubscriptionPaywallEnforced;
+  }
+
   /// Returns the minimum allowed check interval in seconds for [tier].
   static int minIntervalSecondsFor(
     SubscriptionTier tier, {

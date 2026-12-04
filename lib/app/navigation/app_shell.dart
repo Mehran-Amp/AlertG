@@ -17,6 +17,7 @@ import '../../features/settings/pages/settings_page.dart';
 import '../../features/settings/services/settings_service.dart';
 import '../../features/settings/widgets/first_launch_onboarding_wizard.dart';
 import '../../features/subscription/pages/subscription_plans_page.dart';
+import '../../features/subscription/services/subscription_policy.dart';
 import '../../features/watchlist/pages/create_alert_flow.dart';
 import '../../features/watchlist/pages/watchlist_page.dart';
 
@@ -25,7 +26,10 @@ import '../../features/watchlist/pages/watchlist_page.dart';
 /// Tab 1: Alerts (هشدارهای من - وسط، شناور و پیش‌فرض)
 /// Tab 2: Settings (تنظیمات)
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  /// Test-only override for [SubscriptionPolicy.isSubscriptionUiEnabled].
+  final bool? subscriptionUiOverride;
+
+  const AppShell({super.key, this.subscriptionUiOverride});
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -38,15 +42,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _currentIndex = 1;
   final List<int> _tabHistory = [1];
 
-  final List<Widget> _pages = const [
-    NotificationHistoryPage(),
-    WatchlistPage(),
-    SettingsPage(),
-  ];
+  late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
+    _pages = [
+      const NotificationHistoryPage(),
+      const WatchlistPage(),
+      SettingsPage(subscriptionUiOverride: widget.subscriptionUiOverride),
+    ];
     WidgetsBinding.instance.addObserver(this);
     if (!kIsWeb) {
       _widgetChannel.setMethodCallHandler((call) async {
@@ -85,6 +90,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Future<void> _openSubscriptionPlansFromWidget() async {
     if (!mounted) return;
+    if (!SubscriptionPolicy.isSubscriptionUiEnabled(
+      enforceOverride: widget.subscriptionUiOverride,
+    )) {
+      return;
+    }
     try {
       await Navigator.of(context).push(
         MaterialPageRoute(

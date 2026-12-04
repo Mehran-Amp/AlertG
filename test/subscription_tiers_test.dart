@@ -694,7 +694,37 @@ void main() {
       expect(settings.settings.effectiveSubscriptionTier, SubscriptionTier.premium);
     });
 
-    testWidgets('SettingsPage shows Plans & Subscription entry and navigates to SubscriptionPlansPage', (tester) async {
+    testWidgets('Phase A4 pin: SettingsPage hides Plans & Subscription entry when ENFORCE_SUBSCRIPTION is false (default)', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      expect(kSubscriptionPaywallEnforced, isFalse);
+      expect(SubscriptionPolicy.isSubscriptionUiEnabled(), isFalse);
+      expect(SubscriptionPolicy.isSubscriptionUiEnabled(enforceOverride: true), isTrue);
+
+      final runDir = tempDir.createTempSync('settings_hidden_');
+      final settings = SettingsService(runDir.path);
+      await tester.runAsync(() => settings.setLanguage('fa'));
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsService>.value(
+          value: settings,
+          child: MaterialApp(
+            theme: settings.settings.buildThemeData(),
+            home: const SettingsPage(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byKey(const Key('settings_nav_subscription')), findsNothing);
+      expect(find.byType(SubscriptionPlansPage), findsNothing);
+    });
+
+    testWidgets('Phase A4 pin: SettingsPage restores Plans & Subscription entry and navigation when ENFORCE_SUBSCRIPTION=true', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -709,7 +739,7 @@ void main() {
           value: settings,
           child: MaterialApp(
             theme: settings.settings.buildThemeData(),
-            home: const SettingsPage(),
+            home: const SettingsPage(subscriptionUiOverride: true),
           ),
         ),
       );

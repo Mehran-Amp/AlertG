@@ -27,13 +27,17 @@ import 'subpages/market_events_settings_page.dart';
 import 'subpages/reliability_settings_page.dart';
 import '../../subscription/models/subscription_tier.dart';
 import '../../subscription/pages/subscription_plans_page.dart';
+import '../../subscription/services/subscription_policy.dart';
 import 'subpages/telegram_settings_page.dart';
 
 /// Clean, grouped mobile Settings Hub.
 /// Shows compact live status previews on the root screen and delegates detailed
 /// controls to dedicated sub-pages and bottom sheets.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  /// Test-only override for [SubscriptionPolicy.isSubscriptionUiEnabled].
+  final bool? subscriptionUiOverride;
+
+  const SettingsPage({super.key, this.subscriptionUiOverride});
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -624,12 +628,16 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    SettingsStatusChip(
-                      label: tierBadgeLabel,
-                      color: tierBadgeColor,
-                      showDot: false,
-                    ),
+                    if (SubscriptionPolicy.isSubscriptionUiEnabled(
+                      enforceOverride: widget.subscriptionUiOverride,
+                    )) ...[
+                      const SizedBox(width: 6),
+                      SettingsStatusChip(
+                        label: tierBadgeLabel,
+                        color: tierBadgeColor,
+                        showDot: false,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 3),
@@ -796,41 +804,46 @@ class _SettingsPageState extends State<SettingsPage> {
           _buildCompactAccountHeader(context, settingsService, settings, theme, lang, isFa),
           const SizedBox(height: 12),
 
-          // Subscription & Plans quick entry
-          SettingsCardGroup(
-            children: [
-              SettingsNavRow(
-                key: const Key('settings_nav_subscription'),
-                icon: Icons.workspace_premium_rounded,
-                iconColor: settings.effectiveSubscriptionTier == SubscriptionTier.premium
-                    ? AppTokens.warning
-                    : theme.colorScheme.primary,
-                title: AppStrings.get('sub_settings_row_title', lang),
-                subtitle: AppStrings.tr('sub_val_alerts_count', lang, {
-                  'count': '${settings.planEntitlements.maxActiveAlerts}',
-                }),
-                trailing: SettingsStatusChip(
-                  label: settings.effectiveSubscriptionTier == SubscriptionTier.premium
-                      ? AppStrings.get('sub_tier_premium', lang)
-                      : settings.effectiveSubscriptionTier == SubscriptionTier.plus
-                          ? AppStrings.get('sub_tier_plus', lang)
-                          : AppStrings.get('sub_tier_free', lang),
-                  color: settings.effectiveSubscriptionTier == SubscriptionTier.premium
+          // Subscription & Plans quick entry (hidden unless ENFORCE_SUBSCRIPTION=true)
+          if (SubscriptionPolicy.isSubscriptionUiEnabled(
+            enforceOverride: widget.subscriptionUiOverride,
+          )) ...[
+            SettingsCardGroup(
+              children: [
+                SettingsNavRow(
+                  key: const Key('settings_nav_subscription'),
+                  icon: Icons.workspace_premium_rounded,
+                  iconColor: settings.effectiveSubscriptionTier == SubscriptionTier.premium
                       ? AppTokens.warning
-                      : settings.effectiveSubscriptionTier == SubscriptionTier.plus
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                  showDot: false,
+                      : theme.colorScheme.primary,
+                  title: AppStrings.get('sub_settings_row_title', lang),
+                  subtitle: AppStrings.tr('sub_val_alerts_count', lang, {
+                    'count': '${settings.planEntitlements.maxActiveAlerts}',
+                  }),
+                  trailing: SettingsStatusChip(
+                    label: settings.effectiveSubscriptionTier == SubscriptionTier.premium
+                        ? AppStrings.get('sub_tier_premium', lang)
+                        : settings.effectiveSubscriptionTier == SubscriptionTier.plus
+                            ? AppStrings.get('sub_tier_plus', lang)
+                            : AppStrings.get('sub_tier_free', lang),
+                    color: settings.effectiveSubscriptionTier == SubscriptionTier.premium
+                        ? AppTokens.warning
+                        : settings.effectiveSubscriptionTier == SubscriptionTier.plus
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                    showDot: false,
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+                    );
+                  },
                 ),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
-                  );
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
+              ],
+            ),
+            const SizedBox(height: 20),
+          ] else
+            const SizedBox(height: 8),
 
           // Group 1: Alerts & Delivery
           SettingsSectionTitle(title: AppStrings.get('settings_group_alerts', lang)),

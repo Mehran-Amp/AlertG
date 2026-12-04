@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../subscription/models/subscription_tier.dart';
+import '../utils/quiet_hours.dart';
 
 enum AppThemePalette {
   darkGreen,
@@ -59,6 +60,13 @@ class AppSettings {
   /// Null or past timestamps mean Silent Mode is inactive. Zero server load.
   final DateTime? silentModeUntilUtc;
 
+  /// Scheduled local-only quiet hours (Phase 40 / B1).
+  /// Evaluated against device local wall clock; zero server involvement.
+  final bool quietHoursEnabled;
+  final int quietStartMinutes;
+  final int quietEndMinutes;
+  final int quietDaysMask;
+
   const AppSettings({
     this.themePalette = AppThemePalette.lightPurpleBlue,
     this.language = 'en',
@@ -93,6 +101,10 @@ class AppSettings {
     this.iranMarketsEnabledForNonPersian = false,
     this.persianPriceDigits = true,
     this.silentModeUntilUtc,
+    this.quietHoursEnabled = false,
+    this.quietStartMinutes = kDefaultQuietStartMinutes,
+    this.quietEndMinutes = kDefaultQuietEndMinutes,
+    this.quietDaysMask = kQuietDaysAllMask,
   });
 
   /// Helper whether user is logged in with Google
@@ -212,6 +224,10 @@ class AppSettings {
     bool? iranMarketsEnabledForNonPersian,
     bool? persianPriceDigits,
     Object? silentModeUntilUtc = _sentinel,
+    bool? quietHoursEnabled,
+    int? quietStartMinutes,
+    int? quietEndMinutes,
+    int? quietDaysMask,
   }) {
     return AppSettings(
       themePalette: themePalette ?? this.themePalette,
@@ -252,6 +268,10 @@ class AppSettings {
       silentModeUntilUtc: identical(silentModeUntilUtc, _sentinel)
           ? this.silentModeUntilUtc
           : (silentModeUntilUtc as DateTime?),
+      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+      quietStartMinutes: quietStartMinutes ?? this.quietStartMinutes,
+      quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,
+      quietDaysMask: quietDaysMask ?? this.quietDaysMask,
     );
   }
 
@@ -290,6 +310,12 @@ class AppSettings {
         'iranMarketsEnabledForNonPersian': iranMarketsEnabledForNonPersian,
         'persianPriceDigits': persianPriceDigits,
         'silentModeUntilUtc': silentModeUntilUtc?.toUtc().toIso8601String(),
+        if (quietHoursEnabled) 'quietHoursEnabled': quietHoursEnabled,
+        if (quietStartMinutes != kDefaultQuietStartMinutes)
+          'quietStartMinutes': quietStartMinutes,
+        if (quietEndMinutes != kDefaultQuietEndMinutes)
+          'quietEndMinutes': quietEndMinutes,
+        if (quietDaysMask != kQuietDaysAllMask) 'quietDaysMask': quietDaysMask,
       };
 
   static String _sanitizeCalendarPref(Object? v) {
@@ -360,6 +386,13 @@ class AppSettings {
         if (raw == null || raw.trim().isEmpty) return null;
         return DateTime.tryParse(raw.trim())?.toUtc();
       }(),
+      quietHoursEnabled: (json['quietHoursEnabled'] as bool?) ?? false,
+      quietStartMinutes: (json['quietStartMinutes'] as num?)?.toInt() ??
+          kDefaultQuietStartMinutes,
+      quietEndMinutes: (json['quietEndMinutes'] as num?)?.toInt() ??
+          kDefaultQuietEndMinutes,
+      quietDaysMask: (json['quietDaysMask'] as num?)?.toInt() ??
+          kQuietDaysAllMask,
     );
   }
 

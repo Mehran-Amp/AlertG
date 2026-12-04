@@ -386,6 +386,7 @@ class BourseAlertDraft {
     bool ttsEnabled = false,
     bool vibrationEnabled = true,
     bool flashEnabled = false,
+    bool breakThroughQuiet = false,
   }) {
     final problem = validate();
     if (problem != null) {
@@ -485,6 +486,7 @@ class BourseAlertDraft {
         ttsEnabled: ttsEnabled,
         vibrationEnabled: vibrationEnabled,
         flashEnabled: flashEnabled,
+        breakThroughQuiet: breakThroughQuiet,
         preferServerProxy: true,
         priceField: effectivePriceField,
         minQueueVolume: effectiveMinQueue,
@@ -531,6 +533,7 @@ class BourseAlertDraft {
       ttsEnabled: ttsEnabled,
       vibrationEnabled: vibrationEnabled,
       flashEnabled: flashEnabled,
+      breakThroughQuiet: breakThroughQuiet,
       preferServerProxy: true,
       priceField: effectivePriceField,
       minQueueVolume: effectiveMinQueue,

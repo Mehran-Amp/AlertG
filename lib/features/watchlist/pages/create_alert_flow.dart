@@ -121,6 +121,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
   bool _ttsEnabled = false;
   bool _vibrationEnabled = true;
   bool _flashEnabled = false;
+  bool _breakThroughQuiet = false;
   bool _preferServerProxy = false;
 
   @override
@@ -139,6 +140,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       _ttsEnabled = rule.ttsEnabled;
       _vibrationEnabled = rule.vibrationEnabled;
       _flashEnabled = rule.flashEnabled;
+      _breakThroughQuiet = rule.breakThroughQuiet;
       _customNoteController = TextEditingController(text: rule.customNote ?? '');
 
       // Determine Interval Unit and Value
@@ -247,6 +249,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       _soundEnabled = true;
       _vibrationEnabled = true;
       _flashEnabled = false;
+      _breakThroughQuiet = false;
     }
 
     _loadIranMarketOverview();
@@ -971,6 +974,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ttsEnabled: _ttsEnabled,
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
+        breakThroughQuiet: _breakThroughQuiet,
         preferServerProxy: _preferServerProxy,
         basePrice: liveBasePrice ?? widget.initialRule!.basePrice,
         lastCheckedPrice: liveBasePrice ?? widget.initialRule!.lastCheckedPrice,
@@ -1042,6 +1046,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ttsEnabled: _ttsEnabled,
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
+        breakThroughQuiet: _breakThroughQuiet,
         preferServerProxy: _preferServerProxy,
         currentPrice: liveBasePrice,
       );
@@ -4302,6 +4307,64 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                       onTap: () => setState(() => _ttsEnabled = !_ttsEnabled),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  key: const Key('alert_break_through_quiet_tile'),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _breakThroughQuiet
+                        ? theme.colorScheme.primary.withValues(alpha: 0.08)
+                        : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _breakThroughQuiet
+                          ? theme.colorScheme.primary.withValues(alpha: 0.35)
+                          : theme.dividerColor.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.priority_high_rounded,
+                        size: 16,
+                        color: _breakThroughQuiet
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppStrings.get('important_alert_title', lang),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            Text(
+                              AppStrings.get('important_alert_desc', lang),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        key: const Key('alert_break_through_quiet_switch'),
+                        value: _breakThroughQuiet,
+                        onChanged: (v) => setState(() => _breakThroughQuiet = v),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ],
+                  ),
                 ),
 
                 // Conditional Voice Test Strip (only when Voice/TTS is active)

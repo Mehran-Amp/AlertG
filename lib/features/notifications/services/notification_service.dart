@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../models/alert_dispatch_result.dart';
 import '../../settings/models/app_settings.dart';
+import '../../settings/utils/quiet_hours.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/service_logger.dart';
 import 'notification_service_interface.dart';
@@ -31,6 +32,43 @@ Future<Map<String, dynamic>> loadMasterSettingsFromDisk() async {
     debugPrint('⚠️ [NotificationService] settings.json read failed: $e');
   }
   return {};
+}
+
+/// Resolves whether the local alert rule matching [alertId] is marked
+/// `breakThroughQuiet: true` in `<docsDir>/alerts.json`.
+///
+/// Works across UI, background service, and FCM background isolates.
+/// If [alertId] is null/empty or the rule is not found on disk, returns `false`
+/// (treated as a normal alert — never exempts unknown alerts).
+Future<bool> loadRuleBreakThroughQuietFromDisk(String? alertId) async {
+  final cleanId = alertId?.trim() ?? '';
+  if (cleanId.isEmpty) return false;
+  try {
+    final dir = notificationSettingsDirOverride ??
+        await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/alerts.json');
+    if (!await file.exists()) return false;
+    final content = await file.readAsString();
+    if (content.trim().isEmpty) return false;
+    final decoded = jsonDecode(content);
+    List<dynamic>? rulesList;
+    if (decoded is Map<String, dynamic> && decoded['rules'] is List) {
+      rulesList = decoded['rules'] as List<dynamic>;
+    } else if (decoded is List<dynamic>) {
+      rulesList = decoded;
+    }
+    if (rulesList == null) return false;
+    for (final item in rulesList) {
+      if (item is Map<String, dynamic> && item['uuid'] == cleanId) {
+        return (item['breakThroughQuiet'] as bool? ??
+            item['break_through_quiet'] as bool? ??
+            false);
+      }
+    }
+  } catch (e) {
+    debugPrint('⚠️ [NotificationService] alerts.json lookup failed: $e');
+  }
+  return false;
 }
 
 /// Cross-isolate de-duplication.
@@ -144,6 +182,9 @@ class NotificationService implements NotificationServiceInterface {
     required bool ttsEnabled,
     required bool silentModeActive,
   })? onDispatchFeedbackForTesting;
+
+  @visibleForTesting
+  static DateTime Function()? nowProviderOverride;
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -449,8 +490,16 @@ class NotificationService implements NotificationServiceInterface {
     }
 
     final master = await loadMasterSettingsFromDisk();
-    final isSilentMode =
-        respectSilentMode && AppSettings.isSilentUntilMapActive(master);
+    final settings = AppSettings.fromJson(master);
+    final now = (nowProviderOverride ?? DateTime.now)();
+    bool isExemptFromQuiet = false;
+    if (respectSilentMode &&
+        !settings.isSilentModeActiveAt(now.toUtc()) &&
+        isQuietNow(settings, now.isUtc ? now.toLocal() : now)) {
+      isExemptFromQuiet = await loadRuleBreakThroughQuietFromDisk(payload);
+    }
+    final isSilentMode = respectSilentMode &&
+        isSilentNow(settings, now, breakThroughQuiet: isExemptFromQuiet);
     final effSound =
         !isSilentMode && (master['soundEnabled'] as bool? ?? true) && soundEnabled;
     final effVibration = !isSilentMode &&
@@ -530,8 +579,16 @@ class NotificationService implements NotificationServiceInterface {
     bool respectSilentMode = true,
   }) async {
     final m = master ?? await loadMasterSettingsFromDisk();
-    final isSilentMode =
-        respectSilentMode && AppSettings.isSilentUntilMapActive(m);
+    final settings = AppSettings.fromJson(m);
+    final now = (nowProviderOverride ?? DateTime.now)();
+    bool isExemptFromQuiet = false;
+    if (respectSilentMode &&
+        !settings.isSilentModeActiveAt(now.toUtc()) &&
+        isQuietNow(settings, now.isUtc ? now.toLocal() : now)) {
+      isExemptFromQuiet = await loadRuleBreakThroughQuietFromDisk(payload);
+    }
+    final isSilentMode = respectSilentMode &&
+        isSilentNow(settings, now, breakThroughQuiet: isExemptFromQuiet);
     final effSound =
         !isSilentMode && (m['soundEnabled'] as bool? ?? true) && soundEnabled;
     final effVibration = !isSilentMode &&

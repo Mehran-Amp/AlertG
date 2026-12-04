@@ -6,6 +6,7 @@ import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/format_utils.dart';
 import '../../notifications/background/background_service_manager.dart';
 import '../models/app_settings.dart';
+import '../utils/quiet_hours.dart';
 import '../../subscription/models/subscription_tier.dart';
 
 /// Local-First Persistent Settings Service.
@@ -172,6 +173,39 @@ class SettingsService extends ChangeNotifier {
   /// Immediately turns off local Silent Mode. Zero server calls.
   Future<void> disableSilentMode() async {
     await update(settings.copyWith(silentModeUntilUtc: null));
+  }
+
+  /// Enables or disables local scheduled Quiet Hours. Zero server calls.
+  Future<void> setQuietHoursEnabled(bool enabled) async {
+    await update(settings.copyWith(quietHoursEnabled: enabled));
+  }
+
+  /// Updates scheduled Quiet Hours start minute (0..1439). Zero server calls.
+  Future<void> setQuietStartMinutes(int minutes) async {
+    await update(
+      settings.copyWith(quietStartMinutes: minutes.clamp(0, 1439).toInt()),
+    );
+  }
+
+  /// Updates scheduled Quiet Hours end minute (0..1439). Zero server calls.
+  Future<void> setQuietEndMinutes(int minutes) async {
+    await update(
+      settings.copyWith(quietEndMinutes: minutes.clamp(0, 1439).toInt()),
+    );
+  }
+
+  /// Updates the 7-bit weekday mask for scheduled Quiet Hours. Zero server calls.
+  Future<void> setQuietDaysMask(int mask) async {
+    await update(settings.copyWith(quietDaysMask: mask & kQuietDaysAllMask));
+  }
+
+  /// Toggles a single weekday (1=Mon..7=Sun) in scheduled Quiet Hours. Zero server calls.
+  Future<void> toggleQuietDay(int weekday) async {
+    await update(
+      settings.copyWith(
+        quietDaysMask: toggleQuietDayBit(settings.quietDaysMask, weekday),
+      ),
+    );
   }
 
   /// Syncs current market event radar & Iran markets visibility flags to the backend profile.

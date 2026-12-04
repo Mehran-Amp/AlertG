@@ -354,6 +354,13 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"⚠️ [IranBourse] Failed to start poller/monitor: {e}")
 
+    # Phase A1 (32c): Real disk-quota monitor (non-blocking, alert-only, default ON)
+    try:
+        from app.ops.disk_quota import start_disk_quota_monitor
+        start_disk_quota_monitor()
+    except Exception as e:
+        print(f"⚠️ [Ops][disk] Failed to start disk quota monitor: {e}")
+
     # Phase 7 (Stage C): Start WebSocket stream supervisor if CRYPTO_STREAM_ENABLED is active
     if getattr(config, "CRYPTO_STREAM_ENABLED", False):
         try:
@@ -388,6 +395,11 @@ async def lifespan(app: FastAPI):
             await stop_bourse_poller()
         except Exception:
             pass
+    try:
+        from app.ops.disk_quota import stop_disk_quota_monitor
+        await stop_disk_quota_monitor()
+    except Exception:
+        pass
     if bg_market_task and not bg_market_task.done():
         bg_market_task.cancel()
     scheduler.shutdown(wait=False)

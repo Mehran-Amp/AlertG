@@ -114,6 +114,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
   bool _vibrationEnabled = true;
   bool _flashEnabled = false;
   bool _ttsEnabled = false;
+  bool _breakThroughQuiet = false;
 
   bool _submitting = false;
   bool _triedSubmit = false;
@@ -210,6 +211,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
     _vibrationEnabled = rule.vibrationEnabled;
     _flashEnabled = rule.flashEnabled;
     _ttsEnabled = rule.ttsEnabled;
+    _breakThroughQuiet = rule.breakThroughQuiet;
   }
 
   @override
@@ -387,6 +389,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
       vibrationEnabled: _vibrationEnabled,
       flashEnabled: _flashEnabled,
       ttsEnabled: _ttsEnabled,
+      breakThroughQuiet: _breakThroughQuiet,
     );
     final res = await _api.create(rule);
     if (!mounted) return;
@@ -1873,6 +1876,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
             vibrationEnabled: _vibrationEnabled,
             flashEnabled: _flashEnabled,
             ttsEnabled: _ttsEnabled,
+            breakThroughQuiet: _breakThroughQuiet,
             enabled: !_submitting,
             collapsible: false,
             initiallyExpanded: true,
@@ -1881,6 +1885,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
             onVibrationEnabledChanged: (v) => setState(() => _vibrationEnabled = v),
             onFlashEnabledChanged: (v) => setState(() => _flashEnabled = v),
             onTtsEnabledChanged: (v) => setState(() => _ttsEnabled = v),
+            onBreakThroughQuietChanged: (v) => setState(() => _breakThroughQuiet = v),
           ),
         ],
       ),

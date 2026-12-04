@@ -4,23 +4,321 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../../core/services/tts_service.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../notifications/services/notification_service.dart';
+import '../../models/app_settings.dart';
 import '../../services/settings_service.dart';
 import '../../services/sound_manager.dart';
+import '../../utils/quiet_hours.dart';
 import '../../widgets/settings_group_widgets.dart';
 
-/// Dedicated sub-page for Alarm Sound, Volume, Global Master Switches, and Audio/Voice Tests.
+/// Dedicated sub-page for Alarm Sound, Volume, Global Master Switches, Quiet Hours, and Audio/Voice Tests.
 class AlarmSoundSettingsPage extends StatefulWidget {
-  const AlarmSoundSettingsPage({super.key});
+  /// Optional override for [showTimePicker] used in widget tests.
+  final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initialTime)?
+      timePickerOverride;
+
+  const AlarmSoundSettingsPage({super.key, this.timePickerOverride});
 
   @override
   State<AlarmSoundSettingsPage> createState() => _AlarmSoundSettingsPageState();
 }
 
 class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
+  static const List<String> _dayKeys = [
+    'quiet_day_mon',
+    'quiet_day_tue',
+    'quiet_day_wed',
+    'quiet_day_thu',
+    'quiet_day_fri',
+    'quiet_day_sat',
+    'quiet_day_sun',
+  ];
+
   @override
   void dispose() {
     SoundManager().stop();
     super.dispose();
+  }
+
+  Future<void> _pickQuietTime({
+    required BuildContext context,
+    required SettingsService settingsService,
+    required bool isStart,
+    required int currentMinutes,
+  }) async {
+    final safe = currentMinutes.clamp(0, 1439).toInt();
+    final initial = TimeOfDay(hour: safe ~/ 60, minute: safe % 60);
+    final picker = widget.timePickerOverride;
+    final picked = picker != null
+        ? await picker(context, initial)
+        : await showTimePicker(context: context, initialTime: initial);
+    if (picked == null) return;
+    final minutes = picked.hour * 60 + picked.minute;
+    if (isStart) {
+      await settingsService.setQuietStartMinutes(minutes);
+    } else {
+      await settingsService.setQuietEndMinutes(minutes);
+    }
+  }
+
+  Widget _buildQuietHoursSection(
+    BuildContext context,
+    SettingsService settingsService,
+    AppSettings settings,
+    ThemeData theme,
+    String lang,
+    bool isFa,
+  ) {
+    final useFaDigits = settings.usePersianPriceDigits;
+    final startLabel = formatQuietMinutes(
+      settings.quietStartMinutes,
+      persianDigits: useFaDigits,
+    );
+    final endLabel = formatQuietMinutes(
+      settings.quietEndMinutes,
+      persianDigits: useFaDigits,
+    );
+    final dayOrder = isFa
+        ? const [
+            DateTime.saturday,
+            DateTime.sunday,
+            DateTime.monday,
+            DateTime.tuesday,
+            DateTime.wednesday,
+            DateTime.thursday,
+            DateTime.friday,
+          ]
+        : const [
+            DateTime.monday,
+            DateTime.tuesday,
+            DateTime.wednesday,
+            DateTime.thursday,
+            DateTime.friday,
+            DateTime.saturday,
+            DateTime.sunday,
+          ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSectionTitle(
+          title: AppStrings.get('quiet_hours_section_title', lang),
+        ),
+        SettingsCardGroup(
+          children: [
+            SettingsSwitchRow(
+              key: const Key('quiet_hours_enable_row'),
+              switchKey: const Key('quiet_hours_enable_switch'),
+              icon: Icons.bedtime_rounded,
+              iconColor: theme.colorScheme.primary,
+              title: AppStrings.get('quiet_hours_enable_title', lang),
+              subtitle: AppStrings.get('quiet_hours_enable_desc', lang),
+              value: settings.quietHoursEnabled,
+              onChanged: (val) => settingsService.setQuietHoursEnabled(val),
+            ),
+            if (settings.quietHoursEnabled)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            key: const Key('quiet_hours_start_btn'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _pickQuietTime(
+                              context: context,
+                              settingsService: settingsService,
+                              isStart: true,
+                              currentMinutes: settings.quietStartMinutes,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary
+                                    .withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: theme.colorScheme.primary
+                                      .withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppStrings.get(
+                                      'quiet_hours_start_label',
+                                      lang,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.65),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.schedule_rounded,
+                                        size: 16,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        startLabel,
+                                        key: const Key(
+                                          'quiet_hours_start_text',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: InkWell(
+                            key: const Key('quiet_hours_end_btn'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _pickQuietTime(
+                              context: context,
+                              settingsService: settingsService,
+                              isStart: false,
+                              currentMinutes: settings.quietEndMinutes,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary
+                                    .withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: theme.colorScheme.primary
+                                      .withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppStrings.get(
+                                      'quiet_hours_end_label',
+                                      lang,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.65),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.wb_sunny_outlined,
+                                        size: 16,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        endLabel,
+                                        key: const Key('quiet_hours_end_text'),
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      AppStrings.get('quiet_hours_days_label', lang),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.68),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final weekday in dayOrder)
+                          FilterChip(
+                            key: Key('quiet_day_chip_$weekday'),
+                            label: Text(
+                              AppStrings.get(_dayKeys[weekday - 1], lang),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isQuietDayEnabled(
+                                  settings.quietDaysMask,
+                                  weekday,
+                                )
+                                    ? theme.colorScheme.onPrimary
+                                    : theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            selected: isQuietDayEnabled(
+                              settings.quietDaysMask,
+                              weekday,
+                            ),
+                            showCheckmark: false,
+                            selectedColor: theme.colorScheme.primary,
+                            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onSelected: (_) =>
+                                settingsService.toggleQuietDay(weekday),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+          child: Text(
+            AppStrings.get('quiet_hours_telegram_note', lang),
+            key: const Key('quiet_hours_telegram_note'),
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.4,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.56),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   void _showSoundPicker(
@@ -412,6 +710,16 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.56),
               ),
             ),
+          ),
+
+          const SizedBox(height: 20),
+          _buildQuietHoursSection(
+            context,
+            settingsService,
+            settings,
+            theme,
+            lang,
+            isFa,
           ),
 
           const SizedBox(height: 20),

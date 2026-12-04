@@ -20,6 +20,7 @@ class BourseNotificationOptionsCard extends StatefulWidget {
   final bool vibrationEnabled;
   final bool flashEnabled;
   final bool ttsEnabled;
+  final bool breakThroughQuiet;
   final bool enabled;
   final bool collapsible;
   final bool initiallyExpanded;
@@ -28,6 +29,7 @@ class BourseNotificationOptionsCard extends StatefulWidget {
   final ValueChanged<bool> onVibrationEnabledChanged;
   final ValueChanged<bool> onFlashEnabledChanged;
   final ValueChanged<bool> onTtsEnabledChanged;
+  final ValueChanged<bool>? onBreakThroughQuietChanged;
 
   const BourseNotificationOptionsCard({
     super.key,
@@ -41,6 +43,8 @@ class BourseNotificationOptionsCard extends StatefulWidget {
     required this.onVibrationEnabledChanged,
     required this.onFlashEnabledChanged,
     required this.onTtsEnabledChanged,
+    this.breakThroughQuiet = false,
+    this.onBreakThroughQuietChanged,
     this.enabled = true,
     this.collapsible = false,
     this.initiallyExpanded = true,
@@ -470,6 +474,67 @@ class _BourseNotificationOptionsCardState extends State<BourseNotificationOption
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               visualDensity: VisualDensity.compact,
                             ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // 2b. Important alert switch (breaks through scheduled Quiet Hours only)
+                  if (widget.onBreakThroughQuietChanged != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      key: const Key('bourse_form_break_through_quiet_tile'),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: widget.breakThroughQuiet
+                            ? accent.withValues(alpha: 0.08)
+                            : BourseText.borderColor(context).withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: widget.breakThroughQuiet
+                              ? accent.withValues(alpha: 0.35)
+                              : BourseText.borderColor(context),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.priority_high_rounded,
+                            size: 16,
+                            color: widget.breakThroughQuiet
+                                ? accent
+                                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'هشدار مهم',
+                                  style: BourseText.caption(context).copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  'در ساعت سکوت برنامه‌ریزی‌شده نیز با صدا پخش شود (حالت سکوت دستی را دور نمی‌زند)',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: BourseText.caption(context).copyWith(fontSize: 10),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            key: const Key('bourse_form_break_through_quiet_switch'),
+                            value: widget.breakThroughQuiet,
+                            onChanged: widget.enabled
+                                ? widget.onBreakThroughQuietChanged
+                                : null,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                         ],
                       ),

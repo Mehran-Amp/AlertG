@@ -135,6 +135,10 @@ class AlertRule extends Equatable {
   /// Whether SOS flashlight is enabled for this alert (FLASH-1)
   final bool flashEnabled;
 
+  /// Whether this important alert breaks through scheduled Quiet Hours (Phase 40 / B2).
+  /// Never bypasses manual Silent Mode. Serialized to JSON only when `true`.
+  final bool breakThroughQuiet;
+
   /// Whether to prefer server proxy over direct local fetch (determined during creation)
   final bool preferServerProxy;
 
@@ -299,6 +303,7 @@ class AlertRule extends Equatable {
     this.ttsEnabled = false,
     this.vibrationEnabled = true,
     this.flashEnabled = false,
+    this.breakThroughQuiet = false,
     this.preferServerProxy = false,
     this.priceField,
     this.minQueueVolume,
@@ -345,6 +350,7 @@ class AlertRule extends Equatable {
     bool ttsEnabled = false,
     bool vibrationEnabled = true,
     bool flashEnabled = false,
+    bool breakThroughQuiet = false,
     bool preferServerProxy = false,
     String? priceField,
     double? minQueueVolume,
@@ -393,6 +399,7 @@ class AlertRule extends Equatable {
       ttsEnabled: ttsEnabled,
       vibrationEnabled: vibrationEnabled,
       flashEnabled: flashEnabled,
+      breakThroughQuiet: breakThroughQuiet,
       preferServerProxy: preferServerProxy,
       priceField: priceField,
       minQueueVolume: minQueueVolume,
@@ -449,6 +456,7 @@ class AlertRule extends Equatable {
     bool? ttsEnabled,
     bool? vibrationEnabled,
     bool? flashEnabled,
+    bool? breakThroughQuiet,
     bool? preferServerProxy,
     String? priceField,
     double? minQueueVolume,
@@ -504,6 +512,7 @@ class AlertRule extends Equatable {
       ttsEnabled: ttsEnabled ?? this.ttsEnabled,
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
       flashEnabled: flashEnabled ?? this.flashEnabled,
+      breakThroughQuiet: breakThroughQuiet ?? this.breakThroughQuiet,
       preferServerProxy: preferServerProxy ?? this.preferServerProxy,
       priceField: priceField ?? this.priceField,
       minQueueVolume: minQueueVolume ?? this.minQueueVolume,
@@ -573,6 +582,7 @@ class AlertRule extends Equatable {
         'ttsEnabled': ttsEnabled,
         'vibrationEnabled': vibrationEnabled,
         'flashEnabled': flashEnabled,
+        if (breakThroughQuiet) 'breakThroughQuiet': true,
         'preferServerProxy': preferServerProxy,
         if (priceField != null) 'price_field': priceField,
         if (minQueueVolume != null) 'min_queue_volume': minQueueVolume,
@@ -636,6 +646,9 @@ class AlertRule extends Equatable {
         ttsEnabled: json['ttsEnabled'] as bool? ?? false,
         vibrationEnabled: json['vibrationEnabled'] as bool? ?? true,
         flashEnabled: json['flashEnabled'] as bool? ?? false,
+        breakThroughQuiet: json['breakThroughQuiet'] as bool? ??
+            json['break_through_quiet'] as bool? ??
+            false,
         preferServerProxy: json['preferServerProxy'] as bool? ?? false,
         priceField: json['price_field'] as String?,
         minQueueVolume: (json['min_queue_volume'] as num?)?.toDouble(),
@@ -708,6 +721,7 @@ class AlertRule extends Equatable {
         ttsEnabled,
         vibrationEnabled,
         flashEnabled,
+        breakThroughQuiet,
         preferServerProxy,
         priceField,
         minQueueVolume,
