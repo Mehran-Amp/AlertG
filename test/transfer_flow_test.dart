@@ -111,6 +111,9 @@ void main() {
     activeDocsDir = rootTempDir.createTempSync('case_');
     lastClipboardText = null;
     ServerAlertService.resetSyncStateForTesting();
+    ServerAlertService.httpClientForTesting = MockClient(
+      (_) async => http.Response(jsonEncode({'status': 'ok'}), 200),
+    );
     await FCMNotificationService.setCustomToken(_kOldPhoneToken);
   });
 
@@ -421,6 +424,7 @@ void main() {
         )).data,
         '۲ هشدار منتقل شد',
       );
+      ServerAlertService.resetSyncStateForTesting();
     });
 
     testWidgets('One-time transferred dialog renders once and does not repeat after dismissal', (tester) async {
