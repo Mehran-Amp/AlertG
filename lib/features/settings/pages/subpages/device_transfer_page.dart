@@ -89,6 +89,7 @@ class _DeviceTransferPageState extends State<DeviceTransferPage> {
       setState(() {
         _isCreating = false;
         _activeCode = result.code;
+        _remainingSeconds = result.expiresInSeconds;
         _createErrorKey = null;
       });
       _startCountdown(result.expiresInSeconds);
@@ -182,7 +183,7 @@ class _DeviceTransferPageState extends State<DeviceTransferPage> {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsService>().settings;
     final lang = settings.language;
-    final usePersianDigits = settings.persianPriceDigits;
+    final usePersianDigits = settings.usePersianPriceDigits;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;

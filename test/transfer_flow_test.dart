@@ -268,6 +268,11 @@ void main() {
     });
 
     testWidgets('Create code shows large formatted code, live Persian-digit countdown, and copy button', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final settings = SettingsService(activeDocsDir.path);
       await tester.runAsync(() async {
         await settings.setLanguage('fa');
@@ -297,12 +302,15 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.byKey(const Key('transfer_create_code_btn')));
+      final createBtn = find.byKey(const Key('transfer_create_code_btn'));
+      await tester.ensureVisible(createBtn);
+      await tester.tap(createBtn);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byKey(const Key('transfer_code_display')), findsOneWidget);
-      expect(find.text('ABCD-2345'), findsOneWidget);
+      final codeFinder = find.byKey(const Key('transfer_code_display'));
+      expect(codeFinder, findsOneWidget);
+      expect(tester.widget<SelectableText>(codeFinder).data, 'ABCD-2345');
       expect(
         tester.widget<Text>(find.byKey(const Key('transfer_code_countdown'))).data,
         contains('۱۰:۰۰'),
@@ -316,12 +324,21 @@ void main() {
       );
 
       // Copy button copies formatted code to clipboard.
-      await tester.tap(find.byKey(const Key('transfer_copy_code_btn')));
+      final copyBtn = find.byKey(const Key('transfer_copy_code_btn'));
+      await tester.ensureVisible(copyBtn);
+      await tester.tap(copyBtn);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       expect(lastClipboardText, 'ABCD-2345');
+      await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('Redeem normalizes code, runs guest restore, reloads repo, and shows "۲ هشدار منتقل شد"', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.runAsync(() => FCMNotificationService.setCustomToken(_kNewPhoneToken));
       final settings = SettingsService(activeDocsDir.path);
       await tester.runAsync(() async {
@@ -381,9 +398,9 @@ void main() {
       await tester.ensureVisible(redeemBtn);
       await tester.tap(redeemBtn);
       await tester.pump();
-      // Hop cleanly between real OS file I/O (restore + repo.load) and FakeAsync microtasks.
-      for (var i = 0; i < 16; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      // Hop cleanly between real OS file I/O (restore + 2x saveRule + baseline + repo.load) and FakeAsync microtasks.
+      for (var i = 0; i < 60; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump();
         if (find.byKey(const Key('transfer_redeem_success')).evaluate().isNotEmpty) {
           break;

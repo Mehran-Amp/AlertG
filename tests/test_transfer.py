@@ -143,9 +143,15 @@ class TestStorageTransferLedger:
 class TestTransferEndpointsC1:
     def test_server_registers_transfer_routes(self):
         import server as server_mod
-        paths = {getattr(r, "path", "") for r in server_mod.app.routes}
-        assert "/api/transfer/create" in paths
-        assert "/api/transfer/redeem" in paths
+        client = TestClient(server_mod.app)
+        # Registered API-key-protected routes answer 401 without X-API-Key (not 404).
+        r_create = client.post("/api/transfer/create", json={"fcm_token": OLD_TOKEN})
+        r_redeem = client.post(
+            "/api/transfer/redeem",
+            json={"code": "ABCD2345", "new_fcm_token": NEW_TOKEN},
+        )
+        assert r_create.status_code == 401
+        assert r_redeem.status_code == 401
 
     def test_requires_api_key(self, monkeypatch):
         monkeypatch.setattr(storage, "ALERTS_DB", [_make_alert("a1", OLD_TOKEN)])
