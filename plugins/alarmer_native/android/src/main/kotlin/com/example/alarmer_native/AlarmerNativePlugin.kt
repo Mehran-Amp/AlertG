@@ -89,9 +89,73 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
             "updateWidgetList" -> {
                 val json = call.argument<String>("json") ?: ""
+                val themeExplicit = call.argument<Boolean>("themeExplicit") ?: false
+                val explicitIsDark = call.argument<Boolean>("isDark")
+                val planExplicit = call.argument<Boolean>("planExplicit") ?: false
+                val explicitLocked = call.argument<Boolean>("widgetLocked")
+                val themeOnly = call.argument<Boolean>("themeOnly") ?: false
                 context?.let { ctx ->
                     val prefs = ctx.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                    prefs.edit().putString("flutter.widget_alerts_json", json).apply()
+                    val editor = prefs.edit()
+                    val resolvedIsDark: Boolean = when {
+                        themeExplicit && explicitIsDark != null -> {
+                            editor.putBoolean("flutter.widget_is_dark", explicitIsDark)
+                            explicitIsDark
+                        }
+                        prefs.contains("flutter.widget_is_dark") -> {
+                            prefs.getBoolean("flutter.widget_is_dark", true)
+                        }
+                        else -> {
+                            try {
+                                val parsed = org.json.JSONObject(json)
+                                val t = parsed.optJSONObject("theme")
+                                when {
+                                    t != null && t.has("isDark") -> t.optInt("isDark", 1) != 0
+                                    parsed.has("isDark") -> parsed.optBoolean("isDark", true)
+                                    else -> true
+                                }
+                            } catch (_: Exception) {
+                                explicitIsDark ?: true
+                            }
+                        }
+                    }
+
+                    val resolvedLocked: Boolean = when {
+                        planExplicit && explicitLocked != null -> {
+                            editor.putBoolean("flutter.widget_plan_locked", explicitLocked)
+                            explicitLocked
+                        }
+                        prefs.contains("flutter.widget_plan_locked") -> {
+                            prefs.getBoolean("flutter.widget_plan_locked", false)
+                        }
+                        else -> {
+                            try {
+                                org.json.JSONObject(json).optBoolean("widgetLocked", false)
+                            } catch (_: Exception) {
+                                explicitLocked ?: false
+                            }
+                        }
+                    }
+
+                    val existingJson = prefs.getString("flutter.widget_alerts_json", null)
+                    val finalJson = try {
+                        val baseJson = if (themeOnly && !existingJson.isNullOrEmpty()) existingJson else json
+                        if (baseJson.isNotEmpty()) {
+                            val root = org.json.JSONObject(baseJson)
+                            root.put("isDark", resolvedIsDark)
+                            root.put("widgetLocked", resolvedLocked)
+                            val themeObj = root.optJSONObject("theme") ?: org.json.JSONObject()
+                            themeObj.put("isDark", if (resolvedIsDark) 1 else 0)
+                            root.put("theme", themeObj)
+                            root.toString()
+                        } else {
+                            baseJson
+                        }
+                    } catch (_: Exception) {
+                        if (themeOnly && !existingJson.isNullOrEmpty()) existingJson else json
+                    }
+
+                    editor.putString("flutter.widget_alerts_json", finalJson).apply()
                     try {
                         val updateIntent = android.content.Intent("com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED").apply {
                             component = android.content.ComponentName(

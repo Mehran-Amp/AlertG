@@ -9,6 +9,7 @@ import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
 import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
+import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
 import 'package:bitcoin_checker/features/widgets/alert_home_widget.dart';
 
 class _InMemoryRepo extends JsonAlertRuleRepository {
@@ -117,8 +118,135 @@ void main() {
       await NativeWidgetSyncService.syncTheme(AppThemePalette.darkGold);
       expect(sentPayloads.length, 3);
       expect(sentPayloads.last['isDark'], isTrue);
+      expect(sentPayloads.last['themeExplicit'], isTrue);
       expect((sentPayloads.last['theme'] as Map)['isDark'], 1);
       expect((sentPayloads.last['theme'] as Map)['bg'], 0xFF080D1A);
+    });
+
+    test('marks background syncAlerts as themeExplicit=false and enforces authoritative flutter.widget_is_dark natively', () async {
+      final List<Map<dynamic, dynamic>> rawArgs = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(lifecycleChannel, (call) async {
+        if (call.method == 'updateWidgetList') {
+          rawArgs.add(Map<dynamic, dynamic>.from(call.arguments as Map));
+        }
+        return true;
+      });
+
+      final rules = [_sampleRule()];
+
+      // 1. User selects a Light theme in UI -> themeExplicit MUST be true
+      await NativeWidgetSyncService.syncAlerts(
+        rules,
+        themePalette: AppThemePalette.lightGreen,
+      );
+      expect(rawArgs.last['themeExplicit'], isTrue);
+      expect(rawArgs.last['isDark'], isFalse);
+
+      // 2. Background/scheduler alert refresh without themePalette -> themeExplicit MUST be false
+      //    so stale background isolates can NEVER flip the native widget theme.
+      await NativeWidgetSyncService.syncAlerts(rules);
+      expect(rawArgs.last['themeExplicit'], isFalse);
+      expect(rawArgs.last['isDark'], isFalse);
+
+      // 3. Cross-isolate cached theme setter updates isolate memory silently
+      NativeWidgetSyncService.setCachedDarkTheme(true);
+      expect(NativeWidgetSyncService.currentIsDarkTheme, isTrue);
+      expect(rawArgs.length, 2);
+
+      // 4. Verify all 5 native Android files enforce authoritative flutter.widget_is_dark
+      const nativePaths = [
+        'plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt',
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt',
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt',
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt',
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerBentoWidgetProvider.kt',
+      ];
+      for (final path in nativePaths) {
+        final content = File(path).readAsStringSync();
+        expect(
+          content,
+          contains('flutter.widget_is_dark'),
+          reason: '$path must honor authoritative flutter.widget_is_dark key',
+        );
+      }
+    });
+
+    test('syncs Free-plan widget lock with planExplicit and serializes marketOpen & checkIntervalSeconds per item', () async {
+      final List<Map<dynamic, dynamic>> rawArgs = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(lifecycleChannel, (call) async {
+        if (call.method == 'updateWidgetList') {
+          rawArgs.add(Map<dynamic, dynamic>.from(call.arguments as Map));
+        }
+        return true;
+      });
+
+      expect(
+        NativeWidgetSyncService.isWidgetLockedForTier(
+          SubscriptionTier.free,
+          enforceOverride: true,
+        ),
+        isTrue,
+      );
+      expect(
+        NativeWidgetSyncService.isWidgetLockedForTier(
+          SubscriptionTier.plus,
+          enforceOverride: true,
+        ),
+        isFalse,
+      );
+      expect(
+        NativeWidgetSyncService.isWidgetLockedForTier(
+          SubscriptionTier.premium,
+          enforceOverride: true,
+        ),
+        isFalse,
+      );
+
+      final closedBourseRule = AlertRule(
+        uuid: 'closed-bourse-1',
+        baseCurrency: 'فولاد',
+        counterCurrency: 'IRR',
+        marketSymbol: 'فولاد',
+        exchangeId: 'tsetmc',
+        checkIntervalSeconds: 300,
+        conditionType: AlertConditionType.priceThreshold,
+        direction: AlertDirection.above,
+        triggerMode: TriggerMode.oneShot,
+        targetPrice: 6000.0,
+        basePrice: 5500.0,
+        lastCheckedPrice: 5600.0,
+        serverMarketOpen: false,
+        isActive: true,
+        isTriggered: false,
+        createdAt: DateTime.utc(2026, 12, 1, 10, 0),
+      );
+
+      // 1. Explicit Free plan sync -> widgetLocked=true, planExplicit=true
+      await NativeWidgetSyncService.syncAlerts(
+        [closedBourseRule],
+        subscriptionTier: SubscriptionTier.free,
+        enforcePlanOverride: true,
+      );
+      expect(rawArgs.last['planExplicit'], isTrue);
+      expect(rawArgs.last['widgetLocked'], isTrue);
+      final parsed1 = jsonDecode(rawArgs.last['json'] as String) as Map<String, dynamic>;
+      final item1 = (parsed1['items'] as List).first as Map<String, dynamic>;
+      expect(item1['marketOpen'], isFalse);
+      expect(item1['checkIntervalSeconds'], 300);
+
+      // 2. Subsequent background sync without subscriptionTier -> planExplicit=false
+      await NativeWidgetSyncService.syncAlerts([closedBourseRule]);
+      expect(rawArgs.last['planExplicit'], isFalse);
+
+      // 3. Upgrade to Plus -> widgetLocked=false, planExplicit=true
+      await NativeWidgetSyncService.syncPlan(
+        SubscriptionTier.plus,
+        enforceOverride: true,
+      );
+      expect(rawArgs.last['planExplicit'], isTrue);
+      expect(rawArgs.last['widgetLocked'], isFalse);
     });
   });
 

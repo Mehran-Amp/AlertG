@@ -121,10 +121,11 @@ void main() async {
     );
   }
 
-  // Sync initial widget state with loaded alerts and active theme
+  // Sync initial widget state with loaded alerts, active theme, and subscription tier
   await NativeWidgetSyncService.syncAlerts(
     alertRuleRepository.allRules,
     themePalette: settingsService.settings.themePalette,
+    subscriptionTier: settingsService.settings.effectiveSubscriptionTier,
   );
 
   // 4. Initialize Central Exchange Registry (inspired by BitcoinChecker DataModule)

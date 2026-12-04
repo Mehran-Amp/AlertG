@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/services/delivery_ack_service.dart';
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
+import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/services/service_logger.dart';
 import '../../../core/services/websocket_client_service.dart';
@@ -125,6 +126,24 @@ class BackgroundServiceManager {
     } catch (e, st) {
       ServiceLogger.logError('updateCalendarPref', e, st).ignore();
     }
+  }
+
+  /// Keeps the background service isolate's cached widget theme & plan lock synchronized
+  /// whenever the user changes Dark/Light palette or subscription plan in the UI isolate.
+  static void updateWidgetTheme({required bool isDark, bool? widgetLocked}) {
+    if (_currentServiceInstance != null) {
+      NativeWidgetSyncService.setCachedDarkTheme(isDark);
+      if (widgetLocked != null) {
+        NativeWidgetSyncService.setCachedWidgetLocked(widgetLocked);
+      }
+      return;
+    }
+    try {
+      FlutterBackgroundService().invoke('updateWidgetTheme', {
+        'isDark': isDark,
+        if (widgetLocked != null) 'widgetLocked': widgetLocked,
+      });
+    } catch (_) {}
   }
 
   static Future<void> initializeService() async {
@@ -247,6 +266,19 @@ class BackgroundServiceManager {
           final lang = event['lang'] as String? ?? 'fa';
           _lastPriceFromServer = isServer;
           _applyNotificationInfo(isFromServer: isServer, lang: lang);
+        }
+      });
+
+      service.on('updateWidgetTheme').listen((event) {
+        if (event != null) {
+          if (event['isDark'] is bool) {
+            NativeWidgetSyncService.setCachedDarkTheme(event['isDark'] as bool);
+          }
+          if (event['widgetLocked'] is bool) {
+            NativeWidgetSyncService.setCachedWidgetLocked(
+              event['widgetLocked'] as bool,
+            );
+          }
         }
       });
 

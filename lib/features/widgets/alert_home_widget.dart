@@ -19,6 +19,8 @@ class AlertHomeWidgetView extends StatelessWidget {
   final ValueChanged<AlertRule>? onToggleRule;
   final bool isCompact;
   final bool? isDarkOverride;
+  final bool isLocked;
+  final VoidCallback? onUpgradeTap;
 
   const AlertHomeWidgetView({
     super.key,
@@ -29,6 +31,8 @@ class AlertHomeWidgetView extends StatelessWidget {
     this.onToggleRule,
     this.isCompact = false,
     this.isDarkOverride,
+    this.isLocked = false,
+    this.onUpgradeTap,
   });
 
   @override
@@ -154,7 +158,7 @@ class AlertHomeWidgetView extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onAddNew != null) ...[
+              if (!isLocked && onAddNew != null) ...[
                 Material(
                   color: addBg,
                   borderRadius: BorderRadius.circular(9),
@@ -183,46 +187,47 @@ class AlertHomeWidgetView extends StatelessWidget {
                 ),
                 const SizedBox(width: 5),
               ],
-              Material(
-                color: refreshBg,
-                borderRadius: BorderRadius.circular(9),
-                child: InkWell(
-                  onTap: onRefresh,
+              if (!isLocked)
+                Material(
+                  color: refreshBg,
                   borderRadius: BorderRadius.circular(9),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8.5,
-                      vertical: 4.5,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                        color: liveColor,
-                        width: 0.9,
+                  child: InkWell(
+                    onTap: onRefresh,
+                    borderRadius: BorderRadius.circular(9),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8.5,
+                        vertical: 4.5,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.refresh_rounded,
-                          size: 12.5,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
                           color: liveColor,
+                          width: 0.9,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'بروزرسانی',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.bold,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.refresh_rounded,
+                            size: 12.5,
                             color: liveColor,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          Text(
+                            'بروزرسانی',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.bold,
+                              color: liveColor,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
 
@@ -230,7 +235,13 @@ class AlertHomeWidgetView extends StatelessWidget {
           Divider(height: 1, color: dividerColor),
           const SizedBox(height: 5),
 
-          if (allRules.isEmpty)
+          if (isLocked)
+            _buildLockedOverlay(
+              isDark: isDark,
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+            )
+          else if (allRules.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: Center(
@@ -256,6 +267,75 @@ class AlertHomeWidgetView extends StatelessWidget {
                 return _buildCompactRichAlertCard(rule, isDark: isDark);
               },
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLockedOverlay({
+    required bool isDark,
+    required Color titleColor,
+    required Color subtitleColor,
+  }) {
+    final isRtl = lang == 'fa' || lang == 'ar';
+    final goldBg = isDark ? const Color(0xFF332409) : const Color(0xFFFEF3C7);
+    final goldBorder =
+        isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+    final goldText = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    return Padding(
+      key: const Key('alert_home_widget_locked'),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            isRtl
+                ? '🔒 ویجت زنده ویژه Plus و Premium'
+                : '🔒 Live Widget for Plus & Premium',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: titleColor,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isRtl
+                ? 'برای مشاهده لحظه‌ای آلارم‌ها روی صفحه اصلی، پلن خود را ارتقا دهید'
+                : 'Upgrade your plan to view live alerts on your home screen',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 9.5,
+              color: subtitleColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Material(
+            color: goldBg,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              key: const Key('alert_home_widget_upgrade_btn'),
+              onTap: onUpgradeTap,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: goldBorder, width: 0.9),
+                ),
+                child: Text(
+                  isRtl ? 'ارتقای اشتراک' : 'Upgrade Plan',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: goldText,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

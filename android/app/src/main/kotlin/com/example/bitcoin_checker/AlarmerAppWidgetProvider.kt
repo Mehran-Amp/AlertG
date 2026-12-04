@@ -7,6 +7,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -48,11 +51,20 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_REFRESH_WIDGET -> {
+                if (isWidgetLocked(context)) {
+                    updateAllWidgets(context)
+                    return
+                }
+                val cooldownSec = remainingManualCooldownSec(context)
+                if (cooldownSec > 0) {
+                    showCooldownHint(context, cooldownSec)
+                    return
+                }
                 setRefreshingState(context, true)
                 val pendingResult = goAsync()
                 Thread {
                     try {
-                        refreshPricesInBackground(context)
+                        refreshPricesInBackground(context, isManual = true)
                     } catch (_: Exception) {
                     } finally {
                         updateAllWidgets(context)
@@ -78,7 +90,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
 
-        // 2. Periodically fetch fresh live prices from server when cached snapshot is older than 60s
+        // 2. Periodically fetch fresh live prices from server when unlocked & due
         if (shouldAutoRefresh(context)) {
             val pendingResult = try {
                 goAsync()
@@ -88,7 +100,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             if (pendingResult != null) {
                 Thread {
                     try {
-                        refreshPricesInBackground(context)
+                        refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
                         updateAllWidgets(context)
@@ -106,17 +118,76 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         const val ACTION_WIDGET_DATA_UPDATED = "com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED"
         const val ACTION_OPEN_CREATE_ALERT = "com.example.bitcoin_checker.ACTION_OPEN_CREATE_ALERT"
         const val EXTRA_OPEN_CREATE_ALERT = "open_create_alert"
+        const val ACTION_OPEN_SUBSCRIPTION_PLANS = "com.example.bitcoin_checker.ACTION_OPEN_SUBSCRIPTION_PLANS"
+        const val EXTRA_OPEN_SUBSCRIPTION_PLANS = "open_subscription_plans"
+
         private const val AUTO_REFRESH_MIN_INTERVAL_MS = 60_000L
+        internal const val MANUAL_REFRESH_COOLDOWN_MS = 60_000L
+        private const val KEY_LAST_NETWORK_REFRESH_MS = "flutter.widget_last_network_refresh_ms"
+        private const val MAX_REFRESH_SYMBOLS = 25
+
+        private val NON_CRYPTO_EXCHANGES = setOf(
+            "tsetmc",
+            "iran_bourse",
+            "iran_domestic",
+            "iran_market",
+            "tse",
+            "global_stocks",
+            "stocks",
+            "forex",
+            "bonds",
+            "wallstreet",
+            "macro",
+            "yahoo",
+            "metals",
+            "commodities"
+        )
+
+        internal fun isNonCryptoMarket(rawExchange: String, apiExchange: String): Boolean {
+            return rawExchange in NON_CRYPTO_EXCHANGES || apiExchange in NON_CRYPTO_EXCHANGES
+        }
+
+        internal fun isWidgetLocked(context: Context): Boolean {
+            return try {
+                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                if (prefs.contains("flutter.widget_plan_locked")) {
+                    return prefs.getBoolean("flutter.widget_plan_locked", false)
+                }
+                val jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return false
+                if (jsonStr.isEmpty()) return false
+                JSONObject(jsonStr).optBoolean("widgetLocked", false)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        internal fun remainingManualCooldownSec(context: Context): Int {
+            return try {
+                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                val lastNetMs = prefs.getLong(KEY_LAST_NETWORK_REFRESH_MS, 0L)
+                if (lastNetMs <= 0L) return 0
+                val elapsed = System.currentTimeMillis() - lastNetMs
+                if (elapsed >= MANUAL_REFRESH_COOLDOWN_MS || elapsed < 0L) {
+                    0
+                } else {
+                    (((MANUAL_REFRESH_COOLDOWN_MS - elapsed) + 999L) / 1000L).toInt().coerceAtLeast(1)
+                }
+            } catch (_: Exception) {
+                0
+            }
+        }
 
         internal fun shouldAutoRefresh(context: Context): Boolean {
             return try {
+                if (isWidgetLocked(context)) return false
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                 val jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return false
                 if (jsonStr.isEmpty()) return false
                 val root = JSONObject(jsonStr)
                 val items = root.optJSONArray("items") ?: return false
                 if (items.length() == 0) return false
-                val lastRefreshMs = root.optLong("lastRefreshEpochMs", 0L)
+                val lastNetMs = prefs.getLong(KEY_LAST_NETWORK_REFRESH_MS, 0L)
+                val lastRefreshMs = maxOf(root.optLong("lastRefreshEpochMs", 0L), lastNetMs)
                 (System.currentTimeMillis() - lastRefreshMs) >= AUTO_REFRESH_MIN_INTERVAL_MS
             } catch (_: Exception) {
                 false
@@ -141,6 +212,24 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {}
         }
 
+        private fun showCooldownHint(context: Context, remainingSec: Int) {
+            try {
+                val appWidgetManager = AppWidgetManager.getInstance(context)
+                val componentName = ComponentName(context, AlarmerAppWidgetProvider::class.java)
+                val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+                if (appWidgetIds != null && appWidgetIds.isNotEmpty()) {
+                    for (appWidgetId in appWidgetIds) {
+                        val views = RemoteViews(context.packageName, R.layout.alarmer_appwidget_layout)
+                        views.setTextViewText(R.id.widget_refresh_btn, "⏳ ${remainingSec}s")
+                        appWidgetManager.partiallyUpdateAppWidget(appWidgetId, views)
+                    }
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        setRefreshingState(context, false)
+                    }, 1500L)
+                }
+            } catch (_: Exception) {}
+        }
+
         private fun mapApiExchange(rawExchange: String): String {
             return when (rawExchange.lowercase(Locale.ROOT).trim()) {
                 "iran_domestic" -> "iran_market"
@@ -151,10 +240,17 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         }
 
         /**
-         * Silently fetches latest quotes from server API in PARALLEL with symbol deduplication
-         * so even 10+ alerts refresh in ~1 second well within BroadcastReceiver goAsync limits.
+         * Silently fetches latest quotes from server API in PARALLEL with:
+         * - Free-plan lock guard (0 requests when locked)
+         * - Shared 1-minute cooldown on manual refresh across both widgets
+         * - Closed non-crypto market skip (0 wasted requests when markets are closed)
+         * - Active + due checkIntervalSeconds filtering on automatic periodic updates
+         * - Symbol deduplication & per-refresh cap
          */
-        internal fun refreshPricesInBackground(context: Context) {
+        internal fun refreshPricesInBackground(context: Context, isManual: Boolean = false) {
+            if (isWidgetLocked(context)) return
+            if (isManual && remainingManualCooldownSec(context) > 0) return
+
             val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
             val jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return
             if (jsonStr.isEmpty()) return
@@ -164,36 +260,62 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             val items = root.optJSONArray("items") ?: return
             if (items.length() == 0) return
 
-            // Collect unique (apiExchange, rawSymbol) pairs for deduplicated parallel fetching
+            val now = System.currentTimeMillis()
+
+            // Collect eligible unique (apiExchange, rawSymbol) pairs for deduplicated parallel fetching
             val uniquePairs = LinkedHashSet<Pair<String, String>>()
             for (i in 0 until items.length()) {
+                if (uniquePairs.size >= MAX_REFRESH_SYMBOLS) break
                 val item = items.optJSONObject(i) ?: continue
                 val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT).trim()
                 val rawSymbol = item.optString("rawSymbol", "").trim()
                 if (rawExchange.isEmpty() || rawSymbol.isEmpty()) continue
                 val apiExchange = mapApiExchange(rawExchange)
+
+                // Rule 4: Never hit server for closed non-crypto markets
+                if (isNonCryptoMarket(rawExchange, apiExchange) && !item.optBoolean("marketOpen", true)) {
+                    continue
+                }
+
+                // Rule 2: Manual refresh allowed on demand; automatic refresh respects active state & checkIntervalSeconds
+                if (!isManual) {
+                    val isDone = item.optBoolean("isDone", false)
+                    val isTriggered = item.optBoolean("isTriggered", false)
+                    val isPaused = item.optBoolean("isPaused", false)
+                    if (isDone || isTriggered || isPaused) continue
+
+                    val intervalSec = item.optInt("checkIntervalSeconds", 60).coerceAtLeast(60)
+                    val lastCheckedMs = item.optLong("lastCheckedEpochMs", 0L)
+                    if (lastCheckedMs > 0L && (now - lastCheckedMs) < intervalSec * 1000L) {
+                        continue
+                    }
+                }
+
                 uniquePairs.add(Pair(apiExchange, rawSymbol))
             }
 
+            if (uniquePairs.isEmpty()) return
+
+            // Record network refresh timestamp so both list & Bento widgets share the 1-minute cooldown
+            prefs.edit().putLong(KEY_LAST_NETWORK_REFRESH_MS, now).apply()
+
             val fetchedQuotes = ConcurrentHashMap<String, LiveQuote>()
-            if (uniquePairs.isNotEmpty()) {
-                val poolSize = uniquePairs.size.coerceIn(1, 6)
-                val executor = Executors.newFixedThreadPool(poolSize)
-                try {
-                    val tasks = uniquePairs.map { (apiExchange, rawSymbol) ->
-                        Callable {
-                            val quote = fetchLiveQuoteFromServer(serverUrl, apiExchange, rawSymbol)
-                            if (quote != null && quote.price > 0.0) {
-                                fetchedQuotes["$apiExchange|$rawSymbol"] = quote
-                            }
-                            quote
+            val poolSize = uniquePairs.size.coerceIn(1, 6)
+            val executor = Executors.newFixedThreadPool(poolSize)
+            try {
+                val tasks = uniquePairs.map { (apiExchange, rawSymbol) ->
+                    Callable {
+                        val quote = fetchLiveQuoteFromServer(serverUrl, apiExchange, rawSymbol)
+                        if (quote != null && quote.price > 0.0) {
+                            fetchedQuotes["$apiExchange|$rawSymbol"] = quote
                         }
+                        quote
                     }
-                    executor.invokeAll(tasks, 6, TimeUnit.SECONDS)
-                } catch (_: Exception) {
-                } finally {
-                    executor.shutdownNow()
                 }
+                executor.invokeAll(tasks, 6, TimeUnit.SECONDS)
+            } catch (_: Exception) {
+            } finally {
+                executor.shutdownNow()
             }
 
             for (i in 0 until items.length()) {
@@ -232,6 +354,13 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 item.put("isBourseAsset", isBourseAsset)
                 item.put("isIranAsset", isIranAsset)
                 item.put("price", formatPriceForWidget(livePrice, effectiveCurrency, isIranAsset, isBourseAsset))
+                item.put("lastCheckedEpochMs", now)
+
+                if (quote.marketOpen != null) {
+                    item.put("marketOpen", quote.marketOpen)
+                } else if (quote.state.equals("closed", ignoreCase = true)) {
+                    item.put("marketOpen", false)
+                }
 
                 if (quote.volume != null && quote.volume > 0.0) {
                     item.put("currentVolume", quote.volume)
@@ -579,17 +708,24 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                 val jsonStr = prefs.getString("flutter.widget_alerts_json", null)
 
-                var isDark = true
+                val hasAuthoritativeTheme = prefs.contains("flutter.widget_is_dark")
+                var isDark = if (hasAuthoritativeTheme) {
+                    prefs.getBoolean("flutter.widget_is_dark", true)
+                } else {
+                    true
+                }
                 var root: JSONObject? = null
                 if (jsonStr != null && jsonStr.isNotEmpty()) {
                     try {
                         val parsed = JSONObject(jsonStr)
                         root = parsed
-                        val themeObj = parsed.optJSONObject("theme")
-                        isDark = when {
-                            themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
-                            parsed.has("isDark") -> parsed.optBoolean("isDark", true)
-                            else -> true
+                        if (!hasAuthoritativeTheme) {
+                            val themeObj = parsed.optJSONObject("theme")
+                            isDark = when {
+                                themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                                parsed.has("isDark") -> parsed.optBoolean("isDark", true)
+                                else -> true
+                            }
                         }
                     } catch (_: Exception) {}
                 }
@@ -652,6 +788,59 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.widget_refresh_btn, refreshText)
                     } catch (_: Exception) {}
                 }
+
+                val isLocked = isWidgetLocked(context)
+                if (isLocked) {
+                    val openPlansIntent = Intent(context, MainActivity::class.java).apply {
+                        action = ACTION_OPEN_SUBSCRIPTION_PLANS
+                        putExtra(EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    }
+                    val openPlansPendingIntent = PendingIntent.getActivity(
+                        context,
+                        5,
+                        openPlansIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    views.setViewVisibility(R.id.widget_listview, View.GONE)
+                    views.setViewVisibility(R.id.widget_empty_text, View.GONE)
+                    views.setViewVisibility(R.id.widget_add_btn, View.GONE)
+                    views.setViewVisibility(R.id.widget_refresh_btn, View.GONE)
+                    views.setViewVisibility(R.id.widget_locked_container, View.VISIBLE)
+                    views.setTextViewText(R.id.widget_live_dot, "🔒 LOCKED")
+                    views.setTextColor(
+                        R.id.widget_live_dot,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
+                    views.setTextViewText(R.id.widget_subtitle, "ویجت زنده • ویژه Plus و Premium")
+                    views.setTextColor(
+                        R.id.widget_locked_title,
+                        if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+                    )
+                    views.setTextColor(
+                        R.id.widget_locked_subtitle,
+                        if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
+                    )
+                    views.setInt(
+                        R.id.widget_locked_cta,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_done_dark else R.drawable.badge_done_light
+                    )
+                    views.setTextColor(
+                        R.id.widget_locked_cta,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
+                    views.setOnClickPendingIntent(R.id.widget_locked_container, openPlansPendingIntent)
+                    views.setOnClickPendingIntent(R.id.widget_locked_cta, openPlansPendingIntent)
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                    return
+                }
+
+                views.setViewVisibility(R.id.widget_locked_container, View.GONE)
+                views.setViewVisibility(R.id.widget_listview, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_add_btn, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_refresh_btn, View.VISIBLE)
+                views.setTextViewText(R.id.widget_live_dot, "● LIVE")
 
                 // Bind RemoteViewsService adapter for the scrollable ListView
                 val serviceIntent = Intent(context, AlarmerWidgetService::class.java).apply {

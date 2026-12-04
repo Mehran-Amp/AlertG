@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
@@ -46,11 +48,20 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_BENTO_REFRESH -> {
+                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
+                    AlarmerAppWidgetProvider.updateAllWidgets(context)
+                    return
+                }
+                val cooldownSec = AlarmerAppWidgetProvider.remainingManualCooldownSec(context)
+                if (cooldownSec > 0) {
+                    showCooldownHint(context)
+                    return
+                }
                 setRefreshingState(context, true)
                 val pendingResult = goAsync()
                 Thread {
                     try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context)
+                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
                     } catch (_: Exception) {
                     } finally {
                         AlarmerAppWidgetProvider.updateAllWidgets(context)
@@ -61,6 +72,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 }.start()
             }
             ACTION_BENTO_NEXT_PAGE, ACTION_BENTO_PREV_PAGE -> {
+                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) return
                 val appWidgetId = intent.getIntExtra(
                     AppWidgetManager.EXTRA_APPWIDGET_ID,
                     AppWidgetManager.INVALID_APPWIDGET_ID
@@ -96,7 +108,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
             if (pendingResult != null) {
                 Thread {
                     try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context)
+                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
                         AlarmerAppWidgetProvider.updateAllWidgets(context)
@@ -233,6 +245,25 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {}
         }
 
+        private fun showCooldownHint(context: Context) {
+            try {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(
+                    ComponentName(context, AlarmerBentoWidgetProvider::class.java)
+                )
+                if (ids != null && ids.isNotEmpty()) {
+                    for (id in ids) {
+                        val views = RemoteViews(context.packageName, R.layout.alarmer_bento_widget_layout)
+                        views.setTextViewText(R.id.bento_refresh_btn, "⏳")
+                        manager.partiallyUpdateAppWidget(id, views)
+                    }
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        setRefreshingState(context, false)
+                    }, 1500L)
+                }
+            } catch (_: Exception) {}
+        }
+
         fun updateAllWidgets(context: Context) {
             try {
                 val manager = AppWidgetManager.getInstance(context)
@@ -322,7 +353,12 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 // Read shared Flutter widget payload
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                 val jsonStr = prefs.getString("flutter.widget_alerts_json", null)
-                var isDark = true
+                val hasAuthoritativeTheme = prefs.contains("flutter.widget_is_dark")
+                var isDark = if (hasAuthoritativeTheme) {
+                    prefs.getBoolean("flutter.widget_is_dark", true)
+                } else {
+                    true
+                }
                 var items = JSONArray()
                 var headerTitle = "AlertG"
                 var lastUpdated = ""
@@ -332,11 +368,13 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                     try {
                         val root = JSONObject(jsonStr)
                         items = root.optJSONArray("items") ?: JSONArray()
-                        val themeObj = root.optJSONObject("theme")
-                        isDark = when {
-                            themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
-                            root.has("isDark") -> root.optBoolean("isDark", true)
-                            else -> true
+                        if (!hasAuthoritativeTheme) {
+                            val themeObj = root.optJSONObject("theme")
+                            isDark = when {
+                                themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                                root.has("isDark") -> root.optBoolean("isDark", true)
+                                else -> true
+                            }
                         }
                         headerTitle = root.optString("title", "AlertG").ifBlank { "AlertG" }
                         lastUpdated = root.optString("lastUpdated", "")
@@ -387,6 +425,54 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
 
                 views.setTextViewText(R.id.bento_header_title, headerTitle)
                 views.setTextViewText(R.id.bento_refresh_btn, "⟳")
+
+                // Free-plan lock state: hide live tiles/controls and deep-link to SubscriptionPlansPage
+                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
+                    val openPlansIntent = Intent(context, MainActivity::class.java).apply {
+                        action = AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
+                        putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    }
+                    val openPlansPending = PendingIntent.getActivity(
+                        context,
+                        204,
+                        openPlansIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    views.setViewVisibility(R.id.bento_grid_container, View.GONE)
+                    views.setViewVisibility(R.id.bento_pager_group, View.GONE)
+                    views.setViewVisibility(R.id.bento_add_btn, View.GONE)
+                    views.setViewVisibility(R.id.bento_refresh_btn, View.GONE)
+                    views.setViewVisibility(R.id.bento_locked_container, View.VISIBLE)
+                    views.setTextColor(
+                        R.id.bento_live_dot,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
+                    views.setTextViewText(R.id.bento_time_text, "• ویژه Plus و Premium")
+                    views.setTextColor(R.id.bento_locked_title, primaryTextColor)
+                    views.setTextColor(R.id.bento_locked_subtitle, secondaryTextColor)
+                    views.setInt(
+                        R.id.bento_locked_cta,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_done_dark else R.drawable.badge_done_light
+                    )
+                    views.setTextColor(
+                        R.id.bento_locked_cta,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
+                    views.setOnClickPendingIntent(R.id.bento_locked_container, openPlansPending)
+                    views.setOnClickPendingIntent(R.id.bento_locked_cta, openPlansPending)
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                    return
+                }
+
+                views.setViewVisibility(R.id.bento_locked_container, View.GONE)
+                views.setViewVisibility(R.id.bento_grid_container, View.VISIBLE)
+                views.setViewVisibility(R.id.bento_add_btn, View.VISIBLE)
+                views.setViewVisibility(R.id.bento_refresh_btn, View.VISIBLE)
+
                 val metaSuffix = if (lastUpdated.isNotEmpty()) {
                     "• $activeCount فعال • $lastUpdated"
                 } else {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
+import '../../notifications/background/background_service_manager.dart';
 import '../models/app_settings.dart';
 import '../../subscription/models/subscription_tier.dart';
 
@@ -27,7 +28,10 @@ class SettingsService extends ChangeNotifier {
           final decoded = jsonDecode(content) as Map<String, dynamic>;
           _settings = AppSettings.fromJson(decoded);
           notifyListeners();
-          NativeWidgetSyncService.syncTheme(_settings.themePalette);
+          NativeWidgetSyncService.syncThemeAndPlan(
+            palette: _settings.themePalette,
+            tier: _settings.effectiveSubscriptionTier,
+          );
           return;
         }
       }
@@ -36,15 +40,42 @@ class SettingsService extends ChangeNotifier {
     }
     _settings = const AppSettings();
     notifyListeners();
-    NativeWidgetSyncService.syncTheme(_settings.themePalette);
+    NativeWidgetSyncService.setCachedDarkTheme(
+      NativeWidgetSyncService.isDarkPalette(_settings.themePalette),
+    );
+    NativeWidgetSyncService.setCachedWidgetLocked(
+      NativeWidgetSyncService.isWidgetLockedForTier(
+        _settings.effectiveSubscriptionTier,
+      ),
+    );
   }
 
   Future<void> update(AppSettings newSettings) async {
     final themeChanged = _settings.themePalette != newSettings.themePalette;
+    final tierChanged = _settings.effectiveSubscriptionTier !=
+        newSettings.effectiveSubscriptionTier;
     _settings = newSettings;
     notifyListeners();
-    if (themeChanged) {
-      NativeWidgetSyncService.syncTheme(_settings.themePalette);
+    if (themeChanged || tierChanged) {
+      final isDark =
+          NativeWidgetSyncService.isDarkPalette(_settings.themePalette);
+      final isLocked = NativeWidgetSyncService.isWidgetLockedForTier(
+        _settings.effectiveSubscriptionTier,
+      );
+      if (themeChanged && tierChanged) {
+        NativeWidgetSyncService.syncThemeAndPlan(
+          palette: _settings.themePalette,
+          tier: _settings.effectiveSubscriptionTier,
+        );
+      } else if (themeChanged) {
+        NativeWidgetSyncService.syncTheme(_settings.themePalette);
+      } else {
+        NativeWidgetSyncService.syncPlan(_settings.effectiveSubscriptionTier);
+      }
+      BackgroundServiceManager.updateWidgetTheme(
+        isDark: isDark,
+        widgetLocked: isLocked,
+      );
     }
     try {
       final file = _file;

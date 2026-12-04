@@ -7,6 +7,7 @@ import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
 import 'package:bitcoin_checker/features/widgets/alert_bento_home_widget.dart';
+import 'package:bitcoin_checker/features/widgets/alert_home_widget.dart';
 
 class _InMemoryRepo extends JsonAlertRuleRepository {
   final List<AlertRule> _rules;
@@ -296,10 +297,64 @@ void main() {
         expect(find.text('2/2'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'renders Free-plan locked state cleanly on both Bento and List widget previews and invokes onUpgradeTap',
+      (tester) async {
+        final repo = _InMemoryRepo(_mixedMarketRules());
+        int bentoUpgradeTaps = 0;
+        int listUpgradeTaps = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(useMaterial3: true),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    AlertBentoHomeWidgetView(
+                      repository: repo,
+                      lang: 'fa',
+                      isLocked: true,
+                      onAddNew: () {},
+                      onRefresh: () {},
+                      onUpgradeTap: () => bentoUpgradeTaps++,
+                    ),
+                    const SizedBox(height: 12),
+                    AlertHomeWidgetView(
+                      repository: repo,
+                      lang: 'en',
+                      isLocked: true,
+                      onAddNew: () {},
+                      onRefresh: () {},
+                      onUpgradeTap: () => listUpgradeTaps++,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('bento_widget_locked')), findsOneWidget);
+        expect(find.byKey(const Key('bento_tile_0')), findsNothing);
+        expect(find.byKey(const Key('bento_refresh_btn')), findsNothing);
+        expect(find.byKey(const Key('alert_home_widget_locked')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('bento_widget_upgrade_btn')));
+        await tester.tap(find.byKey(const Key('alert_home_widget_upgrade_btn')));
+        await tester.pump();
+
+        expect(bentoUpgradeTaps, 1);
+        expect(listUpgradeTaps, 1);
+      },
+    );
   });
 
   group('Android Native Bento AppWidget wiring sanity', () {
-    test('manifest, provider info, layout, strings, and unified sync are registered', () {
+    test('manifest, provider info, layout, strings, plan lock, 1-min cooldown, and closed-market guard are wired', () {
       final manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       final strings =
@@ -312,6 +367,9 @@ void main() {
       ).readAsStringSync();
       final bentoProvider = File(
         'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerBentoWidgetProvider.kt',
+      ).readAsStringSync();
+      final listLayout = File(
+        'android/app/src/main/res/layout/alarmer_appwidget_layout.xml',
       ).readAsStringSync();
       final bentoLayout = File(
         'android/app/src/main/res/layout/alarmer_bento_widget_layout.xml',
@@ -331,9 +389,21 @@ void main() {
 
       expect(listProvider, contains('internal fun shouldAutoRefresh'));
       expect(listProvider, contains('internal fun refreshPricesInBackground'));
+      expect(listProvider, contains('internal fun isWidgetLocked'));
+      expect(listProvider, contains('internal fun remainingManualCooldownSec'));
+      expect(listProvider, contains('MANUAL_REFRESH_COOLDOWN_MS = 60_000L'));
+      expect(listProvider, contains('internal fun isNonCryptoMarket'));
+      expect(listProvider, contains('ACTION_OPEN_SUBSCRIPTION_PLANS'));
       expect(listProvider, contains('AlarmerBentoWidgetProvider.updateAllWidgets(context)'));
 
       expect(bentoProvider, contains('class AlarmerBentoWidgetProvider'));
+      expect(bentoProvider, contains('isWidgetLocked(context)'));
+      expect(bentoProvider, contains('remainingManualCooldownSec(context)'));
+
+      expect(listLayout, contains('@+id/widget_locked_container'));
+      expect(bentoLayout, contains('@+id/bento_grid_container'));
+      expect(bentoLayout, contains('@+id/bento_locked_container'));
+
       for (int i = 0; i < 4; i++) {
         expect(bentoLayout, contains('@+id/bento_tile_$i'));
         expect(bentoLayout, contains('@+id/bento_symbol_$i'));

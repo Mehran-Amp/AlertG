@@ -33,19 +33,25 @@ class AlarmerListRemoteViewsFactory(
     private fun loadData() {
         try {
             val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val hasAuthoritativeTheme = prefs.contains("flutter.widget_is_dark")
+            val authoritativeIsDark = prefs.getBoolean("flutter.widget_is_dark", true)
             val jsonStr = prefs.getString("flutter.widget_alerts_json", null)
             if (jsonStr != null && jsonStr.isNotEmpty()) {
                 val root = JSONObject(jsonStr)
                 items = root.optJSONArray("items") ?: JSONArray()
-                val themeObj = root.optJSONObject("theme")
-                isDark = when {
-                    themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
-                    root.has("isDark") -> root.optBoolean("isDark", true)
-                    else -> true
+                if (hasAuthoritativeTheme) {
+                    isDark = authoritativeIsDark
+                } else {
+                    val themeObj = root.optJSONObject("theme")
+                    isDark = when {
+                        themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                        root.has("isDark") -> root.optBoolean("isDark", true)
+                        else -> true
+                    }
                 }
             } else {
                 items = JSONArray()
-                isDark = true
+                isDark = if (hasAuthoritativeTheme) authoritativeIsDark else true
             }
         } catch (_: Exception) {
             items = JSONArray()

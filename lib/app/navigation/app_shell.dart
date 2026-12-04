@@ -16,6 +16,7 @@ import '../../features/notifications/pages/notification_history_page.dart';
 import '../../features/settings/pages/settings_page.dart';
 import '../../features/settings/services/settings_service.dart';
 import '../../features/settings/widgets/first_launch_onboarding_wizard.dart';
+import '../../features/subscription/pages/subscription_plans_page.dart';
 import '../../features/watchlist/pages/create_alert_flow.dart';
 import '../../features/watchlist/pages/watchlist_page.dart';
 
@@ -51,6 +52,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _widgetChannel.setMethodCallHandler((call) async {
         if (call.method == 'openCreateAlert') {
           _openCreateAlertFromWidget();
+        } else if (call.method == 'openSubscriptionPlans') {
+          _openSubscriptionPlansFromWidget();
         }
       });
     }
@@ -71,9 +74,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (kIsWeb) return;
     try {
       final action = await _widgetChannel.invokeMethod<String>('consumePendingWidgetAction');
-      if (action == 'open_create_alert' && mounted) {
+      if (!mounted) return;
+      if (action == 'open_create_alert') {
         _openCreateAlertFromWidget();
+      } else if (action == 'open_subscription_plans') {
+        _openSubscriptionPlansFromWidget();
       }
+    } catch (_) {}
+  }
+
+  Future<void> _openSubscriptionPlansFromWidget() async {
+    if (!mounted) return;
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const SubscriptionPlansPage(),
+        ),
+      );
     } catch (_) {}
   }
 

@@ -22,6 +22,8 @@ class AlertBentoHomeWidgetView extends StatefulWidget {
   final VoidCallback? onAddNew;
   final ValueChanged<AlertRule>? onTapRule;
   final bool? isDarkOverride;
+  final bool isLocked;
+  final VoidCallback? onUpgradeTap;
 
   const AlertBentoHomeWidgetView({
     super.key,
@@ -31,6 +33,8 @@ class AlertBentoHomeWidgetView extends StatefulWidget {
     this.onAddNew,
     this.onTapRule,
     this.isDarkOverride,
+    this.isLocked = false,
+    this.onUpgradeTap,
   });
 
   @override
@@ -147,7 +151,7 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
                   ),
                 ),
               ),
-              if (pageCount > 1) ...[
+              if (!widget.isLocked && pageCount > 1) ...[
                 const SizedBox(width: 5),
                 Container(
                   decoration: BoxDecoration(
@@ -210,7 +214,7 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
                   ),
                 ),
               ],
-              if (widget.onAddNew != null) ...[
+              if (!widget.isLocked && widget.onAddNew != null) ...[
                 const SizedBox(width: 5),
                 Material(
                   color: addBg,
@@ -234,75 +238,156 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
                   ),
                 ),
               ],
-              const SizedBox(width: 5),
-              Material(
-                color: refreshBg,
-                borderRadius: BorderRadius.circular(8),
-                child: InkWell(
-                  key: const Key('bento_refresh_btn'),
-                  onTap: widget.onRefresh,
+              if (!widget.isLocked) ...[
+                const SizedBox(width: 5),
+                Material(
+                  color: refreshBg,
                   borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.all(4.5),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: liveColor, width: 0.9),
-                    ),
-                    child: Icon(
-                      Icons.refresh_rounded,
-                      size: 13.5,
-                      color: liveColor,
+                  child: InkWell(
+                    key: const Key('bento_refresh_btn'),
+                    onTap: widget.onRefresh,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(4.5),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: liveColor, width: 0.9),
+                      ),
+                      child: Icon(
+                        Icons.refresh_rounded,
+                        size: 13.5,
+                        color: liveColor,
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
 
           const SizedBox(height: 8),
 
-          // Row 1: Slots 0 & 1
-          Row(
-            children: [
-              Expanded(
-                child: _buildSlot(
-                  slotIndex: 0,
-                  rule: pageRules.isNotEmpty ? pageRules[0] : null,
-                  isDark: isDark,
+          if (widget.isLocked)
+            _buildLockedState(
+              isDark: isDark,
+              titleColor: brandColor,
+              subtitleColor: metaColor,
+            )
+          else ...[
+            // Row 1: Slots 0 & 1
+            Row(
+              children: [
+                Expanded(
+                  child: _buildSlot(
+                    slotIndex: 0,
+                    rule: pageRules.isNotEmpty ? pageRules[0] : null,
+                    isDark: isDark,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _buildSlot(
-                  slotIndex: 1,
-                  rule: pageRules.length > 1 ? pageRules[1] : null,
-                  isDark: isDark,
+                const SizedBox(width: 7),
+                Expanded(
+                  child: _buildSlot(
+                    slotIndex: 1,
+                    rule: pageRules.length > 1 ? pageRules[1] : null,
+                    isDark: isDark,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+
+            const SizedBox(height: 7),
+
+            // Row 2: Slots 2 & 3
+            Row(
+              children: [
+                Expanded(
+                  child: _buildSlot(
+                    slotIndex: 2,
+                    rule: pageRules.length > 2 ? pageRules[2] : null,
+                    isDark: isDark,
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: _buildSlot(
+                    slotIndex: 3,
+                    rule: pageRules.length > 3 ? pageRules[3] : null,
+                    isDark: isDark,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLockedState({
+    required bool isDark,
+    required Color titleColor,
+    required Color subtitleColor,
+  }) {
+    final goldBg = isDark ? const Color(0xFF332409) : const Color(0xFFFEF3C7);
+    final goldBorder =
+        isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
+    final goldText = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    return Container(
+      key: const Key('bento_widget_locked'),
+      height: 171,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _isRtlLang
+                ? '🔒 ویجت زنده ویژه Plus و Premium'
+                : '🔒 Live Widget for Plus & Premium',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: titleColor,
+            ),
           ),
-
-          const SizedBox(height: 7),
-
-          // Row 2: Slots 2 & 3
-          Row(
-            children: [
-              Expanded(
-                child: _buildSlot(
-                  slotIndex: 2,
-                  rule: pageRules.length > 2 ? pageRules[2] : null,
-                  isDark: isDark,
+          const SizedBox(height: 5),
+          Text(
+            _isRtlLang
+                ? 'برای مشاهده لحظه‌ای کاشی‌ها روی صفحه اصلی، پلن خود را ارتقا دهید'
+                : 'Upgrade your plan to view live Bento tiles on your home screen',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 9.5,
+              color: subtitleColor,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: goldBg,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              key: const Key('bento_widget_upgrade_btn'),
+              onTap: widget.onUpgradeTap,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: goldBorder, width: 0.9),
+                ),
+                child: Text(
+                  _isRtlLang ? 'ارتقای اشتراک' : 'Upgrade Plan',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: goldText,
+                  ),
                 ),
               ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _buildSlot(
-                  slotIndex: 3,
-                  rule: pageRules.length > 3 ? pageRules[3] : null,
-                  isDark: isDark,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),

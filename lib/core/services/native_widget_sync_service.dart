@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../features/alert_engine/models/alert_rule.dart';
 import '../../features/exchanges/stocks/iran_domestic_exchange.dart';
 import '../../features/settings/models/app_settings.dart';
+import '../../features/subscription/models/subscription_tier.dart';
+import '../../features/subscription/services/subscription_policy.dart';
 import '../utils/format_utils.dart';
 import 'server_alert_service.dart';
 
@@ -58,6 +60,7 @@ class NativeWidgetSyncService {
 
   static List<AlertRule> _cachedRules = [];
   static bool _isDarkTheme = true;
+  static bool _isWidgetLocked = false;
 
   /// Resolves any of the 10 app palettes into the widget's 2-theme model:
   /// Dark (true) for all dark* palettes, Light (false) for all light* palettes.
@@ -78,8 +81,34 @@ class NativeWidgetSyncService {
     }
   }
 
+  /// Resolves whether the Home Screen Widget should be locked for [tier]
+  /// according to [SubscriptionPolicy.checkHomeWidget].
+  static bool isWidgetLockedForTier(
+    SubscriptionTier tier, {
+    bool? enforceOverride,
+  }) {
+    return !SubscriptionPolicy.checkHomeWidget(
+      tier,
+      enforceOverride: enforceOverride,
+    ).allowed;
+  }
+
   /// Current resolved widget theme category (`true` = dark, `false` = light).
   static bool get currentIsDarkTheme => _isDarkTheme;
+
+  /// Current resolved Home Screen widget lock state (`true` = Free plan locked).
+  static bool get currentIsWidgetLocked => _isWidgetLocked;
+
+  /// Updates this isolate's cached widget theme without triggering a native write.
+  /// Used to keep the background service isolate aligned with UI theme switches.
+  static void setCachedDarkTheme(bool isDark) {
+    _isDarkTheme = isDark;
+  }
+
+  /// Updates this isolate's cached widget plan lock without triggering a native write.
+  static void setCachedWidgetLocked(bool isLocked) {
+    _isWidgetLocked = isLocked;
+  }
 
   static const Map<String, String> _conciseIranNames = {
     'USD_TMN': 'دلار آزاد',
@@ -723,12 +752,25 @@ class NativeWidgetSyncService {
   static Future<void> syncAlerts(
     List<AlertRule> rules, {
     AppThemePalette? themePalette,
+    SubscriptionTier? subscriptionTier,
+    bool? enforcePlanOverride,
     String? lang,
+    bool themeOnly = false,
   }) async {
     try {
-      _cachedRules = rules;
+      if (!themeOnly) {
+        _cachedRules = rules;
+      }
+      final bool themeExplicit = themePalette != null;
       if (themePalette != null) {
         _isDarkTheme = isDarkPalette(themePalette);
+      }
+      final bool planExplicit = subscriptionTier != null;
+      if (subscriptionTier != null) {
+        _isWidgetLocked = isWidgetLockedForTier(
+          subscriptionTier,
+          enforceOverride: enforcePlanOverride,
+        );
       }
 
       final items = rules.map((rule) {
@@ -772,7 +814,7 @@ class NativeWidgetSyncService {
           'isBourseAsset': isBourse,
           'proximity': vm.proximity,
           'isActive': rule.isActive,
-          // Full metadata for accurate parallel background refresh in Kotlin
+          // Full metadata for accurate parallel background refresh & closed-market guard in Kotlin
           'exchangeId': rule.exchangeId,
           'rawSymbol': rawSym,
           'basePrice': rule.basePrice ?? 0.0,
@@ -785,6 +827,9 @@ class NativeWidgetSyncService {
           'direction': rule.direction.name,
           'percent': rule.percent ?? 0.0,
           'counterCurrency': resolvedCurrency,
+          'checkIntervalSeconds': rule.checkIntervalSeconds,
+          'lastCheckedEpochMs': rule.lastCheckedAt?.millisecondsSinceEpoch ?? 0,
+          'marketOpen': rule.serverMarketOpen ?? true,
         };
       }).toList();
 
@@ -806,25 +851,36 @@ class NativeWidgetSyncService {
         'lastRefreshEpochMs': DateTime.now().millisecondsSinceEpoch,
         'serverUrl': ServerAlertService.effectiveBaseUrl,
         'isDark': _isDarkTheme,
+        'themeExplicit': themeExplicit,
+        'widgetLocked': _isWidgetLocked,
+        'planExplicit': planExplicit,
         'theme': buildWidgetThemeMap(isDark: _isDarkTheme),
         'items': items,
       };
 
       final jsonStr = jsonEncode(payload);
+      final channelArgs = {
+        'json': jsonStr,
+        'themeExplicit': themeExplicit,
+        'isDark': _isDarkTheme,
+        'planExplicit': planExplicit,
+        'widgetLocked': _isWidgetLocked,
+        'themeOnly': themeOnly,
+      };
 
-      // 1. Notify via AlarmerNativePlugin (works in all isolates: UI + Background Service + FCM)
+      // 1. Primary: AlarmerNativePlugin (registered on all isolates: UI + Background + FCM)
+      var delivered = false;
       try {
-        await _appLifecycleChannel.invokeMethod('updateWidgetList', {
-          'json': jsonStr,
-        });
+        await _appLifecycleChannel.invokeMethod('updateWidgetList', channelArgs);
+        delivered = true;
       } catch (_) {}
 
-      // 2. Also notify MainActivity widget channel if UI activity is attached
-      try {
-        await _widgetChannel.invokeMethod('updateWidgetList', {
-          'json': jsonStr,
-        });
-      } catch (_) {}
+      // 2. Fallback: MainActivity widget channel only if plugin channel was unavailable
+      if (!delivered) {
+        try {
+          await _widgetChannel.invokeMethod('updateWidgetList', channelArgs);
+        } catch (_) {}
+      }
     } catch (_) {
       // Ignore platform channel exceptions gracefully
     }
@@ -833,7 +889,44 @@ class NativeWidgetSyncService {
   /// Sync theme change (switches widget cleanly between Dark and Light modes).
   static Future<void> syncTheme(AppThemePalette palette) async {
     _isDarkTheme = isDarkPalette(palette);
-    await syncAlerts(_cachedRules, themePalette: palette);
+    await syncAlerts(
+      _cachedRules,
+      themePalette: palette,
+      themeOnly: _cachedRules.isEmpty,
+    );
+  }
+
+  /// Sync subscription plan lock state for Home Screen widgets.
+  static Future<void> syncPlan(
+    SubscriptionTier tier, {
+    bool? enforceOverride,
+  }) async {
+    _isWidgetLocked =
+        isWidgetLockedForTier(tier, enforceOverride: enforceOverride);
+    await syncAlerts(
+      _cachedRules,
+      subscriptionTier: tier,
+      enforcePlanOverride: enforceOverride,
+      themeOnly: _cachedRules.isEmpty,
+    );
+  }
+
+  /// Sync both theme and subscription plan lock in a single atomic broadcast.
+  static Future<void> syncThemeAndPlan({
+    required AppThemePalette palette,
+    required SubscriptionTier tier,
+    bool? enforceOverride,
+  }) async {
+    _isDarkTheme = isDarkPalette(palette);
+    _isWidgetLocked =
+        isWidgetLockedForTier(tier, enforceOverride: enforceOverride);
+    await syncAlerts(
+      _cachedRules,
+      themePalette: palette,
+      subscriptionTier: tier,
+      enforcePlanOverride: enforceOverride,
+      themeOnly: _cachedRules.isEmpty,
+    );
   }
 
   /// Returns the widget's 2-theme color map (Obsidian Dark vs Crisp Light).
