@@ -56,6 +56,8 @@ class DeviceEraseResult {
   final int outboxRemoved;
   final int journalRemoved;
   final int transferRecordsRemoved;
+  final bool isNetworkError;
+  final int? statusCode;
 
   const DeviceEraseResult({
     required this.ok,
@@ -63,6 +65,8 @@ class DeviceEraseResult {
     this.outboxRemoved = 0,
     this.journalRemoved = 0,
     this.transferRecordsRemoved = 0,
+    this.isNetworkError = false,
+    this.statusCode,
   });
 }
 
@@ -544,12 +548,22 @@ class ServerAlertService {
           outboxRemoved: outboxRemoved,
           journalRemoved: journalRemoved,
           transferRecordsRemoved: transferRemoved,
+          statusCode: response.statusCode,
         );
       }
-      return const DeviceEraseResult(ok: false);
+      return DeviceEraseResult(
+        ok: false,
+        statusCode: response.statusCode,
+      );
+    } on SocketException {
+      return const DeviceEraseResult(ok: false, isNetworkError: true);
+    } on TimeoutException {
+      return const DeviceEraseResult(ok: false, isNetworkError: true);
+    } on http.ClientException {
+      return const DeviceEraseResult(ok: false, isNetworkError: true);
     } catch (e) {
       debugPrint('⚠️ [DeviceErase] eraseDeviceDataOnServer error: $e');
-      return const DeviceEraseResult(ok: false);
+      return const DeviceEraseResult(ok: false, isNetworkError: true);
     }
   }
 
@@ -1026,7 +1040,6 @@ class ServerAlertService {
     await _writeBaseline();
   }
 
-  @visibleForTesting
   static Future<void> deleteBaseline() async {
     try {
       final dir = await getApplicationDocumentsDirectory();

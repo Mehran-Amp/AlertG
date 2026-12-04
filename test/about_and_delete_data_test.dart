@@ -191,8 +191,8 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final settingsService = SettingsService();
-        await settingsService.init(storageDirectoryPath: activeDocsDir.path);
+        final settingsService = SettingsService(activeDocsDir.path);
+        await settingsService.load();
         await settingsService.update(
           settingsService.settings.copyWith(
             language: 'fa',
@@ -239,8 +239,8 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final settingsService = SettingsService();
-        await settingsService.init(storageDirectoryPath: activeDocsDir.path);
+        final settingsService = SettingsService(activeDocsDir.path);
+        await settingsService.load();
         await settingsService.update(
           settingsService.settings.copyWith(
             language: 'fa',
@@ -357,8 +357,8 @@ void main() {
           return http.Response(jsonEncode({'status': 'ok'}), 200);
         });
 
-        final settingsService = SettingsService();
-        await settingsService.init(storageDirectoryPath: activeDocsDir.path);
+        final settingsService = SettingsService(activeDocsDir.path);
+        await settingsService.load();
         await settingsService.update(
           settingsService.settings.copyWith(
             language: 'fa',
@@ -428,8 +428,8 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final settingsService = SettingsService();
-        await settingsService.init(storageDirectoryPath: activeDocsDir.path);
+        final settingsService = SettingsService(activeDocsDir.path);
+        await settingsService.load();
         await settingsService.update(
           settingsService.settings.copyWith(
             language: 'fa',
@@ -497,8 +497,8 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final settingsService = SettingsService();
-        await settingsService.init(storageDirectoryPath: activeDocsDir.path);
+        final settingsService = SettingsService(activeDocsDir.path);
+        await settingsService.load();
         await settingsService.update(
           settingsService.settings.copyWith(
             language: 'fa',
