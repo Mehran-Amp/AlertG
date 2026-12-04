@@ -160,7 +160,7 @@ void main() {
 
     test('old phone receiving 409 transferred clears local rules, deletes baseline, triggers one-time notice, and stops pushing', () async {
       final repo = JsonAlertRuleRepository(activeDocsDir.path);
-      await repo.load();
+      await repo.load(syncToServer: false);
       await repo.saveRule(_makeRule(uuid: 'old-r1'), syncToServer: false);
       await repo.saveRule(_makeRule(uuid: 'old-r2', symbol: 'ETHUSDT', base: 'ETH'), syncToServer: false);
       await ServerAlertService.writeBaselineForTesting();
@@ -208,7 +208,7 @@ void main() {
 
     test('network error or non-transferred HTTP error NEVER deletes local rules or baseline', () async {
       final repo = JsonAlertRuleRepository(activeDocsDir.path);
-      await repo.load();
+      await repo.load(syncToServer: false);
       await repo.saveRule(_makeRule(uuid: 'keep-1'), syncToServer: false);
       await repo.saveRule(_makeRule(uuid: 'keep-2'), syncToServer: false);
       await ServerAlertService.writeBaselineForTesting();

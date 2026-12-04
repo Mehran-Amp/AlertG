@@ -128,7 +128,7 @@ class JsonAlertRuleRepository {
   ///   2. alerts.json.bak (if the main file is missing or corrupt)
   ///   3. start empty + move the corrupt file aside to alerts_corrupt_<ts>.json
   ///      and set _loadFailed so we never overwrite the user's data with [].
-  Future<void> load() async {
+  Future<void> load({bool syncToServer = true}) async {
     _loadFailed = false;
     final mainFile = _file;
     final bakFile = File('${_file.path}.bak');
@@ -253,7 +253,7 @@ class JsonAlertRuleRepository {
     } finally {
       _isLoaded = true;
       _registerForServerSync();
-      _notify();
+      _notify(syncToServer: syncToServer);
     }
   }
 
@@ -303,7 +303,7 @@ class JsonAlertRuleRepository {
 
   /// Saves or updates an alert rule using its UUID and persists to disk
   Future<void> saveRule(AlertRule rule, {bool syncToServer = true}) async {
-    if (!_isLoaded) await load();
+    if (!_isLoaded) await load(syncToServer: syncToServer);
     // A user-initiated add is authoritative: clear the load-failure guard
     // so subsequent persists/syncs are allowed again.
     _loadFailed = false;
@@ -334,7 +334,7 @@ class JsonAlertRuleRepository {
     AlertRule Function(AlertRule current) mutate, {
     bool syncToServer = false,
   }) async {
-    if (!_isLoaded) await load();
+    if (!_isLoaded) await load(syncToServer: syncToServer);
 
     if (_loadFailed) {
       debugPrint('⏸️ [Repo] Skipping updateRule(): load failed.');
