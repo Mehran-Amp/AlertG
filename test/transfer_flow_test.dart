@@ -373,6 +373,9 @@ void main() {
             200,
           );
         }
+        if (req.url.path.endsWith('/api/alerts/sync')) {
+          return http.Response(jsonEncode({'status': 'synced'}), 200);
+        }
         return http.Response('{}', 404);
       });
 
@@ -392,7 +395,7 @@ void main() {
       await tester.enterText(inputFinder, 'ab cd-2345');
       await tester.pump();
       // Uppercase input formatter uppercases typed text.
-      expect(tester.widget<TextField>(inputFinder).controller?.text, 'AB CD-2345');
+      expect(find.text('AB CD-2345'), findsOneWidget);
 
       final redeemBtn = find.byKey(const Key('transfer_redeem_btn'));
       await tester.ensureVisible(redeemBtn);
@@ -411,7 +414,13 @@ void main() {
       expect(restoreCalled, isTrue);
       expect(repo.allRules.map((r) => r.uuid).toSet(), {'moved-1', 'moved-2'});
       expect(find.byKey(const Key('transfer_redeem_success')), findsOneWidget);
-      expect(find.text('۲ هشدار منتقل شد'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.descendant(
+          of: find.byKey(const Key('transfer_redeem_success')),
+          matching: find.byType(Text),
+        )).data,
+        '۲ هشدار منتقل شد',
+      );
     });
 
     testWidgets('One-time transferred dialog renders once and does not repeat after dismissal', (tester) async {

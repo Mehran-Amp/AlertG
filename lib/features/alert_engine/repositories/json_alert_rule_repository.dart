@@ -253,7 +253,7 @@ class JsonAlertRuleRepository {
     } finally {
       _isLoaded = true;
       _registerForServerSync();
-      _notify();
+      _notify(syncToServer: false);
     }
   }
 

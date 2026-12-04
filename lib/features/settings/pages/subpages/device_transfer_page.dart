@@ -156,7 +156,7 @@ class _DeviceTransferPageState extends State<DeviceTransferPage> {
       repository: repo,
       userEmail: 'user_default',
     );
-    if (repo != null) {
+    if (repo != null && restoredCount == 0) {
       await repo.load();
     }
 
