@@ -55,7 +55,7 @@ def _make_alert(
         condition_type="priceThreshold",
         direction="above",
         is_active=True,
-        created_at=1750000000,
+        created_at="2026-12-01T00:00:00Z",
     )
 
 
