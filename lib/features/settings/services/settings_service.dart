@@ -24,8 +24,8 @@ class SettingsService extends ChangeNotifier {
   Future<void> load() async {
     try {
       final file = _file;
-      if (await file.exists()) {
-        final content = await file.readAsString();
+      if (file.existsSync()) {
+        final content = file.readAsStringSync();
         if (content.trim().isNotEmpty) {
           final decoded = jsonDecode(content) as Map<String, dynamic>;
           _settings = AppSettings.fromJson(decoded);

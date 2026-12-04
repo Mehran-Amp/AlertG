@@ -121,11 +121,15 @@ async def erase_device_data(req: DeviceEraseRequest):
 
     # 3. Remove active in-memory transfer codes & persisted transfer ledger rows for this token.
     active_codes_removed = 0
-    with transfer_routes._transfer_lock:
-        for code_key, code_entry in list(transfer_routes._ACTIVE_CODES.items()):
-            if isinstance(code_entry, dict) and (code_entry.get("old_token") or "").strip() == token:
-                transfer_routes._ACTIVE_CODES.pop(code_key, None)
-                active_codes_removed += 1
+    for code_key, code_entry in list(transfer_routes._ACTIVE_CODES.items()):
+        entry_old_tok = (
+            code_entry.get("old_token")
+            if isinstance(code_entry, dict)
+            else getattr(code_entry, "old_token", None)
+        )
+        if (entry_old_tok or "").strip() == token:
+            transfer_routes._ACTIVE_CODES.pop(code_key, None)
+            active_codes_removed += 1
 
     ledger_removed = erase_transfer_records_for_token(token)
     transfer_records_removed = active_codes_removed + ledger_removed

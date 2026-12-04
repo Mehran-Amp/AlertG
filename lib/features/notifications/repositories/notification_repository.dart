@@ -22,8 +22,8 @@ class NotificationRepository {
   Future<void> load() async {
     try {
       final file = _file;
-      if (await file.exists()) {
-        final content = await file.readAsString();
+      if (file.existsSync()) {
+        final content = file.readAsStringSync();
         if (content.trim().isNotEmpty) {
           final dynamic decoded = jsonDecode(content);
           if (decoded is Map<String, dynamic> && decoded['logs'] is List) {
@@ -125,13 +125,13 @@ class NotificationRepository {
       final tempFile = _tempFile;
       final targetFile = _file;
 
-      if (!await targetFile.parent.exists()) {
-        await targetFile.parent.create(recursive: true);
+      if (!targetFile.parent.existsSync()) {
+        targetFile.parent.createSync(recursive: true);
       }
 
-      await tempFile.writeAsString(jsonString, flush: true);
-      if (await tempFile.exists()) {
-        await tempFile.rename(targetFile.path);
+      tempFile.writeAsStringSync(jsonString, flush: true);
+      if (tempFile.existsSync()) {
+        tempFile.renameSync(targetFile.path);
       }
     } catch (e) {
       debugPrint('Error persisting notifications: $e');

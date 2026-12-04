@@ -55,7 +55,7 @@ class DeliveryAckService {
       final target = _fileFor(dir, deliveryId);
       if (target.existsSync()) return;
       final tmp = File('${target.path}.tmp');
-      await tmp.writeAsString(
+      tmp.writeAsStringSync(
         jsonEncode({
           'delivery_id': deliveryId,
           'shown': shown,
@@ -63,7 +63,7 @@ class DeliveryAckService {
         }),
         flush: true,
       );
-      await tmp.rename(target.path);
+      tmp.renameSync(target.path);
     } catch (e, st) {
       await ServiceLogger.logError('ack.enqueue', e, st);
     }
@@ -92,7 +92,7 @@ class DeliveryAckService {
             try { f.deleteSync(); } catch (_) {}
             continue;
           }
-          final content = await f.readAsString();
+          final content = f.readAsStringSync();
           final parsed = jsonDecode(content) as Map<String, dynamic>;
           final id = (parsed['delivery_id'] as String?) ?? '';
           final shown = parsed['shown'] as bool? ?? true;

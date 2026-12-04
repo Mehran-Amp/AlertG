@@ -49,8 +49,11 @@ class ServiceLogger {
     debugPrint('📋 [ServiceLog] $line');
     try {
       final f = await _file();
-      await f.writeAsString(line, mode: FileMode.append, flush: true);
-      await _trimIfNeeded(f);
+      if (!f.parent.existsSync()) {
+        f.parent.createSync(recursive: true);
+      }
+      f.writeAsStringSync(line, mode: FileMode.append, flush: true);
+      _trimIfNeededSync(f);
     } catch (e) {
       debugPrint('⚠️ [ServiceLogger] write failed: $e');
     }
@@ -63,23 +66,27 @@ class ServiceLogger {
     debugPrint('📋 [ServiceLog] $line');
     try {
       final f = await _file();
-      await f.writeAsString(line, mode: FileMode.append, flush: true);
-      await _trimIfNeeded(f);
+      if (!f.parent.existsSync()) {
+        f.parent.createSync(recursive: true);
+      }
+      f.writeAsStringSync(line, mode: FileMode.append, flush: true);
+      _trimIfNeededSync(f);
     } catch (e) {
       debugPrint('⚠️ [ServiceLogger] write failed: $e');
     }
   }
 
-  static Future<void> _trimIfNeeded(File f) async {
+  static void _trimIfNeededSync(File f) {
     try {
-      final length = await f.length();
+      if (!f.existsSync()) return;
+      final length = f.lengthSync();
       if (length <= _maxBytes) return;
-      final raf = await f.open(mode: FileMode.read);
-      final bytes = await raf.read(_trimToBytes);
-      await raf.close();
+      final raf = f.openSync(mode: FileMode.read);
+      final bytes = raf.readSync(_trimToBytes);
+      raf.closeSync();
       final tmp = File('${f.path}.tmp');
-      await tmp.writeAsBytes(bytes, flush: true);
-      await tmp.rename(f.path);
+      tmp.writeAsBytesSync(bytes, flush: true);
+      tmp.renameSync(f.path);
     } catch (_) {}
   }
 }

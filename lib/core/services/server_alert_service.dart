@@ -178,7 +178,7 @@ class ServerAlertService {
     try {
       final f = await _syncFlagFile();
       if (!f.parent.existsSync()) f.parent.createSync(recursive: true);
-      await f.writeAsString(DateTime.now().toIso8601String(), flush: true);
+      f.writeAsStringSync(DateTime.now().toIso8601String(), flush: true);
     } catch (e) {
       debugPrint('⚠️ [Sync] write flag failed: $e');
     }
@@ -187,7 +187,7 @@ class ServerAlertService {
   static Future<void> _clearSyncFlag() async {
     try {
       final f = await _syncFlagFile();
-      if (f.existsSync()) await f.delete();
+      if (f.existsSync()) f.deleteSync();
       _syncPending = false;
     } catch (e) {
       debugPrint('⚠️ [Sync] clear flag failed: $e');
@@ -773,7 +773,8 @@ class ServerAlertService {
   static Future<void> _writeBaseline() async {
     try {
       final f = await _baselineFile();
-      await f.writeAsString(
+      if (!f.parent.existsSync()) f.parent.createSync(recursive: true);
+      f.writeAsStringSync(
         jsonEncode({'set_at': DateTime.now().toUtc().toIso8601String()}),
         flush: true,
       );
@@ -908,8 +909,8 @@ class ServerAlertService {
       try {
         final dir = await getApplicationDocumentsDirectory();
         final sFile = File('${dir.path}/settings.json');
-        if (await sFile.exists()) {
-          final sData = jsonDecode(await sFile.readAsString());
+        if (sFile.existsSync()) {
+          final sData = jsonDecode(sFile.readAsStringSync());
           telegramChatId = sData['telegramChatId'] as String?;
           final savedEmail = sData['userEmail'] as String?;
           if (savedEmail != null && savedEmail.trim().isNotEmpty) {
@@ -1044,8 +1045,8 @@ class ServerAlertService {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final f = File('${dir.path}/sync_baseline.json');
-      if (await f.exists()) {
-        await f.delete();
+      if (f.existsSync()) {
+        f.deleteSync();
       }
     } catch (e) {
       debugPrint('⚠ [Baseline] deleteBaseline failed: $e');
@@ -1428,8 +1429,8 @@ class ServerAlertService {
       try {
         final dir = await getApplicationDocumentsDirectory();
         final sFile = File('${dir.path}/settings.json');
-        if (await sFile.exists()) {
-          final sData = jsonDecode(await sFile.readAsString());
+        if (sFile.existsSync()) {
+          final sData = jsonDecode(sFile.readAsStringSync());
           telegramChatId = sData['telegramChatId'] as String?;
         }
       } catch (_) {}

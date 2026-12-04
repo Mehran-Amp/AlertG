@@ -22,8 +22,8 @@ Future<Map<String, dynamic>> loadMasterSettingsFromDisk() async {
     final dir = notificationSettingsDirOverride ??
         await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/settings.json');
-    if (await file.exists()) {
-      final content = await file.readAsString();
+    if (file.existsSync()) {
+      final content = file.readAsStringSync();
       if (content.trim().isNotEmpty) {
         return jsonDecode(content) as Map<String, dynamic>;
       }
@@ -47,8 +47,8 @@ Future<bool> loadRuleBreakThroughQuietFromDisk(String? alertId) async {
     final dir = notificationSettingsDirOverride ??
         await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/alerts.json');
-    if (!await file.exists()) return false;
-    final content = await file.readAsString();
+    if (!file.existsSync()) return false;
+    final content = file.readAsStringSync();
     if (content.trim().isEmpty) return false;
     final decoded = jsonDecode(content);
     List<dynamic>? rulesList;

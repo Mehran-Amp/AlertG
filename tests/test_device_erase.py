@@ -168,7 +168,11 @@ class TestDeviceEraseD2:
         assert r_code.status_code == 200
 
         storage_transfer.record_transfer(TOKEN_C, TOKEN_A, now_ts=1750000100)
-        storage_transfer.record_transfer(TOKEN_B, TOKEN_C, now_ts=1750000200)
+        storage_transfer.record_transfer(
+            TOKEN_B,
+            "fcm_token_device_D_4444444444444444444444444444444444444444",
+            now_ts=1750000200,
+        )
 
         with caplog.at_level(logging.INFO):
             resp = client.post(

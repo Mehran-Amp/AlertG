@@ -576,7 +576,7 @@ void main() {
 
         // Settings reset to factory defaults
         expect(settingsService.settings.hasCompletedLanguageSetup, isFalse);
-        expect(settingsService.settings.telegramChatId, isEmpty);
+        expect(settingsService.settings.telegramChatId ?? '', isEmpty);
 
         // First-launch onboarding wizard opened
         expect(find.byType(FirstLaunchOnboardingWizard), findsOneWidget);

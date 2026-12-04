@@ -136,8 +136,8 @@ class JsonAlertRuleRepository {
     // Helper: try to parse a file and return the list of rules, or null on failure.
     Future<List<AlertRule>?> _tryParse(File f) async {
       try {
-        if (!await f.exists()) return null;
-        final content = await f.readAsString();
+        if (!f.existsSync()) return null;
+        final content = f.readAsStringSync();
         if (content.trim().isEmpty) return null;
 
         // Mojibake backup (unchanged behaviour)
@@ -149,13 +149,13 @@ class JsonAlertRuleRepository {
           try {
             final initialBackup =
                 File('$_storageDirectoryPath/alerts_original_corrupted.json.bak');
-            if (!await initialBackup.exists()) {
-              await f.copy(initialBackup.path);
+            if (!initialBackup.existsSync()) {
+              f.copySync(initialBackup.path);
               debugPrint('📦 [Backup] Preserved original pre-repair backup: ${initialBackup.path}');
             }
             final ts = DateTime.now().toIso8601String().replaceAll(':', '-');
             final timeBackup = File('$_storageDirectoryPath/alerts_backup_$ts.json');
-            await f.copy(timeBackup.path);
+            f.copySync(timeBackup.path);
             debugPrint('📦 [Backup] Created timestamped backup: ${timeBackup.path}');
           } catch (be) {
             debugPrint('⚠️ [Backup] Warning backing up alerts file: $be');
@@ -213,7 +213,7 @@ class JsonAlertRuleRepository {
       }
 
       // 2. Try the backup.
-      final mainExists = await mainFile.exists();
+      final mainExists = mainFile.existsSync();
       if (mainExists) {
         parsed = await _tryParse(bakFile);
         if (parsed != null) {
@@ -242,7 +242,7 @@ class JsonAlertRuleRepository {
               .replaceAll(':', '-')
               .replaceAll('.', '-');
           final corruptPath = '$_storageDirectoryPath/alerts_corrupt_$ts.json';
-          await mainFile.copy(corruptPath);
+          mainFile.copySync(corruptPath);
           debugPrint('🚨 [Repo] alerts.json is corrupt; moved to $corruptPath');
         } catch (ce) {
           debugPrint('⚠️ [Repo] Could not preserve corrupt file: $ce');
@@ -559,22 +559,22 @@ class JsonAlertRuleRepository {
       final bakFile = File('${targetFile.path}.bak');
 
       // Ensure directory exists
-      if (!await targetFile.parent.exists()) {
-        await targetFile.parent.create(recursive: true);
+      if (!targetFile.parent.existsSync()) {
+        targetFile.parent.createSync(recursive: true);
       }
 
       // 1. Write the new content to a temp file (flush to disk before rename).
-      await tmpFile.writeAsString(jsonString, flush: true);
+      tmpFile.writeAsStringSync(jsonString, flush: true);
 
       // 2. Back up the current good file (only if it exists and parses).
       //    If parsing fails, keep the existing .bak untouched so we never
       //    overwrite the last known-good copy with a corrupt one.
-      if (await targetFile.exists()) {
+      if (targetFile.existsSync()) {
         try {
-          final previous = await targetFile.readAsString();
+          final previous = targetFile.readAsStringSync();
           if (previous.trim().isNotEmpty) {
             jsonDecode(previous); // throws if corrupt
-            await targetFile.copy(bakFile.path);
+            targetFile.copySync(bakFile.path);
           }
         } catch (_) {
           // Current file is corrupt; do not overwrite the .bak.
@@ -582,14 +582,14 @@ class JsonAlertRuleRepository {
       }
 
       // 3. Atomic rename: on the same filesystem this is a single OS operation.
-      await tmpFile.rename(targetFile.path);
+      tmpFile.renameSync(targetFile.path);
     } catch (e, stack) {
       debugPrint('Error persisting rules to JSON: $e\n$stack');
       // Best-effort cleanup of a leftover tmp file.
       try {
         final tmpFile = File('${_file.path}.tmp');
-        if (await tmpFile.exists()) {
-          await tmpFile.delete();
+        if (tmpFile.existsSync()) {
+          tmpFile.deleteSync();
         }
       } catch (_) {}
     } finally {
@@ -612,8 +612,8 @@ class JsonAlertRuleRepository {
   Future<void> _reloadFromDiskUnderLock() async {
     try {
       final f = _file;
-      if (!await f.exists()) return;
-      final content = await f.readAsString();
+      if (!f.existsSync()) return;
+      final content = f.readAsStringSync();
       if (content.trim().isEmpty) return;
       final dynamic decoded = jsonDecode(content);
       final List<AlertRule> parsed = <AlertRule>[];
@@ -657,29 +657,29 @@ class JsonAlertRuleRepository {
       final tmpFile = File('${targetFile.path}.tmp');
       final bakFile = File('${targetFile.path}.bak');
 
-      if (!await targetFile.parent.exists()) {
-        await targetFile.parent.create(recursive: true);
+      if (!targetFile.parent.existsSync()) {
+        targetFile.parent.createSync(recursive: true);
       }
 
-      await tmpFile.writeAsString(jsonString, flush: true);
+      tmpFile.writeAsStringSync(jsonString, flush: true);
 
-      if (await targetFile.exists()) {
+      if (targetFile.existsSync()) {
         try {
-          final previous = await targetFile.readAsString();
+          final previous = targetFile.readAsStringSync();
           if (previous.trim().isNotEmpty) {
             jsonDecode(previous);
-            await targetFile.copy(bakFile.path);
+            targetFile.copySync(bakFile.path);
           }
         } catch (_) {}
       }
 
-      await tmpFile.rename(targetFile.path);
+      tmpFile.renameSync(targetFile.path);
     } catch (e, stack) {
       debugPrint('Error persisting rules (locked): $e\n$stack');
       try {
         final tmpFile = File('${_file.path}.tmp');
-        if (await tmpFile.exists()) {
-          await tmpFile.delete();
+        if (tmpFile.existsSync()) {
+          tmpFile.deleteSync();
         }
       } catch (_) {}
     }
