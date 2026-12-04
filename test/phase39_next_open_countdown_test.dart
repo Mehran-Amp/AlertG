@@ -318,18 +318,25 @@ void main() {
 
       // Also verify restoreUserAlertsFromCloud maps both fields and updates clockOffset
       ServerAlertService.resetSyncStateForTesting();
-      ServerAlertService.clockForTesting = () => wrongDeviceNow;
+      final alertsFile = File('${testDir.path}/alerts.json');
+      if (alertsFile.existsSync()) {
+        alertsFile.deleteSync();
+      }
+      final wrongDeviceNow2 = DateTime.utc(2026, 12, 5, 11, 0, 0); // 1h SLOW
+      final serverNowSec2 = serverNowSec;
+      final nextOpenSec2 = serverNowSec2 + const Duration(days: 3, hours: 2).inSeconds;
+      ServerAlertService.clockForTesting = () => wrongDeviceNow2;
       ServerAlertService.httpClientForTesting = MockClient((request) async {
         return http.Response(
           jsonEncode([
             {
-              'id': 'e2-refresh-rule',
+              'id': 'e2-restore-rule',
               'exchange': 'global_stocks',
               'market_open': false,
               'market_state': 'WEEKEND_CLOSED',
-              'market_next_open_utc': nextOpenSec,
-              'server_now_utc': serverNowSec,
-              'raw_rule': seeded.toJson(),
+              'market_next_open_utc': nextOpenSec2,
+              'server_now_utc': serverNowSec2,
+              'raw_rule': seeded.copyWith().toJson()..['uuid'] = 'e2-restore-rule',
             },
           ]),
           200,
@@ -340,12 +347,15 @@ void main() {
         userEmail: 'user_default',
       );
       expect(restoredCount, 1);
-      expect(ServerAlertService.serverClockOffsetSeconds, -7200);
+      expect(ServerAlertService.serverClockOffsetSeconds, 3600);
 
-      await repo.load();
-      final restoredRule = repo.allRules.single;
-      expect(restoredRule.serverMarketNextOpenUtc, nextOpenSec);
-      expect(restoredRule.serverNowUtc, serverNowSec);
+      final restoredRepo = JsonAlertRuleRepository(testDir.path);
+      await restoredRepo.load();
+      final restoredRule = restoredRepo.allRules.singleWhere(
+        (r) => r.uuid == 'e2-restore-rule',
+      );
+      expect(restoredRule.serverMarketNextOpenUtc, nextOpenSec2);
+      expect(restoredRule.serverNowUtc, serverNowSec2);
     });
   });
 

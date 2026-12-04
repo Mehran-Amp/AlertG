@@ -655,6 +655,22 @@ class ServerAlertService {
     return trimmed.isEmpty ? null : trimmed;
   }
 
+  static int? _parseServerMarketNextOpenUtc(Map<String, dynamic> item) {
+    final raw = item['market_next_open_utc'];
+    if (raw is! num) return null;
+    final secs = raw.toDouble();
+    if (!secs.isFinite || secs <= 0) return null;
+    return secs.round();
+  }
+
+  static int? _parseServerNowUtc(Map<String, dynamic> item) {
+    final raw = item['server_now_utc'];
+    if (raw is! num) return null;
+    final secs = raw.toDouble();
+    if (!secs.isFinite || secs <= 0) return null;
+    return secs.round();
+  }
+
 
 
   static bool get isServerAvailable {
