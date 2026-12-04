@@ -38,6 +38,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const _widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
   bool _isOpeningCreateAlert = false;
+  bool _isShowingTransferredDialog = false;
 
   int _currentIndex = 1;
   final List<int> _tabHistory = [1];
@@ -62,16 +63,44 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         }
       });
     }
+    ServerAlertService.transferredNoticePending.addListener(_onTransferredNoticeChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         FirstLaunchOnboardingWizard.showIfNeeded(context);
         _consumePendingWidgetAction();
+        _onTransferredNoticeChanged();
         final settings = context.read<SettingsService>().settings;
         MarketEventsService.instance.ensureFreshForLanguage(
           settings.language,
           includeIran: settings.showIranMarkets,
         );
       }
+    });
+  }
+
+  void _onTransferredNoticeChanged() {
+    if (!mounted || _isShowingTransferredDialog) return;
+    if (!ServerAlertService.transferredNoticePending.value) return;
+    _isShowingTransferredDialog = true;
+    ServerAlertService.markTransferredNoticeConsumed();
+
+    final lang = context.read<SettingsService>().settings.language;
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        key: const Key('device_transferred_dialog'),
+        title: Text(AppStrings.get('transfer_old_device_dialog_title', lang)),
+        content: Text(AppStrings.get('transfer_old_device_dialog_body', lang)),
+        actions: [
+          FilledButton(
+            key: const Key('device_transferred_dialog_ok'),
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(AppStrings.get('transfer_old_device_dialog_ok', lang)),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      _isShowingTransferredDialog = false;
     });
   }
 
@@ -130,6 +159,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    ServerAlertService.transferredNoticePending.removeListener(_onTransferredNoticeChanged);
     if (!kIsWeb) {
       _widgetChannel.setMethodCallHandler(null);
     }

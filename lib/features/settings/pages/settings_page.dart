@@ -28,6 +28,7 @@ import 'subpages/reliability_settings_page.dart';
 import '../../subscription/models/subscription_tier.dart';
 import '../../subscription/pages/subscription_plans_page.dart';
 import '../../subscription/services/subscription_policy.dart';
+import 'subpages/device_transfer_page.dart';
 import 'subpages/telegram_settings_page.dart';
 
 /// Clean, grouped mobile Settings Hub.
@@ -997,6 +998,18 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsSectionTitle(title: AppStrings.get('settings_group_data', lang)),
           SettingsCardGroup(
             children: [
+              SettingsNavRow(
+                key: const Key('settings_nav_transfer_device'),
+                icon: Icons.phonelink_setup_rounded,
+                iconColor: theme.colorScheme.primary,
+                title: AppStrings.get('transfer_device_title', lang),
+                subtitle: AppStrings.get('transfer_device_subtitle', lang),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const DeviceTransferPage()),
+                  );
+                },
+              ),
               SettingsNavRow(
                 key: const Key('settings_action_export'),
                 icon: Icons.cloud_upload_rounded,

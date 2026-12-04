@@ -11,6 +11,43 @@ import '../../features/alert_engine/repositories/json_alert_rule_repository.dart
 import '../../features/watchlist/pages/create_alert_flow.dart' show CheckUnit;
 import 'fcm_notification_service.dart';
 
+/// Error categories for device-to-device alert transfer requests (Phase C3).
+enum TransferErrorCode {
+  none,
+  invalidOrExpired,
+  nothingToTransfer,
+  rateLimited,
+  offline,
+  serverError,
+}
+
+/// Result of `POST /api/transfer/create`.
+class TransferCreateResult {
+  final bool ok;
+  final String? code;
+  final int expiresInSeconds;
+  final TransferErrorCode errorCode;
+
+  const TransferCreateResult({
+    required this.ok,
+    this.code,
+    this.expiresInSeconds = 0,
+    this.errorCode = TransferErrorCode.none,
+  });
+}
+
+/// Result of `POST /api/transfer/redeem`.
+class TransferRedeemResult {
+  final bool ok;
+  final int movedCount;
+  final TransferErrorCode errorCode;
+
+  const TransferRedeemResult({
+    required this.ok,
+    this.movedCount = 0,
+    this.errorCode = TransferErrorCode.none,
+  });
+}
 
 /// ServerAlertService handles communication with the Python Alert Engine backend
 class ServerAlertService {
@@ -79,7 +116,30 @@ class ServerAlertService {
     _loadFailedProvider = provider;
   }
 
-  
+  /// Phase C3: handler invoked when the server confirms (`409 {"status":"transferred"}`)
+  /// that this device's alerts were transferred to a new phone.
+  static Future<void> Function()? _clearLocalRulesHandler;
+  static void registerClearLocalRulesHandler(Future<void> Function() handler) {
+    _clearLocalRulesHandler = handler;
+  }
+
+  static bool _deviceTransferred = false;
+  static bool _transferredNoticeShown = false;
+
+  /// True once the server returns `409 {"status":"transferred"}` for this device.
+  /// While true, all push/sync calls are stopped to prevent ping-pong.
+  static bool get isDeviceTransferred => _deviceTransferred;
+
+  /// Fires once (value becomes `true`) so the UI can display a one-time notice
+  /// dialog explaining that alerts moved to the new phone.
+  static final ValueNotifier<bool> transferredNoticePending = ValueNotifier<bool>(false);
+
+  /// Marks the one-time transferred dialog notice as consumed so it never repeats.
+  static void markTransferredNoticeConsumed() {
+    _transferredNoticeShown = true;
+    transferredNoticePending.value = false;
+  }
+
   /// Public getter for the registered rules provider (used by the service
   /// isolate's 60s periodic sync and by the UI-resume sync).
   static List<AlertRule> Function()? get rulesProvider => _rulesProvider;
@@ -167,10 +227,254 @@ class ServerAlertService {
     _circuitBreakerUntil = null;
     _rulesProvider = null;
     _loadFailedProvider = null;
+    _clearLocalRulesHandler = null;
+    _deviceTransferred = false;
+    _transferredNoticeShown = false;
+    transferredNoticePending.value = false;
     httpClientForTesting = null;
     clockForTesting = null;
     _lastServerStatusRefreshAt = null;
     _serverStatusRefreshInFlight = false;
+  }
+
+  /// Strips spaces and dashes and uppercases a transfer code.
+  static String normalizeTransferCode(String raw) {
+    return raw.replaceAll(RegExp(r'[\s\-]+'), '').toUpperCase();
+  }
+
+  /// Formats an 8-character transfer code as `XXXX-XXXX` for display.
+  static String formatTransferCode(String raw) {
+    final norm = normalizeTransferCode(raw);
+    if (norm.length == 8) {
+      return '${norm.substring(0, 4)}-${norm.substring(4)}';
+    }
+    return norm;
+  }
+
+  /// Returns true ONLY when the server explicitly answered HTTP 409 with
+  /// JSON `{"status": "transferred"}`. Never matches network errors or other codes.
+  static bool _isTransferredResponse(http.Response response) {
+    if (response.statusCode != 409) return false;
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      return decoded is Map && decoded['status'] == 'transferred';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Handles confirmed device transfer on the old phone:
+  /// stops pushing, clears local rules, deletes sync baseline, and triggers one-time notice.
+  static Future<void> _handleDeviceTransferred() async {
+    _deviceTransferred = true;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _syncDirty = false;
+    _pendingRules = null;
+    _pendingUserId = null;
+    await _clearSyncFlag();
+
+    final clearHandler = _clearLocalRulesHandler;
+    if (clearHandler != null) {
+      try {
+        await clearHandler();
+      } catch (e) {
+        debugPrint('⚠️ [Transfer] Failed to clear local rules: $e');
+      }
+    }
+
+    await deleteBaseline();
+
+    if (!_transferredNoticeShown) {
+      transferredNoticePending.value = true;
+    }
+  }
+
+  /// Phase C3: Creates a single-use 8-char transfer code (10 min TTL) for this device's alerts.
+  static Future<TransferCreateResult> createTransferCode({
+    String? fcmTokenOverride,
+  }) async {
+    try {
+      final token = (fcmTokenOverride ?? await FCMNotificationService.getFCMToken()).trim();
+      if (token.isEmpty) {
+        return const TransferCreateResult(
+          ok: false,
+          errorCode: TransferErrorCode.nothingToTransfer,
+        );
+      }
+
+      final url = Uri.parse('$effectiveBaseUrl/api/transfer/create');
+      final client = httpClientForTesting;
+      final response = client != null
+          ? await client
+              .post(
+                url,
+                headers: _buildHeaders(),
+                body: jsonEncode({'fcm_token': token}),
+              )
+              .timeout(const Duration(seconds: 15))
+          : await http
+              .post(
+                url,
+                headers: _buildHeaders(),
+                body: jsonEncode({'fcm_token': token}),
+              )
+              .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is Map) {
+          final code = (decoded['code'] as String?)?.trim() ?? '';
+          final expiresIn = (decoded['expires_in'] as num?)?.toInt() ?? 600;
+          if (code.isNotEmpty) {
+            return TransferCreateResult(
+              ok: true,
+              code: code,
+              expiresInSeconds: expiresIn > 0 ? expiresIn : 600,
+            );
+          }
+        }
+        return const TransferCreateResult(
+          ok: false,
+          errorCode: TransferErrorCode.serverError,
+        );
+      }
+      if (response.statusCode == 404) {
+        return const TransferCreateResult(
+          ok: false,
+          errorCode: TransferErrorCode.nothingToTransfer,
+        );
+      }
+      if (response.statusCode == 429) {
+        return const TransferCreateResult(
+          ok: false,
+          errorCode: TransferErrorCode.rateLimited,
+        );
+      }
+      return const TransferCreateResult(
+        ok: false,
+        errorCode: TransferErrorCode.serverError,
+      );
+    } on SocketException {
+      return const TransferCreateResult(
+        ok: false,
+        errorCode: TransferErrorCode.offline,
+      );
+    } on TimeoutException {
+      return const TransferCreateResult(
+        ok: false,
+        errorCode: TransferErrorCode.offline,
+      );
+    } on http.ClientException {
+      return const TransferCreateResult(
+        ok: false,
+        errorCode: TransferErrorCode.offline,
+      );
+    } catch (e) {
+      debugPrint('⚠️ [Transfer] createTransferCode error: $e');
+      return const TransferCreateResult(
+        ok: false,
+        errorCode: TransferErrorCode.serverError,
+      );
+    }
+  }
+
+  /// Phase C3: Redeems an 8-char transfer code to move the old device's alerts to this device.
+  static Future<TransferRedeemResult> redeemTransferCode(
+    String rawCode, {
+    String? fcmTokenOverride,
+  }) async {
+    final normalized = normalizeTransferCode(rawCode);
+    if (normalized.isEmpty) {
+      return const TransferRedeemResult(
+        ok: false,
+        errorCode: TransferErrorCode.invalidOrExpired,
+      );
+    }
+
+    try {
+      final token = (fcmTokenOverride ?? await FCMNotificationService.getFCMToken()).trim();
+      if (token.isEmpty) {
+        return const TransferRedeemResult(
+          ok: false,
+          errorCode: TransferErrorCode.serverError,
+        );
+      }
+
+      final url = Uri.parse('$effectiveBaseUrl/api/transfer/redeem');
+      final client = httpClientForTesting;
+      final response = client != null
+          ? await client
+              .post(
+                url,
+                headers: _buildHeaders(),
+                body: jsonEncode({
+                  'code': normalized,
+                  'new_fcm_token': token,
+                }),
+              )
+              .timeout(const Duration(seconds: 15))
+          : await http
+              .post(
+                url,
+                headers: _buildHeaders(),
+                body: jsonEncode({
+                  'code': normalized,
+                  'new_fcm_token': token,
+                }),
+              )
+              .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        final movedCount = decoded is Map
+            ? ((decoded['moved_count'] as num?)?.toInt() ?? 0)
+            : 0;
+        // This device is now an active recipient.
+        _deviceTransferred = false;
+        return TransferRedeemResult(
+          ok: true,
+          movedCount: movedCount,
+        );
+      }
+      if (response.statusCode == 400 || response.statusCode == 404) {
+        return const TransferRedeemResult(
+          ok: false,
+          errorCode: TransferErrorCode.invalidOrExpired,
+        );
+      }
+      if (response.statusCode == 429) {
+        return const TransferRedeemResult(
+          ok: false,
+          errorCode: TransferErrorCode.rateLimited,
+        );
+      }
+      return const TransferRedeemResult(
+        ok: false,
+        errorCode: TransferErrorCode.serverError,
+      );
+    } on SocketException {
+      return const TransferRedeemResult(
+        ok: false,
+        errorCode: TransferErrorCode.offline,
+      );
+    } on TimeoutException {
+      return const TransferRedeemResult(
+        ok: false,
+        errorCode: TransferErrorCode.offline,
+      );
+    } on http.ClientException {
+      return const TransferRedeemResult(
+        ok: false,
+        errorCode: TransferErrorCode.offline,
+      );
+    } catch (e) {
+      debugPrint('⚠️ [Transfer] redeemTransferCode error: $e');
+      return const TransferRedeemResult(
+        ok: false,
+        errorCode: TransferErrorCode.serverError,
+      );
+    }
   }
 
   /// Test-only hook: reset 60s server status refresh throttle state.
@@ -406,6 +710,11 @@ class ServerAlertService {
       return false;
     }
 
+    if (_deviceTransferred) {
+      debugPrint('⏸️ [Sync] skipped: device alerts were transferred to another phone');
+      return false;
+    }
+
     // Single-flight: coalesce concurrent calls. The latest rules/userId from
     // the second caller are kept in _pendingRules/_pendingUserId and run once
     // after the current sync finishes (a while loop, not recursion).
@@ -621,6 +930,10 @@ class ServerAlertService {
         }
         debugPrint('✅ All alerts successfully synced to Python server for user $effectiveUserId (mode: $syncMode)');
         return true;
+      } else if (_isTransferredResponse(response)) {
+        debugPrint('ℹ️ [Sync] Server reported device alerts were transferred (409). Clearing local rules and stopping push.');
+        await _handleDeviceTransferred();
+        return false;
       } else {
         debugPrint('❌ Sync error: ${_parseErrorMessage(response)}');
         _scheduleRetry();
@@ -1010,6 +1323,10 @@ class ServerAlertService {
     String? upperSound,
     String? lowerSound,
   }) async {
+    if (_deviceTransferred) {
+      debugPrint('⏸️ [CreateAlert] skipped: device alerts were transferred to another phone');
+      return false;
+    }
     try {
       // Get the device's FCM token
       final fcmToken = await FCMNotificationService.getFCMToken();
@@ -1068,17 +1385,22 @@ class ServerAlertService {
         if (telegramChatId != null && telegramChatId.isNotEmpty) 'telegram_chat_id': telegramChatId,
       };
 
-      debugPrint('📤 Sending alert to Python server: $payload');
-
-      final response = await http.post(
-        url,
-        headers: _buildHeaders(),
-        body: jsonEncode(payload),
-      ).timeout(const Duration(seconds: 30));
+      final client = httpClientForTesting;
+      final response = client != null
+          ? await client
+              .post(url, headers: _buildHeaders(), body: jsonEncode(payload))
+              .timeout(const Duration(seconds: 30))
+          : await http
+              .post(url, headers: _buildHeaders(), body: jsonEncode(payload))
+              .timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         debugPrint('✅ Alert successfully created on Python server: ${utf8.decode(response.bodyBytes)}');
         return true;
+      } else if (_isTransferredResponse(response)) {
+        debugPrint('ℹ️ [CreateAlert] Server reported device alerts were transferred (409).');
+        await _handleDeviceTransferred();
+        return false;
       } else {
         debugPrint('❌ Failed to create alert on server: ${_parseErrorMessage(response)}');
       }

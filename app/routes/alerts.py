@@ -8,6 +8,7 @@ import math
 from datetime import datetime, timezone
 from typing import Optional, List
 from fastapi import APIRouter, HTTPException, Response
+from fastapi.responses import JSONResponse
 from app.markets.common import normalize_symbol
 from app.config import (
     SYMBOL_RE, EXCHANGE_RE, CHAT_ID_RE,
@@ -19,6 +20,7 @@ from app.security import (
 from app.models import AlertCreate, Alert, AlertPublic
 from app.state import _db_lock
 from app.storage import ALERTS_DB, USER_PROFILES_DB, save_alerts_to_disk_async, save_user_profiles_to_disk_async
+from app.storage_transfer import is_token_transferred
 from app.notifier.safety import is_safe_webhook_url_async
 from app.notifier.telegram import format_alert_registered_telegram_msg, send_telegram_alert
 from app.notifier.outbox import _spawn
@@ -149,6 +151,8 @@ async def create_alert(alert_in: AlertCreate, response: Response = None):
             raise HTTPException(status_code=400, detail="delta_absolute must be a positive number.")
     if not alert_in.user_id.strip() or len(alert_in.user_id) > 128 or len(alert_in.fcm_token or "") > 512:
         raise HTTPException(status_code=400, detail="Invalid user_id or fcm_token.")
+    if alert_in.fcm_token and is_token_transferred(alert_in.fcm_token):
+        return JSONResponse(status_code=409, content={"status": "transferred"})
     if alert_in.telegram_chat_id:
         alert_in.telegram_chat_id = alert_in.telegram_chat_id.strip()
         if not CHAT_ID_RE.match(alert_in.telegram_chat_id):
@@ -339,6 +343,8 @@ async def sync_user_alerts(payload: dict):
         raise HTTPException(status_code=400, detail="user_id or a valid fcm_token is required.")
     if len(user_id) > 128 or len(fcm_token) > 512:
         raise HTTPException(status_code=400, detail="user_id or fcm_token too long.")
+    if fcm_token and is_token_transferred(fcm_token):
+        return JSONResponse(status_code=409, content={"status": "transferred"})
     if not isinstance(alerts_data, list) or len(alerts_data) > MAX_ALERTS_PER_USER:
         raise HTTPException(status_code=400, detail=f"'alerts' must be a list of at most {MAX_ALERTS_PER_USER} items.")
     try:

@@ -46,6 +46,7 @@ class JsonAlertRuleRepository {
   void _registerForServerSync() {
     ServerAlertService.registerRulesProvider(() => allRules);
     ServerAlertService.registerLoadFailedProvider(() => _loadFailed);
+    ServerAlertService.registerClearLocalRulesHandler(clearLocalOnly);
   }
 
   // ---------------------------------------------------------------------------
