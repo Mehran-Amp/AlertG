@@ -14,10 +14,14 @@ import '../../subscription/models/subscription_tier.dart';
 class SettingsService extends ChangeNotifier {
   final String _storageDirectoryPath;
   AppSettings _settings = const AppSettings();
+  Future<void> _writeChain = Future<void>.value();
 
   SettingsService(this._storageDirectoryPath);
 
   AppSettings get settings => _settings;
+
+  /// Waits for all queued `settings.json` writes to finish.
+  Future<void> flushPendingWrites() => _writeChain;
 
   File get _file => File('$_storageDirectoryPath/settings.json');
 
@@ -109,12 +113,16 @@ class SettingsService extends ChangeNotifier {
         persianDigits: usePersianDigits,
       );
     }
-    try {
-      final file = _file;
-      await file.writeAsString(jsonEncode(_settings.toJson()));
-    } catch (e) {
-      debugPrint('Failed to save settings.json: $e');
-    }
+    final payload = jsonEncode(_settings.toJson());
+    _writeChain = _writeChain.then((_) async {
+      try {
+        final file = _file;
+        await file.writeAsString(payload, flush: true);
+      } catch (e) {
+        debugPrint('Failed to save settings.json: $e');
+      }
+    });
+    await _writeChain;
   }
 
   Future<void> updateSettings(AppSettings newSettings) => update(newSettings);

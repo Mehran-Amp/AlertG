@@ -547,9 +547,9 @@ void main() {
           isFalse,
         );
 
-        // Let tap-triggered disk writes settle, then toggle Persian digits OFF.
+        // Flush queued disk writes cleanly, then toggle Persian digits OFF.
         await tester.runAsync(() async {
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await settingsService.flushPendingWrites();
           await settingsService.setPersianPriceDigits(false);
         });
         await tester.pump();
@@ -566,6 +566,7 @@ void main() {
         // Verify persistence by reloading a brand-new SettingsService from disk.
         final reloaded = SettingsService(tmpDir.path);
         await tester.runAsync(() async {
+          await settingsService.flushPendingWrites();
           await reloaded.load();
         });
         expect(reloaded.settings.quietHoursEnabled, isTrue);
