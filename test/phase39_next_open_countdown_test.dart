@@ -294,9 +294,14 @@ void main() {
               },
             ]),
             200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
           );
         }
-        return http.Response('[]', 200);
+        return http.Response(
+          '[]',
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       });
 
       final count = await ServerAlertService.refreshServerAlertStatuses(
@@ -340,6 +345,7 @@ void main() {
             },
           ]),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       });
 
