@@ -9,7 +9,8 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/alarmer_market_widget_layout"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@drawable/widget_preview_bento"
+    android:previewLayout="@layout/alarmer_market_widget_layout"
     android:updatePeriodMillis="1800000"
     android:description="@string/widget_crypto_desc">
 </appwidget-provider>

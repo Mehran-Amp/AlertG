@@ -290,6 +290,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
                 views.setTextViewText(R.id.dt_refresh_btn, "⟳")
 
+                val isFa = lang.lowercase() == "fa"
                 if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
                     val openPlansIntent = Intent(context, MainActivity::class.java).apply {
                         action = AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
@@ -313,7 +314,23 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                         R.id.dt_live_dot,
                         if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
                     )
-                    views.setTextViewText(R.id.dt_sub_meta, "ویجت زنده • ویژه Plus و Premium")
+                    views.setTextViewText(
+                        R.id.dt_sub_meta,
+                        if (isFa) "ویجت زنده • ویژه Plus و Premium" else "Live Widget • Plus & Premium"
+                    )
+                    views.setTextViewText(
+                        R.id.dt_locked_title,
+                        if (isFa) "ویجت ویژه اشتراک Plus و Premium" else "Plus & Premium Home Widget"
+                    )
+                    views.setTextViewText(
+                        R.id.dt_locked_subtitle,
+                        if (isFa) "برای نمایش ساعت، تاریخ و تیکر زنده بازارها اشتراک خود را ارتقا دهید"
+                        else "Upgrade your plan to unlock the live clock, date & market ticker widget"
+                    )
+                    views.setTextViewText(
+                        R.id.dt_locked_cta,
+                        if (isFa) "مشاهده پلن‌ها" else "View Plans"
+                    )
                     views.setTextColor(R.id.dt_locked_title, primaryColor)
                     views.setTextColor(R.id.dt_locked_subtitle, secondaryColor)
                     views.setInt(
@@ -372,12 +389,21 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     views.setTextColor(R.id.dt_live_dot, liveColor)
                     views.setTextColor(R.id.dt_sub_meta, secondaryColor)
                     val rawCount = activeItems.size.toString()
-                    val countStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
-                    val timeStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
-                    val meta = if (timeStr.isNotEmpty()) {
-                        "$countStr آلارم فعال • بروزرسانی $timeStr"
+                    val showFaDigits = isFa && usePersianDigits
+                    val countStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
+                    val timeStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
+                    val meta = if (isFa) {
+                        if (timeStr.isNotEmpty()) {
+                            "$countStr آلارم فعال • بروزرسانی $timeStr"
+                        } else {
+                            "$countStr آلارم فعال"
+                        }
                     } else {
-                        "$countStr آلارم فعال"
+                        if (timeStr.isNotEmpty()) {
+                            "$countStr active alerts • Updated $timeStr"
+                        } else {
+                            "$countStr active alerts"
+                        }
                     }
                     views.setTextViewText(R.id.dt_sub_meta, meta)
                 }
@@ -385,6 +411,14 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 if (activeItems.isEmpty()) {
                     views.setViewVisibility(R.id.dt_rows_container, View.GONE)
                     views.setViewVisibility(R.id.dt_empty_container, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.dt_empty_title,
+                        if (isFa) "هیچ آلارم فعالی ثبت نشده است" else "No active alerts yet"
+                    )
+                    views.setTextViewText(
+                        R.id.dt_empty_cta,
+                        if (isFa) "＋ ثبت آلارم جدید" else "＋ Add New Alert"
+                    )
                     views.setTextColor(R.id.dt_empty_title, primaryColor)
                     views.setInt(
                         R.id.dt_empty_cta,
@@ -422,9 +456,9 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
         )
 
         /**
-         * Dynamically selects the first upcoming event from cached `upcomingEvents` whose
-         * `startUtc` (epoch seconds) is strictly after `nowEpochSec`, and computes a live
-         * compact countdown phrase without any network request.
+         * Dynamically selects ONLY the single closest upcoming event from cached `upcomingEvents`
+         * whose `startUtc` (epoch seconds) is strictly after `nowEpochSec` (minimum `startUtc`),
+         * localizes known fallback titles if needed, and computes a natural localized countdown phrase.
          */
         fun resolveNearestUpcomingEvent(
             root: org.json.JSONObject?,
@@ -451,7 +485,9 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             }
 
             val chosen = bestObj ?: return null
-            val title = chosen.optString("title", "").trim()
+            val rawId = chosen.optString("id", "").trim()
+            val rawTitle = chosen.optString("title", "").trim()
+            val title = localizeKnownEventTitle(rawId, rawTitle, lang)
             val remainingSec = (bestStartUtc - nowEpochSec).coerceAtLeast(1L)
             val countdownText = formatCompactEventCountdown(
                 remainingSec = remainingSec,
@@ -481,49 +517,142 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             )
         }
 
+        fun localizeKnownEventTitle(eventId: String, rawTitle: String, lang: String): String {
+            val code = lang.trim().lowercase()
+            return when (eventId) {
+                "macro_fomc_rate" -> when (code) {
+                    "fa" -> "تصمیم نرخ بهره فدرال رزرو (FOMC)"
+                    "ar" -> "قرار سعر الفائدة الفيدرالي (FOMC)"
+                    "ckb" -> "بڕیاری نرخی سوودی فیدراڵ (FOMC)"
+                    "tr" -> "ABD Fed Faiz Kararı (FOMC)"
+                    "de" -> "US-Fed Zinsentscheidung (FOMC)"
+                    "fr" -> "Décision des taux de la Fed (FOMC)"
+                    "es" -> "Decisión de tipos de la Fed (FOMC)"
+                    "ru" -> "Решение ФРС США по ставке (FOMC)"
+                    "zh" -> "美联储利率决议 (FOMC)"
+                    "en" -> "US Fed Interest Rate Decision (FOMC)"
+                    else -> rawTitle
+                }
+                "crypto_eth_upgrade" -> when (code) {
+                    "fa" -> "ارتقای شبکه و هاردفورک اتریوم"
+                    "ar" -> "ترقية شبكة إيثريوم"
+                    "ckb" -> "نوێکردنەوەی تۆڕی ئێثەریۆم"
+                    "tr" -> "Ethereum Ağ Güncellemesi"
+                    "de" -> "Ethereum-Netzwerk-Upgrade"
+                    "fr" -> "Mise à niveau du réseau Ethereum"
+                    "es" -> "Actualización de la red Ethereum"
+                    "ru" -> "Обновление сети Ethereum"
+                    "zh" -> "以太坊网络升级与硬分叉"
+                    "en" -> "Ethereum Network Upgrade & Hard Fork"
+                    else -> rawTitle
+                }
+                "energy_eia_crude" -> when (code) {
+                    "fa" -> "گزارش ذخایر نفت خام آمریکا (EIA)"
+                    "ar" -> "تقرير مخزونات النفط الخام الأمريكية (EIA)"
+                    "ckb" -> "ڕاپۆرتی یەدەگی نەوتی خاوی ئەمریکا (EIA)"
+                    "tr" -> "EIA ABD Ham Petrol Stokları Raporu"
+                    "de" -> "EIA US-Rohöllagerbestände"
+                    "fr" -> "Stocks de pétrole brut EIA (USA)"
+                    "es" -> "Inventarios de petróleo crudo EIA (EE.UU.)"
+                    "ru" -> "Запасы сырой нефти в США (EIA)"
+                    "zh" -> "美国EIA原油库存报告"
+                    "en" -> "EIA US Crude Oil Inventories Report"
+                    else -> rawTitle
+                }
+                "stocks_nvda_earnings" -> when (code) {
+                    "fa" -> "گزارش درآمد فصلی انویدیا (NVDA)"
+                    "ar" -> "تقرير أرباح إنفيديا الفصلية (NVDA)"
+                    "ckb" -> "ڕاپۆرتی داهاتی وەرزی انڤیدیا (NVDA)"
+                    "tr" -> "NVIDIA (NVDA) Çeyreklik Kazanç Raporu"
+                    "de" -> "NVIDIA (NVDA) Quartalszahlen"
+                    "fr" -> "Résultats trimestriels NVIDIA (NVDA)"
+                    "es" -> "Resultados trimestrales de NVIDIA (NVDA)"
+                    "ru" -> "Квартальный отчёт NVIDIA (NVDA)"
+                    "zh" -> "英伟达 (NVDA) 季度财报发布"
+                    "en" -> "NVIDIA (NVDA) Quarterly Earnings Release"
+                    else -> rawTitle
+                }
+                else -> rawTitle
+            }
+        }
+
         fun formatCompactEventCountdown(
             remainingSec: Long,
             lang: String,
             usePersianDigits: Boolean
         ): String {
             if (remainingSec <= 0L) return ""
-            val useFaDigits = usePersianDigits || lang == "fa"
+            val code = lang.trim().lowercase()
+            val useFaDigits = code == "fa"
             fun fmtNum(n: Long): String {
                 val s = n.toString()
                 return if (useFaDigits) AlarmerCalendarHelper.toPersianDigits(s) else s
             }
 
-            val compact = when {
-                remainingSec < 3600L -> {
-                    val m = (remainingSec / 60L).coerceAtLeast(1L)
-                    "${fmtNum(m)}m"
-                }
-                remainingSec < 86400L -> {
-                    val h = remainingSec / 3600L
-                    val m = (remainingSec % 3600L) / 60L
-                    "${fmtNum(h)}h ${fmtNum(m)}m"
-                }
-                remainingSec <= 7L * 86400L -> {
-                    val d = remainingSec / 86400L
-                    val h = (remainingSec % 86400L) / 3600L
-                    "${fmtNum(d)}d ${fmtNum(h)}h"
-                }
-                else -> {
-                    val d = remainingSec / 86400L
-                    "${fmtNum(d)}d"
+            if (remainingSec < 3600L) {
+                val mins = (remainingSec / 60L).coerceAtLeast(1L)
+                val mStr = fmtNum(mins)
+                return when (code) {
+                    "fa" -> "$mStr دقیقه دیگر"
+                    "ar" -> "خلال $mStr دقيقة"
+                    "ckb" -> "$mStr خولەکی تر"
+                    "tr" -> "$mStr dk sonra"
+                    "de" -> "in $mStr Min."
+                    "fr" -> "dans $mStr min"
+                    "es" -> "en $mStr min"
+                    "ru" -> "через $mStr мин"
+                    "zh" -> "${mStr}分钟后"
+                    else -> {
+                        val mWord = if (mins == 1L) "min" else "mins"
+                        "$mStr $mWord"
+                    }
                 }
             }
 
-            return when (lang.lowercase()) {
-                "fa" -> "در $compact"
-                "ar" -> "خلال $compact"
-                "ckb" -> "لە $compact"
-                "tr" -> "$compact sonra"
-                "fr" -> "dans $compact"
-                "es" -> "en $compact"
-                "ru" -> "через $compact"
-                "zh" -> "${compact}后"
-                else -> "in $compact"
+            if (remainingSec < 86400L) {
+                val hours = remainingSec / 3600L
+                val mins = (remainingSec % 3600L) / 60L
+                val hStr = fmtNum(hours)
+                val mStr = fmtNum(mins)
+                return when (code) {
+                    "fa" -> if (mins > 0L) "$hStr ساعت و $mStr دقیقه دیگر" else "$hStr ساعت دیگر"
+                    "ar" -> if (mins > 0L) "خلال $hStr ساعة و $mStr دقيقة" else "خلال $hStr ساعة"
+                    "ckb" -> if (mins > 0L) "$hStr کاتژمێر و $mStr خولەکی تر" else "$hStr کاتژمێری تر"
+                    "tr" -> if (mins > 0L) "$hStr sa ve $mStr dk sonra" else "$hStr saat sonra"
+                    "de" -> if (mins > 0L) "in $hStr Std. und $mStr Min." else "in $hStr Std."
+                    "fr" -> if (mins > 0L) "dans $hStr h et $mStr min" else "dans $hStr h"
+                    "es" -> if (mins > 0L) "en $hStr h y $mStr min" else "en $hStr h"
+                    "ru" -> if (mins > 0L) "через $hStr ч и $mStr мин" else "через $hStr ч"
+                    "zh" -> if (mins > 0L) "${hStr}小时${mStr}分钟后" else "${hStr}小时后"
+                    else -> {
+                        val hWord = if (hours == 1L) "hour" else "hours"
+                        val mWord = if (mins == 1L) "min" else "mins"
+                        if (mins > 0L) "$hStr $hWord and $mStr $mWord" else "$hStr $hWord"
+                    }
+                }
+            }
+
+            val days = remainingSec / 86400L
+            val hours = (remainingSec % 86400L) / 3600L
+            val showHours = days <= 7L && hours > 0L
+            val dStr = fmtNum(days)
+            val hStr = fmtNum(hours)
+
+            return when (code) {
+                "fa" -> if (showHours) "$dStr روز و $hStr ساعت دیگر" else "$dStr روز دیگر"
+                "ar" -> if (showHours) "خلال $dStr يوم و $hStr ساعة" else "خلال $dStr يوم"
+                "ckb" -> if (showHours) "$dStr ڕۆژ و $hStr کاتژمێری تر" else "$dStr ڕۆژی تر"
+                "tr" -> if (showHours) "$dStr gün ve $hStr saat sonra" else "$dStr gün sonra"
+                "de" -> if (showHours) "in $dStr Tg. und $hStr Std." else "in $dStr Tg."
+                "fr" -> if (showHours) "dans $dStr j et $hStr h" else "dans $dStr j"
+                "es" -> if (showHours) "en $dStr d y $hStr h" else "en $dStr d"
+                "ru" -> if (showHours) "через $dStr дн. и $hStr ч" else "через $dStr дн."
+                "zh" -> if (showHours) "${dStr}天${hStr}小时后" else "${dStr}天后"
+                else -> {
+                    val dWord = if (days == 1L) "day" else "days"
+                    val hWord = if (hours == 1L) "hour" else "hours"
+                    if (showHours) "$dStr $dWord and $hStr $hWord" else "$dStr $dWord"
+                }
             }
         }
     }

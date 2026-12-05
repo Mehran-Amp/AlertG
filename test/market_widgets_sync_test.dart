@@ -306,6 +306,29 @@ void main() {
         showBanner: false,
       );
       expect(disabledBanner, isEmpty);
+
+      // Known fallback event IDs are localized to the active app language ('fa' vs 'en')
+      final fallbackFa = NativeWidgetSyncService.resolveUpcomingEventsForWidget(
+        nowUtc: nowUtc,
+        showBanner: true,
+        lang: 'fa',
+      );
+      expect(fallbackFa, isNotEmpty);
+      expect(
+        fallbackFa.any((e) => (e['title'] as String).contains('فدرال رزرو') || (e['title'] as String).contains('اتریوم') || (e['title'] as String).contains('نفت خام') || (e['title'] as String).contains('انویدیا')),
+        isTrue,
+      );
+
+      final fallbackEn = NativeWidgetSyncService.resolveUpcomingEventsForWidget(
+        nowUtc: nowUtc,
+        showBanner: true,
+        lang: 'en',
+      );
+      expect(fallbackEn, isNotEmpty);
+      expect(
+        fallbackEn.any((e) => (e['title'] as String).contains('FOMC') || (e['title'] as String).contains('Ethereum') || (e['title'] as String).contains('Crude Oil') || (e['title'] as String).contains('NVIDIA')),
+        isTrue,
+      );
     });
   });
 
@@ -341,16 +364,28 @@ void main() {
         expect(listProvider, contains('${p.substring(1)}.updateAllWidgets(context)'));
       }
 
-      const expectedXmlInfos = [
+      const allSevenXmlInfos = [
+        'android/app/src/main/res/xml/alarmer_widget_info.xml',
+        'android/app/src/main/res/xml/alarmer_bento_widget_info.xml',
         'android/app/src/main/res/xml/alarmer_crypto_widget_info.xml',
         'android/app/src/main/res/xml/alarmer_stocks_widget_info.xml',
         'android/app/src/main/res/xml/alarmer_bourse_widget_info.xml',
         'android/app/src/main/res/xml/alarmer_gold_fx_widget_info.xml',
         'android/app/src/main/res/xml/alarmer_date_ticker_widget_info.xml',
       ];
-      for (final path in expectedXmlInfos) {
-        expect(File(path).existsSync(), isTrue, reason: '$path must exist');
+      for (final path in allSevenXmlInfos) {
+        final file = File(path);
+        expect(file.existsSync(), isTrue, reason: '$path must exist');
+        final xml = file.readAsStringSync();
+        expect(xml, isNot(contains('@mipmap/ic_launcher')), reason: '$path must not use adaptive icon @mipmap/ic_launcher as previewImage');
+        expect(xml, contains('android:previewImage="@drawable/widget_preview_'), reason: '$path must define vector drawable previewImage');
+        expect(xml, contains('android:previewLayout="@layout/'), reason: '$path must define previewLayout for Android 12+ widget picker');
       }
+
+      expect(File('android/app/src/main/res/drawable/widget_preview_date_ticker.xml').existsSync(), isTrue);
+      expect(File('android/app/src/main/res/drawable/widget_preview_bento.xml').existsSync(), isTrue);
+      expect(File('android/app/src/main/res/layout/alarmer_date_ticker_widget_preview.xml').existsSync(), isTrue);
+      expect(File('android/app/src/main/res/layout/alarmer_appwidget_preview.xml').existsSync(), isTrue);
 
       expect(strings, contains('widget_crypto_name'));
       expect(strings, contains('widget_stocks_name'));
@@ -369,7 +404,13 @@ void main() {
       expect(dateTickerProvider, contains('AlarmerAppWidgetProvider.remainingManualCooldownSec'));
       expect(dateTickerProvider, contains('resolveNearestUpcomingEvent'));
       expect(dateTickerProvider, contains('formatCompactEventCountdown'));
+      expect(dateTickerProvider, contains('localizeKnownEventTitle'));
       expect(dateTickerProvider, contains('upcomingEvents'));
+      // Natural localized countdown phrases (Persian: "روز و ... ساعت دیگر", English: "days and ... hours")
+      expect(dateTickerProvider, contains('روز و'));
+      expect(dateTickerProvider, contains('ساعت دیگر'));
+      expect(dateTickerProvider, contains('دقیقه دیگر'));
+      expect(dateTickerProvider, contains(r'$dStr $dWord and $hStr $hWord'));
       expect(dateTickerProvider, isNot(contains('HttpURLConnection')));
 
       expect(marketLayout, contains('@+id/mkt_grid_container'));

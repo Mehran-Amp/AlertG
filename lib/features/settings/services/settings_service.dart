@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/format_utils.dart';
+import '../../market_events/services/market_events_service.dart';
 import '../../notifications/background/background_service_manager.dart';
 import '../models/app_settings.dart';
 import '../utils/quiet_hours.dart';
@@ -151,6 +152,10 @@ class SettingsService extends ChangeNotifier {
 
   Future<void> setLanguage(String langCode) async {
     await update(_settings.copyWith(language: langCode));
+    MarketEventsService.instance.ensureFreshForLanguage(
+      langCode,
+      includeIran: _settings.showIranMarkets,
+    );
     final email = _settings.userEmail;
     final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
     ServerAlertService.saveUserTelegramStatus(

@@ -9,7 +9,8 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/alarmer_appwidget_layout"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@drawable/widget_preview_date_ticker"
+    android:previewLayout="@layout/alarmer_appwidget_preview"
     android:updatePeriodMillis="1800000"
     android:description="@string/widget_desc">
 </appwidget-provider>

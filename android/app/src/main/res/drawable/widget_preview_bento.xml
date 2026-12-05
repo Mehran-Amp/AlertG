@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+
+    <!-- Outer Obsidian Dark Widget Card -->
+    <path
+        android:fillColor="#0B1120"
+        android:pathData="M18,2 L302,2 Q318,2 318,18 L318,142 Q318,158 302,158 L18,158 Q2,158 2,142 L2,18 Q2,2 18,2 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#1E293B" />
+
+    <!-- Top Header Strip -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M18,14 A4,4 0 1,1 18,22 A4,4 0 1,1 18,14 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M28,14 L105,14 Q108,14 108,18 Q108,22 105,22 L28,22 Q25,22 25,18 Q25,14 28,14 Z" />
+    <path
+        android:fillColor="#17253B"
+        android:pathData="M262,10 L282,10 Q285,10 285,13 L285,23 Q285,26 282,26 L262,26 Q259,26 259,23 L259,13 Q259,10 262,10 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#38BDF8" />
+    <path
+        android:fillColor="#0D2824"
+        android:pathData="M290,10 L306,10 Q309,10 309,13 L309,23 Q309,26 306,26 L290,26 Q287,26 287,23 L287,13 Q287,10 290,10 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#10B981" />
+
+    <!-- Tile 0 (Top Left - Green) -->
+    <path
+        android:fillColor="#111C2D"
+        android:pathData="M18,32 L150,32 Q156,32 156,38 L156,84 Q156,90 150,90 L18,90 Q12,90 12,84 L12,38 Q12,32 18,32 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#1E3A2F" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M22,40 L78,40 L78,47 L22,47 Z M22,55 L98,55 L98,66 L22,66 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M108,39 L146,39 L146,48 L108,48 Z M22,76 L132,76 L132,80 L22,80 Z" />
+
+    <!-- Tile 1 (Top Right - Gold) -->
+    <path
+        android:fillColor="#111C2D"
+        android:pathData="M170,32 L302,32 Q308,32 308,38 L308,84 Q308,90 302,90 L170,90 Q164,90 164,84 L164,38 Q164,32 170,32 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3B2F1E" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M174,40 L230,40 L230,47 L174,47 Z M174,55 L252,55 L252,66 L174,66 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M260,39 L298,39 L298,48 L260,48 Z M174,76 L286,76 L286,80 L174,80 Z" />
+
+    <!-- Tile 2 (Bottom Left - Red) -->
+    <path
+        android:fillColor="#111C2D"
+        android:pathData="M18,96 L150,96 Q156,96 156,102 L156,144 Q156,150 150,150 L18,150 Q12,150 12,144 L12,102 Q12,96 18,96 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3B1E26" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M22,104 L76,104 L76,111 L22,111 Z M22,118 L94,118 L94,129 L22,129 Z" />
+    <path
+        android:fillColor="#EF4444"
+        android:pathData="M108,103 L146,103 L146,112 L108,112 Z M22,138 L92,138 L92,142 L22,142 Z" />
+
+    <!-- Tile 3 (Bottom Right - Green) -->
+    <path
+        android:fillColor="#111C2D"
+        android:pathData="M170,96 L302,96 Q308,96 308,102 L308,144 Q308,150 302,150 L170,150 Q164,150 164,144 L164,102 Q164,96 170,96 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#1E3A2F" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M174,104 L228,104 L228,111 L174,111 Z M174,118 L246,118 L246,129 L174,129 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M260,103 L298,103 L298,112 L260,112 Z M174,138 L272,138 L272,142 L174,142 Z" />
+</vector>

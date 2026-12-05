@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="200dp"
+    android:viewportWidth="320"
+    android:viewportHeight="200">
+
+    <!-- Outer Obsidian Dark Widget Card -->
+    <path
+        android:fillColor="#0B1120"
+        android:pathData="M18,2 L302,2 Q318,2 318,18 L318,182 Q318,198 302,198 L18,198 Q2,198 2,182 L2,18 Q2,2 18,2 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#1E293B" />
+
+    <!-- Top Clock & Date Hero Frame -->
+    <path
+        android:fillColor="#131C31"
+        android:pathData="M20,12 L300,12 Q308,12 308,20 L308,56 Q308,64 300,64 L20,64 Q12,64 12,56 L12,20 Q12,12 20,12 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#26354F" />
+
+    <!-- Clock Digits Stylization (Left) -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M26,24 L42,24 L42,48 L26,48 Z M48,24 L64,24 L64,48 L48,48 Z M70,31 L74,31 L74,35 L70,35 Z M70,41 L74,41 L74,45 L70,45 Z M80,24 L96,24 L96,48 L80,48 Z M102,24 L118,24 L118,48 L102,48 Z" />
+
+    <!-- Vertical Divider -->
+    <path
+        android:fillColor="#26354F"
+        android:pathData="M132,22 L134,22 L134,54 L132,54 Z" />
+
+    <!-- Weekday Accent Pill & Date Bar (Right) -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M248,31 L296,31 Q299,31 299,34 L299,42 Q299,45 296,45 L248,45 Q245,45 245,42 L245,34 Q245,31 248,31 Z" />
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M154,32 L236,32 Q239,32 239,35 L239,41 Q239,44 236,44 L154,44 Q151,44 151,41 L151,35 Q151,32 154,32 Z" />
+
+    <!-- Nearest Event Strip + Add/Refresh Pills -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M18,75 A4,4 0 1,1 18,83 A4,4 0 1,1 18,75 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M28,75 L155,75 Q158,75 158,79 Q158,83 155,83 L28,83 Q25,83 25,79 Q25,75 28,75 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M166,75 L230,75 Q233,75 233,79 Q233,83 230,83 L166,83 Q163,83 163,79 Q163,75 166,75 Z" />
+    <path
+        android:fillColor="#17253B"
+        android:pathData="M262,70 L282,70 Q285,70 285,73 L285,85 Q285,88 282,88 L262,88 Q259,88 259,85 L259,73 Q259,70 262,70 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#38BDF8" />
+    <path
+        android:fillColor="#0D2824"
+        android:pathData="M290,70 L306,70 Q309,70 309,73 L309,85 Q309,88 306,88 L290,88 Q287,88 287,85 L287,73 Q287,70 290,70 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#10B981" />
+
+    <!-- Row 1: Green Positive Ticker Row -->
+    <path
+        android:fillColor="#111C2D"
+        android:pathData="M18,96 L302,96 Q308,96 308,102 L308,120 Q308,126 302,126 L18,126 Q12,126 12,120 L12,102 Q12,96 18,96 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#1E3A2F" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M18,103 L21,103 L21,119 L18,119 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M28,107 L110,107 L110,115 L28,115 Z M172,106 L238,106 L238,116 L172,116 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M248,103 L298,103 Q301,103 301,106 L301,116 Q301,119 298,119 L248,119 Q245,119 245,116 L245,106 Q245,103 248,103 Z" />
+
+    <!-- Row 2: Gold Near-Target Ticker Row -->
+    <path
+        android:fillColor="#111C2D"
+        android:pathData="M18,131 L302,131 Q308,131 308,137 L308,155 Q308,161 302,161 L18,161 Q12,161 12,155 L12,137 Q12,131 18,131 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3B2F1E" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M18,138 L21,138 L21,154 L18,154 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M28,142 L124,142 L124,150 L28,150 Z M178,141 L238,141 L238,151 L178,151 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M248,138 L298,138 Q301,138 301,141 L301,151 Q301,154 298,154 L248,154 Q245,154 245,151 L245,141 Q245,138 248,138 Z" />
+
+    <!-- Row 3: Red Negative Ticker Row -->
+    <path
+        android:fillColor="#111C2D"
+        android:pathData="M18,166 L302,166 Q308,166 308,172 L308,186 Q308,192 302,192 L18,192 Q12,192 12,186 L12,172 Q12,166 18,166 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#3B1E26" />
+    <path
+        android:fillColor="#EF4444"
+        android:pathData="M18,172 L21,172 L21,186 L18,186 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M28,175 L100,175 L100,183 L28,183 Z M175,174 L238,174 L238,184 L175,184 Z" />
+    <path
+        android:fillColor="#EF4444"
+        android:pathData="M248,172 L298,172 Q301,172 301,175 L301,183 Q301,186 298,186 L248,186 Q245,186 245,183 L245,175 Q245,172 248,172 Z" />
+</vector>

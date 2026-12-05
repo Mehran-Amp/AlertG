@@ -172,6 +172,121 @@ class NativeWidgetSyncService {
     _iranMarketsEnabledForNonPersian = settings.iranMarketsEnabledForNonPersian;
   }
 
+  /// Localizes known fallback event IDs (`macro_fomc_rate`, `crypto_eth_upgrade`,
+  /// `energy_eia_crude`, `stocks_nvda_earnings`) to [lang] so that even when offline
+  /// or before a live language fetch completes, the widget event title follows the app language.
+  static String localizeKnownEventTitle(
+    String eventId,
+    String rawTitle,
+    String lang,
+  ) {
+    final code = lang.trim().toLowerCase();
+    switch (eventId) {
+      case 'macro_fomc_rate':
+        switch (code) {
+          case 'fa':
+            return 'تصمیم نرخ بهره فدرال رزرو (FOMC)';
+          case 'ar':
+            return 'قرار سعر الفائدة الفيدرالي (FOMC)';
+          case 'ckb':
+            return 'بڕیاری نرخی سوودی فیدراڵ (FOMC)';
+          case 'tr':
+            return 'ABD Fed Faiz Kararı (FOMC)';
+          case 'de':
+            return 'US-Fed Zinsentscheidung (FOMC)';
+          case 'fr':
+            return 'Décision des taux de la Fed (FOMC)';
+          case 'es':
+            return 'Decisión de tipos de la Fed (FOMC)';
+          case 'ru':
+            return 'Решение ФРС США по ставке (FOMC)';
+          case 'zh':
+            return '美联储利率决议 (FOMC)';
+          case 'en':
+            return 'US Fed Interest Rate Decision (FOMC)';
+          default:
+            return rawTitle;
+        }
+      case 'crypto_eth_upgrade':
+        switch (code) {
+          case 'fa':
+            return 'ارتقای شبکه و هاردفورک اتریوم';
+          case 'ar':
+            return 'ترقية شبكة إيثريوم';
+          case 'ckb':
+            return 'نوێکردنەوەی تۆڕی ئێثەریۆم';
+          case 'tr':
+            return 'Ethereum Ağ Güncellemesi';
+          case 'de':
+            return 'Ethereum-Netzwerk-Upgrade';
+          case 'fr':
+            return 'Mise à niveau du réseau Ethereum';
+          case 'es':
+            return 'Actualización de la red Ethereum';
+          case 'ru':
+            return 'Обновление сети Ethereum';
+          case 'zh':
+            return '以太坊网络升级与硬分叉';
+          case 'en':
+            return 'Ethereum Network Upgrade & Hard Fork';
+          default:
+            return rawTitle;
+        }
+      case 'energy_eia_crude':
+        switch (code) {
+          case 'fa':
+            return 'گزارش ذخایر نفت خام آمریکا (EIA)';
+          case 'ar':
+            return 'تقرير مخزونات النفط الخام الأمريكية (EIA)';
+          case 'ckb':
+            return 'ڕاپۆرتی یەدەگی نەوتی خاوی ئەمریکا (EIA)';
+          case 'tr':
+            return 'EIA ABD Ham Petrol Stokları Raporu';
+          case 'de':
+            return 'EIA US-Rohöllagerbestände';
+          case 'fr':
+            return 'Stocks de pétrole brut EIA (USA)';
+          case 'es':
+            return 'Inventarios de petróleo crudo EIA (EE.UU.)';
+          case 'ru':
+            return 'Запасы сырой нефти в США (EIA)';
+          case 'zh':
+            return '美国EIA原油库存报告';
+          case 'en':
+            return 'EIA US Crude Oil Inventories Report';
+          default:
+            return rawTitle;
+        }
+      case 'stocks_nvda_earnings':
+        switch (code) {
+          case 'fa':
+            return 'گزارش درآمد فصلی انویدیا (NVDA)';
+          case 'ar':
+            return 'تقرير أرباح إنفيديا الفصلية (NVDA)';
+          case 'ckb':
+            return 'ڕاپۆرتی داهاتی وەرزی انڤیدیا (NVDA)';
+          case 'tr':
+            return 'NVIDIA (NVDA) Çeyreklik Kazanç Raporu';
+          case 'de':
+            return 'NVIDIA (NVDA) Quartalszahlen';
+          case 'fr':
+            return 'Résultats trimestriels NVIDIA (NVDA)';
+          case 'es':
+            return 'Resultados trimestrales de NVIDIA (NVDA)';
+          case 'ru':
+            return 'Квартальный отчёт NVIDIA (NVDA)';
+          case 'zh':
+            return '英伟达 (NVDA) 季度财报发布';
+          case 'en':
+            return 'NVIDIA (NVDA) Quarterly Earnings Release';
+          default:
+            return rawTitle;
+        }
+      default:
+        return rawTitle;
+    }
+  }
+
   /// Resolves the next [maxCount] upcoming market events (sorted by earliest `startUtc` > `nowSec`)
   /// for the Date Ticker Home Screen widget so Kotlin can dynamically select the nearest non-expired
   /// event and compute a live countdown on every widget render without any network requests.
@@ -210,8 +325,9 @@ class NativeWidgetSyncService {
 
     final candidates = <Map<String, dynamic>>[];
     for (final ev in source) {
-      final title = ev.title.trim();
-      if (title.isEmpty) continue;
+      final rawTitle = ev.title.trim();
+      if (rawTitle.isEmpty) continue;
+      final title = localizeKnownEventTitle(ev.id, rawTitle, effLang);
 
       final bool allowed;
       switch (ev.category) {
