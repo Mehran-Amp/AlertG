@@ -1246,6 +1246,12 @@ class ServerAlertService {
             await repo.load();
           }
 
+          final bool hasSyncPending = await refreshSyncPending();
+          final Set<String> localRuleIds = hasSyncPending
+              ? repo.allRules.map((r) => r.uuid).toSet()
+              : const <String>{};
+          int preservedLocalCount = 0;
+
           int imported = 0;
           for (final item in decoded) {
             if (item is Map<String, dynamic>) {
@@ -1262,10 +1268,17 @@ class ServerAlertService {
                 if (serverNowUtc != null) {
                   updateServerClockOffset(serverNowUtc);
                 }
+                final itemId = (item['id'] as String?)?.trim() ?? '';
                 if (item['raw_rule'] is Map) {
                   final rawMap = Map<String, dynamic>.from(item['raw_rule'] as Map);
                   var rule = AlertRule.fromJson(rawMap);
                   if (rule.exchangeId.trim().toLowerCase() == 'coinex') {
+                    continue;
+                  }
+                  if (hasSyncPending &&
+                      (localRuleIds.contains(rule.uuid) ||
+                          (itemId.isNotEmpty && localRuleIds.contains(itemId)))) {
+                    preservedLocalCount++;
                     continue;
                   }
                   rule = rule.copyWith(
@@ -1304,6 +1317,10 @@ class ServerAlertService {
                 final note = item['note'] as String?;
                 final interval = item['check_interval_seconds'] as int? ?? 180;
                 final ruleId = item['id'] as String? ?? DateTime.now().microsecondsSinceEpoch.toString();
+                if (hasSyncPending && localRuleIds.contains(ruleId)) {
+                  preservedLocalCount++;
+                  continue;
+                }
                 final sound = item['sound'] as String? ?? 'alarm_siren';
                 final soundEnabled = item['sound_enabled'] as bool? ?? true;
                 final vibEnabled = item['vibration_enabled'] as bool? ?? true;
@@ -1431,6 +1448,9 @@ class ServerAlertService {
             } catch (_) {}
           }
 
+          if (hasSyncPending) {
+            debugPrint('🛡️ [Restore] sync_pending.flag active: preserved $preservedLocalCount local alert(s).');
+          }
           if (imported > 0) {
             await repo.load();
           }
