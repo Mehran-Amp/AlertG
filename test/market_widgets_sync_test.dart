@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
+import 'package:bitcoin_checker/features/market_events/models/market_event.dart';
 import 'package:bitcoin_checker/features/notifications/background/persistent_notification_text.dart';
 import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
 import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
@@ -224,6 +225,87 @@ void main() {
       expect(items[2]['isTrulyActive'], isFalse);
       expect(items[3]['marketGroup'], 'tehran_bourse');
       expect(items[3]['isTrulyActive'], isFalse);
+      expect(payload['upcomingEvents'], isA<List<dynamic>>());
+    });
+
+    test('resolveUpcomingEventsForWidget filters expired events, sorts ascending by startUtc, and honors category toggles', () {
+      final nowUtc = DateTime.utc(2026, 12, 5, 12, 0, 0);
+      final nowSec = nowUtc.millisecondsSinceEpoch ~/ 1000;
+
+      final sampleEvents = [
+        MarketEvent(
+          id: 'expired_ev',
+          category: 'macro',
+          market: 'USD',
+          title: 'Expired Event',
+          summary: '',
+          impact: 'high',
+          timeUtc: '2026-12-05 11:00 UTC',
+          badgeColorHex: '#0284C7',
+          symbol: 'USD',
+          startUtc: nowSec - 60,
+        ),
+        MarketEvent(
+          id: 'later_macro',
+          category: 'macro',
+          market: 'USD',
+          title: 'FOMC Rate Decision',
+          summary: '',
+          impact: 'high',
+          timeUtc: '2026-12-07 18:00 UTC',
+          badgeColorHex: '#0284C7',
+          symbol: 'USD',
+          startUtc: nowSec + 7200,
+        ),
+        MarketEvent(
+          id: 'nearest_crypto',
+          category: 'crypto',
+          market: 'ETH',
+          title: 'Ethereum Upgrade',
+          summary: '',
+          impact: 'high',
+          timeUtc: '2026-12-05 13:00 UTC',
+          badgeColorHex: '#10B981',
+          symbol: 'ETH',
+          startUtc: nowSec + 1800,
+        ),
+        MarketEvent(
+          id: 'disabled_energy',
+          category: 'energy',
+          market: 'WTI',
+          title: 'EIA Crude Inventory',
+          summary: '',
+          impact: 'high',
+          timeUtc: '2026-12-05 12:30 UTC',
+          badgeColorHex: '#F59E0B',
+          symbol: 'WTI',
+          startUtc: nowSec + 900,
+        ),
+      ];
+
+      final resolved = NativeWidgetSyncService.resolveUpcomingEventsForWidget(
+        events: sampleEvents,
+        nowUtc: nowUtc,
+        showBanner: true,
+        cryptoEnabled: true,
+        macroEnabled: true,
+        energyEnabled: false,
+      );
+
+      expect(resolved.length, 2);
+      expect(resolved[0]['id'], 'nearest_crypto');
+      expect(resolved[0]['title'], 'Ethereum Upgrade');
+      expect(resolved[0]['startUtc'], nowSec + 1800);
+      expect(resolved[1]['id'], 'later_macro');
+      expect(resolved[1]['startUtc'], nowSec + 7200);
+
+      // When showBanner is false, returns empty list so widget falls back to active alerts meta
+      final disabledBanner = NativeWidgetSyncService.resolveUpcomingEventsForWidget(
+        events: sampleEvents,
+        nowUtc: nowUtc,
+        showBanner: false,
+      );
+      expect(disabledBanner, isEmpty);
     });
   });
 
@@ -285,6 +367,9 @@ void main() {
       expect(dateTickerProvider, contains('AlarmerCalendarHelper.formatTodayTitle'));
       expect(dateTickerProvider, contains('AlarmerAppWidgetProvider.refreshPricesInBackground'));
       expect(dateTickerProvider, contains('AlarmerAppWidgetProvider.remainingManualCooldownSec'));
+      expect(dateTickerProvider, contains('resolveNearestUpcomingEvent'));
+      expect(dateTickerProvider, contains('formatCompactEventCountdown'));
+      expect(dateTickerProvider, contains('upcomingEvents'));
       expect(dateTickerProvider, isNot(contains('HttpURLConnection')));
 
       expect(marketLayout, contains('@+id/mkt_grid_container'));

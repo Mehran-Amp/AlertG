@@ -195,6 +195,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.dt_clock_date_card, openAppPending)
+                views.setOnClickPendingIntent(R.id.dt_sub_meta, openAppPending)
+                views.setOnClickPendingIntent(R.id.dt_live_dot, openAppPending)
 
                 val (isDark, root, activeItems) = MarketWidgetSupport.readThemeAndPayload(context)
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
@@ -206,6 +208,15 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     }
                 } catch (_: Exception) {
                     false
+                }
+                val lang = try {
+                    if (prefs.contains("flutter.widget_lang")) {
+                        prefs.getString("flutter.widget_lang", "fa")?.ifBlank { "fa" } ?: "fa"
+                    } else {
+                        root?.optString("lang", "fa")?.ifBlank { "fa" } ?: "fa"
+                    }
+                } catch (_: Exception) {
+                    "fa"
                 }
                 val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
                 val fullDateText = AlarmerCalendarHelper.formatTodayTitle(context, root)
@@ -324,15 +335,52 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.dt_add_btn, View.VISIBLE)
                 views.setViewVisibility(R.id.dt_refresh_btn, View.VISIBLE)
 
-                val rawCount = activeItems.size.toString()
-                val countStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
-                val timeStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
-                val meta = if (timeStr.isNotEmpty()) {
-                    "$countStr آلارم فعال • بروزرسانی $timeStr"
+                val nearestEvent = resolveNearestUpcomingEvent(
+                    root = root,
+                    lang = lang,
+                    usePersianDigits = usePersianDigits,
+                    isDark = isDark,
+                    defaultDotColor = liveColor
+                )
+                if (nearestEvent != null) {
+                    views.setTextColor(R.id.dt_live_dot, nearestEvent.dotColor)
+                    val fullEventLine = "${nearestEvent.title} · ${nearestEvent.countdownText}"
+                    val titleEnd = nearestEvent.title.length
+                    val sepEnd = (titleEnd + 3).coerceAtMost(fullEventLine.length)
+                    val styledEventLine = SpannableString(fullEventLine).apply {
+                        setSpan(
+                            ForegroundColorSpan(primaryColor),
+                            0,
+                            titleEnd,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                        setSpan(
+                            ForegroundColorSpan(secondaryColor),
+                            titleEnd,
+                            sepEnd,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                        setSpan(
+                            ForegroundColorSpan(addColor),
+                            sepEnd,
+                            fullEventLine.length,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                    }
+                    views.setTextViewText(R.id.dt_sub_meta, styledEventLine)
                 } else {
-                    "$countStr آلارم فعال"
+                    views.setTextColor(R.id.dt_live_dot, liveColor)
+                    views.setTextColor(R.id.dt_sub_meta, secondaryColor)
+                    val rawCount = activeItems.size.toString()
+                    val countStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
+                    val timeStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
+                    val meta = if (timeStr.isNotEmpty()) {
+                        "$countStr آلارم فعال • بروزرسانی $timeStr"
+                    } else {
+                        "$countStr آلارم فعال"
+                    }
+                    views.setTextViewText(R.id.dt_sub_meta, meta)
                 }
-                views.setTextViewText(R.id.dt_sub_meta, meta)
 
                 if (activeItems.isEmpty()) {
                     views.setViewVisibility(R.id.dt_rows_container, View.GONE)
@@ -365,6 +413,118 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 appWidgetManager.updateAppWidget(appWidgetId, views)
                 appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.dt_listview)
             } catch (_: Exception) {}
+        }
+
+        data class NearestEventDisplay(
+            val title: String,
+            val countdownText: String,
+            val dotColor: Int
+        )
+
+        /**
+         * Dynamically selects the first upcoming event from cached `upcomingEvents` whose
+         * `startUtc` (epoch seconds) is strictly after `nowEpochSec`, and computes a live
+         * compact countdown phrase without any network request.
+         */
+        fun resolveNearestUpcomingEvent(
+            root: org.json.JSONObject?,
+            lang: String,
+            usePersianDigits: Boolean,
+            isDark: Boolean,
+            defaultDotColor: Int,
+            nowEpochSec: Long = System.currentTimeMillis() / 1000L
+        ): NearestEventDisplay? {
+            val arr = root?.optJSONArray("upcomingEvents") ?: return null
+            if (arr.length() == 0) return null
+
+            var bestObj: org.json.JSONObject? = null
+            var bestStartUtc = Long.MAX_VALUE
+
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val title = obj.optString("title", "").trim()
+                val startUtc = obj.optLong("startUtc", 0L)
+                if (title.isNotEmpty() && startUtc > nowEpochSec && startUtc < bestStartUtc) {
+                    bestStartUtc = startUtc
+                    bestObj = obj
+                }
+            }
+
+            val chosen = bestObj ?: return null
+            val title = chosen.optString("title", "").trim()
+            val remainingSec = (bestStartUtc - nowEpochSec).coerceAtLeast(1L)
+            val countdownText = formatCompactEventCountdown(
+                remainingSec = remainingSec,
+                lang = lang,
+                usePersianDigits = usePersianDigits
+            )
+            if (countdownText.isEmpty()) return null
+
+            val rawHex = chosen.optString("badgeColorHex", "").trim()
+            val impact = chosen.optString("impact", "").trim().lowercase()
+            val dotColor = try {
+                if (rawHex.startsWith("#") && (rawHex.length == 7 || rawHex.length == 9)) {
+                    android.graphics.Color.parseColor(rawHex)
+                } else if (impact == "high") {
+                    if (isDark) 0xFFEF4444.toInt() else 0xFFDC2626.toInt()
+                } else {
+                    defaultDotColor
+                }
+            } catch (_: Exception) {
+                defaultDotColor
+            }
+
+            return NearestEventDisplay(
+                title = title,
+                countdownText = countdownText,
+                dotColor = dotColor
+            )
+        }
+
+        fun formatCompactEventCountdown(
+            remainingSec: Long,
+            lang: String,
+            usePersianDigits: Boolean
+        ): String {
+            if (remainingSec <= 0L) return ""
+            val useFaDigits = usePersianDigits || lang == "fa"
+            fun fmtNum(n: Long): String {
+                val s = n.toString()
+                return if (useFaDigits) AlarmerCalendarHelper.toPersianDigits(s) else s
+            }
+
+            val compact = when {
+                remainingSec < 3600L -> {
+                    val m = (remainingSec / 60L).coerceAtLeast(1L)
+                    "${fmtNum(m)}m"
+                }
+                remainingSec < 86400L -> {
+                    val h = remainingSec / 3600L
+                    val m = (remainingSec % 3600L) / 60L
+                    "${fmtNum(h)}h ${fmtNum(m)}m"
+                }
+                remainingSec <= 7L * 86400L -> {
+                    val d = remainingSec / 86400L
+                    val h = (remainingSec % 86400L) / 3600L
+                    "${fmtNum(d)}d ${fmtNum(h)}h"
+                }
+                else -> {
+                    val d = remainingSec / 86400L
+                    "${fmtNum(d)}d"
+                }
+            }
+
+            return when (lang.lowercase()) {
+                "fa" -> "در $compact"
+                "ar" -> "خلال $compact"
+                "ckb" -> "لە $compact"
+                "tr" -> "$compact sonra"
+                "fr" -> "dans $compact"
+                "es" -> "en $compact"
+                "ru" -> "через $compact"
+                "zh" -> "${compact}后"
+                else -> "in $compact"
+            }
         }
     }
 }

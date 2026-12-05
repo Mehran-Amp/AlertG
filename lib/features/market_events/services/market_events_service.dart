@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../settings/models/app_settings.dart';
 import '../models/market_event.dart';
@@ -174,6 +175,7 @@ class MarketEventsService extends ChangeNotifier {
           _loadedIncludeIran = includeIran;
           _sourceMode = (data['source_mode'] as String?) ?? 'live';
           _lastUpdatedIso = data['last_updated'] as String?;
+          NativeWidgetSyncService.syncUpcomingEvents();
           return _cachedEvents;
         }
       }
@@ -188,6 +190,7 @@ class MarketEventsService extends ChangeNotifier {
       _cachedEvents = List.of(fallbackEvents);
       _sourceMode = 'fallback';
       notifyListeners();
+      NativeWidgetSyncService.syncUpcomingEvents();
     }
     return _cachedEvents;
   }

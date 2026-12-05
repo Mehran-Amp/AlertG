@@ -34,6 +34,7 @@ class SettingsService extends ChangeNotifier {
             enabled: _settings.persianPriceDigits,
           );
           notifyListeners();
+          NativeWidgetSyncService.setCachedEventPrefs(_settings);
           NativeWidgetSyncService.syncThemeAndPlan(
             palette: _settings.themePalette,
             tier: _settings.effectiveSubscriptionTier,
@@ -54,6 +55,7 @@ class SettingsService extends ChangeNotifier {
       enabled: _settings.persianPriceDigits,
     );
     notifyListeners();
+    NativeWidgetSyncService.setCachedEventPrefs(_settings);
     NativeWidgetSyncService.setCachedDarkTheme(
       NativeWidgetSyncService.isDarkPalette(_settings.themePalette),
     );
@@ -82,7 +84,17 @@ class SettingsService extends ChangeNotifier {
         _settings.notificationCalendar != newSettings.notificationCalendar ||
             _settings.hijriOffsetDays != newSettings.hijriOffsetDays ||
             _settings.language != newSettings.language;
+    final eventsChanged =
+        _settings.showMarketEventsBanner != newSettings.showMarketEventsBanner ||
+            _settings.eventsCryptoEnabled != newSettings.eventsCryptoEnabled ||
+            _settings.eventsMacroEnabled != newSettings.eventsMacroEnabled ||
+            _settings.eventsEnergyEnabled != newSettings.eventsEnergyEnabled ||
+            _settings.eventsStocksEnabled != newSettings.eventsStocksEnabled ||
+            _settings.eventsIranEnabled != newSettings.eventsIranEnabled ||
+            _settings.iranMarketsEnabledForNonPersian !=
+                newSettings.iranMarketsEnabledForNonPersian;
     _settings = newSettings;
+    NativeWidgetSyncService.setCachedEventPrefs(_settings);
     FormatUtils.configurePriceDigits(
       lang: _settings.language,
       enabled: _settings.persianPriceDigits,
@@ -120,6 +132,8 @@ class SettingsService extends ChangeNotifier {
         hijriOffsetDays: _settings.hijriOffsetDays,
         lang: _settings.language,
       );
+    } else if (eventsChanged) {
+      NativeWidgetSyncService.syncUpcomingEvents(settings: _settings);
     }
     if (_storageDirectoryPath.isEmpty) return;
     try {

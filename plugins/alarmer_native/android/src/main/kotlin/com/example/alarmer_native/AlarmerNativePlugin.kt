@@ -225,6 +225,17 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                             root.put("calendarPref", resolvedCalendarPref)
                             root.put("hijriOffsetDays", resolvedHijriOffset)
                             root.put("lang", resolvedLang)
+                            if (themeOnly && json.isNotEmpty()) {
+                                try {
+                                    val incomingRoot = org.json.JSONObject(json)
+                                    if (incomingRoot.has("upcomingEvents")) {
+                                        root.put(
+                                            "upcomingEvents",
+                                            incomingRoot.optJSONArray("upcomingEvents") ?: org.json.JSONArray()
+                                        )
+                                    }
+                                } catch (_: Exception) {}
+                            }
                             val themeObj = root.optJSONObject("theme") ?: org.json.JSONObject()
                             themeObj.put("isDark", if (resolvedIsDark) 1 else 0)
                             root.put("theme", themeObj)

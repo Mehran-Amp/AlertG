@@ -99,7 +99,7 @@
             android:maxLines="1"
             android:text="۳ آلارم فعال"
             android:textColor="#94A3B8"
-            android:textSize="9sp" />
+            android:textSize="9.5sp" />
 
         <TextView
             android:id="@+id/dt_add_btn"

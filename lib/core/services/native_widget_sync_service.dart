@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../features/alert_engine/models/alert_rule.dart';
 import '../../features/exchanges/stocks/iran_domestic_exchange.dart';
+import '../../features/market_events/models/market_event.dart';
+import '../../features/market_events/services/market_events_service.dart';
 import '../../features/notifications/background/persistent_notification_text.dart';
 import '../../features/settings/models/app_settings.dart';
 import '../../features/subscription/models/subscription_tier.dart';
@@ -67,6 +69,13 @@ class NativeWidgetSyncService {
   static String _calendarPref = PersistentNotificationText.prefAuto;
   static int _hijriOffsetDays = 0;
   static String _language = 'fa';
+  static bool _showMarketEventsBanner = true;
+  static bool _eventsCryptoEnabled = true;
+  static bool _eventsMacroEnabled = true;
+  static bool _eventsEnergyEnabled = true;
+  static bool _eventsStocksEnabled = true;
+  static bool _eventsIranEnabled = true;
+  static bool _iranMarketsEnabledForNonPersian = false;
 
   /// Canonical Home Widget market buckets for client-side filtering (zero extra API calls).
   static const String marketCrypto = 'crypto';
@@ -150,6 +159,105 @@ class NativeWidgetSyncService {
     if (lang != null && lang.trim().isNotEmpty) {
       _language = lang.trim();
     }
+  }
+
+  /// Updates this isolate's cached Market Events filter preferences without triggering a native write.
+  static void setCachedEventPrefs(AppSettings settings) {
+    _showMarketEventsBanner = settings.showMarketEventsBanner;
+    _eventsCryptoEnabled = settings.eventsCryptoEnabled;
+    _eventsMacroEnabled = settings.eventsMacroEnabled;
+    _eventsEnergyEnabled = settings.eventsEnergyEnabled;
+    _eventsStocksEnabled = settings.eventsStocksEnabled;
+    _eventsIranEnabled = settings.eventsIranEnabled;
+    _iranMarketsEnabledForNonPersian = settings.iranMarketsEnabledForNonPersian;
+  }
+
+  /// Resolves the next [maxCount] upcoming market events (sorted by earliest `startUtc` > `nowSec`)
+  /// for the Date Ticker Home Screen widget so Kotlin can dynamically select the nearest non-expired
+  /// event and compute a live countdown on every widget render without any network requests.
+  static List<Map<String, dynamic>> resolveUpcomingEventsForWidget({
+    List<MarketEvent>? events,
+    DateTime? nowUtc,
+    bool? showBanner,
+    bool? cryptoEnabled,
+    bool? macroEnabled,
+    bool? energyEnabled,
+    bool? stocksEnabled,
+    bool? iranEnabled,
+    bool? iranMarketsForNonPersian,
+    String? lang,
+    int maxCount = 4,
+  }) {
+    if (!(showBanner ?? _showMarketEventsBanner)) {
+      return const <Map<String, dynamic>>[];
+    }
+
+    final refUtc = (nowUtc ?? DateTime.now()).toUtc();
+    final nowSec = refUtc.millisecondsSinceEpoch ~/ 1000;
+    final effLang = (lang ?? _language).trim().toLowerCase();
+    final showIran = effLang == 'fa' ||
+        (iranMarketsForNonPersian ?? _iranMarketsEnabledForNonPersian);
+    final effCrypto = cryptoEnabled ?? _eventsCryptoEnabled;
+    final effMacro = macroEnabled ?? _eventsMacroEnabled;
+    final effEnergy = energyEnabled ?? _eventsEnergyEnabled;
+    final effStocks = stocksEnabled ?? _eventsStocksEnabled;
+    final effIran = iranEnabled ?? _eventsIranEnabled;
+
+    final source = events ??
+        (MarketEventsService.instance.cachedEvents.isNotEmpty
+            ? MarketEventsService.instance.cachedEvents
+            : MarketEventsService.fallbackEvents);
+
+    final candidates = <Map<String, dynamic>>[];
+    for (final ev in source) {
+      final title = ev.title.trim();
+      if (title.isEmpty) continue;
+
+      final bool allowed;
+      switch (ev.category) {
+        case 'crypto':
+          allowed = effCrypto;
+          break;
+        case 'macro':
+          allowed = effMacro;
+          break;
+        case 'energy':
+          allowed = effEnergy;
+          break;
+        case 'stocks':
+          allowed = effStocks;
+          break;
+        case 'iran':
+          allowed = showIran && effIran;
+          break;
+        default:
+          allowed = true;
+      }
+      if (!allowed) continue;
+
+      final parsedDt = MarketEvent.tryParseTimeUtcString(ev.timeUtc, refUtc);
+      final int? epochSec = ev.startUtc ??
+          (parsedDt != null ? parsedDt.millisecondsSinceEpoch ~/ 1000 : null);
+      if (epochSec == null || epochSec <= nowSec) continue;
+
+      candidates.add({
+        'id': ev.id,
+        'title': title,
+        'category': ev.category,
+        'impact': ev.impact,
+        'badgeColorHex': ev.badgeColorHex,
+        'startUtc': epochSec,
+      });
+    }
+
+    candidates.sort(
+      (a, b) => (a['startUtc'] as int).compareTo(b['startUtc'] as int),
+    );
+
+    if (candidates.length > maxCount) {
+      return candidates.sublist(0, maxCount);
+    }
+    return candidates;
   }
 
   static const Map<String, String> _conciseIranNames = {
@@ -1150,6 +1258,7 @@ class NativeWidgetSyncService {
         'lang': _language,
         'langExplicit': langExplicit,
         'theme': buildWidgetThemeMap(isDark: _isDarkTheme),
+        'upcomingEvents': resolveUpcomingEventsForWidget(),
         'items': items,
       };
 
@@ -1278,6 +1387,17 @@ class NativeWidgetSyncService {
       calendarPref: calendarPref,
       hijriOffsetDays: hijriOffsetDays,
       lang: lang,
+      themeOnly: _cachedRules.isEmpty,
+    );
+  }
+
+  /// Syncs the latest upcoming market events list to the Home Screen Date Ticker widget.
+  static Future<void> syncUpcomingEvents({AppSettings? settings}) async {
+    if (settings != null) {
+      setCachedEventPrefs(settings);
+    }
+    await syncAlerts(
+      _cachedRules,
       themeOnly: _cachedRules.isEmpty,
     );
   }
