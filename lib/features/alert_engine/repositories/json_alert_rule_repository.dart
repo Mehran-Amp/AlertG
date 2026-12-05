@@ -417,29 +417,59 @@ class JsonAlertRuleRepository {
     required Duration cooldownDuration,
   }) async {
     if (!_isLoaded) await load();
-    final index = _rules.indexWhere((r) => r.uuid == uuid);
-    if (index >= 0) {
+    if (_loadFailed) {
+      debugPrint('⏸️ [Repo] Skipping setCooldown(): load failed.');
+      return;
+    }
+
+    var updated = false;
+    await _withFileLock(() async {
+      await _reloadFromDiskUnderLock();
+
+      final index = _rules.indexWhere((r) => r.uuid == uuid);
+      if (index < 0) return;
+
       final existing = _rules[index];
       _rules[index] = existing.copyWith(
         lastTriggeredAt: DateTime.now(),
       );
+      updated = true;
+
+      await _persistRawLocked();
+    });
+
+    if (updated) {
       _notify();
-      await _persist();
     }
   }
 
   /// Manually re-arms a triggered one-shot rule
   Future<void> rearmRule(String uuid) async {
     if (!_isLoaded) await load();
-    final index = _rules.indexWhere((r) => r.uuid == uuid);
-    if (index >= 0) {
+    if (_loadFailed) {
+      debugPrint('⏸️ [Repo] Skipping rearmRule(): load failed.');
+      return;
+    }
+
+    var updated = false;
+    await _withFileLock(() async {
+      await _reloadFromDiskUnderLock();
+
+      final index = _rules.indexWhere((r) => r.uuid == uuid);
+      if (index < 0) return;
+
       final existing = _rules[index];
       _rules[index] = existing.copyWith(
         isActive: true,
         isTriggered: false,
       );
+      updated = true;
+
+      await _persistRawLocked();
+    });
+
+    if (updated) {
       _notify();
-      await _persist();
     }
   }
 
