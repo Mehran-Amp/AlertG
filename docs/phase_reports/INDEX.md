@@ -42,7 +42,7 @@
 | R4 | DONE | `375c2bc` (`fix(R4): close absolutePriceChange rule when triggerMode is oneShot`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`375c2bc`): analyze 0 issues; **+693/0/0 (RESULT : GREEN)** | No |
 | M1 | DONE | `694cf2e` (فایل‌های M1 + تغییرات ویجت تاریخ/ساعت روی `main`؛ جزئیات در `M1.md`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`694cf2e`): analyze 0 issues; **+698/0/0 (RESULT : GREEN)** | تست دستی ویجت اسکرول‌دار روی گوشی (بند ۱ `M1.md`) |
 | M1b | DONE | `9397e9f` (همگام‌سازی و وضعیت بورس: `validation.py` + کلاینت Flutter؛ بدون تغییر `checker.py`/`storage.py`/`alerts.py`) | `server360`: `1070/1/0` + `48 subtests` (GREEN) و `test_iran_bourse_api.py`: `29/0/0` (GREEN) | `flutter analyze`: 0 issues; `flutter test`: **+700/0/0 (GREEN)** | تست دستی بورس روی گوشی پس از ری‌استارت `server360` و نصب بیلد جدید (بند ۲ `M1.md`) |
-| M2 | CODE_READY | در انتظار کامیت (`feat(M2): unify check-now message for global markets`) | NOT RUN (app-only؛ هیچ فایل سروری تغییر نکرد) | `PARITY_OK languages=10 keys=581` (کانتینر)؛ `check.ps1`: **NOT RUN** (فلاتر در کانتینر نیست) | Yes — اجرای `.\scripts\check.ps1` روی PC مالک و ثبت/پوش کامیت M2 |
+| M2 | CODE_READY / PENDING_PC_TEST | `d67df69` روی `main` (پیام کامیت `add new market status localization keys` گمراه‌کننده است؛ کد helper و تست‌ها را هم دارد) | NOT RUN (app-only؛ هیچ فایل سروری تغییر نکرد) | `PARITY_OK languages=10 keys=581` (کانتینر)؛ `check.ps1`: **NOT RUN** (فلاتر در کانتینر نیست) | Yes — اجرای `.\check.ps1` (یا `.\scripts\check.ps1`) روی PC؛ اگر GREEN شد نیازی به کامیت کد جدید نیست |
 
 ---
 
