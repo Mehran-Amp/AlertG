@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -440,6 +441,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                         isDark = isDark,
                         primaryColor = primaryColor,
                         secondaryColor = secondaryColor,
+                        pageItemsCount = pageItemsCount,
                         openAppPending = openAppPending
                     )
 
@@ -452,6 +454,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                             isDark = isDark,
                             primaryColor = primaryColor,
                             secondaryColor = secondaryColor,
+                            pageItemsCount = pageItemsCount,
                             openAppPending = openAppPending
                         )
                     } else {
@@ -470,6 +473,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             isDark: Boolean,
             primaryColor: Int,
             secondaryColor: Int,
+            pageItemsCount: Int,
             openAppPending: PendingIntent
         ) {
             views.setViewVisibility(slot.containerId, View.VISIBLE)
@@ -494,14 +498,36 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 else -> if (isDark) 0xFFF43F5E.toInt() else 0xFFDC2626.toInt()
             }
 
+            val isDensePage = pageItemsCount > 4
+            val symbolSp = if (isDensePage) 10f else 11f
+            val pctSp = if (isDensePage) 8.5f else 9.5f
+            val priceSp = if (isDensePage) {
+                when {
+                    price.length <= 9 -> 13.5f
+                    price.length <= 12 -> 12.5f
+                    price.length <= 15 -> 11.5f
+                    else -> 10.5f
+                }
+            } else {
+                when {
+                    price.length <= 9 -> 16f
+                    price.length <= 12 -> 14.5f
+                    price.length <= 15 -> 13f
+                    else -> 11.5f
+                }
+            }
+
             views.setTextViewText(slot.symbolId, symbol)
             views.setTextColor(slot.symbolId, primaryColor)
+            views.setTextViewTextSize(slot.symbolId, TypedValue.COMPLEX_UNIT_SP, symbolSp)
 
             views.setTextViewText(slot.pctId, rawBadge)
             views.setTextColor(slot.pctId, pctColor)
+            views.setTextViewTextSize(slot.pctId, TypedValue.COMPLEX_UNIT_SP, pctSp)
 
             views.setTextViewText(slot.priceId, price)
             views.setTextColor(slot.priceId, primaryColor)
+            views.setTextViewTextSize(slot.priceId, TypedValue.COMPLEX_UNIT_SP, priceSp)
         }
     }
 }

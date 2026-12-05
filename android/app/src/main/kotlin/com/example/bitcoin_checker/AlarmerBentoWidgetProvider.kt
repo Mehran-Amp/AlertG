@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
@@ -566,10 +567,18 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
             val priceColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
             val targetColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
 
+            val priceSp = when {
+                price.length <= 8 -> 20f
+                price.length <= 11 -> 17.5f
+                price.length <= 14 -> 15.5f
+                else -> 13.5f
+            }
+
             views.setTextViewText(slot.symbolId, symbol)
             views.setTextColor(slot.symbolId, symbolColor)
             views.setTextViewText(slot.priceId, price)
             views.setTextColor(slot.priceId, priceColor)
+            views.setTextViewTextSize(slot.priceId, TypedValue.COMPLEX_UNIT_SP, priceSp)
             views.setTextViewText(slot.targetId, targetText)
             views.setTextColor(slot.targetId, targetColor)
 

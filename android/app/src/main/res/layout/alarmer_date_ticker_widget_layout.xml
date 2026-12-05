@@ -7,10 +7,10 @@
     android:orientation="vertical"
     android:paddingLeft="9dp"
     android:paddingStart="9dp"
-    android:paddingTop="8dp"
+    android:paddingTop="7dp"
     android:paddingRight="9dp"
     android:paddingEnd="9dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="7dp">
 
     <!-- Sleek Date Header Strip -->
     <LinearLayout
@@ -123,12 +123,12 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <View
+    <FrameLayout
         android:id="@+id/dt_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="5dp"
-        android:layout_marginBottom="5dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
         android:background="#1E293B" />
 
     <!-- Dual-Column Slim Ticker Rows (up to 4 rows x 2 alerts = 8 per page) -->
@@ -159,9 +159,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -175,10 +175,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="BTC/USDT"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -199,10 +200,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="$94,250"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -217,9 +219,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -233,10 +235,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="طلای ۱۸ عیار"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -257,10 +260,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="6,550,000 ت"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
@@ -285,9 +289,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -301,10 +305,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="AAPL"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -325,10 +330,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="$228.50"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -343,9 +349,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -359,10 +365,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="فولاد"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -383,10 +390,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="5,850 ریال"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
@@ -412,9 +420,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -428,9 +436,10 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -450,9 +459,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -467,9 +477,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -483,9 +493,10 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -505,9 +516,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
@@ -532,9 +544,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -548,9 +560,10 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -570,9 +583,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -587,9 +601,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingLeft="7dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2.5dp"
                 android:paddingRight="7dp"
-                android:paddingBottom="3dp">
+                android:paddingBottom="2.5dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -603,9 +617,10 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#F8FAFC"
-                        android:textSize="9.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -625,9 +640,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#F8FAFC"
-                    android:textSize="10.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>

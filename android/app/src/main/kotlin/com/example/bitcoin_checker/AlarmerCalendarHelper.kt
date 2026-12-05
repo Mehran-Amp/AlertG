@@ -98,20 +98,38 @@ object AlarmerCalendarHelper {
         nowCal: Calendar = Calendar.getInstance()
     ): String {
         val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val lang = when {
-            prefs.contains("flutter.widget_lang") -> prefs.getString("flutter.widget_lang", "fa") ?: "fa"
-            root != null -> root.optString("lang", "fa").ifBlank { "fa" }
-            else -> "fa"
+        val lang = try {
+            if (prefs.contains("flutter.widget_lang")) {
+                prefs.getString("flutter.widget_lang", "fa") ?: "fa"
+            } else {
+                root?.optString("lang", "fa")?.ifBlank { "fa" } ?: "fa"
+            }
+        } catch (_: Exception) {
+            "fa"
         }
-        val calPref = when {
-            prefs.contains("flutter.widget_calendar_pref") -> prefs.getString("flutter.widget_calendar_pref", "auto") ?: "auto"
-            root != null -> root.optString("calendarPref", "auto").ifBlank { "auto" }
-            else -> "auto"
+        val calPref = try {
+            if (prefs.contains("flutter.widget_calendar_pref")) {
+                prefs.getString("flutter.widget_calendar_pref", "auto") ?: "auto"
+            } else {
+                root?.optString("calendarPref", "auto")?.ifBlank { "auto" } ?: "auto"
+            }
+        } catch (_: Exception) {
+            "auto"
         }
-        val hijriOffset = when {
-            prefs.contains("flutter.widget_hijri_offset") -> prefs.getInt("flutter.widget_hijri_offset", 0)
-            root != null -> root.optInt("hijriOffsetDays", 0)
-            else -> 0
+        val hijriOffset = try {
+            when {
+                prefs.contains("flutter.widget_hijri_offset") -> {
+                    try {
+                        prefs.getInt("flutter.widget_hijri_offset", 0)
+                    } catch (_: ClassCastException) {
+                        prefs.getLong("flutter.widget_hijri_offset", 0L).toInt()
+                    }
+                }
+                root != null -> root.optInt("hijriOffsetDays", 0)
+                else -> 0
+            }
+        } catch (_: Exception) {
+            0
         }.coerceIn(-1, 1)
 
         val resolvedCalendar = resolveCalendarType(calPref, lang)

@@ -163,10 +163,10 @@
                 android:background="@drawable/bento_tile_green_dark"
                 android:paddingLeft="8dp"
                 android:paddingStart="8dp"
-                android:paddingTop="6dp"
+                android:paddingTop="5dp"
                 android:paddingRight="8dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="5dp">
 
                 <LinearLayout
                     android:id="@+id/mkt_content_0"
@@ -186,10 +186,11 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="BTC/USDT"
                             android:textColor="#F8FAFC"
-                            android:textSize="10.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -222,33 +223,35 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="$94,250"
                             android:textColor="#F8FAFC"
-                            android:textSize="13sp"
+                            android:textSize="18.5sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/mkt_target_0"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginTop="2dp"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="هدف: ▲ $95,000"
                             android:textColor="#94A3B8"
-                            android:textSize="8.5sp" />
+                            android:textSize="9.5sp" />
                     </LinearLayout>
 
                     <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="3.5dp">
+                        android:layout_height="4dp">
 
                         <ProgressBar
                             android:id="@+id/mkt_bar_green_0"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="60"
                             android:progressDrawable="@drawable/widget_progress_green"
@@ -258,7 +261,7 @@
                             android:id="@+id/mkt_bar_red_0"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="60"
                             android:progressDrawable="@drawable/widget_progress_red"
@@ -268,7 +271,7 @@
                             android:id="@+id/mkt_bar_gold_0"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="90"
                             android:progressDrawable="@drawable/widget_progress_gold"
@@ -278,7 +281,7 @@
                             android:id="@+id/mkt_bar_green_light_0"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="60"
                             android:progressDrawable="@drawable/widget_progress_green_light"
@@ -288,7 +291,7 @@
                             android:id="@+id/mkt_bar_red_light_0"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="60"
                             android:progressDrawable="@drawable/widget_progress_red_light"
@@ -298,7 +301,7 @@
                             android:id="@+id/mkt_bar_gold_light_0"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="90"
                             android:progressDrawable="@drawable/widget_progress_gold_light"
@@ -345,10 +348,10 @@
                 android:background="@drawable/bento_tile_empty_dark"
                 android:paddingLeft="8dp"
                 android:paddingStart="8dp"
-                android:paddingTop="6dp"
+                android:paddingTop="5dp"
                 android:paddingRight="8dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="5dp">
 
                 <LinearLayout
                     android:id="@+id/mkt_content_1"
@@ -369,10 +372,11 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="ETH/USDT"
                             android:textColor="#F8FAFC"
-                            android:textSize="10.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -405,33 +409,35 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="$3,420"
                             android:textColor="#F8FAFC"
-                            android:textSize="13sp"
+                            android:textSize="18.5sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/mkt_target_1"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginTop="2dp"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="هدف: ▲ $3,600"
                             android:textColor="#94A3B8"
-                            android:textSize="8.5sp" />
+                            android:textSize="9.5sp" />
                     </LinearLayout>
 
                     <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="3.5dp">
+                        android:layout_height="4dp">
 
                         <ProgressBar
                             android:id="@+id/mkt_bar_green_1"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_green"
@@ -441,7 +447,7 @@
                             android:id="@+id/mkt_bar_red_1"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_red"
@@ -451,7 +457,7 @@
                             android:id="@+id/mkt_bar_gold_1"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_gold"
@@ -461,7 +467,7 @@
                             android:id="@+id/mkt_bar_green_light_1"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_green_light"
@@ -471,7 +477,7 @@
                             android:id="@+id/mkt_bar_red_light_1"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_red_light"
@@ -481,7 +487,7 @@
                             android:id="@+id/mkt_bar_gold_light_1"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_gold_light"
@@ -536,10 +542,10 @@
                 android:background="@drawable/bento_tile_empty_dark"
                 android:paddingLeft="8dp"
                 android:paddingStart="8dp"
-                android:paddingTop="6dp"
+                android:paddingTop="5dp"
                 android:paddingRight="8dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="5dp">
 
                 <LinearLayout
                     android:id="@+id/mkt_content_2"
@@ -560,10 +566,11 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="SOL/USDT"
                             android:textColor="#F8FAFC"
-                            android:textSize="10.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -596,33 +603,35 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="$185"
                             android:textColor="#F8FAFC"
-                            android:textSize="13sp"
+                            android:textSize="18.5sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/mkt_target_2"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginTop="2dp"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="هدف: ▲ $200"
                             android:textColor="#94A3B8"
-                            android:textSize="8.5sp" />
+                            android:textSize="9.5sp" />
                     </LinearLayout>
 
                     <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="3.5dp">
+                        android:layout_height="4dp">
 
                         <ProgressBar
                             android:id="@+id/mkt_bar_green_2"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_green"
@@ -632,7 +641,7 @@
                             android:id="@+id/mkt_bar_red_2"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_red"
@@ -642,7 +651,7 @@
                             android:id="@+id/mkt_bar_gold_2"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_gold"
@@ -652,7 +661,7 @@
                             android:id="@+id/mkt_bar_green_light_2"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_green_light"
@@ -662,7 +671,7 @@
                             android:id="@+id/mkt_bar_red_light_2"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_red_light"
@@ -672,7 +681,7 @@
                             android:id="@+id/mkt_bar_gold_light_2"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_gold_light"
@@ -719,10 +728,10 @@
                 android:background="@drawable/bento_tile_empty_dark"
                 android:paddingLeft="8dp"
                 android:paddingStart="8dp"
-                android:paddingTop="6dp"
+                android:paddingTop="5dp"
                 android:paddingRight="8dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="5dp">
 
                 <LinearLayout
                     android:id="@+id/mkt_content_3"
@@ -743,10 +752,11 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="XRP/USDT"
                             android:textColor="#F8FAFC"
-                            android:textSize="10.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -779,33 +789,35 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="$2.40"
                             android:textColor="#F8FAFC"
-                            android:textSize="13sp"
+                            android:textSize="18.5sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/mkt_target_3"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginTop="2dp"
                             android:ellipsize="end"
+                            android:includeFontPadding="false"
                             android:maxLines="1"
                             android:text="هدف: ▲ $2.80"
                             android:textColor="#94A3B8"
-                            android:textSize="8.5sp" />
+                            android:textSize="9.5sp" />
                     </LinearLayout>
 
                     <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="3.5dp">
+                        android:layout_height="4dp">
 
                         <ProgressBar
                             android:id="@+id/mkt_bar_green_3"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_green"
@@ -815,7 +827,7 @@
                             android:id="@+id/mkt_bar_red_3"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_red"
@@ -825,7 +837,7 @@
                             android:id="@+id/mkt_bar_gold_3"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_gold"
@@ -835,7 +847,7 @@
                             android:id="@+id/mkt_bar_green_light_3"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_green_light"
@@ -845,7 +857,7 @@
                             android:id="@+id/mkt_bar_red_light_3"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_red_light"
@@ -855,7 +867,7 @@
                             android:id="@+id/mkt_bar_gold_light_3"
                             style="?android:attr/progressBarStyleHorizontal"
                             android:layout_width="match_parent"
-                            android:layout_height="3.5dp"
+                            android:layout_height="4dp"
                             android:max="100"
                             android:progress="0"
                             android:progressDrawable="@drawable/widget_progress_gold_light"
