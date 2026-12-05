@@ -8,28 +8,32 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 
 /**
- * Home Screen Widget 5: Dedicated Clock & Date Hero Card + Dual-Column Active Ticker Widget.
+ * Home Screen Widget 5: Dedicated Clock & Single-Line Date Hero Card + Single-Row Market Ticker Widget.
  *
  * - Top separate card displays a large, auto-updating system `TextClock` on the left and
- *   Today's Weekday & Date (smaller font, matching user's calendar setting:
- *   `auto` / `jalali` / `gregorian` / `hijri` + Hijri offset) on the right.
- * - Below the Clock & Date frame, displays slim 2-column ticker rows (2 active alerts per row,
- *   up to 6 per page) showing Symbol Name, % Change, and large readable Price.
+ *   Today's Weekday + Date on a single larger readable line on the right (matching user's calendar
+ *   setting: `auto` / `jalali` / `gregorian` / `hijri` + Hijri offset).
+ * - Below the Clock & Date frame, displays 1 active alert per full-width slim row (3 per page
+ *   with pagination) showing sentiment-tinted card + vertical accent + Symbol + large Price + % Pill.
  * - Zero extra server load: shares the single cached `flutter.widget_alerts_json` and global 60s cooldown.
  */
 class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
 
-    private data class CompactSlot(
-        val containerId: Int,
+    private data class RowSlot(
+        val rowId: Int,
+        val accentId: Int,
         val symbolId: Int,
-        val pctId: Int,
-        val priceId: Int
+        val priceId: Int,
+        val badgeId: Int
     )
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -129,22 +133,13 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
 
         private const val PREFS_DATE_TICKER = "AlarmerDateTickerWidgetPrefs"
         private const val KEY_PAGE_PREFIX = "dt_page_"
-        private const val ITEMS_PER_PAGE = 6
+        private const val ITEMS_PER_PAGE = 3
         private const val REQUEST_CODE_BASE = 500000
 
-        private val ROW_IDS = intArrayOf(
-            R.id.dt_row_0,
-            R.id.dt_row_1,
-            R.id.dt_row_2
-        )
-
-        private val SLOTS = arrayOf(
-            CompactSlot(R.id.dt_slot_0, R.id.dt_symbol_0, R.id.dt_pct_0, R.id.dt_price_0),
-            CompactSlot(R.id.dt_slot_1, R.id.dt_symbol_1, R.id.dt_pct_1, R.id.dt_price_1),
-            CompactSlot(R.id.dt_slot_2, R.id.dt_symbol_2, R.id.dt_pct_2, R.id.dt_price_2),
-            CompactSlot(R.id.dt_slot_3, R.id.dt_symbol_3, R.id.dt_pct_3, R.id.dt_price_3),
-            CompactSlot(R.id.dt_slot_4, R.id.dt_symbol_4, R.id.dt_pct_4, R.id.dt_price_4),
-            CompactSlot(R.id.dt_slot_5, R.id.dt_symbol_5, R.id.dt_pct_5, R.id.dt_price_5)
+        private val ROW_SLOTS = arrayOf(
+            RowSlot(R.id.dt_row_0, R.id.dt_accent_0, R.id.dt_symbol_0, R.id.dt_price_0, R.id.dt_badge_0),
+            RowSlot(R.id.dt_row_1, R.id.dt_accent_1, R.id.dt_symbol_1, R.id.dt_price_1, R.id.dt_badge_1),
+            RowSlot(R.id.dt_row_2, R.id.dt_accent_2, R.id.dt_symbol_2, R.id.dt_price_2, R.id.dt_badge_2)
         )
 
         private fun stepPage(context: Context, appWidgetId: Int, delta: Int) {
@@ -291,7 +286,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     false
                 }
                 val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
-                val (weekday, datePart) = AlarmerCalendarHelper.formatTodayParts(context, root)
+                val fullDateText = AlarmerCalendarHelper.formatTodayTitle(context, root)
 
                 // Theme styling
                 views.setInt(
@@ -336,7 +331,6 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 val addColor = if (isDark) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt()
 
                 views.setTextColor(R.id.dt_clock, primaryColor)
-                views.setTextColor(R.id.dt_weekday, addColor)
                 views.setTextColor(R.id.dt_date_title, primaryColor)
                 views.setTextColor(R.id.dt_live_dot, liveColor)
                 views.setTextColor(R.id.dt_sub_meta, secondaryColor)
@@ -346,8 +340,34 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setTextColor(R.id.dt_add_btn, addColor)
                 views.setTextColor(R.id.dt_refresh_btn, liveColor)
 
-                views.setTextViewText(R.id.dt_weekday, weekday)
-                views.setTextViewText(R.id.dt_date_title, datePart)
+                // Single-line Weekday + Date with two-tone editorial styling and larger legible font
+                val sepIdx = fullDateText.indexOf(" · ")
+                val styledDate: CharSequence = if (sepIdx > 0) {
+                    SpannableString(fullDateText).apply {
+                        setSpan(
+                            ForegroundColorSpan(addColor),
+                            0,
+                            sepIdx,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                        setSpan(
+                            ForegroundColorSpan(secondaryColor),
+                            sepIdx,
+                            (sepIdx + 3).coerceAtMost(fullDateText.length),
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                    }
+                } else {
+                    fullDateText
+                }
+                val dateSp = when {
+                    fullDateText.length <= 16 -> 16.5f
+                    fullDateText.length <= 20 -> 15.5f
+                    fullDateText.length <= 24 -> 14.5f
+                    else -> 13.5f
+                }
+                views.setTextViewText(R.id.dt_date_title, styledDate)
+                views.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
                 views.setTextViewText(R.id.dt_refresh_btn, "⟳")
 
                 if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
@@ -437,41 +457,20 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 }
 
                 val startIndex = safePage * ITEMS_PER_PAGE
-                val pageItemsCount = (totalItems - startIndex).coerceIn(0, ITEMS_PER_PAGE)
-
-                for (rowIdx in ROW_IDS.indices) {
-                    val leftIdx = rowIdx * 2
-                    if (leftIdx >= pageItemsCount) {
-                        views.setViewVisibility(ROW_IDS[rowIdx], View.GONE)
-                        continue
-                    }
-                    views.setViewVisibility(ROW_IDS[rowIdx], View.VISIBLE)
-
-                    bindSlot(
-                        views = views,
-                        slot = SLOTS[leftIdx],
-                        item = activeItems[startIndex + leftIdx],
-                        isDark = isDark,
-                        primaryColor = primaryColor,
-                        secondaryColor = secondaryColor,
-                        pageItemsCount = pageItemsCount,
-                        openAppPending = openAppPending
-                    )
-
-                    val rightIdx = leftIdx + 1
-                    if (rightIdx < pageItemsCount) {
-                        bindSlot(
+                for (rowIdx in ROW_SLOTS.indices) {
+                    val itemIndex = startIndex + rowIdx
+                    val slot = ROW_SLOTS[rowIdx]
+                    if (itemIndex < totalItems) {
+                        bindRow(
                             views = views,
-                            slot = SLOTS[rightIdx],
-                            item = activeItems[startIndex + rightIdx],
+                            slot = slot,
+                            item = activeItems[itemIndex],
                             isDark = isDark,
                             primaryColor = primaryColor,
-                            secondaryColor = secondaryColor,
-                            pageItemsCount = pageItemsCount,
                             openAppPending = openAppPending
                         )
                     } else {
-                        views.setViewVisibility(SLOTS[rightIdx].containerId, View.INVISIBLE)
+                        views.setViewVisibility(slot.rowId, View.INVISIBLE)
                     }
                 }
 
@@ -479,68 +478,105 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {}
         }
 
-        private fun bindSlot(
+        private fun bindRow(
             views: RemoteViews,
-            slot: CompactSlot,
+            slot: RowSlot,
             item: JSONObject,
             isDark: Boolean,
             primaryColor: Int,
-            secondaryColor: Int,
-            pageItemsCount: Int,
             openAppPending: PendingIntent
         ) {
-            views.setViewVisibility(slot.containerId, View.VISIBLE)
-            views.setInt(
-                slot.containerId,
-                "setBackgroundResource",
-                if (isDark) R.drawable.widget_row_bg_dark else R.drawable.widget_row_bg_light
-            )
-            views.setOnClickPendingIntent(slot.containerId, openAppPending)
+            views.setViewVisibility(slot.rowId, View.VISIBLE)
+            views.setOnClickPendingIntent(slot.rowId, openAppPending)
 
             val symbol = item.optString("symbol", "—")
             val price = item.optString("price", "—")
-            val rawBadge = item.optString("badge", "• 0.00%")
-                .replace("🔥 ", "")
-                .trim()
+            val badge = item.optString("badge", "• 0.00%").trim()
             val isNeutral = item.optBoolean("isNeutral", false)
             val isPositive = item.optBoolean("isPositive", false)
+            val isNearTarget = item.optBoolean("isNearTarget", false)
+            val proximity = item.optInt("proximity", 0).coerceIn(0, 100)
+            val isGoldState = isNearTarget || proximity >= 85
 
-            val pctColor = when {
-                isNeutral -> secondaryColor
-                isPositive -> if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
-                else -> if (isDark) 0xFFF43F5E.toInt() else 0xFFDC2626.toInt()
+            val rowBgRes = when {
+                isGoldState -> if (isDark) R.drawable.ticker_row_gold_dark else R.drawable.ticker_row_gold_light
+                isNeutral -> if (isDark) R.drawable.ticker_row_neutral_dark else R.drawable.ticker_row_neutral_light
+                isPositive -> if (isDark) R.drawable.ticker_row_green_dark else R.drawable.ticker_row_green_light
+                else -> if (isDark) R.drawable.ticker_row_red_dark else R.drawable.ticker_row_red_light
             }
+            views.setInt(slot.rowId, "setBackgroundResource", rowBgRes)
 
-            val isDensePage = pageItemsCount > 4
-            val symbolSp = if (isDensePage) 10f else 11f
-            val pctSp = if (isDensePage) 8.5f else 9.5f
-            val priceSp = if (isDensePage) {
-                when {
-                    price.length <= 9 -> 14.5f
-                    price.length <= 12 -> 13.5f
-                    price.length <= 15 -> 12f
-                    else -> 11f
-                }
-            } else {
-                when {
-                    price.length <= 9 -> 16.5f
-                    price.length <= 12 -> 15f
-                    price.length <= 15 -> 13.5f
-                    else -> 12f
-                }
+            val accentRes = when {
+                isGoldState -> R.drawable.widget_accent_gold
+                isNeutral -> R.drawable.widget_accent_neutral
+                isPositive -> R.drawable.widget_accent_green
+                else -> R.drawable.widget_accent_red
             }
+            views.setInt(slot.accentId, "setBackgroundResource", accentRes)
+
+            val priceSp = when {
+                price.length <= 10 -> 16.5f
+                price.length <= 13 -> 15f
+                price.length <= 16 -> 13.5f
+                else -> 12.5f
+            }
+            val badgeSp = if (badge.length > 10) 8.5f else 9.5f
 
             views.setTextViewText(slot.symbolId, symbol)
             views.setTextColor(slot.symbolId, primaryColor)
-            views.setTextViewTextSize(slot.symbolId, TypedValue.COMPLEX_UNIT_SP, symbolSp)
-
-            views.setTextViewText(slot.pctId, rawBadge)
-            views.setTextColor(slot.pctId, pctColor)
-            views.setTextViewTextSize(slot.pctId, TypedValue.COMPLEX_UNIT_SP, pctSp)
 
             views.setTextViewText(slot.priceId, price)
             views.setTextColor(slot.priceId, primaryColor)
             views.setTextViewTextSize(slot.priceId, TypedValue.COMPLEX_UNIT_SP, priceSp)
+
+            views.setTextViewText(slot.badgeId, badge)
+            views.setTextViewTextSize(slot.badgeId, TypedValue.COMPLEX_UNIT_SP, badgeSp)
+            when {
+                isGoldState -> {
+                    views.setInt(
+                        slot.badgeId,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_done_dark else R.drawable.badge_done_light
+                    )
+                    views.setTextColor(
+                        slot.badgeId,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
+                }
+                isNeutral -> {
+                    views.setInt(
+                        slot.badgeId,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_neutral_dark else R.drawable.badge_neutral_light
+                    )
+                    views.setTextColor(
+                        slot.badgeId,
+                        if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
+                    )
+                }
+                isPositive -> {
+                    views.setInt(
+                        slot.badgeId,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_green_dark else R.drawable.badge_green_light
+                    )
+                    views.setTextColor(
+                        slot.badgeId,
+                        if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                    )
+                }
+                else -> {
+                    views.setInt(
+                        slot.badgeId,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_red_dark else R.drawable.badge_red_light
+                    )
+                    views.setTextColor(
+                        slot.badgeId,
+                        if (isDark) 0xFFF43F5E.toInt() else 0xFFDC2626.toInt()
+                    )
+                }
+            }
         }
     }
 }

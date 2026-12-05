@@ -291,13 +291,15 @@ void main() {
       expect(marketLayout, contains('@+id/mkt_empty_container'));
       expect(marketLayout, contains('@+id/mkt_locked_container'));
 
+      expect(dateTickerLayout, contains('@+id/dt_clock'));
       expect(dateTickerLayout, contains('@+id/dt_date_title'));
       expect(dateTickerLayout, contains('@+id/dt_rows_container'));
-      for (int i = 0; i < 8; i++) {
-        expect(dateTickerLayout, contains('@+id/dt_slot_$i'));
+      for (int i = 0; i < 3; i++) {
+        expect(dateTickerLayout, contains('@+id/dt_row_$i'));
+        expect(dateTickerLayout, contains('@+id/dt_accent_$i'));
         expect(dateTickerLayout, contains('@+id/dt_symbol_$i'));
-        expect(dateTickerLayout, contains('@+id/dt_pct_$i'));
         expect(dateTickerLayout, contains('@+id/dt_price_$i'));
+        expect(dateTickerLayout, contains('@+id/dt_badge_$i'));
       }
     });
 

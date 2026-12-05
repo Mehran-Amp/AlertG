@@ -12,7 +12,7 @@
     android:paddingEnd="8dp"
     android:paddingBottom="7dp">
 
-    <!-- Dedicated Hero Clock & Date Frame (Clock Left | Date Right) -->
+    <!-- Hero Clock & Single-Line Date Frame (Clock Left | Weekday · Date Right) -->
     <LinearLayout
         android:id="@+id/dt_clock_date_card"
         android:layout_width="match_parent"
@@ -22,11 +22,11 @@
         android:layoutDirection="ltr"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
-        android:paddingTop="8dp"
+        android:paddingTop="7dp"
         android:paddingRight="12dp"
-        android:paddingBottom="8dp">
+        android:paddingBottom="7dp">
 
-        <!-- Large Live System Clock (Updates automatically every minute) -->
+        <!-- Large Live System Clock -->
         <TextClock
             android:id="@+id/dt_clock"
             android:layout_width="wrap_content"
@@ -39,51 +39,29 @@
             android:textSize="32sp"
             android:textStyle="bold" />
 
-        <!-- Subtle Vertical Divider -->
+        <!-- Vertical Hairline Divider -->
         <FrameLayout
             android:id="@+id/dt_clock_divider"
             android:layout_width="1.5dp"
-            android:layout_height="28dp"
+            android:layout_height="26dp"
             android:layout_marginLeft="11dp"
             android:layout_marginRight="11dp"
             android:background="#26354F" />
 
-        <!-- Date Block on the Right of the Clock (Smaller font than clock) -->
-        <LinearLayout
-            android:id="@+id/dt_header_date_group"
+        <!-- Single-Line Weekday + Date (Larger, crisp single line) -->
+        <TextView
+            android:id="@+id/dt_date_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
             android:gravity="right|center_vertical"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/dt_weekday"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:gravity="right"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="جمعه"
-                android:textColor="#38BDF8"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_date_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:gravity="right"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="۱۵ آبان ۱۴۰۵"
-                android:textColor="#F8FAFC"
-                android:textSize="13.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="جمعه · ۱۵ آبان ۱۴۰۵"
+            android:textColor="#F8FAFC"
+            android:textSize="16sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Slim Active Alerts Control Strip -->
@@ -119,7 +97,7 @@
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="۴ آلارم فعال"
+            android:text="۳ آلارم فعال"
             android:textColor="#94A3B8"
             android:textSize="9sp" />
 
@@ -127,7 +105,6 @@
             android:id="@+id/dt_pager_group"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginRight="4dp"
             android:layout_marginEnd="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -171,7 +148,6 @@
             android:id="@+id/dt_add_btn"
             android:layout_width="22dp"
             android:layout_height="20dp"
-            android:layout_marginRight="4dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/widget_add_pill_dark"
             android:gravity="center"
@@ -192,7 +168,7 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Dual-Column Active Ticker Rows (up to 3 rows x 2 alerts = 6 per page) -->
+    <!-- Single-Symbol Full-Width Rows (3 compact rows per page with sentiment color + % pill + large price) -->
     <LinearLayout
         android:id="@+id/dt_rows_container"
         android:layout_width="match_parent"
@@ -200,400 +176,198 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- ROW 0: Slot 0 | Slot 1 -->
+        <!-- ROW 0 -->
         <LinearLayout
             android:id="@+id/dt_row_0"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginBottom="4dp"
             android:layout_weight="1"
-            android:orientation="horizontal">
+            android:background="@drawable/ticker_row_green_dark"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp">
 
-            <LinearLayout
-                android:id="@+id/dt_slot_0"
+            <FrameLayout
+                android:id="@+id/dt_accent_0"
+                android:layout_width="3dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/widget_accent_green" />
+
+            <TextView
+                android:id="@+id/dt_symbol_0"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginRight="3dp"
-                android:layout_marginEnd="3dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/widget_row_bg_dark"
-                android:gravity="center_vertical"
-                android:orientation="vertical"
-                android:paddingLeft="8dp"
-                android:paddingTop="3dp"
-                android:paddingRight="8dp"
-                android:paddingBottom="3dp">
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="BTC/USDT"
+                android:textColor="#F8FAFC"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+            <TextView
+                android:id="@+id/dt_price_0"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="$94,250"
+                android:textColor="#F8FAFC"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/dt_symbol_0"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="BTC/USDT"
-                        android:textColor="#F8FAFC"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dt_pct_0"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="4dp"
-                        android:layout_marginStart="4dp"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="+2.4% ▲"
-                        android:textColor="#10B981"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/dt_price_0"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1.5dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="$94,250"
-                    android:textColor="#F8FAFC"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/dt_slot_1"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginLeft="3dp"
-                android:layout_marginStart="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_row_bg_dark"
-                android:gravity="center_vertical"
-                android:orientation="vertical"
-                android:paddingLeft="8dp"
-                android:paddingTop="3dp"
-                android:paddingRight="8dp"
-                android:paddingBottom="3dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/dt_symbol_1"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="طلای ۱۸ عیار"
-                        android:textColor="#F8FAFC"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dt_pct_1"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="4dp"
-                        android:layout_marginStart="4dp"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="-0.8% ▼"
-                        android:textColor="#F43F5E"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/dt_price_1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1.5dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="6,550,000 ت"
-                    android:textColor="#F8FAFC"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/dt_badge_0"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/badge_green_dark"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="+2.4% ▲"
+                android:textColor="#10B981"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- ROW 1: Slot 2 | Slot 3 -->
+        <!-- ROW 1 -->
         <LinearLayout
             android:id="@+id/dt_row_1"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginBottom="4dp"
             android:layout_weight="1"
-            android:orientation="horizontal">
+            android:background="@drawable/ticker_row_red_dark"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp">
 
-            <LinearLayout
-                android:id="@+id/dt_slot_2"
+            <FrameLayout
+                android:id="@+id/dt_accent_1"
+                android:layout_width="3dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/widget_accent_red" />
+
+            <TextView
+                android:id="@+id/dt_symbol_1"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginRight="3dp"
-                android:layout_marginEnd="3dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/widget_row_bg_dark"
-                android:gravity="center_vertical"
-                android:orientation="vertical"
-                android:paddingLeft="8dp"
-                android:paddingTop="3dp"
-                android:paddingRight="8dp"
-                android:paddingBottom="3dp">
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="طلای ۱۸ عیار"
+                android:textColor="#F8FAFC"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+            <TextView
+                android:id="@+id/dt_price_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="6,550,000 ت"
+                android:textColor="#F8FAFC"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/dt_symbol_2"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="AAPL"
-                        android:textColor="#F8FAFC"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dt_pct_2"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="4dp"
-                        android:layout_marginStart="4dp"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="+1.1% ▲"
-                        android:textColor="#10B981"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/dt_price_2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1.5dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="$228.50"
-                    android:textColor="#F8FAFC"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/dt_slot_3"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginLeft="3dp"
-                android:layout_marginStart="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_row_bg_dark"
-                android:gravity="center_vertical"
-                android:orientation="vertical"
-                android:paddingLeft="8dp"
-                android:paddingTop="3dp"
-                android:paddingRight="8dp"
-                android:paddingBottom="3dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/dt_symbol_3"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="فولاد"
-                        android:textColor="#F8FAFC"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dt_pct_3"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="4dp"
-                        android:layout_marginStart="4dp"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="+3.2% ▲"
-                        android:textColor="#10B981"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/dt_price_3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1.5dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="5,850 ریال"
-                    android:textColor="#F8FAFC"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/dt_badge_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/badge_red_dark"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="-0.8% ▼"
+                android:textColor="#F43F5E"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- ROW 2: Slot 4 | Slot 5 -->
+        <!-- ROW 2 -->
         <LinearLayout
             android:id="@+id/dt_row_2"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:background="@drawable/ticker_row_green_dark"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:visibility="gone">
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp">
 
-            <LinearLayout
-                android:id="@+id/dt_slot_4"
+            <FrameLayout
+                android:id="@+id/dt_accent_2"
+                android:layout_width="3dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/widget_accent_green" />
+
+            <TextView
+                android:id="@+id/dt_symbol_2"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginRight="3dp"
-                android:layout_marginEnd="3dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/widget_row_bg_dark"
-                android:gravity="center_vertical"
-                android:orientation="vertical"
-                android:paddingLeft="8dp"
-                android:paddingTop="3dp"
-                android:paddingRight="8dp"
-                android:paddingBottom="3dp">
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="فولاد"
+                android:textColor="#F8FAFC"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+            <TextView
+                android:id="@+id/dt_price_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="5,850 ریال"
+                android:textColor="#F8FAFC"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/dt_symbol_4"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="#F8FAFC"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dt_pct_4"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="4dp"
-                        android:layout_marginStart="4dp"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="#10B981"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/dt_price_4"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1.5dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="#F8FAFC"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/dt_slot_5"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginLeft="3dp"
-                android:layout_marginStart="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_row_bg_dark"
-                android:gravity="center_vertical"
-                android:orientation="vertical"
-                android:paddingLeft="8dp"
-                android:paddingTop="3dp"
-                android:paddingRight="8dp"
-                android:paddingBottom="3dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/dt_symbol_5"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="#F8FAFC"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/dt_pct_5"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="4dp"
-                        android:layout_marginStart="4dp"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="#10B981"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/dt_price_5"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1.5dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="#F8FAFC"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/dt_badge_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/badge_green_dark"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="+3.2% ▲"
+                android:textColor="#10B981"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
