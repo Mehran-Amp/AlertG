@@ -429,9 +429,12 @@ class SchedulerService {
     DateTime Function()? clock,
   }) async {
     if (rule.exchangeId.trim().toLowerCase() == 'tsetmc') {
+      final statusUnknown = rule.serverMarketOpen == null &&
+          (rule.serverMarketState == null || rule.serverMarketState!.trim().isEmpty);
       await ServerAlertService.refreshServerAlertStatuses(
         _alertRuleRepository,
         now: clock,
+        force: statusUnknown,
       );
       return CheckOutcome.serverManaged;
     }

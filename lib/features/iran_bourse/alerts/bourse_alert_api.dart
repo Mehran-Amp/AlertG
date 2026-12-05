@@ -40,8 +40,23 @@ class BourseAlertApi {
   /// Sends [rule] to the server. [rule] must be a Bourse rule (exchange `tsetmc`).
   /// Success carries `true`; creating the same rule id again just updates it on the server.
   Future<BourseResult<bool>> create(AlertRule rule) async {
+    final res = await createWithRule(rule);
+    if (!res.isOk) {
+      return BourseResult<bool>.fail(
+        res.failure ?? BourseFailure.rejected,
+        message: res.message,
+        httpStatus: res.httpStatus,
+      );
+    }
+    return const BourseResult<bool>.ok(true);
+  }
+
+  /// Sends [rule] to `POST /api/alerts` and hydrates the returned server status
+  /// fields (`market_open`, `market_state`, `market_next_open_*`, `server_now_utc`)
+  /// onto the returned [AlertRule] when present in the JSON body.
+  Future<BourseResult<AlertRule>> createWithRule(AlertRule rule) async {
     if (rule.exchangeId.toLowerCase() != bourseExchangeId) {
-      return const BourseResult<bool>.fail(BourseFailure.badRequest, message: 'not a Bourse rule');
+      return const BourseResult<AlertRule>.fail(BourseFailure.badRequest, message: 'not a Bourse rule');
     }
     try {
       final userId = (await _userId()).trim();
@@ -53,11 +68,11 @@ class BourseAlertApi {
       }
       final body = jsonEncode(_payload(rule, userId.isEmpty ? 'user_default' : userId, token));
       final response = await _post('/api/alerts', body);
-      return _interpret(response);
+      return _interpretWithRule(response, rule);
     } on TimeoutException {
-      return const BourseResult<bool>.fail(BourseFailure.network, message: 'timeout');
+      return const BourseResult<AlertRule>.fail(BourseFailure.network, message: 'timeout');
     } catch (e) {
-      return BourseResult<bool>.fail(BourseFailure.network, message: '$e');
+      return BourseResult<AlertRule>.fail(BourseFailure.network, message: '$e');
     }
   }
 
@@ -84,7 +99,7 @@ class BourseAlertApi {
   // ---- internals ------------------------------------------------------------------------
 
   Map<String, dynamic> _payload(AlertRule rule, String userId, String fcmToken) {
-    final effectiveTarget = rule.targetPrice ?? rule.upperTargetPrice ?? rule.lowerTargetPrice ?? 0.0;
+    final effectiveTarget = ServerAlertService.computeEffectiveTargetPrice(rule);
     final condition = rule.direction == AlertDirection.below
         ? 'BELOW'
         : (rule.direction == AlertDirection.bothSides ? 'BOTHSIDES' : 'ABOVE');
@@ -145,6 +160,26 @@ class BourseAlertApi {
     final c = _client;
     return (c != null ? c.post(uri, headers: headers, body: body) : http.post(uri, headers: headers, body: body))
         .timeout(timeout);
+  }
+
+  BourseResult<AlertRule> _interpretWithRule(http.Response response, AlertRule rule) {
+    final status = response.statusCode;
+    if (status == 200 || status == 201) {
+      AlertRule hydrated = rule;
+      try {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is Map<String, dynamic>) {
+          hydrated = ServerAlertService.applyServerAlertPublicFieldsFromCreate(rule, decoded);
+        }
+      } catch (_) {}
+      return BourseResult<AlertRule>.ok(hydrated);
+    }
+    final err = _interpret(response);
+    return BourseResult<AlertRule>.fail(
+      err.failure ?? BourseFailure.rejected,
+      message: err.message,
+      httpStatus: err.httpStatus,
+    );
   }
 
   BourseResult<bool> _interpret(http.Response response) {

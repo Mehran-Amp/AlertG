@@ -8,7 +8,7 @@ The ticker is stored in market_symbol. Percent / absolute alerts get the daily b
 (yesterday) filled in so the shared alert filter picks them up.
 """
 import math
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException
 
@@ -42,13 +42,14 @@ def _set(obj: Any, name: str, value) -> None:
         setattr(obj, name, value)
 
 
-async def check_bourse_alert(alert: Any) -> None:
+async def check_bourse_alert(alert: Any, *, user_id: Optional[str] = None) -> None:
     """Validate + normalize one alert (model or dict). Raises BourseAlertError."""
     if not getattr(config, "IRAN_BOURSE_ENABLED", False):
         raise BourseAlertError(503, "Iranian Bourse alerts are not enabled on this server.")
     allowed = getattr(config, "IRAN_BOURSE_ALLOWED_USER_IDS", [])
-    uid = str(_get(alert, "user_id", "") or "").strip()
-    if allowed and uid not in allowed:
+    uid = str(_get(alert, "user_id", "") or user_id or "").strip()
+    allowed_lower = {str(u).strip().lower() for u in allowed if str(u).strip()}
+    if allowed_lower and uid.lower() not in allowed_lower:
         raise BourseAlertError(403, "Iranian Bourse alerts are not available for this user yet.")
 
     iid = str(_get(alert, "symbol", "") or "").strip()
@@ -116,7 +117,11 @@ async def prevalidate_sync_items(items: List[Dict[str, Any]], user_id: str) -> T
     """
     import app.storage as storage
     from app.routes.alerts import _trigger_signature
-    existing = {a.id: a for a in storage.ALERTS_DB if a.user_id == user_id}
+    uid_lower = (user_id or "").strip().lower()
+    existing = {
+        a.id: a for a in storage.ALERTS_DB
+        if (getattr(a, "user_id", None) or "").strip().lower() == uid_lower
+    }
     kept: List[Dict[str, Any]] = []
     warnings: List[Dict[str, Any]] = []
     for item in items:
@@ -125,12 +130,15 @@ async def prevalidate_sync_items(items: List[Dict[str, Any]], user_id: str) -> T
             continue
         old = existing.get(item.get("id"))
         if old is not None and _trigger_signature(old) == _trigger_signature(item):
+            if getattr(old, "market_symbol", None) and (not item.get("market_symbol") or item.get("market_symbol") == item.get("symbol")):
+                item["market_symbol"] = old.market_symbol
             kept.append(item)
             continue
         try:
-            await check_bourse_alert(item)
+            await check_bourse_alert(item, user_id=user_id)
             kept.append(item)
         except BourseAlertError as e:
+            print(f"⚠️ [Bourse Sync Validation] Rejected {item.get('id')} ({item.get('symbol')}): BOURSE_{e.status} {e.message}")
             warnings.append({"id": item.get("id"), "exchange": BOURSE, "symbol": item.get("symbol"),
                              "error_code": f"BOURSE_{e.status}", "error": e.message})
     return kept, warnings

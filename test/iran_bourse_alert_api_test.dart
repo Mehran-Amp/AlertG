@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:bitcoin_checker/core/services/server_alert_service.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_api.dart';
 import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart';
@@ -107,18 +108,51 @@ void main() {
         return reply(200);
       });
 
-      await a.create(changeRule(BourseAlertKind.percentChange, 3));
+      final pctRule = changeRule(BourseAlertKind.percentChange, 3);
+      await a.create(pctRule);
       expect(body['condition_type'], 'percentChange');
       expect(body['percent'], 3.0);
       expect(body['base_price'], 668554.0);
       expect(body['condition'], 'BELOW');
+      expect(body['target_price'], ServerAlertService.computeEffectiveTargetPrice(pctRule));
       expect(body.containsKey('delta_absolute'), isFalse);
 
-      await a.create(changeRule(BourseAlertKind.absoluteChange, 10000));
+      final absRule = changeRule(BourseAlertKind.absoluteChange, 10000);
+      await a.create(absRule);
       expect(body['condition_type'], 'absolutePriceChange');
       expect(body['delta_absolute'], 10000.0);
       expect(body['base_price'], 668554.0);
+      expect(body['target_price'], ServerAlertService.computeEffectiveTargetPrice(absRule));
       expect(body['trigger_mode'], 'oneShot');
+    });
+
+    test('createWithRule hydrates server market status fields from POST /api/alerts response', () async {
+      final rule = priceRule();
+      final r = await api((req) async => reply(200, {
+            'id': rule.uuid,
+            'market_open': false,
+            'market_state': 'CLOSED',
+            'market_next_open_fa': 'شنبه ۰۸:۳۰ به وقت تهران',
+            'market_next_open_utc': 1796534400,
+            'server_now_utc': 1796484000,
+            'current_volume': 550000.0,
+          })).createWithRule(rule);
+
+      expect(r.isOk, isTrue);
+      final hydrated = r.data!;
+      expect(hydrated.serverMarketOpen, isFalse);
+      expect(hydrated.serverMarketState, 'CLOSED');
+      expect(hydrated.serverMarketNextOpenFa, 'شنبه ۰۸:۳۰ به وقت تهران');
+      expect(hydrated.serverMarketNextOpenUtc, 1796534400);
+      expect(hydrated.serverNowUtc, 1796484000);
+      expect(hydrated.currentVolume, 550000.0);
+
+      // Missing status fields in minimal server replies keep existing cached fields intact
+      final existing = hydrated.copyWith(serverMarketOpen: false, serverMarketState: 'CLOSED');
+      final r2 = await api((req) async => reply(200, {'status': 'ok'})).createWithRule(existing);
+      expect(r2.isOk, isTrue);
+      expect(r2.data!.serverMarketOpen, isFalse);
+      expect(r2.data!.serverMarketState, 'CLOSED');
     });
 
     test('no note means no note key', () async {

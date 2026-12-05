@@ -391,7 +391,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
       ttsEnabled: _ttsEnabled,
       breakThroughQuiet: _breakThroughQuiet,
     );
-    final res = await _api.create(rule);
+    final res = await _api.createWithRule(rule);
     if (!mounted) return;
     if (!res.isOk) {
       setState(() {
@@ -401,11 +401,12 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
       return;
     }
 
+    final savedRule = res.data ?? rule;
     try {
-      await widget.onCreated(rule);
+      await widget.onCreated(savedRule);
     } catch (_) {
       if (!_isEditing) {
-        await _api.remove(rule.uuid); // undo: never leave a brand-new alert only on the server
+        await _api.remove(savedRule.uuid); // undo: never leave a brand-new alert only on the server
       }
       if (!mounted) return;
       setState(() {
@@ -416,7 +417,7 @@ class _BourseAlertFormPageState extends State<BourseAlertFormPage> {
     }
     if (!mounted) return;
     setState(() => _submitting = false);
-    Navigator.of(context).maybePop(rule);
+    Navigator.of(context).maybePop(savedRule);
   }
 
   Widget _sectionCard(BuildContext context, {Key? key, required Widget child, EdgeInsets? padding}) {

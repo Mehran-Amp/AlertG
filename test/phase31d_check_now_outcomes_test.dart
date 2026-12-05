@@ -488,6 +488,76 @@ void main() {
       expect(await scheduler.checkRuleNow(cryptoRule), CheckOutcome.offline);
       expect(repo.allRules.single.lastCheckedPrice, 95000.0);
     });
+
+    test('6. CheckOutcome.serverManaged forces refresh within 60s when Bourse rule has unknown market status', () async {
+      final knownRule = _makeRule(
+        uuid: 'bourse-known-1',
+        exchangeId: bourseExchangeId,
+        baseCurrency: 'فولاد',
+        counterCurrency: 'IRR',
+        marketSymbol: '46348559193224090',
+        serverMarketOpen: true,
+        serverMarketState: 'OPEN',
+      );
+      final unknownRule = _makeRule(
+        uuid: 'bourse-unknown-2',
+        exchangeId: bourseExchangeId,
+        baseCurrency: 'کارا',
+        counterCurrency: 'IRR',
+        marketSymbol: '71843282162462661',
+      );
+      final repo = _InMemoryAlertRuleRepository([knownRule, unknownRule]);
+      final registry = ExchangeRegistry();
+
+      int getCalls = 0;
+      ServerAlertService.httpClientForTesting = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+          getCalls++;
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'bourse-known-1',
+                'exchange': 'tsetmc',
+                'market_open': true,
+                'market_state': 'OPEN',
+              },
+              {
+                'id': 'bourse-unknown-2',
+                'exchange': 'tsetmc',
+                'market_open': false,
+                'market_state': 'CLOSED',
+                'market_next_open_fa': 'شنبه ۰۸:۳۰',
+              },
+            ]),
+            200,
+          );
+        }
+        return http.Response('[]', 200);
+      });
+
+      final scheduler = SchedulerService(
+        alertRuleRepository: repo,
+        exchangeRegistry: registry,
+        notificationService: _NoopNotificationService(),
+      );
+
+      final t0 = DateTime.utc(2026, 12, 5, 12, 0, 0);
+      expect(
+        await scheduler.checkRuleNow(knownRule, clock: () => t0),
+        CheckOutcome.serverManaged,
+      );
+      expect(getCalls, 1);
+
+      // 10s later: unknown status rule bypasses 60s cooldown so user does not stay stuck
+      expect(
+        await scheduler.checkRuleNow(
+          unknownRule,
+          clock: () => t0.add(const Duration(seconds: 10)),
+        ),
+        CheckOutcome.serverManaged,
+      );
+      expect(getCalls, 2);
+    });
   });
 
   group('Phase 31e — Stale serverMarketOpen == false refresh before returning marketClosed', () {

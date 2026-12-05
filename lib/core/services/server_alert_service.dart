@@ -1005,28 +1005,7 @@ class ServerAlertService {
       } catch (_) {}
 
       final alertsPayload = activeRules.map((rule) {
-        final double effectiveTarget;
-        if (rule.conditionType == AlertConditionType.absolutePriceChange &&
-            rule.deltaAbsolute != null &&
-            rule.deltaAbsolute! > 0 &&
-            rule.basePrice != null &&
-            rule.basePrice! > 0) {
-          effectiveTarget = rule.direction == AlertDirection.below
-              ? ((rule.basePrice! - rule.deltaAbsolute!) > 0
-                  ? (rule.basePrice! - rule.deltaAbsolute!)
-                  : 0.0)
-              : (rule.basePrice! + rule.deltaAbsolute!);
-        } else if (rule.conditionType == AlertConditionType.percentChange &&
-            rule.percent != null &&
-            rule.percent! > 0 &&
-            rule.basePrice != null &&
-            rule.basePrice! > 0) {
-          effectiveTarget = rule.direction == AlertDirection.below
-              ? rule.basePrice! * (1.0 - (rule.percent! / 100.0))
-              : rule.basePrice! * (1.0 + (rule.percent! / 100.0));
-        } else {
-          effectiveTarget = rule.targetPrice ?? rule.upperTargetPrice ?? rule.lowerTargetPrice ?? 0.0;
-        }
+        final double effectiveTarget = computeEffectiveTargetPrice(rule);
         final conditionStr = (rule.direction == AlertDirection.below)
             ? 'BELOW'
             : (rule.direction == AlertDirection.bothSides ? 'BOTHSIDES' : 'ABOVE');
@@ -1641,20 +1620,83 @@ class ServerAlertService {
     return [];
   }
 
+  /// Computes the server `target_price` payload consistently for both single
+  /// alert creation (`POST /api/alerts`) and bulk sync (`POST /api/alerts/sync`).
+  static double computeEffectiveTargetPrice(AlertRule rule) {
+    if (rule.conditionType == AlertConditionType.absolutePriceChange &&
+        rule.deltaAbsolute != null &&
+        rule.deltaAbsolute! > 0 &&
+        rule.basePrice != null &&
+        rule.basePrice! > 0) {
+      return rule.direction == AlertDirection.below
+          ? ((rule.basePrice! - rule.deltaAbsolute!) > 0
+              ? (rule.basePrice! - rule.deltaAbsolute!)
+              : 0.0)
+          : (rule.basePrice! + rule.deltaAbsolute!);
+    }
+    if (rule.conditionType == AlertConditionType.percentChange &&
+        rule.percent != null &&
+        rule.percent! > 0 &&
+        rule.basePrice != null &&
+        rule.basePrice! > 0) {
+      return rule.direction == AlertDirection.below
+          ? rule.basePrice! * (1.0 - (rule.percent! / 100.0))
+          : rule.basePrice! * (1.0 + (rule.percent! / 100.0));
+    }
+    return rule.targetPrice ?? rule.upperTargetPrice ?? rule.lowerTargetPrice ?? 0.0;
+  }
+
+  /// Hydrates server status fields onto [rule] from a `POST /api/alerts` (`AlertPublic`)
+  /// response payload without clearing existing cached fields if keys are omitted or null.
+  static AlertRule applyServerAlertPublicFieldsFromCreate(
+    AlertRule rule,
+    Map<String, dynamic> item, {
+    DateTime? deviceNow,
+  }) {
+    final serverNeedsAttention = _parseServerNeedsAttention(item);
+    final serverNeedsAttentionReason = _parseServerNeedsAttentionReason(item);
+    final serverLastCheckedAt = _parseServerLastCheckedAt(item['last_checked_at']);
+    final serverMarketOpen = _parseServerMarketOpen(item);
+    final serverMarketState = _parseServerMarketState(item);
+    final serverMarketNextOpenFa = _parseServerMarketNextOpenFa(item);
+    final serverMarketNextOpenUtc = _parseServerMarketNextOpenUtc(item);
+    final serverNowUtc = _parseServerNowUtc(item);
+    if (serverNowUtc != null) {
+      updateServerClockOffset(serverNowUtc, deviceNow: deviceNow);
+    }
+    final isTsetmc = rule.exchangeId.toLowerCase() == 'tsetmc';
+    final rawVol = isTsetmc ? (item['current_volume'] as num?)?.toDouble() : null;
+    final liveVol = (rawVol != null && rawVol >= 0) ? rawVol : null;
+
+    return rule.copyWith(
+      currentVolume: liveVol,
+      serverNeedsAttention: serverNeedsAttention,
+      serverNeedsAttentionReason: serverNeedsAttentionReason,
+      serverLastCheckedAt: serverLastCheckedAt,
+      serverMarketOpen: serverMarketOpen,
+      serverMarketState: serverMarketState,
+      serverMarketNextOpenFa: serverMarketNextOpenFa,
+      serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+      serverNowUtc: serverNowUtc,
+    );
+  }
+
   /// Refreshes server-side status metadata (`needs_attention`, `needs_attention_reason`,
   /// `last_checked_at`) for all markets and live `current_volume` (Phase 25) for
   /// Iran Bourse (`tsetmc`) rules from a single `GET /api/alerts/{userId}` call.
   ///
-  /// Enforces a minimum 60-second interval between GET requests, never triggers
-  /// local evaluation or server re-sync, and swallows all errors silently.
+  /// Enforces a minimum 60-second interval between GET requests (unless [force] is true),
+  /// never triggers local evaluation or server re-sync, and swallows all errors silently.
   static Future<int> refreshServerAlertStatuses(
     JsonAlertRuleRepository repository, {
     String? userId,
     DateTime Function()? now,
+    bool force = false,
   }) async {
     final currentTime = (now ?? clockForTesting ?? DateTime.now)();
     if (_serverStatusRefreshInFlight) return 0;
-    if (_lastServerStatusRefreshAt != null &&
+    if (!force &&
+        _lastServerStatusRefreshAt != null &&
         currentTime.difference(_lastServerStatusRefreshAt!) <
             serverStatusRefreshMinInterval) {
       return 0;

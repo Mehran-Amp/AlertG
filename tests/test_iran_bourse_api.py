@@ -309,6 +309,62 @@ class TestSync(Base):
         self.assertNotIn("warnings", r.json())
         self.assertEqual(self.fc.calls, [])
 
+    def test_sync_passes_allowed_user_gate_when_item_omits_user_id(self):
+        item = body(id="k1", condition_type="percentChange", percent=1.0, target_price=685477.0 * 1.01)
+        item.pop("user_id", None)
+        with patch.object(config, "IRAN_BOURSE_ALLOWED_USER_IDS", ["User_Default"]):
+            r = self.sync([item], user="user_default")
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("warnings", r.json())
+            self.assertEqual([a.id for a in self.alerts_db], ["k1"])
+
+            blocked = body(id="k2")
+            blocked.pop("user_id", None)
+            r2 = self.sync([blocked], user="other_user")
+            self.assertEqual(r2.status_code, 200, r2.text)
+            self.assertEqual(r2.json()["warnings"][0]["error_code"], "BOURSE_403")
+            self.assertEqual([a.id for a in self.alerts_db], ["k1"])
+
+    def test_mirror_sync_keeps_percent_change_bourse_alert_with_allowed_list(self):
+        with patch.object(config, "IRAN_BOURSE_ALLOWED_USER_IDS", ["user_default"]):
+            created = self.http.post(
+                "/api/alerts",
+                headers=H,
+                json=body(
+                    id="w1",
+                    user_id="user_default",
+                    condition_type="percentChange",
+                    percent=1.0,
+                    base_price=685477.0,
+                    target_price=685477.0 * 1.01,
+                    fcm_token="t" * 20,
+                ),
+            )
+            self.assertEqual(created.status_code, 200, created.text)
+            sync_item = body(
+                id="w1",
+                condition_type="percentChange",
+                percent=1.0,
+                base_price=685477.0,
+                target_price=685477.0 * 1.01,
+                market_symbol=AYAR,
+            )
+            sync_item.pop("user_id", None)
+            synced = self.http.post(
+                "/api/alerts/sync",
+                headers=H,
+                json={
+                    "user_id": "user_default",
+                    "fcm_token": "t" * 20,
+                    "sync_mode": "mirror",
+                    "alerts": [sync_item],
+                },
+            )
+            self.assertEqual(synced.status_code, 200, synced.text)
+            self.assertEqual(synced.json()["count"], 1)
+            self.assertEqual([a.id for a in self.alerts_db], ["w1"])
+            self.assertEqual(self.alerts_db[0].market_symbol, "عیار")
+
 
 class TestLifecycle(unittest.IsolatedAsyncioTestCase):
     def mk(self, ex="tsetmc", sym=AYAR):
