@@ -40,7 +40,7 @@
 | R2 | DONE | `a62fc50` (`fix(R2): preserve local rules on restore when sync_pending.flag exists`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`a62fc50`): analyze 0 issues; +688/0/2 (Claim 5 **PASS**) | No |
 | R3 | DONE | `5a835a4` (`fix(R3): sync server is_active=false and last_triggered_at in refreshServerAlertStatuses`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`5a835a4`): analyze 0 issues; +691/0/1 (Claim 2 + R3 tests **PASS**) | No |
 | R4 | DONE | `375c2bc` (`fix(R4): close absolutePriceChange rule when triggerMode is oneShot`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`375c2bc`): analyze 0 issues; **+693/0/0 (RESULT : GREEN)** | No |
-| M1 | NEEDS_USER | — (`feat(M1): clear Bourse check-now message`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | NOT RUN در کانتینر (منتظر `check.ps1` روی PC) | Yes — اجرای `check.ps1` و کامیت جداگانه روی PC |
+| M1 | DONE | `694cf2e` (فایل‌های M1 روی `main` ثبت و پوش شده‌اند) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`694cf2e`): analyze 0 issues; **+698/0/0 (RESULT : GREEN)** | No |
 
 ---
 
