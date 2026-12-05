@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../../core/services/native_widget_sync_service.dart';
 import '../alert_engine/models/alert_rule.dart';
 import '../alert_engine/repositories/json_alert_rule_repository.dart';
