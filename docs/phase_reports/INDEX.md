@@ -40,7 +40,8 @@
 | R2 | DONE | `a62fc50` (`fix(R2): preserve local rules on restore when sync_pending.flag exists`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`a62fc50`): analyze 0 issues; +688/0/2 (Claim 5 **PASS**) | No |
 | R3 | DONE | `5a835a4` (`fix(R3): sync server is_active=false and last_triggered_at in refreshServerAlertStatuses`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`5a835a4`): analyze 0 issues; +691/0/1 (Claim 2 + R3 tests **PASS**) | No |
 | R4 | DONE | `375c2bc` (`fix(R4): close absolutePriceChange rule when triggerMode is oneShot`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`375c2bc`): analyze 0 issues; **+693/0/0 (RESULT : GREEN)** | No |
-| M1 | DONE | `694cf2e` (فایل‌های M1 روی `main` ثبت و پوش شده‌اند) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`694cf2e`): analyze 0 issues; **+698/0/0 (RESULT : GREEN)** | No |
+| M1 | DONE | `694cf2e` (فایل‌های M1 + تغییرات ویجت تاریخ/ساعت روی `main`؛ جزئیات در `M1.md`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`694cf2e`): analyze 0 issues; **+698/0/0 (RESULT : GREEN)** | تست دستی ویجت اسکرول‌دار روی گوشی (بند ۱ `M1.md`) |
+| M1b | DONE | `9397e9f` (همگام‌سازی و وضعیت بورس: `validation.py` + کلاینت Flutter؛ بدون تغییر `checker.py`/`storage.py`/`alerts.py`) | `server360`: `1070/1/0` + `48 subtests` (GREEN) و `test_iran_bourse_api.py`: `29/0/0` (GREEN) | `flutter analyze`: 0 issues; `flutter test`: **+700/0/0 (GREEN)** | تست دستی بورس روی گوشی پس از ری‌استارت `server360` و نصب بیلد جدید (بند ۲ `M1.md`) |
 
 ---
 
