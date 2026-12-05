@@ -740,7 +740,7 @@ void main() {
   });
 
   group('Phase 31d — WatchlistPage _manualCheck SnackBar messages for all 5 CheckOutcome states', () {
-    testWidgets('1. CheckOutcome.ok displays check_price_done SnackBar', (tester) async {
+    testWidgets('1. CheckOutcome.ok displays M2 crypto up-to-date SnackBar with local check time', (tester) async {
       _setPhoneViewport(tester);
 
       final okRegistry = ExchangeRegistry()
@@ -770,13 +770,23 @@ void main() {
       await tester.tap(find.text(AppStrings.get('check_now', 'en')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
+
+      final localChecked = _fixedNow.toLocal();
+      const faDigits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+      final rawTime =
+          '${localChecked.hour.toString().padLeft(2, '0')}:${localChecked.minute.toString().padLeft(2, '0')}';
+      final faTime = rawTime.split('').map((c) {
+        final d = int.tryParse(c);
+        return d == null ? c : faDigits[d];
+      }).join();
+
       expect(
-        find.text('${AppStrings.get('check_price_done', 'fa')}${okRule.pair.displayName}'),
+        find.text('قیمت به‌روز است · آخرین بررسی $faTime'),
         findsOneWidget,
       );
     });
 
-    testWidgets('2. CheckOutcome.marketClosed displays closed market SnackBar with serverMarketNextOpenFa', (tester) async {
+    testWidgets('2. CheckOutcome.marketClosed displays M2 closed market SnackBar with serverMarketNextOpenFa', (tester) async {
       _setPhoneViewport(tester);
 
       ServerAlertService.httpClientForTesting = MockClient((request) async {
@@ -803,7 +813,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
-        find.text('بازار بسته است؛ آخرین قیمت نگه داشته شد (دوشنبه ۰۰:۳۰ بامداد)'),
+        find.text('بازار بسته است؛ دوشنبه ۰۰:۳۰ بامداد'),
         findsOneWidget,
       );
     });

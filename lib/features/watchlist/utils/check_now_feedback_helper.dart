@@ -122,6 +122,58 @@ class CheckNowFeedbackHelper {
     return '$inPhrase · $weekdayStr $clockStr';
   }
 
+  static const Set<String> _nonCryptoExchangeIds = {
+    bourseExchangeId,
+    'iran_bourse',
+    'tse',
+    'iran_market',
+    'iran_domestic',
+    'bonbast',
+    'bridge',
+    'global_stocks',
+    'stocks',
+    'wallstreet',
+    'yahoo',
+    'forex',
+    'metals',
+    'commodities',
+    'macro',
+    'bonds',
+  };
+
+  static bool _isCryptoRule(AlertRule rule) {
+    final ex = rule.exchangeId.trim().toLowerCase();
+    if (ex.isEmpty) return false;
+    if (ex == 'iran_market' || ex == 'iran_domestic') {
+      final sym = rule.marketSymbol.trim().toUpperCase();
+      final base = rule.baseCurrency.trim().toUpperCase();
+      return sym.contains('USDT') ||
+          sym.contains('PAXG') ||
+          sym.contains('XAUT') ||
+          base == 'USDT' ||
+          base == 'PAXG' ||
+          base == 'XAUT';
+    }
+    return !_nonCryptoExchangeIds.contains(ex);
+  }
+
+  static String _formatLocalWallClock(
+    DateTime dt, {
+    required String lang,
+    Duration? localOffsetOverride,
+    bool? persianDigits,
+  }) {
+    final utc = dt.toUtc();
+    final DateTime wallTime = localOffsetOverride != null
+        ? utc.add(localOffsetOverride)
+        : utc.toLocal();
+    final hh = wallTime.hour.toString().padLeft(2, '0');
+    final mm = wallTime.minute.toString().padLeft(2, '0');
+    final raw = '$hh:$mm';
+    final useFaDigits = persianDigits ?? (lang == 'fa');
+    return useFaDigits ? _toPersianDigits(raw) : raw;
+  }
+
   /// Resolves the localized body text for a [CheckOutcome].
   ///
   /// When `rule.serverMarketNextOpenUtc` is present and in the future relative
@@ -135,10 +187,29 @@ class CheckNowFeedbackHelper {
     DateTime? now,
     bool? persianDigits,
   }) {
+    final isBourse = rule.exchangeId.trim().toLowerCase() == bourseExchangeId;
     switch (outcome) {
       case CheckOutcome.ok:
+        if (!isBourse) {
+          return _buildGlobalOrCryptoMessage(
+            rule: rule,
+            lang: lang,
+            localOffsetOverride: localOffsetOverride,
+            now: now,
+            persianDigits: persianDigits,
+          );
+        }
         return '${AppStrings.get('check_price_done', lang)}${rule.pair.displayName}';
       case CheckOutcome.marketClosed:
+        if (!isBourse) {
+          return _buildGlobalOrCryptoMessage(
+            rule: rule,
+            lang: lang,
+            localOffsetOverride: localOffsetOverride,
+            now: now,
+            persianDigits: persianDigits,
+          );
+        }
         final baseClosed = AppStrings.get('check_now_market_closed', lang);
         final countdownLine = formatNextOpenCountdownLine(
           rule,
@@ -171,6 +242,113 @@ class CheckNowFeedbackHelper {
       case CheckOutcome.offline:
         return AppStrings.get('offline_error', lang);
     }
+  }
+
+  /// Phase M2: Resolves unified check-now feedback messages for non-Bourse
+  /// global and crypto markets (`CheckOutcome.ok` & `CheckOutcome.marketClosed`):
+  /// - Crypto (24/7): never closed; shows price up to date + local `HH:MM`.
+  /// - Extended hours (`PRE`/`POST`): extended-hours thin-liquidity note.
+  /// - Open & fresh (`OPEN`/`REGULAR` or `serverMarketOpen == true`): open + local `HH:MM`.
+  ///   (Open-stale state is omitted because non-tsetmc quote age/state is not
+  ///   available on `AlertRule` / `calendar.py` — documented in M2.md.)
+  /// - Closed (`serverMarketOpen == false` / `CLOSED` / `WEEKEND_CLOSED` / `DAILY_BREAK`):
+  ///   closed + local countdown/schedule or bare closed.
+  /// - Unknown (`serverMarketOpen == null` and no recognized `serverMarketState`): try shortly.
+  static String _buildGlobalOrCryptoMessage({
+    required AlertRule rule,
+    required String lang,
+    Duration? localOffsetOverride,
+    DateTime? now,
+    bool? persianDigits,
+  }) {
+    if (_isCryptoRule(rule)) {
+      final checkedAt = rule.lastCheckedAt ?? now ?? rule.serverLastCheckedAt;
+      if (checkedAt == null) {
+        return AppStrings.get('check_now_market_crypto_fresh', lang);
+      }
+      final timeStr = _formatLocalWallClock(
+        checkedAt,
+        lang: lang,
+        localOffsetOverride: localOffsetOverride,
+        persianDigits: persianDigits,
+      );
+      return AppStrings.tr(
+        'check_now_market_crypto_fresh_checked',
+        lang,
+        {'time': timeStr},
+      );
+    }
+
+    final stateUpper = rule.serverMarketState?.trim().toUpperCase();
+    const extendedStates = {
+      'PRE',
+      'POST',
+      'PREPRE',
+      'PRE_MARKET',
+      'POSTPOST',
+      'AFTER_HOURS',
+      'POST_MARKET',
+    };
+    if (stateUpper != null && extendedStates.contains(stateUpper)) {
+      return AppStrings.get('check_now_market_extended_hours', lang);
+    }
+
+    final isExplicitlyOpen = rule.serverMarketOpen == true ||
+        stateUpper == 'OPEN' ||
+        stateUpper == 'REGULAR';
+    if (isExplicitlyOpen && rule.serverMarketOpen != false) {
+      final checkedAt = rule.lastCheckedAt ?? now ?? rule.serverLastCheckedAt;
+      if (checkedAt == null) {
+        return AppStrings.get('check_now_market_open_fresh', lang);
+      }
+      final timeStr = _formatLocalWallClock(
+        checkedAt,
+        lang: lang,
+        localOffsetOverride: localOffsetOverride,
+        persianDigits: persianDigits,
+      );
+      return AppStrings.tr(
+        'check_now_market_open_fresh_checked',
+        lang,
+        {'time': timeStr},
+      );
+    }
+
+    final isClosedState = rule.serverMarketOpen == false ||
+        stateUpper == 'CLOSED' ||
+        stateUpper == 'WEEKEND_CLOSED' ||
+        stateUpper == 'DAILY_BREAK';
+    if (isClosedState) {
+      final countdownLine = formatNextOpenCountdownLine(
+        rule,
+        lang: lang,
+        deviceNow: now,
+        persianDigits: persianDigits,
+        localOffsetOverride: localOffsetOverride,
+      );
+      if (countdownLine != null && countdownLine.isNotEmpty) {
+        return AppStrings.tr(
+          'check_now_market_closed_with_schedule',
+          lang,
+          {'schedule': countdownLine},
+        );
+      }
+      final localizedNextOpen = localizeMarketNextOpen(
+        rule.serverMarketNextOpenFa,
+        lang,
+        localOffsetOverride: localOffsetOverride,
+      );
+      if (localizedNextOpen != null && localizedNextOpen.isNotEmpty) {
+        return AppStrings.tr(
+          'check_now_market_closed_with_schedule',
+          lang,
+          {'schedule': localizedNextOpen},
+        );
+      }
+      return AppStrings.get('check_now_market_closed_bare', lang);
+    }
+
+    return AppStrings.get('check_now_market_unknown', lang);
   }
 
   /// Phase M1: Resolves the 4 clear Bourse (`tsetmc`) feedback messages for

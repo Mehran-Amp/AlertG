@@ -316,7 +316,7 @@ void main() {
         'en',
       );
       expect(
-        find.text('Market is closed; last price retained. ($expectedLocalSchedule)'),
+        find.text('Market is closed; $expectedLocalSchedule'),
         findsOneWidget,
       );
     });
@@ -577,19 +577,387 @@ void main() {
       );
     });
 
-    test('Non-Bourse CheckOutcome.marketClosed behavior stays unchanged', () {
-      final globalClosed = _sampleRule(
-        exchangeId: ExchangeRegistry.globalStocksId,
-        nextOpenFa: 'جلسه بعدی: دوشنبه ساعت ۱۸:۰۰ به وقت ایران',
+    test('Tehran Bourse ok and marketClosed legacy behavior stays unchanged', () {
+      final bourseClosed = bourseRule(
+        serverMarketOpen: false,
+        serverMarketNextOpenFa: 'جلسه بعدی: شنبه ساعت ۰۹:۰۰',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.ok,
+          rule: bourseClosed,
+          lang: 'fa',
+        ),
+        '${AppStrings.get('check_price_done', 'fa')}${bourseClosed.pair.displayName}',
       );
       expect(
         CheckNowFeedbackHelper.buildMessage(
           outcome: CheckOutcome.marketClosed,
-          rule: globalClosed,
+          rule: bourseClosed,
           lang: 'fa',
           localOffsetOverride: const Duration(minutes: 210),
         ),
-        'بازار بسته است؛ آخرین قیمت نگه داشته شد (جلسه بعدی: دوشنبه ساعت ۱۸:۰۰ به وقت ایران)',
+        'بازار بسته است؛ آخرین قیمت نگه داشته شد (جلسه بعدی: شنبه ساعت ۰۹:۰۰)',
+      );
+    });
+  });
+
+  group('Phase M2 — Global & Crypto unified Check Now messages', () {
+    AlertRule makeRule({
+      required String exchangeId,
+      String base = 'AAPL',
+      String counter = 'USD',
+      String marketSymbol = 'AAPL',
+      bool? serverMarketOpen,
+      String? serverMarketState,
+      DateTime? lastCheckedAt,
+      DateTime? serverLastCheckedAt,
+      int? serverMarketNextOpenUtc,
+      String? serverMarketNextOpenFa,
+      int? serverNowUtc,
+    }) {
+      return AlertRule(
+        uuid: 'm2-$exchangeId-$marketSymbol',
+        baseCurrency: base,
+        counterCurrency: counter,
+        marketSymbol: marketSymbol,
+        exchangeId: exchangeId,
+        checkIntervalSeconds: 60,
+        conditionType: AlertConditionType.priceThreshold,
+        direction: AlertDirection.above,
+        triggerMode: TriggerMode.oneShot,
+        targetPrice: 250,
+        basePrice: 200,
+        lastCheckedPrice: 220,
+        isActive: true,
+        createdAt: DateTime.utc(2026, 12, 1),
+        serverMarketOpen: serverMarketOpen,
+        serverMarketState: serverMarketState,
+        lastCheckedAt: lastCheckedAt,
+        serverLastCheckedAt: serverLastCheckedAt,
+        serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+        serverMarketNextOpenFa: serverMarketNextOpenFa,
+        serverNowUtc: serverNowUtc,
+      );
+    }
+
+    test('1. Open & fresh: US stock (REGULAR), Forex (REGULAR), Gold (OPEN) show local HH:MM respecting persianDigits', () {
+      // 15:30 UTC -> 19:00 Tehran (UTC+03:30) -> 10:30 Toronto (UTC-05:00)
+      final checkedUtc = DateTime.utc(2026, 12, 3, 15, 30);
+      final stockRule = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'AAPL',
+        marketSymbol: 'AAPL',
+        serverMarketOpen: true,
+        serverMarketState: 'REGULAR',
+        lastCheckedAt: checkedUtc,
+      );
+      final forexRule = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'EUR/USD',
+        marketSymbol: 'EURUSD=X',
+        serverMarketOpen: true,
+        serverMarketState: 'REGULAR',
+        lastCheckedAt: checkedUtc,
+      );
+      final goldRule = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'GOLD',
+        marketSymbol: 'GC=F',
+        serverMarketOpen: true,
+        serverMarketState: 'OPEN',
+        lastCheckedAt: checkedUtc,
+      );
+
+      for (final rule in [stockRule, forexRule, goldRule]) {
+        expect(
+          CheckNowFeedbackHelper.buildMessage(
+            outcome: CheckOutcome.ok,
+            rule: rule,
+            lang: 'fa',
+            now: checkedUtc,
+            persianDigits: true,
+            localOffsetOverride: const Duration(hours: 3, minutes: 30),
+          ),
+          'بازار باز است و قیمت به‌روز است · آخرین بررسی ۱۹:۰۰',
+        );
+        expect(
+          CheckNowFeedbackHelper.buildMessage(
+            outcome: CheckOutcome.ok,
+            rule: rule,
+            lang: 'fa',
+            now: checkedUtc,
+            persianDigits: false,
+            localOffsetOverride: const Duration(hours: -5),
+          ),
+          'بازار باز است و قیمت به‌روز است · آخرین بررسی 10:30',
+        );
+        expect(
+          CheckNowFeedbackHelper.buildMessage(
+            outcome: CheckOutcome.ok,
+            rule: rule,
+            lang: 'en',
+            now: checkedUtc,
+            persianDigits: false,
+            localOffsetOverride: const Duration(hours: -5),
+          ),
+          'Market is open and price is up to date · Last checked 10:30',
+        );
+      }
+
+      // Without any timestamp or `now`, falls back cleanly without HH:MM
+      final stockNoTime = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'NVDA',
+        marketSymbol: 'NVDA',
+        serverMarketOpen: true,
+        serverMarketState: 'REGULAR',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.ok,
+          rule: stockNoTime,
+          lang: 'fa',
+        ),
+        'بازار باز است و قیمت به‌روز است',
+      );
+    });
+
+    test('2/3. Closed: handles CLOSED, WEEKEND_CLOSED, DAILY_BREAK with countdown, next_open_fa fallback, and bare closed', () {
+      final nowUtc = DateTime.utc(2026, 12, 5, 9, 30); // Sat 09:30 UTC
+      final nextOpenUtc = DateTime.utc(2026, 12, 7, 14, 30); // Mon 14:30 UTC (2d 5h; 09:30 at UTC-05:00, 18:00 at UTC+03:30)
+
+      final closedStock = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'AAPL',
+        marketSymbol: 'AAPL',
+        serverMarketOpen: false,
+        serverMarketState: 'CLOSED',
+        serverMarketNextOpenUtc: nextOpenUtc.millisecondsSinceEpoch ~/ 1000,
+        serverNowUtc: nowUtc.millisecondsSinceEpoch ~/ 1000,
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.marketClosed,
+          rule: closedStock,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: true,
+          localOffsetOverride: const Duration(hours: 3, minutes: 30),
+        ),
+        'بازار بسته است؛ در ۲d ۵h دیگر · دوشنبه ۱۸:۰۰',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.marketClosed,
+          rule: closedStock,
+          lang: 'en',
+          now: nowUtc,
+          persianDigits: false,
+          localOffsetOverride: const Duration(hours: -5),
+        ),
+        'Market is closed; in 2d 5h · Monday 09:30',
+      );
+
+      // Forex WEEKEND_CLOSED & Commodity DAILY_BREAK with serverMarketNextOpenFa fallback
+      final weekendForex = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'EUR/USD',
+        marketSymbol: 'EURUSD=X',
+        serverMarketOpen: false,
+        serverMarketState: 'WEEKEND_CLOSED',
+        serverMarketNextOpenFa: 'یکشنبه ساعت ۲۱:۳۰ به وقت ایران (17:00 ET)',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.marketClosed,
+          rule: weekendForex,
+          lang: 'fa',
+          localOffsetOverride: const Duration(hours: 3, minutes: 30),
+        ),
+        'بازار بسته است؛ یکشنبه ساعت ۲۱:۳۰ به وقت ایران (17:00 ET)',
+      );
+
+      final dailyBreakGold = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'GOLD',
+        marketSymbol: 'GC=F',
+        serverMarketOpen: false,
+        serverMarketState: 'DAILY_BREAK',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.marketClosed,
+          rule: dailyBreakGold,
+          lang: 'fa',
+        ),
+        'بازار بسته است',
+      );
+    });
+
+    test('4. Unknown: non-crypto rule with null/unrecognized status shows try-shortly unknown message', () {
+      final unknownGlobal = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'MSFT',
+        marketSymbol: 'MSFT',
+        serverMarketOpen: null,
+        serverMarketState: null,
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.ok,
+          rule: unknownGlobal,
+          lang: 'fa',
+          now: DateTime.utc(2026, 12, 5, 10, 0),
+        ),
+        'وضعیت بازار هنوز نامشخص است؛ چند لحظه بعد دوباره امتحان کنید',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.ok,
+          rule: unknownGlobal,
+          lang: 'en',
+          now: DateTime.utc(2026, 12, 5, 10, 0),
+        ),
+        'Market status is still unknown; please try again shortly.',
+      );
+
+      final unrecognizedState = makeRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        base: 'TSLA',
+        marketSymbol: 'TSLA',
+        serverMarketOpen: null,
+        serverMarketState: 'UNKNOWN',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.ok,
+          rule: unrecognizedState,
+          lang: 'fa',
+        ),
+        'وضعیت بازار هنوز نامشخص است؛ چند لحظه بعد دوباره امتحان کنید',
+      );
+    });
+
+    test('5. Extended hours (PRE / POST) shows thin-liquidity extended hours message', () {
+      for (final state in ['PRE', 'POST', 'PRE_MARKET', 'AFTER_HOURS']) {
+        final extRule = makeRule(
+          exchangeId: ExchangeRegistry.globalStocksId,
+          base: 'NVDA',
+          marketSymbol: 'NVDA',
+          serverMarketOpen: false,
+          serverMarketState: state,
+          serverMarketNextOpenFa: 'جلسه بعدی: دوشنبه ساعت ۱۸:۰۰ به وقت ایران',
+        );
+        expect(
+          CheckNowFeedbackHelper.buildMessage(
+            outcome: CheckOutcome.marketClosed,
+            rule: extRule,
+            lang: 'fa',
+          ),
+          'بازار خارج از ساعت عادی است؛ قیمت ممکن است کم‌حجم باشد',
+        );
+        expect(
+          CheckNowFeedbackHelper.buildMessage(
+            outcome: CheckOutcome.ok,
+            rule: extRule,
+            lang: 'en',
+          ),
+          'Market is in extended hours; prices may be thinly traded.',
+        );
+      }
+    });
+
+    test('6. Crypto 24/7 never shows closed or unknown — always shows price up to date + local HH:MM', () {
+      final nowUtc = DateTime.utc(2026, 12, 5, 18, 45);
+      for (final ex in ['binance', 'okx', 'tabdeal', 'nobitex']) {
+        final btcUnknownStatus = makeRule(
+          exchangeId: ex,
+          base: 'BTC',
+          counter: 'USDT',
+          marketSymbol: 'BTCUSDT',
+          serverMarketOpen: null,
+          serverMarketState: null,
+          lastCheckedAt: nowUtc,
+        );
+        expect(
+          CheckNowFeedbackHelper.buildMessage(
+            outcome: CheckOutcome.ok,
+            rule: btcUnknownStatus,
+            lang: 'fa',
+            now: nowUtc,
+            persianDigits: true,
+            localOffsetOverride: const Duration(hours: 3, minutes: 30),
+          ),
+          'قیمت به‌روز است · آخرین بررسی ۲۲:۱۵',
+        );
+        expect(
+          CheckNowFeedbackHelper.buildMessage(
+            outcome: CheckOutcome.ok,
+            rule: btcUnknownStatus,
+            lang: 'en',
+            now: nowUtc,
+            persianDigits: false,
+            localOffsetOverride: const Duration(hours: -5),
+          ),
+          'Price is up to date · Last checked 13:45',
+        );
+
+        // Even if serverMarketOpen were false / marketClosed triggered, crypto NEVER says "closed"
+        final btcWithClosedFlag = makeRule(
+          exchangeId: ex,
+          base: 'ETH',
+          counter: 'USDT',
+          marketSymbol: 'ETHUSDT',
+          serverMarketOpen: false,
+          serverMarketState: 'CLOSED',
+          lastCheckedAt: nowUtc,
+        );
+        final msg = CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.marketClosed,
+          rule: btcWithClosedFlag,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: true,
+          localOffsetOverride: const Duration(hours: 3, minutes: 30),
+        );
+        expect(msg, 'قیمت به‌روز است · آخرین بررسی ۲۲:۱۵');
+        expect(msg.contains('بسته'), isFalse);
+      }
+
+      // 24/7 digital assets on iran_market (e.g. USDT / PAXG) behave as 24/7 crypto
+      final usdtIran = makeRule(
+        exchangeId: ExchangeRegistry.iranMarketId,
+        base: 'USDT',
+        counter: 'IRT',
+        marketSymbol: 'USDT_IRT',
+        lastCheckedAt: nowUtc,
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.ok,
+          rule: usdtIran,
+          lang: 'fa',
+          persianDigits: true,
+          localOffsetOverride: const Duration(hours: 3, minutes: 30),
+        ),
+        'قیمت به‌روز است · آخرین بررسی ۲۲:۱۵',
+      );
+
+      // Without timestamp falls back cleanly
+      final cryptoNoTime = makeRule(
+        exchangeId: 'binance',
+        base: 'SOL',
+        counter: 'USDT',
+        marketSymbol: 'SOLUSDT',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.ok,
+          rule: cryptoNoTime,
+          lang: 'fa',
+        ),
+        'قیمت به‌روز است',
       );
     });
   });

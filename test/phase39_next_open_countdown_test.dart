@@ -503,7 +503,7 @@ void main() {
       );
       expect(
         globalCheckNowFa,
-        'بازار بسته است؛ آخرین قیمت نگه داشته شد (در ۲d ۵h دیگر · دوشنبه ۰۹:۳۰)',
+        'بازار بسته است؛ در ۲d ۵h دیگر · دوشنبه ۰۹:۳۰',
       );
 
       // Tehran Bourse: Saturday 2026-12-05 09:00 Tehran time = Saturday 2026-12-05 05:30 UTC.
@@ -580,7 +580,7 @@ void main() {
           now: refNow,
           localOffsetOverride: const Duration(minutes: 210),
         ),
-        'بازار بسته است؛ آخرین قیمت نگه داشته شد (دوشنبه ۰۰:۳۰ بامداد)',
+        'بازار بسته است؛ دوشنبه ۰۰:۳۰ بامداد',
       );
 
       // 2. Past serverMarketNextOpenUtc -> hides countdown and falls back to existing text
@@ -605,7 +605,7 @@ void main() {
           now: refNow,
           localOffsetOverride: const Duration(minutes: 210),
         ),
-        'بازار بسته است؛ آخرین قیمت نگه داشته شد (دوشنبه ۰۰:۳۰ بامداد)',
+        'بازار بسته است؛ دوشنبه ۰۰:۳۰ بامداد',
       );
     });
 
