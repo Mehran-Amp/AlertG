@@ -37,7 +37,8 @@
 | **Group H** | **LOCKED (NOT STARTED)** | — | — | — | Locked until owner says `"start iOS"` |
 | W0 | DONE، فقط docs | — (نبود `.git` در کانتینر؛ کامیت جداگانه‌ی مالک: `docs: add widget smoke test`) | NOT RUN (docs only) | NOT RUN (docs only) | Yes — اجرای کامیت مستندات و بررسی `git show --stat 85a2729` روی سیستم مالک + انجام تست دستی `docs/WIDGET_SMOKE_TEST.md` |
 | R1 | DONE | `ad8af78` (`fix(R1): lock and reload disk in rearmRule and setCooldown`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`ad8af78`): analyze 0 issues; +687/0/3 (Claim 4 **PASS**) | No |
-| R2 | NEEDS_USER (`check.ps1`) | `fix(R2): preserve local rules on restore when sync_pending.flag exists` (در انتظار تایید و کامیت مالک) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | NOT RUN در کانتینر (در انتظار اجرای `check.ps1` روی PC) | Yes — اجرای `check.ps1 -SkipPull` روی PC برای تایید سبزشدن Claim 5 و تست‌های SYNC-4/transfer |
+| R2 | DONE | `a62fc50` (`fix(R2): preserve local rules on restore when sync_pending.flag exists`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`a62fc50`): analyze 0 issues; +688/0/2 (Claim 5 **PASS**) | No |
+| R3 | NEEDS_USER (`check.ps1`) | `fix(R3): sync server is_active=false and last_triggered_at in refreshServerAlertStatuses` (در انتظار تایید و کامیت مالک) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | NOT RUN در کانتینر (در انتظار اجرای `check.ps1` روی PC) | Yes — اجرای `check.ps1 -SkipPull` روی PC برای تایید سبزشدن Claim 2 و تست جدید R3 |
 
 ---
 

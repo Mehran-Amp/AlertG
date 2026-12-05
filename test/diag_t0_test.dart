@@ -263,6 +263,7 @@ void main() {
                 'id': 'diag-t0-server-inactive',
                 'is_active': false,
                 'is_triggered': true,
+                'last_triggered_at': 1795948500.0,
                 'needs_attention': false,
                 'needs_attention_reason': null,
                 'last_checked_at': 1795948500.0,

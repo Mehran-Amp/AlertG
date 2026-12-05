@@ -443,4 +443,165 @@ void main() {
       expect(repo.allRules.single.serverLastCheckedAt, originalChecked);
     });
   });
+
+  group('Phase R3 — refreshServerAlertStatuses active/triggered sync', () {
+    test('does not re-enable locally inactive rule when server returns is_active=true', () async {
+      final repoDir = testDir.createTempSync('r3_server_active_local_inactive_');
+      final repo = JsonAlertRuleRepository(repoDir.path);
+
+      await repo.saveRule(
+        _baseRule(
+          uuid: 'r3-local-paused',
+          exchangeId: 'tsetmc',
+          baseCurrency: 'فولاد',
+          counterCurrency: 'IRR',
+          marketSymbol: '46348559193224090',
+        ).copyWith(
+          isActive: false,
+          isTriggered: false,
+        ),
+        syncToServer: false,
+      );
+
+      int getCalls = 0;
+      int syncPostCalls = 0;
+      ServerAlertService.httpClientForTesting = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+          getCalls++;
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'r3-local-paused',
+                'exchange': 'tsetmc',
+                'is_active': true,
+                'last_triggered_at': 0.0,
+                'needs_attention': false,
+                'needs_attention_reason': null,
+                'last_checked_at': 1795948600.0,
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        syncPostCalls++;
+        return http.Response('{"status":"synced"}', 200);
+      });
+
+      final updated = await ServerAlertService.refreshServerAlertStatuses(
+        repo,
+        userId: 'owner@example.com',
+        now: () => DateTime.utc(2026, 12, 5, 12, 0, 0),
+      );
+
+      expect(getCalls, 1);
+      expect(updated, 1);
+      expect(syncPostCalls, 0);
+
+      final after = repo.allRules.single;
+      expect(after.isActive, isFalse);
+      expect(after.isTriggered, isFalse);
+      expect(after.lastTriggeredAt, isNull);
+    });
+
+    test('closes active local rule with server lastTriggeredAt when server returns is_active=false and last_triggered_at > 0 without syncing back', () async {
+      final repoDir = testDir.createTempSync('r3_server_closed_');
+      final repo = JsonAlertRuleRepository(repoDir.path);
+
+      await repo.saveRule(
+        _baseRule(
+          uuid: 'r3-bourse-oneshot',
+          exchangeId: 'tsetmc',
+          baseCurrency: 'شستا',
+          counterCurrency: 'IRR',
+          marketSymbol: '2400322364771558',
+        ),
+        syncToServer: false,
+      );
+      await repo.saveRule(
+        _baseRule(
+          uuid: 'r3-active-recurring',
+          exchangeId: 'tsetmc',
+          baseCurrency: 'خودرو',
+          counterCurrency: 'IRR',
+          marketSymbol: '65883838195688438',
+        ).copyWith(
+          triggerMode: TriggerMode.recurring,
+        ),
+        syncToServer: false,
+      );
+      await repo.saveRule(
+        _baseRule(
+          uuid: 'r3-inactive-untriggered',
+          exchangeId: 'binance',
+          baseCurrency: 'BTC',
+          counterCurrency: 'USDT',
+          marketSymbol: 'BTCUSDT',
+        ),
+        syncToServer: false,
+      );
+
+      int syncPostCalls = 0;
+      const triggeredEpochSec = 1795948500.5;
+      ServerAlertService.httpClientForTesting = MockClient((request) async {
+        if (request.method == 'GET' && request.url.path.startsWith('/api/alerts/')) {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'r3-bourse-oneshot',
+                'exchange': 'tsetmc',
+                'is_active': false,
+                'last_triggered_at': triggeredEpochSec,
+                'last_checked_at': 1795948510.0,
+              },
+              {
+                'id': 'r3-active-recurring',
+                'exchange': 'tsetmc',
+                'is_active': true,
+                'last_triggered_at': 1795948400.0,
+                'last_checked_at': 1795948510.0,
+              },
+              {
+                'id': 'r3-inactive-untriggered',
+                'exchange': 'binance',
+                'is_active': false,
+                'last_triggered_at': 0.0,
+                'last_checked_at': 1795948510.0,
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        syncPostCalls++;
+        return http.Response('{"status":"synced"}', 200);
+      });
+
+      final updated = await ServerAlertService.refreshServerAlertStatuses(
+        repo,
+        userId: 'owner@example.com',
+        now: () => DateTime.utc(2026, 12, 5, 12, 0, 0),
+      );
+
+      expect(updated, 3);
+      expect(syncPostCalls, 0);
+
+      final reloaded = JsonAlertRuleRepository(repoDir.path);
+      await reloaded.load(syncToServer: false);
+      final byId = {for (final r in reloaded.allRules) r.uuid: r};
+
+      expect(byId['r3-bourse-oneshot']!.isActive, isFalse);
+      expect(byId['r3-bourse-oneshot']!.isTriggered, isTrue);
+      expect(
+        byId['r3-bourse-oneshot']!.lastTriggeredAt,
+        DateTime.fromMillisecondsSinceEpoch((triggeredEpochSec * 1000).round(), isUtc: true),
+      );
+
+      expect(byId['r3-active-recurring']!.isActive, isTrue);
+      expect(byId['r3-active-recurring']!.isTriggered, isFalse);
+
+      expect(byId['r3-inactive-untriggered']!.isActive, isTrue);
+      expect(byId['r3-inactive-untriggered']!.isTriggered, isFalse);
+    });
+  });
 }

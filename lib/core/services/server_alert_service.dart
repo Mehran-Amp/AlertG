@@ -643,6 +643,11 @@ class ServerAlertService {
     return trimmed.isEmpty ? null : trimmed;
   }
 
+  static bool? _parseServerIsActive(Map<String, dynamic> item) {
+    final raw = item['is_active'];
+    return raw is bool ? raw : null;
+  }
+
   /// Converts server `last_checked_at` epoch seconds to UTC [DateTime].
   /// `0` / `0.0` / negative / non-finite / null all mean "never checked" => `null`.
   static DateTime? _parseServerLastCheckedAt(dynamic raw) {
@@ -654,6 +659,11 @@ class ServerAlertService {
       isUtc: true,
     );
   }
+
+  /// Converts server `last_triggered_at` epoch seconds to UTC [DateTime].
+  /// `0` / `0.0` / negative / non-finite / null mean never triggered => `null`.
+  static DateTime? _parseServerLastTriggeredAt(dynamic raw) =>
+      _parseServerLastCheckedAt(raw);
 
   static bool? _parseServerMarketOpen(Map<String, dynamic> item) {
     final raw = item['market_open'];
@@ -1692,6 +1702,8 @@ class ServerAlertService {
         final serverNeedsAttention = _parseServerNeedsAttention(item);
         final serverNeedsAttentionReason = _parseServerNeedsAttentionReason(item);
         final serverLastCheckedAt = _parseServerLastCheckedAt(item['last_checked_at']);
+        final serverIsActive = _parseServerIsActive(item);
+        final serverLastTriggeredAt = _parseServerLastTriggeredAt(item['last_triggered_at']);
         final serverMarketOpen = _parseServerMarketOpen(item);
         final serverMarketState = _parseServerMarketState(item);
         final serverMarketNextOpenFa = _parseServerMarketNextOpenFa(item);
@@ -1713,7 +1725,15 @@ class ServerAlertService {
                 ? rawServerBase
                 : null;
 
+        final shouldCloseFromServer =
+            serverIsActive == false &&
+            serverLastTriggeredAt != null &&
+            rule.isActive;
+
         final nextRule = rule.copyWith(
+          isActive: shouldCloseFromServer ? false : null,
+          isTriggered: shouldCloseFromServer ? true : null,
+          lastTriggeredAt: shouldCloseFromServer ? serverLastTriggeredAt : null,
           basePrice: syncedBasePrice,
           currentVolume: liveVol,
           serverNeedsAttention: serverNeedsAttention,
@@ -1734,31 +1754,42 @@ class ServerAlertService {
           clearServerNowUtc: serverNowUtc == null,
         );
         if (nextRule != rule) {
-          await repository.updateRule(
+          final committed = await repository.updateRule(
             rule.uuid,
-            (current) => current.copyWith(
-              basePrice: syncedBasePrice,
-              currentVolume: liveVol,
-              serverNeedsAttention: serverNeedsAttention,
-              clearServerNeedsAttention: serverNeedsAttention == null,
-              serverNeedsAttentionReason: serverNeedsAttentionReason,
-              clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
-              serverLastCheckedAt: serverLastCheckedAt,
-              clearServerLastCheckedAt: serverLastCheckedAt == null,
-              serverMarketOpen: serverMarketOpen,
-              clearServerMarketOpen: serverMarketOpen == null,
-              serverMarketState: serverMarketState,
-              clearServerMarketState: serverMarketState == null,
-              serverMarketNextOpenFa: serverMarketNextOpenFa,
-              clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
-              serverMarketNextOpenUtc: serverMarketNextOpenUtc,
-              clearServerMarketNextOpenUtc: serverMarketNextOpenUtc == null,
-              serverNowUtc: serverNowUtc,
-              clearServerNowUtc: serverNowUtc == null,
-            ),
+            (current) {
+              final closeCurrent =
+                  serverIsActive == false &&
+                  serverLastTriggeredAt != null &&
+                  current.isActive;
+              return current.copyWith(
+                isActive: closeCurrent ? false : null,
+                isTriggered: closeCurrent ? true : null,
+                lastTriggeredAt: closeCurrent ? serverLastTriggeredAt : null,
+                basePrice: syncedBasePrice,
+                currentVolume: liveVol,
+                serverNeedsAttention: serverNeedsAttention,
+                clearServerNeedsAttention: serverNeedsAttention == null,
+                serverNeedsAttentionReason: serverNeedsAttentionReason,
+                clearServerNeedsAttentionReason: serverNeedsAttentionReason == null,
+                serverLastCheckedAt: serverLastCheckedAt,
+                clearServerLastCheckedAt: serverLastCheckedAt == null,
+                serverMarketOpen: serverMarketOpen,
+                clearServerMarketOpen: serverMarketOpen == null,
+                serverMarketState: serverMarketState,
+                clearServerMarketState: serverMarketState == null,
+                serverMarketNextOpenFa: serverMarketNextOpenFa,
+                clearServerMarketNextOpenFa: serverMarketNextOpenFa == null,
+                serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+                clearServerMarketNextOpenUtc: serverMarketNextOpenUtc == null,
+                serverNowUtc: serverNowUtc,
+                clearServerNowUtc: serverNowUtc == null,
+              );
+            },
             syncToServer: false,
           );
-          updated++;
+          if (committed) {
+            updated++;
+          }
         }
       }
       return updated;
