@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background_dark"
+    android:layoutDirection="ltr"
     android:orientation="vertical"
     android:paddingLeft="8dp"
     android:paddingStart="8dp"
@@ -145,6 +146,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:layoutDirection="ltr"
         android:orientation="vertical">
 
     <!-- Bento Grid Row 1 (Tile 0 | Tile 1) -->
@@ -152,6 +154,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:layoutDirection="ltr"
         android:orientation="horizontal">
 
         <!-- TILE 0 -->
@@ -175,12 +178,14 @@
                 android:id="@+id/bento_content_0"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layoutDirection="ltr"
                 android:orientation="vertical">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="horizontal">
 
                     <TextView
@@ -189,9 +194,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="BTC/USDT"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -210,6 +217,7 @@
                         android:paddingBottom="1dp"
                         android:text="+1.8% ▲"
                         android:textColor="#10B981"
+                        android:textDirection="ltr"
                         android:textSize="8sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -219,6 +227,7 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="vertical">
 
                     <TextView
@@ -226,10 +235,13 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="$94,250"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
+                        android:textDirection="ltr"
                         android:textSize="18.5sp"
                         android:textStyle="bold" />
 
@@ -239,9 +251,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="Target: ▲ $95,000"
+                        android:textAlignment="gravity"
                         android:textColor="#94A3B8"
                         android:textSize="9.5sp" />
                 </LinearLayout>
@@ -360,12 +374,14 @@
                 android:id="@+id/bento_content_1"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layoutDirection="ltr"
                 android:orientation="vertical">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="horizontal">
 
                     <TextView
@@ -374,9 +390,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="دلار آزاد"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -395,6 +413,7 @@
                         android:paddingBottom="1dp"
                         android:text="• 0.0%"
                         android:textColor="#94A3B8"
+                        android:textDirection="ltr"
                         android:textSize="8sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -404,6 +423,7 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="vertical">
 
                     <TextView
@@ -411,10 +431,13 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="—"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
+                        android:textDirection="ltr"
                         android:textSize="18.5sp"
                         android:textStyle="bold" />
 
@@ -424,9 +447,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="آلارم فعال"
+                        android:textAlignment="gravity"
                         android:textColor="#94A3B8"
                         android:textSize="9.5sp" />
                 </LinearLayout>
@@ -530,6 +555,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:layoutDirection="ltr"
         android:orientation="horizontal">
 
         <!-- TILE 2 -->
@@ -553,12 +579,14 @@
                 android:id="@+id/bento_content_2"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layoutDirection="ltr"
                 android:orientation="vertical">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="horizontal">
 
                     <TextView
@@ -567,9 +595,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="طلای ۱۸ عیار"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -588,6 +618,7 @@
                         android:paddingBottom="1dp"
                         android:text="• 0.0%"
                         android:textColor="#94A3B8"
+                        android:textDirection="ltr"
                         android:textSize="8sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -597,6 +628,7 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="vertical">
 
                     <TextView
@@ -604,10 +636,13 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="—"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
+                        android:textDirection="ltr"
                         android:textSize="18.5sp"
                         android:textStyle="bold" />
 
@@ -617,9 +652,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="آلارم فعال"
+                        android:textAlignment="gravity"
                         android:textColor="#94A3B8"
                         android:textSize="9.5sp" />
                 </LinearLayout>
@@ -738,6 +775,7 @@
                 android:id="@+id/bento_content_3"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layoutDirection="ltr"
                 android:orientation="vertical"
                 android:visibility="gone">
 
@@ -745,6 +783,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="horizontal">
 
                     <TextView
@@ -753,9 +792,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="فولاد"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -774,6 +815,7 @@
                         android:paddingBottom="1dp"
                         android:text="• 0.0%"
                         android:textColor="#94A3B8"
+                        android:textDirection="ltr"
                         android:textSize="8sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -783,6 +825,7 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:gravity="center_vertical"
+                    android:layoutDirection="ltr"
                     android:orientation="vertical">
 
                     <TextView
@@ -790,10 +833,13 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="—"
+                        android:textAlignment="gravity"
                         android:textColor="#F8FAFC"
+                        android:textDirection="ltr"
                         android:textSize="18.5sp"
                         android:textStyle="bold" />
 
@@ -803,9 +849,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
+                        android:gravity="left|center_vertical"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="آلارم فعال"
+                        android:textAlignment="gravity"
                         android:textColor="#94A3B8"
                         android:textSize="9.5sp" />
                 </LinearLayout>

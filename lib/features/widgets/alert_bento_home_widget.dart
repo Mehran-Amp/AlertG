@@ -515,121 +515,129 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
     final targetColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
 
-    return Material(
-      color: tileBg,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        key: Key('bento_tile_$slotIndex'),
-        onTap: widget.onTapRule == null ? null : () => widget.onTapRule!(rule),
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Material(
+        color: tileBg,
         borderRadius: BorderRadius.circular(14),
-        child: Container(
-          height: 82,
-          padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: tileBorder, width: 1),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Top: Symbol + Compact State Badge
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      vm.symbolTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: symbolColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    flex: 0,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeBg,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: badgeBorder, width: 0.75),
-                      ),
+        child: InkWell(
+          key: Key('bento_tile_$slotIndex'),
+          onTap: widget.onTapRule == null ? null : () => widget.onTapRule!(rule),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            height: 82,
+            padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: tileBorder, width: 1),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                // Top: Symbol + Compact State Badge
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        vm.badgeText,
+                        vm.symbolTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.left,
                         style: TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.w700,
-                          color: badgeText,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: symbolColor,
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-
-              // Center: Bold Hero Price + Concise Target Condition
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      vm.formattedPrice,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: 'monospace',
-                        color: priceColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    vm.targetText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 8.5,
-                      color: targetColor,
-                    ),
-                  ),
-                ],
-              ),
-
-              // Bottom: Clean Progress Bar (NO confusing percentage label)
-              Container(
-                key: Key('bento_progress_bar_$slotIndex'),
-                height: 3.5,
-                decoration: BoxDecoration(
-                  color: trackColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-                child: vm.proximity <= 0
-                    ? const SizedBox.shrink()
-                    : FractionallySizedBox(
-                        alignment: AlignmentDirectional.centerStart,
-                        widthFactor: (vm.proximity.clamp(0, 100)) / 100.0,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: barGradient),
-                            borderRadius: BorderRadius.circular(2),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      flex: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeBg,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: badgeBorder, width: 0.75),
+                        ),
+                        child: Text(
+                          vm.badgeText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w700,
+                            color: badgeText,
                           ),
                         ),
                       ),
-              ),
-            ],
+                    ),
+                  ],
+                ),
+
+                // Center: Bold Hero Price + Concise Target Condition
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        vm.formattedPrice,
+                        maxLines: 1,
+                        textAlign: TextAlign.left,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          fontFamily: 'monospace',
+                          color: priceColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      vm.targetText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.left,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        color: targetColor,
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Bottom: Clean Progress Bar (NO confusing percentage label)
+                Container(
+                  key: Key('bento_progress_bar_$slotIndex'),
+                  height: 3.5,
+                  decoration: BoxDecoration(
+                    color: trackColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                  child: vm.proximity <= 0
+                      ? const SizedBox.shrink()
+                      : FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: (vm.proximity.clamp(0, 100)) / 100.0,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(colors: barGradient),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

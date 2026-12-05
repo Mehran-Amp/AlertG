@@ -414,159 +414,168 @@ class AlertHomeWidgetView extends StatelessWidget {
         ? (isGoldState ? const Color(0xFF292112) : const Color(0xFF1E293B))
         : (isGoldState ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0));
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 5.5, 8, 5),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: cardBorder,
-          width: 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          // Left Vertical Status Accent Strip
-          Container(
-            width: 3,
-            height: 36,
-            decoration: BoxDecoration(
-              color: accentColor,
-              borderRadius: BorderRadius.circular(3),
-            ),
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 5.5, 8, 5),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: cardBorder,
+            width: 1,
           ),
-          const SizedBox(width: 7),
-          // Compact Main Column: Line 1 + Line 2 + Aligned Dynamic Proximity Bar
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Line 1: Symbol + Inline Source Tag | Compact Live Price
-                Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              vm.symbolTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: symbolColor,
+        ),
+        child: Row(
+          children: [
+            // Left Vertical Status Accent Strip
+            Container(
+              width: 3,
+              height: 36,
+              decoration: BoxDecoration(
+                color: accentColor,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 7),
+            // Compact Main Column: Line 1 + Line 2 + Aligned Dynamic Proximity Bar
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Line 1: Symbol + Inline Source Tag | Compact Live Price
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                vm.symbolTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.left,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: symbolColor,
+                                ),
                               ),
                             ),
-                          ),
-                          if (vm.sourceLabel.isNotEmpty) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              '· ${vm.sourceLabel}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: Color(0xFF64748B),
+                            if (vm.sourceLabel.isNotEmpty) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                '· ${vm.sourceLabel}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.left,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  color: Color(0xFF64748B),
+                                ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      vm.formattedPrice,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: 'monospace',
-                        color: priceColor,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                // Line 2: Clean Target Condition | Unified Distance/Status Badge
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        vm.targetText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          color: targetColor,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeBgColor,
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(
-                          color: badgeBorderColor,
-                          width: 0.8,
+                      const SizedBox(width: 6),
+                      Text(
+                        vm.formattedPrice,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          fontFamily: 'monospace',
+                          color: priceColor,
                         ),
                       ),
-                      child: Text(
-                        vm.badgeText,
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  // Line 2: Clean Target Condition | Unified Distance/Status Badge
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          vm.targetText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.left,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            color: targetColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeBgColor,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: badgeBorderColor,
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          vm.badgeText,
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.bold,
+                            color: badgeTextColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  // Bottom Row: State-Aware Gradient Proximity Bar + Micro Percentage
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 3,
+                          decoration: BoxDecoration(
+                            color: trackColor,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          child: vm.proximity <= 0
+                              ? const SizedBox.shrink()
+                              : FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: (vm.proximity.clamp(0, 100)) / 100.0,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(colors: barGradient),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '${vm.proximity}%',
+                        textDirection: TextDirection.ltr,
                         style: TextStyle(
-                          fontSize: 8.5,
+                          fontSize: 8,
                           fontWeight: FontWeight.bold,
                           color: badgeTextColor,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                // Bottom Row: State-Aware Gradient Proximity Bar + Micro Percentage
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: trackColor,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                        child: vm.proximity <= 0
-                            ? const SizedBox.shrink()
-                            : FractionallySizedBox(
-                                alignment: AlignmentDirectional.centerStart,
-                                widthFactor: (vm.proximity.clamp(0, 100)) / 100.0,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(colors: barGradient),
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${vm.proximity}%',
-                      style: TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.bold,
-                        color: badgeTextColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -144,6 +144,42 @@ void main() {
       expect(vmQueue.proximity, 0);
       expect(vmQueue.proximity, computeTargetProgressState(queueRule).percentageInt);
     });
+
+    test('never appends /ریال or /IRR to Persian symbol titles and enforces left-aligned symbol column in all Android widget layouts', () {
+      final iranRialRule = _makeRule(
+        baseCurrency: 'فولاد',
+        counterCurrency: 'ریال',
+        marketSymbol: 'فولاد',
+        exchangeId: 'iran_market',
+      );
+      expect(
+        NativeWidgetSyncService.resolveReadableSymbolTitle(iranRialRule),
+        'فولاد',
+      );
+
+      final customPersianRule = _makeRule(
+        baseCurrency: 'سهام آزمایشی',
+        counterCurrency: 'IRR',
+        marketSymbol: 'TEST_IRR',
+        exchangeId: 'custom_ex',
+      );
+      expect(
+        NativeWidgetSyncService.resolveReadableSymbolTitle(customPersianRule),
+        'سهام آزمایشی',
+      );
+
+      for (final path in const [
+        'android/app/src/main/res/layout/alarmer_date_ticker_row_item.xml',
+        'android/app/src/main/res/layout/alarmer_widget_row_item.xml',
+        'android/app/src/main/res/layout/alarmer_bento_widget_layout.xml',
+        'android/app/src/main/res/layout/alarmer_market_widget_layout.xml',
+      ]) {
+        final xml = File(path).readAsStringSync();
+        expect(xml, contains('android:layoutDirection="ltr"'));
+        expect(xml, contains('android:gravity="left|center_vertical"'));
+        expect(xml, contains('android:textDirection="ltr"'));
+      }
+    });
   });
 
   group('NativeWidgetSyncService — 1:1 WatchlistPage parity across all condition types', () {

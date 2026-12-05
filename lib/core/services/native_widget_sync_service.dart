@@ -713,12 +713,24 @@ class NativeWidgetSyncService {
     }
 
     final base = rule.baseCurrency.trim();
-    final counter = rule.counterCurrency.trim().toUpperCase();
+    final rawCounter = rule.counterCurrency.trim();
+    final counter = rawCounter.toUpperCase();
+    final isPersianBase = RegExp(r'[\u0600-\u06FF]').hasMatch(base);
     if (counter.isEmpty ||
         counter == base.toUpperCase() ||
         ex == 'global_stocks' ||
-        ex == 'macro') {
-      return base;
+        ex == 'macro' ||
+        ex == 'iran_market' ||
+        ex == 'iran_domestic' ||
+        isBourseRule(rule) ||
+        isPersianBase ||
+        counter == 'IRR' ||
+        counter == 'RLS' ||
+        counter == 'TMN' ||
+        counter == 'IRT' ||
+        rawCounter.contains('ریال') ||
+        rawCounter.contains('تومان')) {
+      return base.isNotEmpty ? base : rule.marketSymbol.trim();
     }
     return '$base/$counter';
   }
