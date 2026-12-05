@@ -630,6 +630,8 @@ class NotificationService implements NotificationServiceInterface {
       importance: (effSound || effVibration) ? Importance.max : Importance.high,
       priority: Priority.max,
       ticker: banner.cleanTitle,
+      groupKey: NotificationBannerPresenter.alertGroupKey,
+      groupAlertBehavior: GroupAlertBehavior.children,
       enableVibration: false,          // 3C-2: vibration played by playAlarm, not the OS channel
       vibrationPattern: null,          // 3C-2
       playSound: false,                // 3C-2: sound played by playAlarm
@@ -659,6 +661,7 @@ class NotificationService implements NotificationServiceInterface {
       presentBadge: true,
       presentSound: effSound,
       subtitle: banner.summarySubText,
+      threadIdentifier: NotificationBannerPresenter.alertGroupKey,
       interruptionLevel: InterruptionLevel.timeSensitive,
     );
 
@@ -672,6 +675,55 @@ class NotificationService implements NotificationServiceInterface {
       debugPrint('⚠️ [NotificationService] show() failed, retrying: $e');
       await Future.delayed(const Duration(milliseconds: 300));
       await _plugin.show(id, banner.cleanTitle, banner.collapsedBody, details, payload: payload);
+    }
+
+    // 1b. Unified Smart Stack Summary (ID 776):
+    // When 2+ distinct alerts are active, post/update the silent InboxStyle group summary
+    // so Android bundles all alerts into a single expandable card with 1-line previews,
+    // while keeping individual heads-up popups and per-rule in-place updates intact.
+    final groupSummary = NotificationBannerPresenter.recordAlertForGroupSummary(
+      notificationId: id,
+      banner: banner,
+      lang: settings.language,
+      persianDigits: settings.usePersianPriceDigits,
+    );
+    if (groupSummary != null) {
+      try {
+        final summaryAndroidDetails = AndroidNotificationDetails(
+          channelId,
+          channelName,
+          channelDescription: channelDescription,
+          importance: Importance.low,
+          priority: Priority.low,
+          groupKey: NotificationBannerPresenter.alertGroupKey,
+          setAsGroupSummary: true,
+          groupAlertBehavior: GroupAlertBehavior.children,
+          playSound: false,
+          enableVibration: false,
+          silent: true,
+          onlyAlertOnce: true,
+          showWhen: true,
+          when: DateTime.now().millisecondsSinceEpoch,
+          visibility: NotificationVisibility.public,
+          category: AndroidNotificationCategory.alarm,
+          color: groupSummary.accentColor,
+          colorized: false,
+          subText: groupSummary.summarySubtitle,
+          styleInformation: InboxStyleInformation(
+            groupSummary.inboxLines,
+            contentTitle: groupSummary.summaryTitle,
+            summaryText: groupSummary.summarySubtitle,
+          ),
+        );
+        await _plugin.show(
+          NotificationBannerPresenter.alertGroupSummaryId,
+          groupSummary.summaryTitle,
+          groupSummary.summarySubtitle,
+          NotificationDetails(android: summaryAndroidDetails),
+        );
+      } catch (e) {
+        debugPrint('⚠️ [NotificationService] group summary show() note: $e');
+      }
     }
 
     // FLASH-1: independent of sound/vibration/TTS, but muted cleanly in Silent Mode.

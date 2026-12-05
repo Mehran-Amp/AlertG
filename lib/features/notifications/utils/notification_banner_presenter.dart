@@ -31,11 +31,52 @@ class NotificationBannerPresentation {
   });
 }
 
+/// Resolved presentation model for the Android/iOS Unified Smart Stack summary card (ID 776).
+class NotificationGroupSummaryPresentation {
+  final String summaryTitle;
+  final String summarySubtitle;
+  final List<String> inboxLines;
+  final int activeCount;
+  final Color accentColor;
+
+  const NotificationGroupSummaryPresentation({
+    required this.summaryTitle,
+    required this.summarySubtitle,
+    required this.inboxLines,
+    required this.activeCount,
+    required this.accentColor,
+  });
+}
+
+class _GroupedAlertEntry {
+  final int notificationId;
+  final String cleanTitle;
+  final String marketLabel;
+  final bool isUpward;
+  final bool isDownward;
+  final DateTime timestamp;
+
+  const _GroupedAlertEntry({
+    required this.notificationId,
+    required this.cleanTitle,
+    required this.marketLabel,
+    required this.isUpward,
+    required this.isDownward,
+    required this.timestamp,
+  });
+}
+
 /// Pure-Dart, zero-latency notification formatter and circular symbol avatar generator.
 /// Safe to execute in any isolate (UI, BackgroundService, FCM background, and unit tests)
 /// with zero network calls and zero GPU/raster thread dependencies.
 class NotificationBannerPresenter {
   NotificationBannerPresenter._();
+
+  /// Unified Android groupKey & iOS threadIdentifier for price alerts (never used by ID 777).
+  static const String alertGroupKey = 'alarmer_price_alerts_group';
+
+  /// Stable notification ID for the silent Android InboxStyle group summary card.
+  static const int alertGroupSummaryId = 776;
 
   static const Color emeraldUp = Color(0xFF10B981);
   static const Color coralDown = Color(0xFFF43F5E);
@@ -44,24 +85,183 @@ class NotificationBannerPresenter {
   static final Map<String, Uint8List> _avatarCache = <String, Uint8List>{};
   static final Map<String, NotificationLog> _pendingLogsByKey =
       <String, NotificationLog>{};
+  static final Map<int, _GroupedAlertEntry> _activeGroupAlerts =
+      <int, _GroupedAlertEntry>{};
 
-  static final Map<String, Map<String, dynamic>> _iranAssetsByFaName = {
-    for (final item in IranDomesticExchange.predefinedAssets)
-      if ((item['nameFa'] as String?)?.trim().isNotEmpty == true)
-        (item['nameFa'] as String).trim(): item,
+  /// Direct concise Persian <-> English asset name aliases (with and without parenthetical suffixes).
+  static const Map<String, String> _shortFaToEnAssetNames = {
+    'طلای ۱۸ عیار (هر گرم)': '18K Gold',
+    'طلای ۱۸ عیار': '18K Gold',
+    'طلای 18 عیار': '18K Gold',
+    'طلای ۲۴ عیار (هر گرم، محاسبه‌ای)': '24K Gold',
+    'طلای ۲۴ عیار': '24K Gold',
+    'طلای 24 عیار': '24K Gold',
+    'مثقال طلا (مظنه بازار تهران)': 'Mithqal Gold',
+    'مثقال طلا': 'Mithqal Gold',
+    'طلای دست دوم': 'Second-hand Gold',
+    'آبشده نقدی بنکداری': 'Melted Gold',
+    'آبشده نقدی': 'Melted Gold',
+    'سکه امامی (طرح جدید)': 'Emami Coin',
+    'سکه امامی': 'Emami Coin',
+    'سکه تمام بهار آزادی (طرح قدیم)': 'Bahar Azadi Coin',
+    'سکه بهار آزادی': 'Bahar Azadi Coin',
+    'نیم سکه بهار آزادی': 'Half Coin',
+    'نیم سکه': 'Half Coin',
+    'ربع سکه بهار آزادی': 'Quarter Coin',
+    'ربع سکه': 'Quarter Coin',
+    'سکه گرمی': '1-Gram Coin',
+    'دلار آمریکا (بازار آزاد تهران)': 'US Dollar',
+    'دلار آزاد': 'US Dollar',
+    'دلار تهران': 'US Dollar',
+    'یورو اروپا': 'Euro',
+    'یورو آزاد': 'Euro',
+    'درهم امارات': 'UAE Dirham',
+    'پوند انگلیس': 'British Pound',
+    'لیر ترکیه': 'Turkish Lira',
+    'تتر': 'Tether (USDT)',
+    'انس جهانی طلا': 'Gold Ounce',
+    'انس طلا': 'Gold Ounce',
   };
 
-  static final Map<String, Map<String, dynamic>> _iranAssetsByEnName = {
-    for (final item in IranDomesticExchange.predefinedAssets)
-      if ((item['name'] as String?)?.trim().isNotEmpty == true)
-        (item['name'] as String).trim().toLowerCase(): item,
-  };
+  static final Map<String, Map<String, dynamic>> _iranAssetsByFaName = () {
+    final map = <String, Map<String, dynamic>>{};
+    for (final item in IranDomesticExchange.predefinedAssets) {
+      final rawFa = (item['nameFa'] as String?)?.trim() ?? '';
+      if (rawFa.isNotEmpty) {
+        map[rawFa] = item;
+        final shortFa = rawFa.split('(').first.trim();
+        if (shortFa.isNotEmpty) {
+          map[shortFa] = item;
+        }
+      }
+    }
+    return map;
+  }();
+
+  static final Map<String, Map<String, dynamic>> _iranAssetsByEnName = () {
+    final map = <String, Map<String, dynamic>>{};
+    for (final item in IranDomesticExchange.predefinedAssets) {
+      final rawEn = (item['name'] as String?)?.trim() ?? '';
+      if (rawEn.isNotEmpty) {
+        map[rawEn.toLowerCase()] = item;
+        final shortEn = rawEn.split('(').first.trim().toLowerCase();
+        if (shortEn.isNotEmpty) {
+          map[shortEn] = item;
+        }
+      }
+    }
+    return map;
+  }();
 
   static final Map<String, Map<String, dynamic>> _iranAssetsBySymbol = {
     for (final item in IranDomesticExchange.predefinedAssets)
       if ((item['symbol'] as String?)?.trim().isNotEmpty == true)
         (item['symbol'] as String).trim().toUpperCase(): item,
   };
+
+  /// Clears the in-memory active group summary list (used by tests or when all notifications are dismissed).
+  static void clearGroupSummaryHistory() {
+    _activeGroupAlerts.clear();
+  }
+
+  /// Records a shown alert banner into the Unified Smart Stack group tracker.
+  /// - If the same [notificationId] (same rule) triggers again, its entry is updated in-place.
+  /// - When 2 or more distinct alerts are active in the stack, returns a localized
+  ///   [NotificationGroupSummaryPresentation] for the silent summary notification (ID 776).
+  /// - When only 1 alert is active, returns `null` so the single card stands alone.
+  static NotificationGroupSummaryPresentation? recordAlertForGroupSummary({
+    required int notificationId,
+    required NotificationBannerPresentation banner,
+    String lang = 'fa',
+    bool? persianDigits,
+  }) {
+    final code = lang.trim().toLowerCase();
+    final isFa = code == 'fa';
+    final useFaDigits = persianDigits ?? isFa;
+
+    // Remove existing entry for the same rule ID so re-insertion moves it to newest
+    _activeGroupAlerts.remove(notificationId);
+    _activeGroupAlerts[notificationId] = _GroupedAlertEntry(
+      notificationId: notificationId,
+      cleanTitle: banner.cleanTitle,
+      marketLabel: banner.summarySubText,
+      isUpward: banner.isUpward,
+      isDownward: banner.isDownward,
+      timestamp: DateTime.now(),
+    );
+
+    // Cap tracked stack to the 8 most recent distinct rule notifications
+    while (_activeGroupAlerts.length > 8) {
+      _activeGroupAlerts.remove(_activeGroupAlerts.keys.first);
+    }
+
+    if (_activeGroupAlerts.length < 2) {
+      return null;
+    }
+
+    final entriesNewestFirst = _activeGroupAlerts.values.toList().reversed.toList();
+    final inboxLines = entriesNewestFirst
+        .take(5)
+        .map((e) => e.cleanTitle)
+        .toList();
+
+    final count = _activeGroupAlerts.length;
+    final countStr = useFaDigits
+        ? FormatUtils.toPersianDigits('$count')
+        : '$count';
+
+    final summaryTitle = _buildGroupSummaryTitle(code, count, countStr);
+
+    final uniqueMarkets = <String>[];
+    for (final e in entriesNewestFirst) {
+      if (e.marketLabel.isNotEmpty && !uniqueMarkets.contains(e.marketLabel)) {
+        uniqueMarkets.add(e.marketLabel);
+      }
+      if (uniqueMarkets.length >= 3) break;
+    }
+    final summarySubtitle = uniqueMarkets.isNotEmpty
+        ? uniqueMarkets.join(' \u00b7 ')
+        : _defaultHeaderName(code);
+
+    final newest = entriesNewestFirst.first;
+    final accentColor = newest.isUpward
+        ? emeraldUp
+        : (newest.isDownward ? coralDown : skyNeutral);
+
+    return NotificationGroupSummaryPresentation(
+      summaryTitle: summaryTitle,
+      summarySubtitle: summarySubtitle,
+      inboxLines: inboxLines,
+      activeCount: count,
+      accentColor: accentColor,
+    );
+  }
+
+  static String _buildGroupSummaryTitle(String lang, int count, String countStr) {
+    switch (lang) {
+      case 'fa':
+        return '🔔 $countStr هشدار جدید قیمت';
+      case 'ar':
+        return '🔔 $countStr تنبيهات أسعار جديدة';
+      case 'ckb':
+        return '🔔 $countStr ئاگادارکردنەوەی نوێی نرخ';
+      case 'tr':
+        return '🔔 $countStr Yeni Fiyat Alarmı';
+      case 'de':
+        return '🔔 $countStr neue Preisalarme';
+      case 'fr':
+        return '🔔 $countStr nouvelles alertes de prix';
+      case 'es':
+        return '🔔 $countStr nuevas alertas de precio';
+      case 'ru':
+        return '🔔 $countStr новых ценовых алерта';
+      case 'zh':
+        return '🔔 $countStr 条新价格提醒';
+      case 'en':
+      default:
+        return '🔔 $countStr Active Price Alerts';
+    }
+  }
 
   /// Registers a structured [NotificationLog] right before `enqueueCriticalAlert`
   /// so `showCriticalAlert` can render 100% localized, structured target/previous/condition
@@ -686,6 +886,16 @@ class NotificationBannerPresenter {
 
     if (isFa) {
       // English -> Persian asset names & currency units
+      final sortedAliasEntries = _shortFaToEnAssetNames.entries.toList()
+        ..sort((a, b) => b.value.length.compareTo(a.value.length));
+      for (final entry in sortedAliasEntries) {
+        if (entry.value.isNotEmpty) {
+          out = out.replaceAll(
+            RegExp(RegExp.escape(entry.value), caseSensitive: false),
+            entry.key,
+          );
+        }
+      }
       for (final entry in _iranAssetsByEnName.entries) {
         final nameEn = entry.value['name'] as String?;
         final nameFa = entry.value['nameFa'] as String?;
@@ -710,6 +920,13 @@ class NotificationBannerPresenter {
           .replaceAll(RegExp(r'\bDropped\b', caseSensitive: false), 'کاهش یافت');
     } else {
       // Persian -> English/International asset names & currency units
+      final sortedShortAliases = _shortFaToEnAssetNames.entries.toList()
+        ..sort((a, b) => b.key.length.compareTo(a.key.length));
+      for (final entry in sortedShortAliases) {
+        if (out.contains(entry.key)) {
+          out = out.replaceAll(entry.key, entry.value);
+        }
+      }
       final sortedFaEntries = _iranAssetsByFaName.entries.toList()
         ..sort((a, b) => b.key.length.compareTo(a.key.length));
       for (final entry in sortedFaEntries) {

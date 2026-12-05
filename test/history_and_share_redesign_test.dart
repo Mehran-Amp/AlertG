@@ -496,6 +496,36 @@ void main() {
       expect(structuredFaBanner.expandedBody, contains('🎯 هدف:'));
       expect(structuredFaBanner.expandedBody, contains('📊 قبلی:'));
       expect(structuredFaBanner.expandedBody, contains('📝 یادداشت: سیو سود پله اول'));
+
+      // Unified Smart Stack group summary: 1st alert stands alone, same rule updates in-place,
+      // 2nd distinct rule creates localized InboxStyle group summary
+      NotificationBannerPresenter.clearGroupSummaryHistory();
+      final firstSummary = NotificationBannerPresenter.recordAlertForGroupSummary(
+        notificationId: 1001,
+        banner: upBanner,
+        lang: 'fa',
+      );
+      expect(firstSummary, isNull);
+
+      final repeatSameRule = NotificationBannerPresenter.recordAlertForGroupSummary(
+        notificationId: 1001,
+        banner: structuredFaBanner,
+        lang: 'fa',
+      );
+      expect(repeatSameRule, isNull);
+
+      final secondSummaryFa = NotificationBannerPresenter.recordAlertForGroupSummary(
+        notificationId: 1002,
+        banner: downIranBanner,
+        lang: 'fa',
+      );
+      expect(secondSummaryFa, isNotNull);
+      expect(secondSummaryFa!.activeCount, 2);
+      expect(secondSummaryFa.summaryTitle, '🔔 ۲ هشدار جدید قیمت');
+      expect(secondSummaryFa.summarySubtitle, contains('بازار ایران'));
+      expect(secondSummaryFa.summarySubtitle, contains('Binance'));
+      expect(secondSummaryFa.inboxLines.length, 2);
+      expect(secondSummaryFa.inboxLines.first, downIranBanner.cleanTitle);
     });
   });
 }
