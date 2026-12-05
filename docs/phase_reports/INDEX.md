@@ -39,7 +39,7 @@
 | R1 | DONE | `ad8af78` (`fix(R1): lock and reload disk in rearmRule and setCooldown`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`ad8af78`): analyze 0 issues; +687/0/3 (Claim 4 **PASS**) | No |
 | R2 | DONE | `a62fc50` (`fix(R2): preserve local rules on restore when sync_pending.flag exists`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`a62fc50`): analyze 0 issues; +688/0/2 (Claim 5 **PASS**) | No |
 | R3 | DONE | `5a835a4` (`fix(R3): sync server is_active=false and last_triggered_at in refreshServerAlertStatuses`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`5a835a4`): analyze 0 issues; +691/0/1 (Claim 2 + R3 tests **PASS**) | No |
-| R4 | NEEDS_USER (`check.ps1`) | `fix(R4): close absolutePriceChange rule when triggerMode is oneShot` (در انتظار تایید و کامیت مالک) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | NOT RUN در کانتینر (در انتظار اجرای `check.ps1` روی PC) | Yes — اجرای `check.ps1 -SkipPull` روی PC برای تایید سبزشدن Claim 3 و تست جدید `recurring` |
+| R4 | DONE | `375c2bc` (`fix(R4): close absolutePriceChange rule when triggerMode is oneShot`) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` (`375c2bc`): analyze 0 issues; **+693/0/0 (RESULT : GREEN)** | No |
 
 ---
 
