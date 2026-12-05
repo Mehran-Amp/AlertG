@@ -36,7 +36,7 @@
 | **FINAL** | **DONE** | `docs/phase_reports/FINAL_SUMMARY.md` | — | — | Pre-release `NEEDS_USER` checklist consolidated |
 | **Group H** | **LOCKED (NOT STARTED)** | — | — | — | Locked until owner says `"start iOS"` |
 | W0 | DONE، فقط docs | — (نبود `.git` در کانتینر؛ کامیت جداگانه‌ی مالک: `docs: add widget smoke test`) | NOT RUN (docs only) | NOT RUN (docs only) | Yes — اجرای کامیت مستندات و بررسی `git show --stat 85a2729` روی سیستم مالک + انجام تست دستی `docs/WIDGET_SMOKE_TEST.md` |
-| R1 | NEEDS_USER (`check.ps1`) | `fix(R1): lock and reload disk in rearmRule and setCooldown` (در انتظار تایید و کامیت مالک) | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | NOT RUN در کانتینر (در انتظار اجرای `check.ps1` روی PC) | Yes — اجرای `check.ps1 -SkipPull` روی PC برای تایید سبزشدن Claim 4 و کامیت جداگانه‌ی R1 |
+| R1 | DONE | `fix(R1): lock and reload disk in rearmRule and setCooldown` | NOT RUN (app-only; هیچ فایل سروری تغییر نکرد) | `check.ps1` روی PC: Claim 4 **PASS** (فقط ۳ FAIL عمدی T0 باقی: Claims 2, 3, 5؛ بدون رگرسیون) | No (آماده برای فاز R2 پس از کامیت جداگانه‌ی R1) |
 
 ---
 
