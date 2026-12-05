@@ -447,6 +447,55 @@ void main() {
       expect(downIranBanner.cleanTitle.startsWith('🔴'), isFalse);
       expect(downIranBanner.expandedBody, contains('📝 یادداشت: خرید پله اول'));
       expect(downIranBanner.avatarPngBytes.sublist(0, 8), equals([137, 80, 78, 71, 13, 10, 26, 10]));
+
+      // Cross-language: Persian alert rendered when app language is English ('en')
+      final iranInEnglish = NotificationBannerPresenter.present(
+        title: '🔴 طلای ۱۸ عیار -1.80% 26,100,000 تومان ▼',
+        body: '🏛️ بازار ایران\nکاهش قیمت زیر محدوده ۲۶,۵۰۰,۰۰۰ تومان\n📝 Step 1 entry',
+        lang: 'en',
+        persianDigits: false,
+      );
+      expect(iranInEnglish.summarySubText, 'Iran Market');
+      expect(iranInEnglish.cleanTitle, contains('18K Gold'));
+      expect(iranInEnglish.cleanTitle, contains('TMN'));
+      expect(iranInEnglish.cleanTitle, isNot(contains('تومان')));
+      expect(iranInEnglish.collapsedBody, contains('Price dropped below'));
+      expect(iranInEnglish.expandedBody, contains('📝 Note: Step 1 entry'));
+
+      // Structured local scheduler alert (where raw body is only '🏛️ Binance')
+      // rendered in Persian ('fa') with full localized target & previous price
+      final structuredLog = NotificationLog(
+        uuid: 'loc_1',
+        ruleUuid: 'rule_btc_fa',
+        exchangeId: 'binance',
+        marketSymbol: 'BTC/USDT',
+        title: '🟢 BTC/USDT +4.67% \$96,500 ▲',
+        message: '🏛️ Binance',
+        triggeredPrice: 96500,
+        previousPrice: 92200,
+        targetValue: 95000,
+        conditionType: 'priceThreshold',
+        isUpward: true,
+        customNote: 'سیو سود پله اول',
+        timestamp: DateTime.utc(2026, 11, 6, 12, 0),
+      );
+      NotificationBannerPresenter.registerPendingLog(
+        structuredLog,
+        ruleUuid: 'rule_btc_fa',
+        rawTitle: structuredLog.title,
+      );
+      final structuredFaBanner = NotificationBannerPresenter.present(
+        title: structuredLog.title,
+        body: structuredLog.message,
+        lang: 'fa',
+        persianDigits: true,
+        payload: 'rule_btc_fa',
+      );
+      expect(structuredFaBanner.cleanTitle, contains('BTC/USDT'));
+      expect(structuredFaBanner.expandedBody, contains('قیمت از تارگت'));
+      expect(structuredFaBanner.expandedBody, contains('🎯 هدف:'));
+      expect(structuredFaBanner.expandedBody, contains('📊 قبلی:'));
+      expect(structuredFaBanner.expandedBody, contains('📝 یادداشت: سیو سود پله اول'));
     });
   });
 }

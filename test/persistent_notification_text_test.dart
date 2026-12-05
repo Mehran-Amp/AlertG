@@ -112,5 +112,64 @@ void main() {
           PersistentNotificationText.statusLine(isFromServer: false, lang: 'fa'),
           'سرور قطع است \u00b7 پایش محلی');
     });
+
+    test('minimalPillTitle and minimalPillSubtitle adapt to app language, alert count, and silent mode', () {
+      expect(
+        PersistentNotificationText.minimalPillTitle(
+          lang: 'fa',
+          activeAlertCount: 6,
+          isSilentMode: false,
+        ),
+        '🟢 رادار ۲۴/۷ فعال \u00b7 ۶ آلارم زنده',
+      );
+      expect(
+        PersistentNotificationText.minimalPillTitle(
+          lang: 'en',
+          activeAlertCount: 6,
+          isSilentMode: false,
+        ),
+        '🟢 24/7 Live Radar \u00b7 6 active alerts',
+      );
+      expect(
+        PersistentNotificationText.minimalPillTitle(
+          lang: 'tr',
+          activeAlertCount: 3,
+          isSilentMode: false,
+        ),
+        '🟢 7/24 Canlı Radar \u00b7 3 aktif alarm',
+      );
+      expect(
+        PersistentNotificationText.minimalPillTitle(
+          lang: 'fa',
+          activeAlertCount: 4,
+          isSilentMode: true,
+        ),
+        '🌙 حالت سکوت \u00b7 ۴ آلارم در حال پایش',
+      );
+      expect(
+        PersistentNotificationText.minimalPillTitle(
+          lang: 'en',
+          activeAlertCount: 4,
+          isSilentMode: true,
+        ),
+        '🌙 Silent Mode \u00b7 4 active alerts',
+      );
+
+      final subFa = PersistentNotificationText.minimalPillSubtitle(
+        friday,
+        calendar: NotificationCalendar.jalali,
+        lang: 'fa',
+        isFromServer: true,
+      );
+      expect(subFa, 'جمعه \u00b7 ۱۵ آبان ۱۴۰۵ \u00b7 اتصال ابری برقرار');
+
+      final subEn = PersistentNotificationText.minimalPillSubtitle(
+        friday,
+        calendar: NotificationCalendar.gregorian,
+        lang: 'en',
+        isFromServer: true,
+      );
+      expect(subEn, 'Friday \u00b7 6 Nov 2026 \u00b7 Cloud stream active');
+    });
   });
 }

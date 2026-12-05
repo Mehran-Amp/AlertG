@@ -44,6 +44,17 @@ class SettingsService extends ChangeNotifier {
             hijriOffsetDays: _settings.hijriOffsetDays,
             lang: _settings.language,
           );
+          BackgroundServiceManager.updateWidgetTheme(
+            isDark: NativeWidgetSyncService.isDarkPalette(_settings.themePalette),
+            widgetLocked: NativeWidgetSyncService.isWidgetLockedForTier(
+              _settings.effectiveSubscriptionTier,
+            ),
+            persianDigits: _settings.usePersianPriceDigits,
+            calendarPref: _settings.notificationCalendar,
+            hijriOffsetDays: _settings.hijriOffsetDays,
+            lang: _settings.language,
+            isSilentMode: isSilentNow(_settings, DateTime.now()),
+          );
           return;
         }
       }
@@ -85,6 +96,12 @@ class SettingsService extends ChangeNotifier {
         _settings.notificationCalendar != newSettings.notificationCalendar ||
             _settings.hijriOffsetDays != newSettings.hijriOffsetDays ||
             _settings.language != newSettings.language;
+    final silentChanged =
+        _settings.silentModeUntilUtc != newSettings.silentModeUntilUtc ||
+            _settings.quietHoursEnabled != newSettings.quietHoursEnabled ||
+            _settings.quietStartMinutes != newSettings.quietStartMinutes ||
+            _settings.quietEndMinutes != newSettings.quietEndMinutes ||
+            _settings.quietDaysMask != newSettings.quietDaysMask;
     final eventsChanged =
         _settings.showMarketEventsBanner != newSettings.showMarketEventsBanner ||
             _settings.eventsCryptoEnabled != newSettings.eventsCryptoEnabled ||
@@ -101,7 +118,7 @@ class SettingsService extends ChangeNotifier {
       enabled: _settings.persianPriceDigits,
     );
     notifyListeners();
-    if (themeChanged || tierChanged || digitsChanged || calendarChanged) {
+    if (themeChanged || tierChanged || digitsChanged || calendarChanged || silentChanged) {
       final isDark =
           NativeWidgetSyncService.isDarkPalette(_settings.themePalette);
       final isLocked = NativeWidgetSyncService.isWidgetLockedForTier(
@@ -132,6 +149,7 @@ class SettingsService extends ChangeNotifier {
         calendarPref: _settings.notificationCalendar,
         hijriOffsetDays: _settings.hijriOffsetDays,
         lang: _settings.language,
+        isSilentMode: isSilentNow(_settings, DateTime.now()),
       );
     } else if (eventsChanged) {
       NativeWidgetSyncService.syncUpcomingEvents(settings: _settings);

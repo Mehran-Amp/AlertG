@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/utils/format_utils.dart';
+import '../../exchanges/stocks/iran_domestic_exchange.dart';
+import '../models/notification_log.dart';
+import 'history_log_presenter.dart';
 
 /// Resolved presentation model for a rich Android/iOS OS notification banner.
 class NotificationBannerPresentation {
@@ -39,45 +42,126 @@ class NotificationBannerPresenter {
   static const Color skyNeutral = Color(0xFF0284C7);
 
   static final Map<String, Uint8List> _avatarCache = <String, Uint8List>{};
+  static final Map<String, NotificationLog> _pendingLogsByKey =
+      <String, NotificationLog>{};
+
+  static final Map<String, Map<String, dynamic>> _iranAssetsByFaName = {
+    for (final item in IranDomesticExchange.predefinedAssets)
+      if ((item['nameFa'] as String?)?.trim().isNotEmpty == true)
+        (item['nameFa'] as String).trim(): item,
+  };
+
+  static final Map<String, Map<String, dynamic>> _iranAssetsByEnName = {
+    for (final item in IranDomesticExchange.predefinedAssets)
+      if ((item['name'] as String?)?.trim().isNotEmpty == true)
+        (item['name'] as String).trim().toLowerCase(): item,
+  };
+
+  static final Map<String, Map<String, dynamic>> _iranAssetsBySymbol = {
+    for (final item in IranDomesticExchange.predefinedAssets)
+      if ((item['symbol'] as String?)?.trim().isNotEmpty == true)
+        (item['symbol'] as String).trim().toUpperCase(): item,
+  };
+
+  /// Registers a structured [NotificationLog] right before `enqueueCriticalAlert`
+  /// so `showCriticalAlert` can render 100% localized, structured target/previous/condition
+  /// details even when the raw `title`/`body` came from a fixed-language template.
+  static void registerPendingLog(
+    NotificationLog log, {
+    String? ruleUuid,
+    String? rawTitle,
+  }) {
+    if (_pendingLogsByKey.length > 64) {
+      _pendingLogsByKey.clear();
+    }
+    final cleanRuleId = (ruleUuid ?? log.ruleUuid).trim();
+    if (cleanRuleId.isNotEmpty) {
+      _pendingLogsByKey['id:$cleanRuleId'] = log;
+    }
+    final cleanTitle = (rawTitle ?? log.title).trim();
+    if (cleanTitle.isNotEmpty) {
+      _pendingLogsByKey['title:$cleanTitle'] = log;
+    }
+  }
 
   /// Formats raw alert `title` and `body` into a clean terminal-grade OS notification
+  /// localized to [lang] (`fa`, `en`, `ar`, `ckb`, `tr`, `de`, `fr`, `es`, `ru`, `zh`),
   /// and generates an offline circular symbol avatar PNG for Android `largeIcon`.
   static NotificationBannerPresentation present({
     required String title,
     required String body,
     String lang = 'fa',
     bool? persianDigits,
+    String? payload,
+    NotificationLog? log,
+    Map<String, dynamic>? ruleJson,
   }) {
-    final isFa = lang.trim().toLowerCase() == 'fa';
+    final code = lang.trim().toLowerCase();
+    final isFa = code == 'fa';
     final useFaDigits = persianDigits ?? isFa;
 
+    final resolvedLog = log ??
+        _lookupPendingLog(payload: payload, rawTitle: title) ??
+        _buildLogFromRuleJson(
+          ruleJson: ruleJson,
+          rawTitle: title,
+          rawBody: body,
+          payload: payload,
+        );
+
+    final HistoryLogViewModel? vm = resolvedLog != null
+        ? HistoryLogPresenter.present(
+            resolvedLog,
+            lang: code,
+            persianDigits: useFaDigits,
+          )
+        : null;
+
     final combined = '$title\n$body';
-    final isUpward = _detectUpward(combined);
-    final isDownward = !isUpward && _detectDownward(combined);
+    final isUpward = vm?.isUpward ?? _detectUpward(combined);
+    final isDownward = vm?.isDownward ?? (!isUpward && _detectDownward(combined));
 
     final Color accentColor = isUpward
         ? emeraldUp
         : (isDownward ? coralDown : skyNeutral);
 
-    final tickerSymbol = extractShortTicker(title, body);
-    final exchangeOrMarket = _extractMarketLabel(title, body, isFa: isFa);
+    final tickerSymbol = extractShortTicker(
+      title,
+      body,
+      vm: vm,
+      ruleJson: ruleJson,
+    );
+
+    final exchangeOrMarket = _resolveMarketHeader(
+      title: title,
+      body: body,
+      lang: code,
+      vm: vm,
+    );
+
     final cleanTitle = _formatCleanTitle(
       title,
+      lang: code,
       isUpward: isUpward,
       isDownward: isDownward,
       useFaDigits: useFaDigits,
+      vm: vm,
     );
 
     final (collapsedBody, expandedBody) = _formatBodies(
+      title: title,
       body: body,
       exchangeOrMarket: exchangeOrMarket,
-      isFa: isFa,
+      lang: code,
       useFaDigits: useFaDigits,
+      isUpward: isUpward,
+      isDownward: isDownward,
+      vm: vm,
     );
 
     final summarySubText = exchangeOrMarket.isNotEmpty
         ? exchangeOrMarket
-        : (isFa ? 'رادار هوشمند قیمت' : 'Alarmer Pro');
+        : _defaultHeaderName(code);
 
     final avatarPngBytes = generateCircularAvatarPng(
       ticker: tickerSymbol,
@@ -98,6 +182,123 @@ class NotificationBannerPresenter {
     );
   }
 
+  static NotificationLog? _lookupPendingLog({
+    String? payload,
+    required String rawTitle,
+  }) {
+    final cleanId = payload?.trim() ?? '';
+    if (cleanId.isNotEmpty) {
+      final byId = _pendingLogsByKey['id:$cleanId'];
+      if (byId != null) return byId;
+    }
+    final cleanTitle = rawTitle.trim();
+    if (cleanTitle.isNotEmpty) {
+      final byTitle = _pendingLogsByKey['title:$cleanTitle'];
+      if (byTitle != null) return byTitle;
+    }
+    return null;
+  }
+
+  static NotificationLog? _buildLogFromRuleJson({
+    required Map<String, dynamic>? ruleJson,
+    required String rawTitle,
+    required String rawBody,
+    String? payload,
+  }) {
+    if (ruleJson == null || ruleJson.isEmpty) return null;
+    try {
+      final pair = ruleJson['pair'] is Map<String, dynamic>
+          ? ruleJson['pair'] as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final exchangeId = (ruleJson['exchangeId'] as String?) ??
+          (pair['exchangeId'] as String?) ??
+          '';
+      final marketSymbol = (pair['marketSymbol'] as String?) ??
+          (ruleJson['marketSymbol'] as String?) ??
+          '';
+      if (exchangeId.isEmpty && marketSymbol.isEmpty) return null;
+
+      final conditionType = (ruleJson['conditionType'] as String?) ?? 'priceThreshold';
+      final isUp = _detectUpward('$rawTitle\n$rawBody');
+      final isDown = !isUp && _detectDownward('$rawTitle\n$rawBody');
+      final dir = (ruleJson['direction'] as String?) ?? '';
+
+      double? targetVal;
+      if (conditionType == 'priceThreshold') {
+        if (dir == 'bothSides') {
+          targetVal = isUp
+              ? (ruleJson['upperTargetPrice'] as num?)?.toDouble()
+              : (ruleJson['lowerTargetPrice'] as num?)?.toDouble();
+        } else {
+          targetVal = (ruleJson['targetPrice'] as num?)?.toDouble();
+        }
+      } else if (conditionType == 'percentChange') {
+        targetVal = (ruleJson['percent'] as num?)?.toDouble();
+      } else if (conditionType == 'absolutePriceChange') {
+        targetVal = (ruleJson['deltaAbsolute'] as num?)?.toDouble();
+      } else if (conditionType == 'volumeChange') {
+        targetVal = (ruleJson['volumePercent'] as num?)?.toDouble();
+      } else if (conditionType == 'volumeAbove') {
+        targetVal = (ruleJson['targetPrice'] as num?)?.toDouble();
+      } else if (conditionType == 'queueBuy' || conditionType == 'queueSell') {
+        targetVal = (ruleJson['minQueueVolume'] as num?)?.toDouble();
+      }
+
+      final double triggeredPrice =
+          (ruleJson['lastCheckedPrice'] as num?)?.toDouble() ??
+              _extractPriceFromTitle(rawTitle) ??
+              0.0;
+      final double? prevPrice =
+          (ruleJson['previousPrice'] as num?)?.toDouble() ??
+              (ruleJson['basePrice'] as num?)?.toDouble();
+
+      String? customNote = (ruleJson['customNote'] as String?)?.trim();
+      if (dir == 'bothSides') {
+        final sideNote = isUp
+            ? (ruleJson['upperNote'] as String?)?.trim()
+            : (ruleJson['lowerNote'] as String?)?.trim();
+        if (sideNote != null && sideNote.isNotEmpty) {
+          customNote = sideNote;
+        }
+      }
+
+      return NotificationLog(
+        uuid: 'rule_${payload ?? 'tmp'}',
+        ruleUuid: payload ?? (ruleJson['uuid'] as String? ?? ''),
+        exchangeId: exchangeId,
+        marketSymbol: marketSymbol,
+        title: rawTitle,
+        message: rawBody,
+        triggeredPrice: triggeredPrice,
+        previousPrice: prevPrice,
+        customNote: customNote,
+        conditionType: conditionType,
+        timestamp: DateTime.now(),
+        displayName: (pair['displayName'] as String?),
+        ticker: (pair['baseCurrency'] as String?),
+        counterCurrency: (pair['counterCurrency'] as String?),
+        targetValue: targetVal,
+        baselinePrice: (ruleJson['basePrice'] as num?)?.toDouble(),
+        isUpward: isUp ? true : (isDown ? false : null),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static double? _extractPriceFromTitle(String title) {
+    final latin = _toLatinDigits(title);
+    // Remove percentage tokens like +3.25% or -1.80% first
+    final withoutPct = latin.replaceAll(RegExp(r'[+-]?\d+(?:\.\d+)?\s*[%٪]'), ' ');
+    final matches = RegExp(r'(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)')
+        .allMatches(withoutPct)
+        .toList();
+    if (matches.isEmpty) return null;
+    // Pick the last numeric token (in titles like "طلای 18 عیار $26,738,000", the price is last)
+    final candidate = matches.last.group(1)!.replaceAll(',', '');
+    return double.tryParse(candidate);
+  }
+
   static bool _detectUpward(String text) {
     return text.contains('🟢') ||
         text.contains('▲') ||
@@ -106,6 +307,7 @@ class NotificationBannerPresenter {
         text.contains('صف خرید') ||
         text.contains('بالاتر') ||
         text.contains('سقف') ||
+        text.contains('رشد') ||
         text.contains('Surged') ||
         text.contains('Above') ||
         text.contains('Bullish') ||
@@ -121,6 +323,7 @@ class NotificationBannerPresenter {
         text.contains('صف فروش') ||
         text.contains('پایین') ||
         text.contains('کف') ||
+        text.contains('کاهش') ||
         text.contains('Dropped') ||
         text.contains('Below') ||
         text.contains('Bearish') ||
@@ -128,19 +331,26 @@ class NotificationBannerPresenter {
   }
 
   /// Extracts a 2..4 character badge ticker from the notification title/body.
-  /// For ASCII symbols (e.g., `BTC/USDT`, `NVDA`, `XAUUSD`), returns `BTC`, `NVDA`, `XAU`.
-  /// For Persian/Bourse symbols (e.g., `فولاد`, `طلای ۱۸ عیار`), returns `UP` / `DN` / `IR`
-  /// indicator or known English code so the bitmap renderer draws crisp vector glyphs.
-  static String extractShortTicker(String title, String body) {
+  static String extractShortTicker(
+    String title,
+    String body, {
+    HistoryLogViewModel? vm,
+    Map<String, dynamic>? ruleJson,
+  }) {
     final cleaned = title
         .replaceAll(RegExp(r'^[\s🟢🔴🟡🔵⚡🔔🏛️📈📉↗️↘️▲▼]+'), '')
         .trim();
 
-    // Check known Iranian asset keywords first
-    if (cleaned.contains('طلا') || cleaned.contains('مثقال') || cleaned.contains('آبشده')) {
+    if (cleaned.contains('طلا') ||
+        cleaned.contains('مثقال') ||
+        cleaned.contains('آبشده') ||
+        cleaned.toLowerCase().contains('gold')) {
       return 'GOLD';
     }
-    if (cleaned.contains('سکه') || cleaned.contains('نیم') || cleaned.contains('ربع')) {
+    if (cleaned.contains('سکه') ||
+        cleaned.contains('نیم') ||
+        cleaned.contains('ربع') ||
+        cleaned.toLowerCase().contains('coin')) {
       return 'COIN';
     }
     if (cleaned.contains('دلار')) return 'USD';
@@ -150,8 +360,21 @@ class NotificationBannerPresenter {
     if (cleaned.contains('پوند')) return 'GBP';
     if (cleaned.contains('لیر')) return 'TRY';
 
-    // Try extracting uppercase Latin symbol (e.g. BTC/USDT -> BTC, NVDA -> NVDA)
-    final latinMatch = RegExp(r'\b([A-Z]{2,5})(?:/[A-Z0-9]+|\b)').firstMatch(cleaned.toUpperCase());
+    if (vm != null) {
+      final lookup = vm.logoLookupSymbol.trim().toUpperCase();
+      if (RegExp(r'^[A-Z]{2,5}$').hasMatch(lookup)) {
+        if (lookup == 'GERAM18' || lookup == 'GERAM24' || lookup == 'MESGHAL') {
+          return 'GOLD';
+        }
+        if (lookup == 'SEKEH' || lookup == 'NIM' || lookup == 'ROB') {
+          return 'COIN';
+        }
+        return lookup.length > 4 ? lookup.substring(0, 4) : lookup;
+      }
+    }
+
+    final latinMatch = RegExp(r'\b([A-Z]{2,5})(?:/[A-Z0-9]+|\b)')
+        .firstMatch(cleaned.toUpperCase());
     if (latinMatch != null) {
       final candidate = latinMatch.group(1)!;
       if (candidate != 'USD' || !cleaned.contains('/')) {
@@ -159,77 +382,214 @@ class NotificationBannerPresenter {
       }
     }
 
-    // Bourse or Persian symbol -> use directional trend glyph marker
     if (_detectUpward('$title $body')) return '▲';
     if (_detectDownward('$title $body')) return '▼';
     return '⚡';
   }
 
-  static String _extractMarketLabel(String title, String body, {required bool isFa}) {
+  static String _resolveMarketHeader({
+    required String title,
+    required String body,
+    required String lang,
+    HistoryLogViewModel? vm,
+  }) {
+    // Check explicit 🏛️ line in body first so exact exchange names like 'Binance' are preserved
     for (final rawLine in body.split('\n')) {
       final line = rawLine.trim();
       if (line.startsWith('🏛️') || line.startsWith('🏛')) {
         final extracted = line.replaceFirst(RegExp(r'^🏛️?\s*'), '').trim();
         if (extracted.isNotEmpty) {
-          return _localizeExchangeName(extracted, isFa: isFa);
+          return _localizeExchangeName(extracted, lang: lang);
         }
       }
+    }
+    if (vm != null && vm.exchangeLabel.trim().isNotEmpty) {
+      return _localizeExchangeName(vm.exchangeLabel, lang: lang);
     }
     final combined = '$title $body';
     if (combined.contains('ریال') ||
         combined.contains('صف خرید') ||
         combined.contains('صف فروش') ||
-        combined.toLowerCase().contains('tsetmc')) {
-      return isFa ? 'بورس تهران' : 'Iran Bourse';
+        combined.toLowerCase().contains('tsetmc') ||
+        combined.toLowerCase().contains('bourse')) {
+      return _localizeExchangeName('tsetmc', lang: lang);
     }
-    if (combined.contains('تومان') || combined.toLowerCase().contains('iran market')) {
-      return isFa ? 'بازار ایران' : 'Iran Market';
+    if (combined.contains('تومان') ||
+        combined.toLowerCase().contains('iran market') ||
+        combined.contains('بازار ایران')) {
+      return _localizeExchangeName('iran_market', lang: lang);
     }
     return '';
   }
 
-  static String _localizeExchangeName(String raw, {required bool isFa}) {
+  static String _localizeExchangeName(String raw, {required String lang}) {
+    final code = lang.trim().toLowerCase();
     final lower = raw.toLowerCase().trim();
-    if (lower == 'tsetmc' || lower == 'iran bourse' || lower.contains('بورس')) {
-      return isFa ? 'بورس تهران' : 'Iran Bourse';
+    if (lower == 'tsetmc' ||
+        lower == 'iran bourse' ||
+        lower.contains('بورس')) {
+      switch (code) {
+        case 'fa':
+          return 'بورس تهران';
+        case 'ar':
+          return 'بورصة طهران';
+        case 'ckb':
+          return 'بۆرسەی تاران';
+        case 'tr':
+          return 'Tahran Borsası';
+        case 'de':
+          return 'Börse Teheran';
+        case 'fr':
+          return 'Bourse de Téhéran';
+        case 'es':
+          return 'Bolsa de Teherán';
+        case 'ru':
+          return 'Тегеранская биржа';
+        case 'zh':
+          return '德黑兰证券交易所';
+        case 'en':
+        default:
+          return 'Iran Bourse';
+      }
     }
-    if (lower == 'iran_market' || lower == 'iran market' || lower.contains('بازار ایران')) {
-      return isFa ? 'بازار ایران' : 'Iran Market';
+    if (lower == 'iran_market' ||
+        lower == 'iran market' ||
+        lower.contains('بازار ایران')) {
+      switch (code) {
+        case 'fa':
+          return 'بازار ایران';
+        case 'ar':
+          return 'سوق إيران';
+        case 'ckb':
+          return 'بازاڕی ئێران';
+        case 'tr':
+          return 'İran Piyasası';
+        case 'de':
+          return 'Iran-Markt';
+        case 'fr':
+          return 'Marché iranien';
+        case 'es':
+          return 'Mercado de Irán';
+        case 'ru':
+          return 'Рынок Ирана';
+        case 'zh':
+          return '伊朗市场';
+        case 'en':
+        default:
+          return 'Iran Market';
+      }
     }
-    if (lower == 'global_stocks' || lower == 'global stocks' || lower == 'wallst') {
-      return isFa ? 'سهام جهانی' : 'Global Stocks';
+    if (lower == 'global_stocks' ||
+        lower == 'global stocks' ||
+        lower == 'wallst' ||
+        lower.contains('سهام جهانی')) {
+      switch (code) {
+        case 'fa':
+          return 'سهام جهانی';
+        case 'ar':
+          return 'الأسهم العالمية';
+        case 'ckb':
+          return 'پشکە جیهانییەکان';
+        case 'tr':
+          return 'Küresel Hisseler';
+        case 'de':
+          return 'Globale Aktien';
+        case 'fr':
+          return 'Actions mondiales';
+        case 'es':
+          return 'Acciones globales';
+        case 'ru':
+          return 'Мировые акции';
+        case 'zh':
+          return '全球股票';
+        case 'en':
+        default:
+          return 'Global Stocks';
+      }
     }
     return raw;
   }
 
+  static String _defaultHeaderName(String lang) {
+    switch (lang) {
+      case 'fa':
+        return 'رادار هوشمند قیمت';
+      case 'ar':
+        return 'رادار الأسعار الذكي';
+      case 'ckb':
+        return 'ڕاداری زیرەکی نرخ';
+      case 'tr':
+        return 'Akıllı Fiyat Radarı';
+      case 'de':
+        return 'Smart Price Radar';
+      case 'fr':
+        return 'Radar de Prix';
+      case 'es':
+        return 'Radar de Precios';
+      case 'ru':
+        return 'Умный радар цен';
+      case 'zh':
+        return '智能价格雷达';
+      case 'en':
+      default:
+        return 'Alarmer Pro';
+    }
+  }
+
   static String _formatCleanTitle(
     String rawTitle, {
+    required String lang,
     required bool isUpward,
     required bool isDownward,
     required bool useFaDigits,
+    HistoryLogViewModel? vm,
   }) {
+    // If we have a full ViewModel from structured log/ruleJson, build a crisp
+    // localized terminal headline: "<Localized Asset> · <Localized Price> (<▲/▼ Move%>)"
+    if (vm != null && vm.log.triggeredPrice > 0) {
+      final String displayAsset = (vm.isIranDomestic && vm.secondaryName.isNotEmpty)
+          ? vm.secondaryName
+          : vm.primarySymbol;
+      final String moveTag = (vm.formattedMovePercent != null &&
+              vm.formattedMovePercent!.isNotEmpty)
+          ? ' (${vm.formattedMovePercent})'
+          : (isUpward ? ' ▲' : (isDownward ? ' ▼' : ''));
+      final built = '$displayAsset \u00b7 ${vm.formattedTriggeredValue}$moveTag';
+      return useFaDigits
+          ? FormatUtils.localizeNumericDisplay(built, persianDigits: true)
+          : _toLatinDigits(built);
+    }
+
     var s = rawTitle
         .replaceAll(RegExp(r'^[🟢🔴🟡🔵⚡🔔]+\s*'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (s.isEmpty) s = rawTitle.trim();
 
-    // Ensure directional arrow is present at a single clean spot if not already there
+    s = _translateAssetAndUnitsInText(s, lang: lang);
+
     if (isUpward && !s.contains('▲') && !s.contains('↗')) {
       s = '▲ $s';
     } else if (isDownward && !s.contains('▼') && !s.contains('↘')) {
       s = '▼ $s';
     }
 
-    return useFaDigits ? FormatUtils.localizeNumericDisplay(s, persianDigits: true) : s;
+    return useFaDigits
+        ? FormatUtils.localizeNumericDisplay(s, persianDigits: true)
+        : _toLatinDigits(s);
   }
 
   static (String, String) _formatBodies({
+    required String title,
     required String body,
     required String exchangeOrMarket,
-    required bool isFa,
+    required String lang,
     required bool useFaDigits,
+    required bool isUpward,
+    required bool isDownward,
+    HistoryLogViewModel? vm,
   }) {
+    final isFa = lang == 'fa';
     final rawLines = body
         .split('\n')
         .map((l) => l.trim())
@@ -245,32 +605,68 @@ class NotificationBannerPresenter {
         continue;
       }
       if (line.startsWith('📝')) {
-        final cleanedNote = line.replaceFirst(RegExp(r'^📝\s*'), '').trim();
+        final cleanedNote = line
+            .replaceFirst(RegExp(r'^📝\s*'), '')
+            .replaceFirst(RegExp(r'^(Note|یادداشت|ملاحظة|تێبینی|Not|Hinweis|Nota|Заметка|备注)\s*:\s*', caseSensitive: false), '')
+            .trim();
         if (cleanedNote.isNotEmpty) {
-          noteLine = isFa ? '📝 یادداشت: $cleanedNote' : '📝 Note: $cleanedNote';
+          noteLine = '📝 ${_notePrefix(lang)}: $cleanedNote';
         }
         continue;
       }
+      final translatedLine = _translateConditionLine(line, lang: lang);
       final localizedLine = useFaDigits
-          ? FormatUtils.localizeNumericDisplay(line, persianDigits: true)
-          : line;
+          ? FormatUtils.localizeNumericDisplay(translatedLine, persianDigits: true)
+          : _toLatinDigits(translatedLine);
       contentLines.add(localizedLine);
+    }
+
+    // If raw body only had `🏛️ Exchange` (like ConditionEvaluator._buildBodyText),
+    // enrich with localized condition headline + target/previous reference!
+    if (contentLines.isEmpty) {
+      if (vm != null) {
+        final headline = _localizeVmHeadline(vm, lang: lang);
+        contentLines.add('📌 $headline');
+        final refParts = <String>[];
+        if (vm.formattedTargetText != null && vm.formattedTargetText!.isNotEmpty) {
+          refParts.add('🎯 ${_targetPrefix(lang)}: ${vm.formattedTargetText}');
+        }
+        if (vm.formattedPreviousPrice != null && vm.formattedPreviousPrice!.isNotEmpty) {
+          refParts.add('📊 ${_prevPrefix(lang)}: ${vm.formattedPreviousPrice}');
+        }
+        if (refParts.isNotEmpty) {
+          contentLines.add(refParts.join('  \u00b7  '));
+        }
+        if (noteLine == null && vm.hasNote) {
+          noteLine = '📝 ${_notePrefix(lang)}: ${vm.cleanedNote}';
+        }
+      } else {
+        final fallbackHeadline = _buildFallbackHeadlineFromTitle(
+          title,
+          lang: lang,
+          isUpward: isUpward,
+          isDownward: isDownward,
+          useFaDigits: useFaDigits,
+        );
+        contentLines.add(fallbackHeadline);
+      }
     }
 
     String collapsed;
     if (contentLines.isNotEmpty) {
-      collapsed = contentLines.first;
+      final firstClean = contentLines.first.replaceFirst(RegExp(r'^📌\s*'), '');
+      collapsed = firstClean;
       if (noteLine != null) {
-        collapsed = '$collapsed · $noteLine';
+        collapsed = '$collapsed \u00b7 $noteLine';
+      } else if (contentLines.length > 1) {
+        collapsed = '$collapsed \u00b7 ${contentLines[1]}';
       } else if (exchangeOrMarket.isNotEmpty && !collapsed.contains(exchangeOrMarket)) {
-        collapsed = '$collapsed · $exchangeOrMarket';
+        collapsed = '$collapsed \u00b7 $exchangeOrMarket';
       }
     } else if (noteLine != null) {
       collapsed = noteLine;
     } else {
-      collapsed = useFaDigits
-          ? FormatUtils.localizeNumericDisplay(body.trim(), persianDigits: true)
-          : body.trim();
+      collapsed = isFa ? 'شرط هشدار قیمت فعال شد' : 'Price alert triggered';
     }
 
     final expandedParts = <String>[
@@ -280,6 +676,390 @@ class NotificationBannerPresenter {
     final expanded = expandedParts.isNotEmpty ? expandedParts.join('\n') : collapsed;
 
     return (collapsed, expanded);
+  }
+
+  /// Translates Persian/English asset names and currency units inside raw text
+  /// so notifications always match the active app language [lang].
+  static String _translateAssetAndUnitsInText(String input, {required String lang}) {
+    var out = input;
+    final isFa = lang == 'fa';
+
+    if (isFa) {
+      // English -> Persian asset names & currency units
+      for (final entry in _iranAssetsByEnName.entries) {
+        final nameEn = entry.value['name'] as String?;
+        final nameFa = entry.value['nameFa'] as String?;
+        if (nameEn != null && nameFa != null && nameEn.isNotEmpty && nameFa.isNotEmpty) {
+          out = out.replaceAll(RegExp(RegExp.escape(nameEn), caseSensitive: false), nameFa);
+        }
+      }
+      for (final entry in _iranAssetsBySymbol.entries) {
+        final sym = entry.key;
+        final nameFa = entry.value['nameFa'] as String?;
+        if (nameFa != null && nameFa.isNotEmpty) {
+          out = out.replaceAll(RegExp('\\b${RegExp.escape(sym)}\\b'), nameFa);
+        }
+      }
+      out = out
+          .replaceAll(RegExp(r'\bTMN\b|\bToman\b', caseSensitive: false), 'تومان')
+          .replaceAll(RegExp(r'\bIRR\b|\bRial\b', caseSensitive: false), 'ریال')
+          .replaceAll(RegExp(r'\bshares\b', caseSensitive: false), 'سهم')
+          .replaceAll(RegExp(r'\bCrossed Above Target\b', caseSensitive: false), 'عبور از تارگت صعودی')
+          .replaceAll(RegExp(r'\bCrossed Below Target\b', caseSensitive: false), 'عبور از تارگت نزولی')
+          .replaceAll(RegExp(r'\bSurged\b', caseSensitive: false), 'صعود کرد')
+          .replaceAll(RegExp(r'\bDropped\b', caseSensitive: false), 'کاهش یافت');
+    } else {
+      // Persian -> English/International asset names & currency units
+      final sortedFaEntries = _iranAssetsByFaName.entries.toList()
+        ..sort((a, b) => b.key.length.compareTo(a.key.length));
+      for (final entry in sortedFaEntries) {
+        final nameFa = entry.key;
+        final nameEn = entry.value['name'] as String?;
+        if (nameEn != null && nameEn.isNotEmpty && out.contains(nameFa)) {
+          out = out.replaceAll(nameFa, nameEn);
+        }
+      }
+      out = out
+          .replaceAll('تومان', 'TMN')
+          .replaceAll('ریال', 'IRR')
+          .replaceAll('سهم', 'shares')
+          .replaceAll('صف خرید', _buyQueueLabel(lang))
+          .replaceAll('صف فروش', _sellQueueLabel(lang))
+          .replaceAll('حجم معاملات', _volumeLabel(lang))
+          .replaceAll('صعود کرد', 'Surged')
+          .replaceAll('کاهش یافت', 'Dropped');
+    }
+    return out;
+  }
+
+  static String _translateConditionLine(String line, {required String lang}) {
+    var out = _translateAssetAndUnitsInText(line, lang: lang);
+    final isFa = lang == 'fa';
+
+    if (isFa) {
+      out = out
+          .replaceAll(RegExp(r'\bTarget\s*:', caseSensitive: false), 'هدف:')
+          .replaceAll(RegExp(r'\bPrev(?:ious)?\s*:', caseSensitive: false), 'قبلی:')
+          .replaceAll(
+            RegExp(r'Price crossed above target', caseSensitive: false),
+            'قیمت از تارگت عبور کرد:',
+          )
+          .replaceAll(
+            RegExp(r'Price crossed below target', caseSensitive: false),
+            'قیمت به زیر تارگت رسید:',
+          );
+    } else {
+      out = out
+          .replaceAll('هدف:', '${_targetPrefix(lang)}:')
+          .replaceAll('تارگت:', '${_targetPrefix(lang)}:')
+          .replaceAll('قبلی:', '${_prevPrefix(lang)}:')
+          .replaceAll('مبنا:', '${_prevPrefix(lang)}:')
+          .replaceAll('کاهش قیمت زیر محدوده', '${_droppedBelowPrefix(lang)}')
+          .replaceAll('افزایش قیمت بالای محدوده', '${_crossedAbovePrefix(lang)}')
+          .replaceAll('قیمت از تارگت', '${_crossedAbovePrefix(lang)}')
+          .replaceAll('قیمت به زیر تارگت', '${_droppedBelowPrefix(lang)}')
+          .replaceAll('عبور کرد', '')
+          .replaceAll('رسید', '')
+          .replaceAll('تشکیل صف خرید در سقف مجاز', _buyQueueFormedLine(lang))
+          .replaceAll('تشکیل صف فروش در کف مجاز', _sellQueueFormedLine(lang));
+      if (lang != 'en') {
+        out = out
+            .replaceAll(RegExp(r'\bTarget\s*:', caseSensitive: false), '${_targetPrefix(lang)}:')
+            .replaceAll(RegExp(r'\bPrev(?:ious)?\s*:', caseSensitive: false), '${_prevPrefix(lang)}:');
+      }
+    }
+    return out.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  static String _localizeVmHeadline(HistoryLogViewModel vm, {required String lang}) {
+    if (lang == 'fa' || lang == 'en') {
+      return vm.conditionHeadline;
+    }
+    // For ar, ckb, tr, de, fr, es, ru, zh: translate the English headline from HistoryLogPresenter
+    final enVm = HistoryLogPresenter.present(
+      vm.log,
+      lang: 'en',
+      persianDigits: false,
+    );
+    return _translateConditionLine(enVm.conditionHeadline, lang: lang);
+  }
+
+  static String _buildFallbackHeadlineFromTitle(
+    String rawTitle, {
+    required String lang,
+    required bool isUpward,
+    required bool isDownward,
+    required bool useFaDigits,
+  }) {
+    switch (lang) {
+      case 'fa':
+        if (isUpward) return '📌 عبور قیمت از محدوده هدف صعودی';
+        if (isDownward) return '📌 عبور قیمت از محدوده هدف نزولی';
+        return '📌 شرط هشدار قیمت فعال شد';
+      case 'ar':
+        if (isUpward) return '📌 تجاوز السعر الهدف الصعودي';
+        if (isDownward) return '📌 هبط السعر دون الهدف المحدد';
+        return '📌 تم تفعيل تنبيه السعر';
+      case 'ckb':
+        if (isUpward) return '📌 نرخ لە ئامانجی دیاریکراو تێپەڕی';
+        if (isDownward) return '📌 نرخ هاتە خوار ئامانجی دیاریکراو';
+        return '📌 ئاگادارکردنەوەی نرخ چالاک بوو';
+      case 'tr':
+        if (isUpward) return '📌 Fiyat yükseliş hedefini المرحلة/aştı'.replaceAll(' المرحلة/', '');
+        if (isDownward) return '📌 Fiyat düşüş hedefinin altına indi';
+        return '📌 Fiyat alarmı tetiklendi';
+      case 'de':
+        if (isUpward) return '📌 Preis hat das obere Kursziel erreicht';
+        if (isDownward) return '📌 Preis ist unter das Kursziel gefallen';
+        return '📌 Preisalarm ausgelöst';
+      case 'fr':
+        if (isUpward) return '📌 Le prix a franchi la cible haussière';
+        if (isDownward) return '📌 Le prix est passé sous la cible';
+        return '📌 Alerte de prix déclenchée';
+      case 'es':
+        if (isUpward) return '📌 El precio superó el objetivo alcista';
+        if (isDownward) return '📌 El precio cayó por debajo del objetivo';
+        return '📌 Alerta de precio activada';
+      case 'ru':
+        if (isUpward) return '📌 Цена пробила верхнюю цель';
+        if (isDownward) return '📌 Цена опустилась ниже цели';
+        return '📌 Сработал ценовой алерт';
+      case 'zh':
+        if (isUpward) return '📌 价格突破看涨目标位';
+        if (isDownward) return '📌 价格跌破目标位';
+        return '📌 价格提醒已触发';
+      case 'en':
+      default:
+        if (isUpward) return '📌 Bullish price target reached';
+        if (isDownward) return '📌 Bearish price target reached';
+        return '📌 Price alert condition triggered';
+    }
+  }
+
+  static String _notePrefix(String lang) {
+    switch (lang) {
+      case 'fa':
+        return 'یادداشت';
+      case 'ar':
+        return 'ملاحظة';
+      case 'ckb':
+        return 'تێبینی';
+      case 'tr':
+        return 'Not';
+      case 'de':
+        return 'Hinweis';
+      case 'fr':
+        return 'Note';
+      case 'es':
+        return 'Nota';
+      case 'ru':
+        return 'Заметка';
+      case 'zh':
+        return '备注';
+      case 'en':
+      default:
+        return 'Note';
+    }
+  }
+
+  static String _targetPrefix(String lang) {
+    switch (lang) {
+      case 'fa':
+        return 'هدف';
+      case 'ar':
+        return 'الهدف';
+      case 'ckb':
+        return 'ئامانج';
+      case 'tr':
+        return 'Hedef';
+      case 'de':
+        return 'Ziel';
+      case 'fr':
+        return 'Cible';
+      case 'es':
+        return 'Objetivo';
+      case 'ru':
+        return 'Цель';
+      case 'zh':
+        return '目标';
+      case 'en':
+      default:
+        return 'Target';
+    }
+  }
+
+  static String _prevPrefix(String lang) {
+    switch (lang) {
+      case 'fa':
+        return 'قبلی';
+      case 'ar':
+        return 'السابق';
+      case 'ckb':
+        return 'پێشوو';
+      case 'tr':
+        return 'Önceki';
+      case 'de':
+        return 'Vorher';
+      case 'fr':
+        return 'Préc.';
+      case 'es':
+        return 'Previo';
+      case 'ru':
+        return 'Пред.';
+      case 'zh':
+        return '前值';
+      case 'en':
+      default:
+        return 'Prev';
+    }
+  }
+
+  static String _crossedAbovePrefix(String lang) {
+    switch (lang) {
+      case 'ar':
+        return 'تجاوز السعر الهدف';
+      case 'ckb':
+        return 'نرخ لە ئامانج تێپەڕی';
+      case 'tr':
+        return 'Fiyat hedefi aştı';
+      case 'de':
+        return 'Kursziel überschritten';
+      case 'fr':
+        return 'Cible franchie';
+      case 'es':
+        return 'Objetivo superado';
+      case 'ru':
+        return 'Цель пробита вверх';
+      case 'zh':
+        return '突破目标价';
+      default:
+        return 'Price crossed above';
+    }
+  }
+
+  static String _droppedBelowPrefix(String lang) {
+    switch (lang) {
+      case 'ar':
+        return 'هبط السعر دون';
+      case 'ckb':
+        return 'نرخ هاتە خوار';
+      case 'tr':
+        return 'Fiyat hedefin altına indi';
+      case 'de':
+        return 'Kursziel unterschritten';
+      case 'fr':
+        return 'Sous la cible';
+      case 'es':
+        return 'Por debajo de';
+      case 'ru':
+        return 'Ниже цели';
+      case 'zh':
+        return '跌破目标价';
+      default:
+        return 'Price dropped below';
+    }
+  }
+
+  static String _buyQueueLabel(String lang) {
+    switch (lang) {
+      case 'ar':
+        return 'طابور شراء';
+      case 'ckb':
+        return 'ڕیزی کڕین';
+      case 'tr':
+        return 'Alış Kuyruğu';
+      case 'de':
+        return 'Kaufwarteschlange';
+      case 'fr':
+        return "File d'achat";
+      case 'es':
+        return 'Cola de compra';
+      case 'ru':
+        return 'Очередь на покупку';
+      case 'zh':
+        return '买盘排队';
+      default:
+        return 'Buy Queue';
+    }
+  }
+
+  static String _sellQueueLabel(String lang) {
+    switch (lang) {
+      case 'ar':
+        return 'طابور بيع';
+      case 'ckb':
+        return 'ڕیزی فرۆشتن';
+      case 'tr':
+        return 'Satış Kuyruğu';
+      case 'de':
+        return 'Verkaufswarteschlange';
+      case 'fr':
+        return 'File de vente';
+      case 'es':
+        return 'Cola de venta';
+      case 'ru':
+        return 'Очередь на продажу';
+      case 'zh':
+        return '卖盘排队';
+      default:
+        return 'Sell Queue';
+    }
+  }
+
+  static String _volumeLabel(String lang) {
+    switch (lang) {
+      case 'ar':
+        return 'حجم التداول';
+      case 'ckb':
+        return 'قەبارەی مامەڵە';
+      case 'tr':
+        return 'İşlem Hacmi';
+      default:
+        return 'Trading Volume';
+    }
+  }
+
+  static String _buyQueueFormedLine(String lang) {
+    switch (lang) {
+      case 'tr':
+        return 'Tavan fiyatta alış kuyruğu oluştu';
+      case 'ar':
+        return 'تشكل طابور شراء عند الحد الأعلى';
+      default:
+        return 'Buy queue formed at daily upper limit';
+    }
+  }
+
+  static String _sellQueueFormedLine(String lang) {
+    switch (lang) {
+      case 'tr':
+        return 'Taban fiyatta satış kuyruğu oluştu';
+      case 'ar':
+        return 'تشكل طابور بيع عند الحد الأدنى';
+      default:
+        return 'Sell queue formed at daily lower limit';
+    }
+  }
+
+  static String _toLatinDigits(String s) {
+    const String persian = '۰۱۲۳۴۵۶۷۸۹';
+    const String arabic = '٠١٢٣٤٥٦٧٨٩';
+    const String latin = '0123456789';
+    final StringBuffer out = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      final int pIdx = persian.indexOf(s[i]);
+      if (pIdx >= 0) {
+        out.write(latin[pIdx]);
+        continue;
+      }
+      final int aIdx = arabic.indexOf(s[i]);
+      if (aIdx >= 0) {
+        out.write(latin[aIdx]);
+        continue;
+      }
+      out.write(s[i]);
+    }
+    return out.toString();
   }
 
   // ---------------------------------------------------------------------------
@@ -324,20 +1104,17 @@ class NotificationBannerPresenter {
         final idx = (y * size + x) * 4;
 
         if (dist > outerR + 0.8) {
-          // Transparent outside
           rgba[idx] = 0;
           rgba[idx + 1] = 0;
           rgba[idx + 2] = 0;
           rgba[idx + 3] = 0;
         } else if (dist >= innerR) {
-          // Directional outer ring with smooth edge anti-aliasing
           final alphaFactor = ((outerR + 0.8 - dist).clamp(0.0, 1.0));
           rgba[idx] = ringR;
           rgba[idx + 1] = ringG;
           rgba[idx + 2] = ringB;
           rgba[idx + 3] = (alphaFactor * 255).round();
         } else {
-          // Subtle radial gradient inside dark circle
           final t = (dist / innerR).clamp(0.0, 1.0);
           rgba[idx] = (bgR + (ringR - bgR) * 0.16 * (1.0 - t)).round().clamp(0, 255);
           rgba[idx + 1] = (bgG + (ringG - bgG) * 0.16 * (1.0 - t)).round().clamp(0, 255);
@@ -347,7 +1124,6 @@ class NotificationBannerPresenter {
       }
     }
 
-    // Draw crisp centered ticker or directional arrow in white/accent
     _drawCenteredLabel(
       rgba,
       size: size,
@@ -508,14 +1284,13 @@ class NotificationBannerPresenter {
     final rawData = Uint8List(rowSize * height);
     for (int y = 0; y < height; y++) {
       final rowStart = y * rowSize;
-      rawData[rowStart] = 0; // Filter type 0 (None)
+      rawData[rowStart] = 0;
       final srcStart = y * width * 4;
       rawData.setRange(rowStart + 1, rowStart + rowSize, rgba, srcStart);
     }
 
-    // Wrap rawData in stored (BTYPE=00) deflate blocks inside a zlib stream
     final zlibBytes = BytesBuilder(copy: false);
-    zlibBytes.add(const [0x78, 0x01]); // Zlib header (CM=8, CINFO=7, FCHECK=1)
+    zlibBytes.add(const [0x78, 0x01]);
 
     int offset = 0;
     final totalLen = rawData.length;
@@ -541,14 +1316,14 @@ class NotificationBannerPresenter {
     final ihdrView = ByteData.view(ihdr.buffer);
     ihdrView.setUint32(0, width, Endian.big);
     ihdrView.setUint32(4, height, Endian.big);
-    ihdr[8] = 8; // bit depth 8
-    ihdr[9] = 6; // color type 6 (RGBA)
+    ihdr[8] = 8;
+    ihdr[9] = 6;
     ihdr[10] = 0;
     ihdr[11] = 0;
     ihdr[12] = 0;
 
     final out = BytesBuilder(copy: false);
-    out.add(const [137, 80, 78, 71, 13, 10, 26, 10]); // PNG signature
+    out.add(const [137, 80, 78, 71, 13, 10, 26, 10]);
     _writePngChunk(out, 'IHDR', ihdr);
     _writePngChunk(out, 'IDAT', idatPayload);
     _writePngChunk(out, 'IEND', Uint8List(0));

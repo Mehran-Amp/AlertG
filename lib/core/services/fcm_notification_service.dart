@@ -11,6 +11,7 @@ import '../../features/notifications/background/background_service_manager.dart'
 import '../../features/notifications/models/alert_dispatch_result.dart';
 import '../../features/notifications/models/notification_log.dart';
 import '../../features/notifications/repositories/notification_repository.dart';
+import '../../features/notifications/utils/notification_banner_presenter.dart';
 import 'delivery_ack_service.dart';
 import 'service_logger.dart';
 import 'tts_service.dart';
@@ -131,6 +132,19 @@ Future<void> handleAlertDataMap(
   }
 
   final ns = NotificationService();
+  final bannerTitle = effectiveTitle.isNotEmpty ? effectiveTitle : '🚨 Price Alert';
+  final incomingLog = _buildIncomingAlertLog(
+    d,
+    effectiveTitle: bannerTitle,
+    effectiveBody: effectiveBody,
+    parsedPrice: parsedPrice,
+    source: source,
+  );
+  NotificationBannerPresenter.registerPendingLog(
+    incomingLog,
+    ruleUuid: alertId,
+    rawTitle: bannerTitle,
+  );
   debugPrint('🔍 [FCM] flash_enabled = ${d['flash_enabled']}');
   final dispatch = await ns.enqueueCriticalAlert(
     // Use alert_id (stable per rule) for the notification id so repeated
@@ -139,7 +153,7 @@ Future<void> handleAlertDataMap(
     id: alertId.isNotEmpty
         ? alertId.hashCode.abs()
         : (deliveryId.isNotEmpty ? deliveryId.hashCode.abs() : 7777),
-    title: effectiveTitle.isNotEmpty ? effectiveTitle : '🚨 Price Alert',
+    title: bannerTitle,
     body: effectiveBody,
     payload: alertId.isNotEmpty ? alertId : null,
     dedupeKey: deliveryId.isNotEmpty ? deliveryId : null,
@@ -176,70 +190,66 @@ Future<void> handleAlertDataMap(
   // Persist shown server/push alerts into local Notification History so Bourse
   // (`tsetmc`), server crypto, and macro triggers appear alongside local alerts.
   if (dispatch == AlertDispatchResult.shown) {
-    await _persistIncomingAlertToHistory(
-      d,
-      effectiveTitle: effectiveTitle,
-      effectiveBody: effectiveBody,
-      parsedPrice: parsedPrice,
-      source: source,
-    );
+    await _persistIncomingAlertToHistory(incomingLog);
   }
 }
 
-Future<void> _persistIncomingAlertToHistory(
+NotificationLog _buildIncomingAlertLog(
   Map<String, dynamic> d, {
   required String effectiveTitle,
   required String effectiveBody,
   required double? parsedPrice,
   required String source,
-}) async {
+}) {
+  final alertId = (d['alert_id'] as String?)?.trim() ?? '';
+  final deliveryId = (d['delivery_id'] as String?)?.trim() ?? '';
+  final exchange = (d['exchange'] as String?)?.trim() ?? '';
+  final rawSymbol = ((d['market_symbol'] as String?)?.trim().isNotEmpty == true)
+      ? (d['market_symbol'] as String).trim()
+      : ((d['symbol'] as String?)?.trim() ?? '');
+  final ticker = (d['ticker'] as String?)?.trim();
+  final name = (d['name'] as String?)?.trim();
+  final note = (d['note'] as String?)?.trim();
+  final ctype = (d['condition_type'] as String?)?.trim();
+  final unit = ((d['counter_currency'] as String?)?.trim().isNotEmpty == true)
+      ? (d['counter_currency'] as String).trim()
+      : (d['unit'] as String?)?.trim();
+  final dirStr = (d['direction'] as String?)?.trim().toLowerCase();
+  final bool? isUp = dirStr == 'above' ? true : (dirStr == 'below' ? false : null);
+
+  final prevPrice = double.tryParse(((d['previous_price'] as String?) ?? '').trim());
+  final basePrice = double.tryParse(((d['baseline_price'] as String?) ?? '').trim());
+  final targetVal = double.tryParse(((d['target_value'] as String?) ?? '').trim());
+  final volVal = double.tryParse(((d['volume'] as String?) ?? '').trim());
+
+  return NotificationLog(
+    uuid: deliveryId.isNotEmpty
+        ? 'push_$deliveryId'
+        : 'push_${alertId.isNotEmpty ? alertId : 'evt'}_${DateTime.now().microsecondsSinceEpoch}',
+    ruleUuid: alertId,
+    exchangeId: exchange.isNotEmpty ? exchange : ((d['nature'] == 'macro') ? 'macro' : 'server'),
+    marketSymbol: rawSymbol,
+    title: effectiveTitle,
+    message: effectiveBody,
+    triggeredPrice: parsedPrice ?? 0.0,
+    previousPrice: prevPrice,
+    customNote: (note != null && note.isNotEmpty) ? note : null,
+    conditionType: (ctype != null && ctype.isNotEmpty) ? ctype : null,
+    timestamp: DateTime.now(),
+    displayName: (name != null && name.isNotEmpty) ? name : null,
+    ticker: (ticker != null && ticker.isNotEmpty) ? ticker : null,
+    counterCurrency: (unit != null && unit.isNotEmpty) ? unit : null,
+    targetValue: targetVal,
+    baselinePrice: basePrice,
+    triggeredVolume: volVal,
+    isUpward: isUp,
+    sourceChannel: source,
+    deliveryId: deliveryId.isNotEmpty ? deliveryId : null,
+  );
+}
+
+Future<void> _persistIncomingAlertToHistory(NotificationLog log) async {
   try {
-    final alertId = (d['alert_id'] as String?)?.trim() ?? '';
-    final deliveryId = (d['delivery_id'] as String?)?.trim() ?? '';
-    final exchange = (d['exchange'] as String?)?.trim() ?? '';
-    final rawSymbol = ((d['market_symbol'] as String?)?.trim().isNotEmpty == true)
-        ? (d['market_symbol'] as String).trim()
-        : ((d['symbol'] as String?)?.trim() ?? '');
-    final ticker = (d['ticker'] as String?)?.trim();
-    final name = (d['name'] as String?)?.trim();
-    final note = (d['note'] as String?)?.trim();
-    final ctype = (d['condition_type'] as String?)?.trim();
-    final unit = ((d['counter_currency'] as String?)?.trim().isNotEmpty == true)
-        ? (d['counter_currency'] as String).trim()
-        : (d['unit'] as String?)?.trim();
-    final dirStr = (d['direction'] as String?)?.trim().toLowerCase();
-    final bool? isUp = dirStr == 'above' ? true : (dirStr == 'below' ? false : null);
-
-    final prevPrice = double.tryParse(((d['previous_price'] as String?) ?? '').trim());
-    final basePrice = double.tryParse(((d['baseline_price'] as String?) ?? '').trim());
-    final targetVal = double.tryParse(((d['target_value'] as String?) ?? '').trim());
-    final volVal = double.tryParse(((d['volume'] as String?) ?? '').trim());
-
-    final log = NotificationLog(
-      uuid: deliveryId.isNotEmpty
-          ? 'push_$deliveryId'
-          : 'push_${alertId.isNotEmpty ? alertId : 'evt'}_${DateTime.now().microsecondsSinceEpoch}',
-      ruleUuid: alertId,
-      exchangeId: exchange.isNotEmpty ? exchange : ((d['nature'] == 'macro') ? 'macro' : 'server'),
-      marketSymbol: rawSymbol,
-      title: effectiveTitle,
-      message: effectiveBody,
-      triggeredPrice: parsedPrice ?? 0.0,
-      previousPrice: prevPrice,
-      customNote: (note != null && note.isNotEmpty) ? note : null,
-      conditionType: (ctype != null && ctype.isNotEmpty) ? ctype : null,
-      timestamp: DateTime.now(),
-      displayName: (name != null && name.isNotEmpty) ? name : null,
-      ticker: (ticker != null && ticker.isNotEmpty) ? ticker : null,
-      counterCurrency: (unit != null && unit.isNotEmpty) ? unit : null,
-      targetValue: targetVal,
-      baselinePrice: basePrice,
-      triggeredVolume: volVal,
-      isUpward: isUp,
-      sourceChannel: source,
-      deliveryId: deliveryId.isNotEmpty ? deliveryId : null,
-    );
-
     final sharedRepo = FCMNotificationService.sharedNotificationRepository;
     if (sharedRepo != null) {
       await sharedRepo.saveLog(log);

@@ -83,6 +83,210 @@ class PersistentNotificationText {
     return isFromServer ? 'server 24/7 online' : 'server offline \u00b7 local monitoring';
   }
 
+  /// Modern minimal pill title for the permanent foreground notification (ID 777),
+  /// localized across all 10 supported app languages.
+  static String minimalPillTitle({
+    required String lang,
+    int? activeAlertCount,
+    bool isSilentMode = false,
+    bool? persianDigits,
+  }) {
+    final code = lang.trim().toLowerCase();
+    final isFa = code == 'fa';
+    final useFaDigits = persianDigits ?? isFa;
+    final count = activeAlertCount ?? 0;
+    final countStr = useFaDigits ? _toPersianDigits('$count') : '$count';
+
+    if (isSilentMode) {
+      switch (code) {
+        case 'fa':
+          return count > 0
+              ? '🌙 حالت سکوت \u00b7 $countStr آلارم در حال پایش'
+              : '🌙 حالت سکوت \u00b7 پایش بی‌صدا';
+        case 'ar':
+          return count > 0
+              ? '🌙 الوضع الصامت \u00b7 $countStr تنبيهات قيد المراقبة'
+              : '🌙 الوضع الصامت \u00b7 مراقبة صامتة';
+        case 'ckb':
+          return count > 0
+              ? '🌙 دۆخی بێدەنگ \u00b7 $countStr ئاگادارکردنەوە'
+              : '🌙 دۆخی بێدەنگ \u00b7 چاودێری بێدەنگ';
+        case 'tr':
+          return count > 0
+              ? '🌙 Sessiz Mod \u00b7 $countStr aktif alarm'
+              : '🌙 Sessiz Mod \u00b7 Sessiz izleme';
+        case 'de':
+          return count > 0
+              ? '🌙 Lautlos \u00b7 $countStr aktive Alarme'
+              : '🌙 Lautlos \u00b7 Stille Überwachung';
+        case 'fr':
+          return count > 0
+              ? '🌙 Mode silencieux \u00b7 $countStr alertes actives'
+              : '🌙 Mode silencieux \u00b7 Veille silencieuse';
+        case 'es':
+          return count > 0
+              ? '🌙 Modo silencio \u00b7 $countStr alertas activas'
+              : '🌙 Modo silencio \u00b7 Monitoreo silencioso';
+        case 'ru':
+          return count > 0
+              ? '🌙 Тихий режим \u00b7 $countStr активных алертов'
+              : '🌙 Тихий режим \u00b7 Тихий мониторинг';
+        case 'zh':
+          return count > 0
+              ? '🌙 静音模式 \u00b7 $countStr 个活跃提醒'
+              : '🌙 静音模式 \u00b7 静默监控中';
+        case 'en':
+        default:
+          return count > 0
+              ? '🌙 Silent Mode \u00b7 $countStr active ${count == 1 ? 'alert' : 'alerts'}'
+              : '🌙 Silent Mode \u00b7 Quiet monitoring';
+      }
+    }
+
+    switch (code) {
+      case 'fa':
+        return count > 0
+            ? '🟢 رادار ۲۴/۷ فعال \u00b7 $countStr آلارم زنده'
+            : '🟢 رادار ۲۴/۷ فعال \u00b7 آماده پایش';
+      case 'ar':
+        return count > 0
+            ? '🟢 رادار ٢٤/٧ نشط \u00b7 $countStr تنبيهات حية'
+            : '🟢 رادار ٢٤/٧ نشط \u00b7 جاهز للمراقبة';
+      case 'ckb':
+        return count > 0
+            ? '🟢 ڕاداری ٢٤/٧ چالاکە \u00b7 $countStr ئاگادارکردنەوە'
+            : '🟢 ڕاداری ٢٤/٧ چالاکە \u00b7 ئامادەیە';
+      case 'tr':
+        return count > 0
+            ? '🟢 7/24 Canlı Radar \u00b7 $countStr aktif alarm'
+            : '🟢 7/24 Canlı Radar \u00b7 İzlemeye hazır';
+      case 'de':
+        return count > 0
+            ? '🟢 24/7 Live-Radar \u00b7 $countStr aktive Alarme'
+            : '🟢 24/7 Live-Radar \u00b7 Bereit';
+      case 'fr':
+        return count > 0
+            ? '🟢 Radar 24/7 actif \u00b7 $countStr alertes actives'
+            : '🟢 Radar 24/7 actif \u00b7 Prêt';
+      case 'es':
+        return count > 0
+            ? '🟢 Radar 24/7 activo \u00b7 $countStr alertas activas'
+            : '🟢 Radar 24/7 activo \u00b7 Listo';
+      case 'ru':
+        return count > 0
+            ? '🟢 Радар 24/7 активен \u00b7 $countStr активных алертов'
+            : '🟢 Радар 24/7 активен \u00b7 Готов';
+      case 'zh':
+        return count > 0
+            ? '🟢 24/7 实时雷达 \u00b7 $countStr 个活跃提醒'
+            : '🟢 24/7 实时雷达 \u00b7 就绪';
+      case 'en':
+      default:
+        return count > 0
+            ? '🟢 24/7 Live Radar \u00b7 $countStr active ${count == 1 ? 'alert' : 'alerts'}'
+            : '🟢 24/7 Live Radar \u00b7 Ready';
+    }
+  }
+
+  /// Localized date line supporting all 10 app languages (`fa`, `en`, `ar`, `ckb`, `tr`, `de`, `fr`, `es`, `ru`, `zh`).
+  static String localizedDateLine(
+    DateTime now, {
+    required NotificationCalendar calendar,
+    required String lang,
+    int hijriOffsetDays = 0,
+    bool? persianDigits,
+  }) {
+    final code = lang.trim().toLowerCase();
+    if (code == 'fa') {
+      final line = title(
+        now,
+        calendar: calendar,
+        lang: 'fa',
+        hijriOffsetDays: hijriOffsetDays,
+      );
+      return (persianDigits ?? true) ? line : _toLatinDigits(line);
+    }
+
+    final int wIdx = (now.weekday - 1).clamp(0, 6);
+    final String weekday = (_weekdaysByLang[code] ?? _weekdaysEn)[wIdx];
+    final int epochDay = _epochDay(now);
+
+    String? date;
+    if (calendar == NotificationCalendar.jalali) {
+      final j = _jalaliFromEpochDay(epochDay);
+      date = '${j[2]} ${_jalaliMonthsEn[j[1] - 1]} ${j[0]}';
+    } else if (calendar == NotificationCalendar.hijri) {
+      final int off = hijriOffsetDays < -1 ? -1 : (hijriOffsetDays > 1 ? 1 : hijriOffsetDays);
+      final h = _hijriFromEpochDay(epochDay + off);
+      if (h != null) {
+        final months = (code == 'ar' || code == 'ckb') ? _hijriMonthsFa : _hijriMonthsEn;
+        date = '${h[2]} ${months[h[1] - 1]} ${h[0]}';
+      }
+    }
+    if (date == null) {
+      final gMonths = _gregorianMonthsByLang[code] ?? _gregorianMonthsEn;
+      date = '${now.day} ${gMonths[now.month - 1]} ${now.year}';
+    }
+
+    final raw = '$weekday \u00b7 $date';
+    return (persianDigits == true) ? _toPersianDigits(raw) : raw;
+  }
+
+  /// Compact 1-line minimal subtitle for the persistent notification (ID 777),
+  /// combining the localized date and honest connection stream pill.
+  static String minimalPillSubtitle(
+    DateTime now, {
+    required NotificationCalendar calendar,
+    required String lang,
+    required bool isFromServer,
+    int hijriOffsetDays = 0,
+    bool? persianDigits,
+  }) {
+    final code = lang.trim().toLowerCase();
+    final datePart = localizedDateLine(
+      now,
+      calendar: calendar,
+      lang: code,
+      hijriOffsetDays: hijriOffsetDays,
+      persianDigits: persianDigits,
+    );
+    final String streamPart;
+    switch (code) {
+      case 'fa':
+        streamPart = isFromServer ? 'اتصال ابری برقرار' : 'پایش مستقیم بازار';
+        break;
+      case 'ar':
+        streamPart = isFromServer ? 'اتصال سحابي نشط' : 'مراقبة مباشرة للسوق';
+        break;
+      case 'ckb':
+        streamPart = isFromServer ? 'پەیوەندی هەوری چالاکە' : 'چاودێری ڕاستەوخۆی بازاڕ';
+        break;
+      case 'tr':
+        streamPart = isFromServer ? 'Bulut akışı aktif' : 'Doğrudan piyasa takibi';
+        break;
+      case 'de':
+        streamPart = isFromServer ? 'Cloud-Stream aktiv' : 'Direkte Marktüberwachung';
+        break;
+      case 'fr':
+        streamPart = isFromServer ? 'Flux cloud actif' : 'Suivi direct du marché';
+        break;
+      case 'es':
+        streamPart = isFromServer ? 'Flujo cloud activo' : 'Vigilancia directa';
+        break;
+      case 'ru':
+        streamPart = isFromServer ? 'Облачный поток онлайн' : 'Прямой мониторинг';
+        break;
+      case 'zh':
+        streamPart = isFromServer ? '云端实时在线' : '本地直接监控';
+        break;
+      case 'en':
+      default:
+        streamPart = isFromServer ? 'Cloud stream active' : 'Direct market watch';
+        break;
+    }
+    return '$datePart \u00b7 $streamPart';
+  }
+
   // ---------------------------------------------------------------- tables
 
   static const List<String> _weekdaysEn = [
@@ -92,12 +296,38 @@ class PersistentNotificationText {
     'دوشنبه', 'سه\u200cشنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه', 'یکشنبه',
   ];
 
+  static const Map<String, List<String>> _weekdaysByLang = {
+    'en': _weekdaysEn,
+    'fa': _weekdaysFa,
+    'ar': ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'],
+    'ckb': ['دووشەممە', 'سێشەممە', 'چوارشەممە', 'پێنجشەممە', 'هەینی', 'شەممە', 'یەکشەممە'],
+    'tr': ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'],
+    'de': ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+    'fr': ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
+    'es': ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
+    'ru': ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+    'zh': ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+  };
+
   static const List<String> _gregorianMonthsEn = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
   static const List<String> _gregorianMonthsFa = [
     'ژانویه', 'فوریه', 'مارس', 'آوریل', 'مه', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر',
   ];
+
+  static const Map<String, List<String>> _gregorianMonthsByLang = {
+    'en': _gregorianMonthsEn,
+    'fa': _gregorianMonthsFa,
+    'ar': ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+    'ckb': ['کانوونی دووەم', 'شوبات', 'ئازار', 'نیسان', 'ئایار', 'حوزەیران', 'تەمموز', 'ئاب', 'ئەیلوول', 'تشرینی یەکەم', 'تشرینی دووەم', 'کانوونی یەکەم'],
+    'tr': ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
+    'de': ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+    'fr': ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'],
+    'es': ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+    'ru': ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+    'zh': ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  };
 
   static const List<String> _jalaliMonthsEn = [
     'Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar',
@@ -124,6 +354,17 @@ class PersistentNotificationText {
     for (int i = 0; i < s.length; i++) {
       final int idx = latin.indexOf(s[i]);
       out.write(idx >= 0 ? persian[idx] : s[i]);
+    }
+    return out.toString();
+  }
+
+  static String _toLatinDigits(String s) {
+    const String persian = '۰۱۲۳۴۵۶۷۸۹';
+    const String latin = '0123456789';
+    final StringBuffer out = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      final int idx = persian.indexOf(s[i]);
+      out.write(idx >= 0 ? latin[idx] : s[i]);
     }
     return out.toString();
   }

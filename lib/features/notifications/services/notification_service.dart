@@ -41,16 +41,16 @@ Future<Map<String, dynamic>> loadMasterSettingsFromDisk() async {
 /// Works across UI, background service, and FCM background isolates.
 /// If [alertId] is null/empty or the rule is not found on disk, returns `false`
 /// (treated as a normal alert — never exempts unknown alerts).
-Future<bool> loadRuleBreakThroughQuietFromDisk(String? alertId) async {
+Future<Map<String, dynamic>?> loadRuleMapFromDisk(String? alertId) async {
   final cleanId = alertId?.trim() ?? '';
-  if (cleanId.isEmpty) return false;
+  if (cleanId.isEmpty) return null;
   try {
     final dir = notificationSettingsDirOverride ??
         await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/alerts.json');
-    if (!file.existsSync()) return false;
+    if (!file.existsSync()) return null;
     final content = file.readAsStringSync();
-    if (content.trim().isEmpty) return false;
+    if (content.trim().isEmpty) return null;
     final decoded = jsonDecode(content);
     List<dynamic>? rulesList;
     if (decoded is Map<String, dynamic> && decoded['rules'] is List) {
@@ -58,18 +58,24 @@ Future<bool> loadRuleBreakThroughQuietFromDisk(String? alertId) async {
     } else if (decoded is List<dynamic>) {
       rulesList = decoded;
     }
-    if (rulesList == null) return false;
+    if (rulesList == null) return null;
     for (final item in rulesList) {
       if (item is Map<String, dynamic> && item['uuid'] == cleanId) {
-        return (item['breakThroughQuiet'] as bool? ??
-            item['break_through_quiet'] as bool? ??
-            false);
+        return item;
       }
     }
   } catch (e) {
     debugPrint('⚠️ [NotificationService] alerts.json lookup failed: $e');
   }
-  return false;
+  return null;
+}
+
+Future<bool> loadRuleBreakThroughQuietFromDisk(String? alertId) async {
+  final item = await loadRuleMapFromDisk(alertId);
+  if (item == null) return false;
+  return (item['breakThroughQuiet'] as bool? ??
+      item['break_through_quiet'] as bool? ??
+      false);
 }
 
 /// Cross-isolate de-duplication.
@@ -607,11 +613,14 @@ class NotificationService implements NotificationServiceInterface {
         .toLowerCase()
         .trim();
 
+    final ruleJson = await loadRuleMapFromDisk(payload);
     final banner = NotificationBannerPresenter.present(
       title: title,
       body: body,
       lang: settings.language,
       persianDigits: settings.usePersianPriceDigits,
+      payload: payload,
+      ruleJson: ruleJson,
     );
 
     final androidDetails = AndroidNotificationDetails(
@@ -635,7 +644,7 @@ class NotificationService implements NotificationServiceInterface {
       ledOnMs: 1000,
       ledOffMs: 500,
       color: banner.accentColor,
-      colorized: true,
+      colorized: false,
       subText: banner.summarySubText,
       largeIcon: ByteArrayAndroidBitmap(banner.avatarPngBytes),
       styleInformation: BigTextStyleInformation(

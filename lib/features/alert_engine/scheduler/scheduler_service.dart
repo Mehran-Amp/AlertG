@@ -8,6 +8,7 @@ import '../../notifications/repositories/notification_repository.dart';
 import '../../notifications/services/notification_service_interface.dart';
 import '../../notifications/models/alert_dispatch_result.dart';
 import '../../notifications/background/background_service_manager.dart';
+import '../../notifications/utils/notification_banner_presenter.dart';
 import '../../settings/services/settings_service.dart';
 import '../models/alert_rule.dart';
 import '../repositories/json_alert_rule_repository.dart';
@@ -264,6 +265,67 @@ class SchedulerService {
             )
           : null;
 
+      final isUp = result.isUpward;
+      final double? resolvedTarget;
+      switch (rule.conditionType) {
+        case AlertConditionType.priceThreshold:
+          resolvedTarget = rule.direction == AlertDirection.bothSides
+              ? (isUp == true ? rule.upperTargetPrice : rule.lowerTargetPrice)
+              : rule.targetPrice;
+          break;
+        case AlertConditionType.percentChange:
+          resolvedTarget = rule.percent;
+          break;
+        case AlertConditionType.absolutePriceChange:
+          resolvedTarget = rule.deltaAbsolute;
+          break;
+        case AlertConditionType.volumeChange:
+          resolvedTarget = rule.volumePercent;
+          break;
+        case AlertConditionType.volumeAbove:
+          resolvedTarget = rule.targetPrice;
+          break;
+        case AlertConditionType.queueBuy:
+        case AlertConditionType.queueSell:
+          resolvedTarget = rule.minQueueVolume;
+          break;
+      }
+      final resolvedNote = rule.direction == AlertDirection.bothSides
+          ? ((isUp == true ? rule.upperNote : rule.lowerNote)?.trim().isNotEmpty == true
+              ? (isUp == true ? rule.upperNote : rule.lowerNote)
+              : rule.note)
+          : rule.note;
+      final effectiveVol = ticker.volume24h > 0
+          ? ticker.volume24h
+          : rule.currentVolume;
+
+      final log = NotificationLog(
+        uuid: '${rule.uuid}_${now.microsecondsSinceEpoch}',
+        ruleUuid: rule.uuid,
+        exchangeId: rule.exchangeId,
+        marketSymbol: rule.marketSymbol,
+        title: result.title,
+        message: finalBody,
+        triggeredPrice: ticker.lastPrice,
+        previousPrice: prevPrice,
+        customNote: resolvedNote,
+        conditionType: rule.conditionType.name,
+        timestamp: now,
+        displayName: rule.pair.displayName,
+        ticker: rule.baseCurrency,
+        counterCurrency: rule.counterCurrency,
+        targetValue: resolvedTarget,
+        baselinePrice: rule.basePrice,
+        triggeredVolume: effectiveVol,
+        isUpward: isUp,
+        sourceChannel: 'local',
+      );
+      NotificationBannerPresenter.registerPendingLog(
+        log,
+        ruleUuid: rule.uuid,
+        rawTitle: result.title,
+      );
+
       // Use sequential alert queue so notification + sound + vibration + voice run sequentially.
       // The result determines whether we are allowed to commit the triggered
       // state: if the banner could not be shown, the alert must stay active
@@ -312,60 +374,6 @@ class SchedulerService {
 
       // Save notification log
       if (_notificationRepository != null) {
-        final isUp = result.isUpward;
-        final double? resolvedTarget;
-        switch (rule.conditionType) {
-          case AlertConditionType.priceThreshold:
-            resolvedTarget = rule.direction == AlertDirection.bothSides
-                ? (isUp == true ? rule.upperTargetPrice : rule.lowerTargetPrice)
-                : rule.targetPrice;
-            break;
-          case AlertConditionType.percentChange:
-            resolvedTarget = rule.percent;
-            break;
-          case AlertConditionType.absolutePriceChange:
-            resolvedTarget = rule.deltaAbsolute;
-            break;
-          case AlertConditionType.volumeChange:
-            resolvedTarget = rule.volumePercent;
-            break;
-          case AlertConditionType.volumeAbove:
-            resolvedTarget = rule.targetPrice;
-            break;
-          case AlertConditionType.queueBuy:
-          case AlertConditionType.queueSell:
-            resolvedTarget = rule.minQueueVolume;
-            break;
-        }
-        final resolvedNote = rule.direction == AlertDirection.bothSides
-            ? ((isUp == true ? rule.upperNote : rule.lowerNote)?.trim().isNotEmpty == true
-                ? (isUp == true ? rule.upperNote : rule.lowerNote)
-                : rule.note)
-            : rule.note;
-        final effectiveVol = ticker.volume24h > 0
-            ? ticker.volume24h
-            : rule.currentVolume;
-
-        final log = NotificationLog(
-          uuid: '${rule.uuid}_${now.microsecondsSinceEpoch}',
-          ruleUuid: rule.uuid,
-          exchangeId: rule.exchangeId,
-          marketSymbol: rule.marketSymbol,
-          title: result.title,
-          message: finalBody,
-          triggeredPrice: ticker.lastPrice,
-          previousPrice: prevPrice,
-          customNote: resolvedNote,
-          conditionType: rule.conditionType.name,
-          timestamp: now,
-          ticker: rule.baseCurrency,
-          counterCurrency: rule.counterCurrency,
-          targetValue: resolvedTarget,
-          baselinePrice: rule.basePrice,
-          triggeredVolume: effectiveVol,
-          isUpward: isUp,
-          sourceChannel: 'local',
-        );
         await _notificationRepository.saveLog(log);
       }
 

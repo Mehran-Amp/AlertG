@@ -21,6 +21,7 @@ import '../../exchanges/registry/exchange_registry.dart';
 import '../../notifications/repositories/notification_repository.dart';
 import '../../notifications/services/notification_service.dart';
 import '../../settings/services/settings_service.dart';
+import '../../settings/utils/quiet_hours.dart';
 import 'persistent_notification_text.dart';
 
 /// Configures Android 14+ Foreground Service
@@ -31,56 +32,156 @@ class BackgroundServiceManager {
   static const String notificationChannelId = 'alarmer_foreground_service';
   static const int notificationId = 777;
   static bool _lastPriceFromServer = false;
-  // Permanent-notification date style (service isolate copy; kept in sync by
-  // settings load at service start and by the 'updateCalendarPref' event).
+  // Permanent-notification date style & app language (kept in sync across UI & service isolates).
   static String _calendarPref = PersistentNotificationText.prefAuto;
   static int _hijriOffset = 0;
   static String _lastLang = 'fa';
+  static bool _persianDigits = true;
+  static int _activeAlertCount = 0;
+  static bool _isSilentMode = false;
   static ServiceInstance? _currentServiceInstance;
 
-  /// Applies the permanent notification (777): title = weekday + date in the
-  /// user's chosen calendar, content = honest server status line.
-  /// The 10-second service tick calls this, so the date also rolls over at
-  /// midnight and follows time-zone / clock changes without a separate timer.
-  static void _applyNotificationInfo({required bool isFromServer, String lang = 'fa'}) {
+  /// Posts a sleek, minimal Android 14+ ongoing status pill notification on ID 777
+  /// (no elapsed-time counter, silent, emerald/amber status tint, compact header date).
+  static void _postMinimalForegroundPill({
+    required String titleText,
+    required String contentText,
+    required String subText,
+    required bool isSilentMode,
+  }) {
+    if (kIsWeb) return;
+    try {
+      final plugin = FlutterLocalNotificationsPlugin();
+      final androidDetails = AndroidNotificationDetails(
+        notificationChannelId,
+        'Alarmer Service',
+        channelDescription: 'Permanent background monitoring',
+        importance: Importance.low,
+        priority: Priority.low,
+        ongoing: true,
+        autoCancel: false,
+        showWhen: false,
+        silent: true,
+        playSound: false,
+        enableVibration: false,
+        showProgress: false,
+        onlyAlertOnce: true,
+        visibility: NotificationVisibility.public,
+        category: AndroidNotificationCategory.service,
+        color: isSilentMode ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
+        subText: subText,
+      );
+      plugin
+          .show(
+            notificationId,
+            titleText,
+            contentText,
+            NotificationDetails(android: androidDetails),
+          )
+          .ignore();
+    } catch (_) {}
+  }
+
+  /// Applies the permanent notification (777) using the modern minimal pill layout
+  /// in the user's selected app language and calendar.
+  /// The 10-second service tick and settings listeners call this so language,
+  /// active alert count, silent mode, and midnight date rollovers stay in sync.
+  static void _applyNotificationInfo({
+    required bool isFromServer,
+    String? lang,
+    int? activeAlertCount,
+    bool? isSilentMode,
+    bool? persianDigits,
+  }) {
+    if (lang != null && lang.trim().isNotEmpty) {
+      _lastLang = lang.trim();
+    }
+    if (activeAlertCount != null) {
+      _activeAlertCount = activeAlertCount;
+    }
+    if (isSilentMode != null) {
+      _isSilentMode = isSilentMode;
+    }
+    if (persianDigits != null) {
+      _persianDigits = persianDigits;
+    }
+
+    final now = DateTime.now();
+    final calendar = PersistentNotificationText.resolveCalendar(_calendarPref, _lastLang);
+    final titleText = PersistentNotificationText.minimalPillTitle(
+      lang: _lastLang,
+      activeAlertCount: _activeAlertCount,
+      isSilentMode: _isSilentMode,
+      persianDigits: _persianDigits,
+    );
+    final contentText = PersistentNotificationText.minimalPillSubtitle(
+      now,
+      calendar: calendar,
+      lang: _lastLang,
+      isFromServer: isFromServer,
+      hijriOffsetDays: _hijriOffset,
+      persianDigits: _persianDigits,
+    );
+    final dateHeader = PersistentNotificationText.localizedDateLine(
+      now,
+      calendar: calendar,
+      lang: _lastLang,
+      hijriOffsetDays: _hijriOffset,
+      persianDigits: _persianDigits,
+    );
+
     final service = _currentServiceInstance;
     if (service is AndroidServiceInstance) {
-      _lastLang = lang;
-      final calendar = PersistentNotificationText.resolveCalendar(_calendarPref, lang);
-      final titleText = PersistentNotificationText.title(
-        DateTime.now(),
-        calendar: calendar,
-        lang: lang,
-        hijriOffsetDays: _hijriOffset,
-      );
-      final contentText = PersistentNotificationText.statusLine(
-        isFromServer: isFromServer,
-        lang: lang,
-      );
       try {
         service.setForegroundNotificationInfo(
           title: titleText,
           content: contentText,
         );
+        _postMinimalForegroundPill(
+          titleText: titleText,
+          contentText: contentText,
+          subText: dateHeader,
+          isSilentMode: _isSilentMode,
+        );
         ServiceLogger.log(
           'bg.notification',
-          'notification 777 text applied: isFromServer=$isFromServer, title="$titleText", text="$contentText"',
+          'notification 777 minimal pill applied: lang=$_lastLang, isFromServer=$isFromServer, title="$titleText", text="$contentText"',
         ).ignore();
       } catch (e, st) {
         ServiceLogger.logError('applyNotificationInfo', e, st).ignore();
       }
+    } else {
+      // Also update notification 777 directly from UI isolate so language/calendar changes reflect instantaneously
+      _postMinimalForegroundPill(
+        titleText: titleText,
+        contentText: contentText,
+        subText: dateHeader,
+        isSilentMode: _isSilentMode,
+      );
     }
   }
 
   /// Public helper to update foreground persistent notification text.
-  static void setNotificationText(bool isFromServer, [String lang = 'fa']) {
-    _applyNotificationInfo(isFromServer: isFromServer, lang: lang);
+  static void setNotificationText(
+    bool isFromServer, [
+    String? lang,
+    int? activeAlertCount,
+    bool? isSilentMode,
+    bool? persianDigits,
+  ]) {
+    _applyNotificationInfo(
+      isFromServer: isFromServer,
+      lang: lang ?? _lastLang,
+      activeAlertCount: activeAlertCount,
+      isSilentMode: isSilentMode,
+      persianDigits: persianDigits,
+    );
   }
 
   /// Updates foreground persistent notification text with current price source.
   static void updatePriceSource({required bool isFromServer, String? lang}) {
     _lastPriceFromServer = isFromServer;
-    final effectiveLang = lang ?? 'fa';
+    final effectiveLang = (lang != null && lang.trim().isNotEmpty) ? lang.trim() : _lastLang;
 
     // 1. Direct application if running inside the background service isolate
     if (_currentServiceInstance != null) {
@@ -93,7 +194,7 @@ class BackgroundServiceManager {
       final service = FlutterBackgroundService();
       service.invoke('updatePriceSource', {
         'source': isFromServer ? 'fcm' : 'local',
-        'lang': effectiveLang,
+        if (lang != null && lang.trim().isNotEmpty) 'lang': lang.trim(),
       });
       ServiceLogger.log(
         'bg.notification',
@@ -106,30 +207,39 @@ class BackgroundServiceManager {
 
   /// Called from the UI isolate when the user changes the notification calendar
   /// (or the Hijri day adjustment) in Settings.
-  static void updateCalendarPref({required String calendar, required int hijriOffsetDays}) {
+  static void updateCalendarPref({
+    required String calendar,
+    required int hijriOffsetDays,
+    String? lang,
+  }) {
     final pref = PersistentNotificationText.sanitizePref(calendar);
     final offset = hijriOffsetDays.clamp(-1, 1).toInt();
+    _calendarPref = pref;
+    _hijriOffset = offset;
+    if (lang != null && lang.trim().isNotEmpty) {
+      _lastLang = lang.trim();
+    }
 
     // Running inside the background-service isolate: apply directly.
     if (_currentServiceInstance != null) {
-      _calendarPref = pref;
-      _hijriOffset = offset;
       _applyNotificationInfo(isFromServer: _lastPriceFromServer, lang: _lastLang);
       return;
     }
 
-    // Called from the main UI isolate: dispatch an event to the service isolate.
+    // Update notification 777 immediately from UI isolate and notify service isolate.
+    _applyNotificationInfo(isFromServer: _lastPriceFromServer, lang: _lastLang);
     try {
       FlutterBackgroundService().invoke('updateCalendarPref', {
         'calendar': pref,
         'hijriOffset': offset,
+        'lang': _lastLang,
       });
     } catch (e, st) {
       ServiceLogger.logError('updateCalendarPref', e, st).ignore();
     }
   }
 
-  /// Keeps the background service isolate's cached widget theme, plan lock, calendar, & digit mode synchronized
+  /// Keeps the background service isolate's cached widget theme, plan lock, calendar, language & digit mode synchronized
   /// whenever the user changes Dark/Light palette, subscription plan, language, or Persian digits in the UI isolate.
   static void updateWidgetTheme({
     required bool isDark,
@@ -138,7 +248,24 @@ class BackgroundServiceManager {
     String? calendarPref,
     int? hijriOffsetDays,
     String? lang,
+    bool? isSilentMode,
   }) {
+    if (calendarPref != null) {
+      _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
+    }
+    if (hijriOffsetDays != null) {
+      _hijriOffset = hijriOffsetDays.clamp(-1, 1).toInt();
+    }
+    if (lang != null && lang.trim().isNotEmpty) {
+      _lastLang = lang.trim();
+    }
+    if (persianDigits != null) {
+      _persianDigits = persianDigits;
+    }
+    if (isSilentMode != null) {
+      _isSilentMode = isSilentMode;
+    }
+
     if (_currentServiceInstance != null) {
       NativeWidgetSyncService.setCachedDarkTheme(isDark);
       if (widgetLocked != null) {
@@ -147,7 +274,7 @@ class BackgroundServiceManager {
       if (persianDigits != null) {
         NativeWidgetSyncService.setCachedPersianPriceDigits(persianDigits);
         FormatUtils.configurePriceDigits(
-          lang: lang ?? (persianDigits ? 'fa' : 'en'),
+          lang: lang ?? _lastLang,
           enabled: persianDigits,
         );
       }
@@ -155,11 +282,25 @@ class BackgroundServiceManager {
         NativeWidgetSyncService.setCachedCalendarPref(
           calendarPref ?? NativeWidgetSyncService.currentCalendarPref,
           hijriOffsetDays ?? NativeWidgetSyncService.currentHijriOffsetDays,
-          lang: lang,
+          lang: lang ?? _lastLang,
         );
       }
+      _applyNotificationInfo(
+        isFromServer: _lastPriceFromServer,
+        lang: _lastLang,
+        persianDigits: _persianDigits,
+        isSilentMode: _isSilentMode,
+      );
       return;
     }
+
+    // Immediate UI-isolate update of persistent notification 777 so user sees the new language/calendar with zero delay
+    _applyNotificationInfo(
+      isFromServer: _lastPriceFromServer,
+      lang: _lastLang,
+      persianDigits: _persianDigits,
+      isSilentMode: _isSilentMode,
+    );
     try {
       FlutterBackgroundService().invoke('updateWidgetTheme', {
         'isDark': isDark,
@@ -168,6 +309,7 @@ class BackgroundServiceManager {
         if (calendarPref != null) 'calendarPref': calendarPref,
         if (hijriOffsetDays != null) 'hijriOffsetDays': hijriOffsetDays,
         if (lang != null) 'lang': lang,
+        if (isSilentMode != null) 'isSilentMode': isSilentMode,
       });
     } catch (_) {}
   }
@@ -181,6 +323,9 @@ class BackgroundServiceManager {
     _calendarPref = PersistentNotificationText.prefAuto;
     _hijriOffset = 0;
     _lastLang = 'fa';
+    _persianDigits = true;
+    _activeAlertCount = 0;
+    _isSilentMode = false;
 
     if (_currentServiceInstance != null) {
       unawaited(ServerAlertService.clearPendingSyncStateForReset());
@@ -368,7 +513,11 @@ class BackgroundServiceManager {
           _calendarPref = PersistentNotificationText.sanitizePref(event['calendar'] as String?);
           final off = event['hijriOffset'];
           _hijriOffset = off is num ? off.toInt().clamp(-1, 1).toInt() : 0;
-          NativeWidgetSyncService.setCachedCalendarPref(_calendarPref, _hijriOffset);
+          final eventLang = event['lang'] as String?;
+          if (eventLang != null && eventLang.trim().isNotEmpty) {
+            _lastLang = eventLang.trim();
+          }
+          NativeWidgetSyncService.setCachedCalendarPref(_calendarPref, _hijriOffset, lang: _lastLang);
           _applyNotificationInfo(isFromServer: _lastPriceFromServer, lang: _lastLang);
         }
       });
@@ -376,9 +525,12 @@ class BackgroundServiceManager {
       service.on('updatePriceSource').listen((event) {
         if (event != null) {
           final isServer = event['source'] == 'fcm';
-          final lang = event['lang'] as String? ?? 'fa';
+          final eventLang = event['lang'] as String?;
+          if (eventLang != null && eventLang.trim().isNotEmpty) {
+            _lastLang = eventLang.trim();
+          }
           _lastPriceFromServer = isServer;
-          _applyNotificationInfo(isFromServer: isServer, lang: lang);
+          _applyNotificationInfo(isFromServer: isServer, lang: _lastLang);
         }
       });
 
@@ -393,31 +545,50 @@ class BackgroundServiceManager {
             );
           }
           final eventLang = event['lang'] as String?;
+          if (eventLang != null && eventLang.trim().isNotEmpty) {
+            _lastLang = eventLang.trim();
+          }
           if (event['persianDigits'] is bool) {
             final enabled = event['persianDigits'] as bool;
+            _persianDigits = enabled;
             NativeWidgetSyncService.setCachedPersianPriceDigits(enabled);
             FormatUtils.configurePriceDigits(
-              lang: eventLang ?? (enabled ? 'fa' : 'en'),
+              lang: _lastLang,
               enabled: enabled,
             );
+          }
+          if (event['calendarPref'] is String) {
+            _calendarPref = PersistentNotificationText.sanitizePref(
+              event['calendarPref'] as String?,
+            );
+          }
+          if (event['hijriOffsetDays'] is num) {
+            _hijriOffset = (event['hijriOffsetDays'] as num).toInt().clamp(-1, 1).toInt();
+          }
+          if (event['isSilentMode'] is bool) {
+            _isSilentMode = event['isSilentMode'] as bool;
           }
           if (event['calendarPref'] is String ||
               event['hijriOffsetDays'] is num ||
               eventLang != null) {
             NativeWidgetSyncService.setCachedCalendarPref(
-              (event['calendarPref'] as String?) ??
-                  NativeWidgetSyncService.currentCalendarPref,
-              (event['hijriOffsetDays'] as num?)?.toInt() ??
-                  NativeWidgetSyncService.currentHijriOffsetDays,
-              lang: eventLang,
+              _calendarPref,
+              _hijriOffset,
+              lang: _lastLang,
             );
           }
+          _applyNotificationInfo(
+            isFromServer: _lastPriceFromServer,
+            lang: _lastLang,
+            persianDigits: _persianDigits,
+            isSilentMode: _isSilentMode,
+          );
         }
       });
 
       try {
         service.setAsForegroundService();
-        _applyNotificationInfo(isFromServer: false, lang: 'fa');
+        _applyNotificationInfo(isFromServer: false, lang: _lastLang);
         // FIX-6b: log fgs.lifecycle (started + foreground OK) AFTER
         // startForeground succeeds, without await, so no disk I/O blocks
         // the Android FGS deadline.
@@ -459,6 +630,7 @@ class BackgroundServiceManager {
     resetAlertRepo = alertRuleRepository;
     try {
       await alertRuleRepository.load();
+      _activeAlertCount = alertRuleRepository.allRules.where((r) => r.isActive).length;
       await ServiceLogger.log(
           'init', 'alertRuleRepository.load OK (${alertRuleRepository.allRules.length} rules)');
     } catch (e, st) {
@@ -480,13 +652,20 @@ class BackgroundServiceManager {
     try {
       await settingsService.load();
       await ServiceLogger.log('init', 'settingsService.load OK');
-      // Pick up the saved calendar style and show the real title right away.
+      // Pick up the saved calendar style, language, and silent mode right away.
       _calendarPref = PersistentNotificationText.sanitizePref(
           settingsService.settings.notificationCalendar);
       _hijriOffset = settingsService.settings.hijriOffsetDays.clamp(-1, 1).toInt();
+      _lastLang = settingsService.settings.language;
+      _persianDigits = settingsService.settings.usePersianPriceDigits;
+      _isSilentMode = isSilentNow(settingsService.settings, DateTime.now());
       _applyNotificationInfo(
-          isFromServer: _lastPriceFromServer,
-          lang: settingsService.settings.language);
+        isFromServer: _lastPriceFromServer,
+        lang: _lastLang,
+        activeAlertCount: _activeAlertCount,
+        isSilentMode: _isSilentMode,
+        persianDigits: _persianDigits,
+      );
     } catch (e, st) {
       await ServiceLogger.logError('init.settingsService', e, st);
     }
@@ -555,11 +734,25 @@ class BackgroundServiceManager {
     Timer.periodic(const Duration(seconds: 10), (timer) async {
       try {
         await alertRuleRepository.load(syncToServer: false);
+        await settingsService.load();
+        _calendarPref = PersistentNotificationText.sanitizePref(
+          settingsService.settings.notificationCalendar,
+        );
+        _hijriOffset = settingsService.settings.hijriOffsetDays.clamp(-1, 1).toInt();
+        _lastLang = settingsService.settings.language;
+        _persianDigits = settingsService.settings.usePersianPriceDigits;
+        _activeAlertCount = alertRuleRepository.allRules.where((r) => r.isActive).length;
+        _isSilentMode = isSilentNow(settingsService.settings, DateTime.now());
         if (service is AndroidServiceInstance) {
           final hasActiveServer = ServerAlertService.isServerAvailable &&
               FCMNotificationService.isRealFCMActive;
           setNotificationText(
-              _lastPriceFromServer || hasActiveServer, settingsService.settings.language);
+            _lastPriceFromServer || hasActiveServer,
+            _lastLang,
+            _activeAlertCount,
+            _isSilentMode,
+            _persianDigits,
+          );
         }
       } catch (e, st) {
         await ServiceLogger.logError('tick.reload', e, st);
