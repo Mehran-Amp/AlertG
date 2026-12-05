@@ -35,4 +35,43 @@
 | **CP5** | **GREEN** | Docs/reports only since CP4 (`7edda00`) | Owner reported `RESULT : GREEN` (no code changes since CP4) | Owner reported `RESULT : GREEN` (no code changes since CP4 `7edda00`: 675/0/0) | See `NEEDS_USER` pre-release items below |
 | **FINAL** | **DONE** | `docs/phase_reports/FINAL_SUMMARY.md` | — | — | Pre-release `NEEDS_USER` checklist consolidated |
 | **Group H** | **LOCKED (NOT STARTED)** | — | — | — | Locked until owner says `"start iOS"` |
+| W0 | DONE، فقط docs | — (نبود `.git` در کانتینر؛ کامیت جداگانه‌ی مالک: `docs: add widget smoke test`) | NOT RUN (docs only) | NOT RUN (docs only) | Yes — اجرای کامیت مستندات و بررسی `git show --stat 85a2729` روی سیستم مالک + انجام تست دستی `docs/WIDGET_SMOKE_TEST.md` |
+
+---
+
+## ریسک‌ها
+
+> **توضیح درباره کامیت `85a2729` (فقط واقعیت، بدون حدس):**
+> در محیط کانتینر پوشه‌ی `.git` وجود ندارد (`git show --stat 85a2729` با خطای `fatal: not a git repository` برمی‌گردد) و در هیچ فایلی از مخزن فعلی اشاره‌ای به شناسه‌ی `85a2729` ثبت نشده است؛ بنابراین **تغییرات دقیق داخل کامیت `85a2729` قابل مشاهده نیست و اینجا حدس زده نمی‌شود**. برای دیدن واقعیتِ خود کامیت `85a2729` روی سیستم مالک این دو دستور را اجرا کنید:
+> ```bash
+> git show --stat 85a2729
+> git show 85a2729
+> ```
+> موارد زیر **فقط واقعیت‌های مستقیماً مشاهده‌شده در فایل‌های فعلی مخزن** در حوزه‌ی فایل‌های ویجت، قفل refresh و `MainActivity.kt` هستند:
+
+1. **فایل‌های ویجت و مرتبطِ موجود در مخزن فعلی (نیازمند تطبیق با `git show --stat 85a2729` روی سیستم مالک):**
+   - `android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt` (۹۴۷ خط)
+   - `android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt` (۲۴۱ خط)
+   - `android/app/src/main/kotlin/com/example/bitcoin_checker/MarketWidgetSupport.kt` (۸۳۳ خط) + ۴ پرووایدر تخصصی (`AlarmerCryptoWidgetProvider.kt`، `AlarmerStocksWidgetProvider.kt`، `AlarmerBourseWidgetProvider.kt`، `AlarmerGoldFxWidgetProvider.kt`)
+   - `android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerBentoWidgetProvider.kt`، `AlarmerDateTickerWidgetProvider.kt` (۵۴۷ خط)، `AlarmerCalendarHelper.kt` (۳۵۱ خط)
+   - `android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt` (۴۲۹ خط) و `plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt` (۴۲۰ خط)
+   - `android/app/src/main/AndroidManifest.xml` (۲۵۴ خط)، `android/app/src/main/res/values/strings.xml`، فایل‌های `res/layout/*.xml`، `res/drawable/*.xml`، `res/xml/*_widget_info.xml` و `lib/core/services/native_widget_sync_service.dart` (۱۳۱۱ خط).
+
+2. **قفل Refresh و کول‌داون شبکه (`AlarmerAppWidgetProvider.kt` و `MarketWidgetSupport.kt`):**
+   - در `AlarmerAppWidgetProvider.kt:124-128` و `251-322`، متد `refreshPricesInBackground` با `synchronized(refreshLock)` مقدار `flutter.widget_last_network_refresh_ms` (`MANUAL_REFRESH_COOLDOWN_MS = 60_000L`، `AUTO_REFRESH_MIN_INTERVAL_MS = 60_000L`) و `root.optLong("lastRefreshEpochMs", 0L)` را چک می‌کند و **قبل از** اجرای تردپول شبکه (`ExecutorService` با حداکثر ۶ ترد، سقف `MAX_REFRESH_SYMBOLS = 25` نماد یکتا، تایم‌اوت اتصال/خواندن `3500ms` و انتظار `6s`) زمان را ثبت می‌کند؛ بازارهای غیرکریپتوی بسته (`isNonCryptoMarket && !marketOpen`) از درخواست شبکه حذف می‌شوند.
+   - **ریسک/نکته‌ی واقعی در کد فعلی:**
+     - `SharedPreferences.edit().apply()` ناهمگام است؛ همچنین در خطوط `171` و `267` بازه‌ی `in 0 until minInterval` وجود دارد که در صورت تغییر ساعت سیستم به عقب (`elapsed < 0`)، کول‌داون صفر می‌شود.
+     - در `AlarmerAppWidgetProvider.kt:490` مقدار `lastUpdated` با `SimpleDateFormat("HH:mm", Locale.US)` (ارقام لاتین) نوشته می‌شود و متد `toPersianDigits` روی آن اعمال نمی‌شود (در ویجت قدیمی همان رشته نمایش داده می‌شود، در حالی که `MarketWidgetSupport.kt:551` و `AlarmerDateTickerWidgetProvider.kt:401` در زمان رندر آن را فارسی می‌کنند).
+     - در `MarketWidgetSupport.kt:268-276` مسیر `handleReceive` برای `spec.actionRefresh` یک `Thread` خام بدون `goAsync()` می‌سازد (در حال حاضر `BaseMarketWidgetProvider.onReceive` در خطوط `759-782` خودش با `goAsync()` رفرش را هندل می‌کند، اما این کد تکراریِ بدون `goAsync` در `handleReceive` باقی مانده است).
+
+3. **تغییرات و ساختار فعلی `MainActivity.kt` (۴۲۹ خط):**
+   - کانال `WIDGET_CHANNEL = "com.example.bitcoin_checker/widget"` جدا از کانال `app_lifecycle` پلاگین `AlarmerNativePlugin` نگه داشته شده تا هندلرهای TTS و `playAlarm` روی ایزولیت پس‌زمینه بازنویسی نشوند (`MainActivity.kt:21-26`).
+   - `captureWidgetIntent` (`MainActivity.kt:43-68`) اکشن‌های `ACTION_OPEN_SUBSCRIPTION_PLANS` (`open_subscription_plans`) و `ACTION_OPEN_CREATE_ALERT` (`open_create_alert`) را هنگام `onCreate`/`onNewIntent` می‌گیرد و از طریق `consumePendingWidgetAction` یا `invokeMethod` تحویل می‌دهد. بر اساس کد فعلیِ پرووایدرهای ویجت، اینتنت `ACTION_OPEN_SUBSCRIPTION_PLANS` فقط وقتی `isWidgetLocked(context) == true` باشد روی ویجت بسته می‌شود.
+   - در `MainActivity.kt:264` کلید `flutter.widget_hijri_offset` مستقیم با `prefs.getInt(...)` بدون `catch ClassCastException` خوانده می‌شود (برخلاف `AlarmerCalendarHelper.kt:122-126` و `171-175` که fallback برای `Long` دارد)؛ اگر روزی این کلید از سمت Dart با `SharedPreferences` به صورت `Long` ذخیره شود، خط `prefs.getInt` می‌تواند کرش دهد.
+
+4. **شکاف‌های شناخته‌شده از خواندن کد برای تست‌های دستی `WIDGET_SMOKE_TEST.md` (بدون تغییر کد در W0):**
+   - **تست ۴ (بازار بسته در Bourse):** `sourceLabel` در `native_widget_sync_service.dart:505` و `AlarmerAppWidgetProvider.kt:412` عبارت `" (بسته)"` را به `sourceLabel` اضافه می‌کند (قابل نمایش در لیست ویجت قدیمی `AlarmerWidgetService.kt:117`)، اما `MarketWidgetSupport.bindAlertTile` (`خطوط 617-730`) اصلاً فیلد `sourceLabel` و متن زمان بازگشایی را بایند نمی‌کند و هدر `AlarmerBourseWidgetProvider` فقط `"بورس تهران"` است.
+   - **تست ۶ (تغییر زبان ویجت‌ها):** `AlarmerCalendarHelper.kt` برای تاریخ ویجت Date Ticker از `flutter.widget_lang` (`fa`/`en`) تبعیت می‌کند، اما عنوان‌ها و پیام‌های خالی در `MarketWidgetSupport.kt` و `AlarmerBourseWidgetProvider`/... به شکل `titleFa`/`emptyMsgFa` ثابت فارسی هستند، `AlarmerAppWidgetProvider.kt:208` رشته‌ی `"⟳ بروزرسانی"` را هاردکد دارد و `resolveTargetText` در Dart بر اساس `isIran` تصمیم می‌گیرد نه `lang`.
+   - **تست ۱۱ (بعد از ریستارت گوشی):** هیچ‌کدام از ۷ `<receiver>` ویجت در `AndroidManifest.xml:83-200` اکشن `BOOT_COMPLETED` را ندارند؛ به‌روزرسانی بعد از ریبوت به ارسال `APPWIDGET_UPDATE` توسط لانچر اندروید متکی است.
+
 
