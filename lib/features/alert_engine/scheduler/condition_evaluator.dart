@@ -255,7 +255,7 @@ abstract class ConditionEvaluator {
     );
   }
 
-  /// 3. Absolute Price Change (Recurring):
+  /// 3. Absolute Price Change (One-shot or Recurring):
   static EvaluationResult _evaluateAbsolutePriceChange(
     AlertRule rule,
     double currentPrice,
@@ -284,16 +284,17 @@ abstract class ConditionEvaluator {
     final sign = isUpward ? '+' : '-';
     final pctStr = '$sign${actualPercent.abs().toStringAsFixed(2)}%';
     final formattedPrice = _formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency);
+    final isOneShot = rule.triggerMode == TriggerMode.oneShot;
     final minCooldownSecs = rule.checkIntervalSeconds > 15 ? rule.checkIntervalSeconds : 30;
-    final cooldown = DateTime.now().add(Duration(seconds: minCooldownSecs));
+    final cooldown = isOneShot ? null : DateTime.now().add(Duration(seconds: minCooldownSecs));
 
     return EvaluationResult(
       isTriggered: true,
       title: '$emoji ${rule.pair.displayName} $pctStr $formattedPrice $arrow',
       message: _buildBodyText(rule, currentPrice),
       newBasePrice: currentPrice,
-      newIsActive: true,
-      newIsTriggered: false,
+      newIsActive: !isOneShot,
+      newIsTriggered: isOneShot,
       cooldownUntil: cooldown,
       isUpward: isUpward,
     );

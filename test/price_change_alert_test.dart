@@ -198,6 +198,56 @@ void main() {
       expect(belowHit.newBasePrice, 59500.0);
     });
 
+    test('Phase R4: recurring absolutePriceChange stays active, sets cooldown, and resets basePrice across cycles while oneShot closes', () {
+      final recurringRule = _btcPriceChangeRule(
+        direction: AlertDirection.above,
+        delta: 500.0,
+        basePrice: 60000.0,
+      );
+      expect(recurringRule.triggerMode, TriggerMode.recurring);
+
+      final firstHit = ConditionEvaluator.evaluate(
+        rule: recurringRule,
+        currentPrice: 60500.0,
+      );
+      expect(firstHit.isTriggered, isTrue);
+      expect(firstHit.newIsActive, isTrue);
+      expect(firstHit.newIsTriggered, isFalse);
+      expect(firstHit.newBasePrice, 60500.0);
+      expect(firstHit.cooldownUntil, isNotNull);
+
+      // Next cycle after cooldown using the rolled baseline (60500.0)
+      final nextCycleRule = recurringRule.copyWith(
+        basePrice: firstHit.newBasePrice,
+        isActive: firstHit.newIsActive,
+        isTriggered: firstHit.newIsTriggered,
+      );
+      expect(
+        ConditionEvaluator.evaluate(rule: nextCycleRule, currentPrice: 60999.0).isTriggered,
+        isFalse,
+      );
+      final secondHit = ConditionEvaluator.evaluate(
+        rule: nextCycleRule,
+        currentPrice: 61000.0,
+      );
+      expect(secondHit.isTriggered, isTrue);
+      expect(secondHit.newIsActive, isTrue);
+      expect(secondHit.newIsTriggered, isFalse);
+      expect(secondHit.newBasePrice, 61000.0);
+      expect(secondHit.cooldownUntil, isNotNull);
+
+      final oneShotRule = recurringRule.copyWith(triggerMode: TriggerMode.oneShot);
+      final oneShotHit = ConditionEvaluator.evaluate(
+        rule: oneShotRule,
+        currentPrice: 60500.0,
+      );
+      expect(oneShotHit.isTriggered, isTrue);
+      expect(oneShotHit.newIsActive, isFalse);
+      expect(oneShotHit.newIsTriggered, isTrue);
+      expect(oneShotHit.newBasePrice, 60500.0);
+      expect(oneShotHit.cooldownUntil, isNull);
+    });
+
     test('computeTargetProgressState and NativeWidgetSyncService handle all 3 directions', () {
       final bothUp = _btcPriceChangeRule(
         direction: AlertDirection.bothSides,
