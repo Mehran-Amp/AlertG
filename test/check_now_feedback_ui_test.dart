@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bitcoin_checker/core/localization/app_strings.dart';
+import 'package:bitcoin_checker/core/services/server_alert_service.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/alert_engine/scheduler/scheduler_service.dart';
 import 'package:bitcoin_checker/features/exchanges/registry/exchange_registry.dart';
+import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart'
+    show bourseExchangeId;
 import 'package:bitcoin_checker/features/watchlist/utils/check_now_feedback_helper.dart';
 
 AlertRule _sampleRule({
@@ -315,6 +318,278 @@ void main() {
       expect(
         find.text('Market is closed; last price retained. ($expectedLocalSchedule)'),
         findsOneWidget,
+      );
+    });
+  });
+
+  group('Phase M1 — Tehran Bourse (CheckOutcome.serverManaged) 4-state messages', () {
+    setUp(() {
+      ServerAlertService.resetServerStatusRefreshForTesting();
+    });
+
+    tearDown(() {
+      ServerAlertService.resetServerStatusRefreshForTesting();
+    });
+
+    AlertRule bourseRule({
+      bool? serverMarketOpen,
+      String? serverMarketState,
+      DateTime? serverLastCheckedAt,
+      DateTime? lastCheckedAt,
+      int? serverMarketNextOpenUtc,
+      String? serverMarketNextOpenFa,
+      int? serverNowUtc,
+    }) {
+      return AlertRule(
+        uuid: 'm1-bourse-rule',
+        baseCurrency: 'فولاد',
+        counterCurrency: 'IRR',
+        marketSymbol: '46348559193224090',
+        exchangeId: bourseExchangeId,
+        checkIntervalSeconds: 180,
+        conditionType: AlertConditionType.priceThreshold,
+        direction: AlertDirection.above,
+        triggerMode: TriggerMode.oneShot,
+        targetPrice: 6000,
+        basePrice: 5500,
+        lastCheckedPrice: 5700,
+        isActive: true,
+        createdAt: DateTime.utc(2026, 12, 1),
+        serverMarketOpen: serverMarketOpen,
+        serverMarketState: serverMarketState,
+        serverLastCheckedAt: serverLastCheckedAt,
+        lastCheckedAt: lastCheckedAt,
+        serverMarketNextOpenUtc: serverMarketNextOpenUtc,
+        serverMarketNextOpenFa: serverMarketNextOpenFa,
+        serverNowUtc: serverNowUtc,
+      );
+    }
+
+    test('1. Open & fresh: shows open status + Tehran HH:MM respecting persianDigits toggle', () {
+      // Saturday 2026-12-05 06:45 UTC = 10:15 Tehran (UTC+03:30)
+      final nowUtc = DateTime.utc(2026, 12, 5, 6, 45);
+      final checkedAtUtc = DateTime.utc(2026, 12, 5, 6, 42); // 10:12 Tehran, 3m ago (fresh)
+      final rule = bourseRule(
+        serverMarketOpen: true,
+        serverMarketState: 'OPEN',
+        serverLastCheckedAt: checkedAtUtc,
+      );
+
+      final msgFaDigits = CheckNowFeedbackHelper.buildMessage(
+        outcome: CheckOutcome.serverManaged,
+        rule: rule,
+        lang: 'fa',
+        now: nowUtc,
+        persianDigits: true,
+      );
+      expect(msgFaDigits, 'بازار باز است و قیمت به‌روز است · آخرین بررسی ۱۰:۱۲');
+
+      final msgLatinDigits = CheckNowFeedbackHelper.buildMessage(
+        outcome: CheckOutcome.serverManaged,
+        rule: rule,
+        lang: 'fa',
+        now: nowUtc,
+        persianDigits: false,
+      );
+      expect(msgLatinDigits, 'بازار باز است و قیمت به‌روز است · آخرین بررسی 10:12');
+
+      final msgEn = CheckNowFeedbackHelper.buildMessage(
+        outcome: CheckOutcome.serverManaged,
+        rule: rule,
+        lang: 'en',
+        now: nowUtc,
+        persianDigits: false,
+      );
+      expect(msgEn, 'Market is open and price is up to date · Last checked 10:12');
+
+      // Falls back gracefully without HH:MM if never checked yet, and also supports rule.lastCheckedAt
+      final ruleNoTimestamp = bourseRule(
+        serverMarketOpen: true,
+        serverMarketState: 'OPEN',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: ruleNoTimestamp,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: true,
+        ),
+        'بازار باز است و قیمت به‌روز است',
+      );
+
+      final ruleWithLocalChecked = bourseRule(
+        serverMarketOpen: true,
+        serverMarketState: 'OPEN',
+        lastCheckedAt: checkedAtUtc,
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: ruleWithLocalChecked,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: true,
+        ),
+        'بازار باز است و قیمت به‌روز است · آخرین بررسی ۱۰:۱۲',
+      );
+    });
+
+    test('2. Open & stale: detects server market_state=STALE (even with serverMarketOpen=false) and >10m age', () {
+      final nowUtc = DateTime.utc(2026, 12, 5, 7, 0);
+
+      // Case 2a: Server calendar.py returns (False, 'STALE') during Bourse hours when feed_fresh=False
+      final serverStaleRule = bourseRule(
+        serverMarketOpen: false,
+        serverMarketState: 'STALE',
+        serverLastCheckedAt: nowUtc.subtract(const Duration(minutes: 2)),
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: serverStaleRule,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: true,
+        ),
+        'بازار باز است، ولی داده‌ی بورس چند دقیقه به‌روز نشده',
+      );
+
+      // Case 2b: Open market with serverLastCheckedAt older than 10 minutes
+      final agedStaleRule = bourseRule(
+        serverMarketOpen: true,
+        serverMarketState: 'OPEN',
+        serverLastCheckedAt: nowUtc.subtract(const Duration(minutes: 11)),
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: agedStaleRule,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: true,
+        ),
+        'بازار باز است، ولی داده‌ی بورس چند دقیقه به‌روز نشده',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: agedStaleRule,
+          lang: 'en',
+          now: nowUtc,
+          persianDigits: false,
+        ),
+        'Market is open, but Bourse data has not updated for a few minutes.',
+      );
+    });
+
+    test('3. Closed: shows closed status with Tehran countdown or localized schedule fallback', () {
+      // Thursday 2026-12-03 00:30 UTC -> Saturday 2026-12-05 05:30 UTC (Saturday 09:00 Tehran) = 2d 5h
+      final nowUtc = DateTime.utc(2026, 12, 3, 0, 30);
+      final nextOpenUtc = DateTime.utc(2026, 12, 5, 5, 30);
+
+      final closedWithCountdown = bourseRule(
+        serverMarketOpen: false,
+        serverMarketState: 'CLOSED',
+        serverMarketNextOpenUtc: nextOpenUtc.millisecondsSinceEpoch ~/ 1000,
+        serverNowUtc: nowUtc.millisecondsSinceEpoch ~/ 1000,
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: closedWithCountdown,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: true,
+          localOffsetOverride: const Duration(hours: -5),
+        ),
+        'بازار بسته است؛ در ۲d ۵h دیگر · شنبه ۰۹:۰۰ تهران',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: closedWithCountdown,
+          lang: 'fa',
+          now: nowUtc,
+          persianDigits: false,
+          localOffsetOverride: const Duration(hours: -5),
+        ),
+        'بازار بسته است؛ در 2d 5h دیگر · شنبه 09:00 تهران',
+      );
+
+      // Missing serverMarketNextOpenUtc -> falls back to localized serverMarketNextOpenFa
+      final closedFallbackOnly = bourseRule(
+        serverMarketOpen: false,
+        serverMarketState: 'CLOSED',
+        serverMarketNextOpenFa: 'جلسه بعدی: ساعت ۰۸:۳۰ روز کاری بعد',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: closedFallbackOnly,
+          lang: 'fa',
+          now: nowUtc,
+          localOffsetOverride: const Duration(minutes: 210),
+        ),
+        'بازار بسته است؛ جلسه بعدی: ساعت ۰۸:۳۰ روز کاری بعد',
+      );
+
+      // Neither schedule field present -> clean bare closed message
+      final bareClosed = bourseRule(
+        serverMarketOpen: false,
+        serverMarketState: 'CLOSED',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: bareClosed,
+          lang: 'fa',
+          now: nowUtc,
+        ),
+        'بازار بسته است',
+      );
+    });
+
+    test('4. Unknown: shows try-shortly message when market_open and market_state are null or unrecognized', () {
+      final nowUtc = DateTime.utc(2026, 12, 5, 7, 0);
+
+      final unknownNullRule = bourseRule(
+        serverMarketOpen: null,
+        serverMarketState: null,
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: unknownNullRule,
+          lang: 'fa',
+          now: nowUtc,
+        ),
+        'وضعیت بازار هنوز از سرور نرسیده؛ چند لحظه بعد دوباره امتحان کنید',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.serverManaged,
+          rule: unknownNullRule,
+          lang: 'en',
+          now: nowUtc,
+        ),
+        'Market status has not arrived from the server yet; please try again shortly.',
+      );
+    });
+
+    test('Non-Bourse CheckOutcome.marketClosed behavior stays unchanged', () {
+      final globalClosed = _sampleRule(
+        exchangeId: ExchangeRegistry.globalStocksId,
+        nextOpenFa: 'جلسه بعدی: دوشنبه ساعت ۱۸:۰۰ به وقت ایران',
+      );
+      expect(
+        CheckNowFeedbackHelper.buildMessage(
+          outcome: CheckOutcome.marketClosed,
+          rule: globalClosed,
+          lang: 'fa',
+          localOffsetOverride: const Duration(minutes: 210),
+        ),
+        'بازار بسته است؛ آخرین قیمت نگه داشته شد (جلسه بعدی: دوشنبه ساعت ۱۸:۰۰ به وقت ایران)',
       );
     });
   });

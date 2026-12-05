@@ -101,49 +101,6 @@
             android:textColor="#94A3B8"
             android:textSize="9sp" />
 
-        <LinearLayout
-            android:id="@+id/dt_pager_group"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/dt_prev_btn"
-                android:layout_width="21dp"
-                android:layout_height="20dp"
-                android:background="@drawable/widget_add_pill_dark"
-                android:gravity="center"
-                android:text="‹"
-                android:textColor="#94A3B8"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_page_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingLeft="4dp"
-                android:paddingRight="4dp"
-                android:text="1/2"
-                android:textColor="#94A3B8"
-                android:textSize="8.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_next_btn"
-                android:layout_width="21dp"
-                android:layout_height="20dp"
-                android:background="@drawable/widget_add_pill_dark"
-                android:gravity="center"
-                android:text="›"
-                android:textColor="#94A3B8"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
         <TextView
             android:id="@+id/dt_add_btn"
             android:layout_width="22dp"
@@ -168,7 +125,7 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Single-Symbol Full-Width Rows (3 compact rows per page with sentiment color + % pill + large price) -->
+    <!-- Scrollable Uniform-Height Active Alert Rows -->
     <LinearLayout
         android:id="@+id/dt_rows_container"
         android:layout_width="match_parent"
@@ -176,199 +133,13 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- ROW 0 -->
-        <LinearLayout
-            android:id="@+id/dt_row_0"
+        <ListView
+            android:id="@+id/dt_listview"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginBottom="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/ticker_row_green_dark"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="4dp">
-
-            <FrameLayout
-                android:id="@+id/dt_accent_0"
-                android:layout_width="3dp"
-                android:layout_height="18dp"
-                android:layout_marginEnd="7dp"
-                android:background="@drawable/widget_accent_green" />
-
-            <TextView
-                android:id="@+id/dt_symbol_0"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="BTC/USDT"
-                android:textColor="#F8FAFC"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_price_0"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="$94,250"
-                android:textColor="#F8FAFC"
-                android:textSize="15.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_badge_0"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/badge_green_dark"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:paddingStart="6dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="6dp"
-                android:paddingBottom="2dp"
-                android:text="+2.4% ▲"
-                android:textColor="#10B981"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- ROW 1 -->
-        <LinearLayout
-            android:id="@+id/dt_row_1"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginBottom="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/ticker_row_red_dark"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="4dp">
-
-            <FrameLayout
-                android:id="@+id/dt_accent_1"
-                android:layout_width="3dp"
-                android:layout_height="18dp"
-                android:layout_marginEnd="7dp"
-                android:background="@drawable/widget_accent_red" />
-
-            <TextView
-                android:id="@+id/dt_symbol_1"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="طلای ۱۸ عیار"
-                android:textColor="#F8FAFC"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_price_1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="6,550,000 ت"
-                android:textColor="#F8FAFC"
-                android:textSize="15.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_badge_1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/badge_red_dark"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:paddingStart="6dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="6dp"
-                android:paddingBottom="2dp"
-                android:text="-0.8% ▼"
-                android:textColor="#F43F5E"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- ROW 2 -->
-        <LinearLayout
-            android:id="@+id/dt_row_2"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:background="@drawable/ticker_row_green_dark"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="4dp">
-
-            <FrameLayout
-                android:id="@+id/dt_accent_2"
-                android:layout_width="3dp"
-                android:layout_height="18dp"
-                android:layout_marginEnd="7dp"
-                android:background="@drawable/widget_accent_green" />
-
-            <TextView
-                android:id="@+id/dt_symbol_2"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="فولاد"
-                android:textColor="#F8FAFC"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_price_2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="5,850 ریال"
-                android:textColor="#F8FAFC"
-                android:textSize="15.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dt_badge_2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/badge_green_dark"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:paddingStart="6dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="6dp"
-                android:paddingBottom="2dp"
-                android:text="+3.2% ▲"
-                android:textColor="#10B981"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:layout_height="match_parent"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="3dp"
+            android:scrollbars="vertical" />
     </LinearLayout>
 
     <!-- Empty Active Alerts State -->

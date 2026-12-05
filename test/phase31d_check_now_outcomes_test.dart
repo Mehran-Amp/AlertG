@@ -762,7 +762,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(
-        find.text('بررسی این هشدار توسط سرور انجام می‌شود'),
+        find.text('وضعیت بازار هنوز از سرور نرسیده؛ چند لحظه بعد دوباره امتحان کنید'),
         findsOneWidget,
       );
     });

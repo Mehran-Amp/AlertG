@@ -5,6 +5,7 @@ import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/countdown_formatter.dart';
 import '../../alert_engine/models/alert_rule.dart';
 import '../../alert_engine/scheduler/scheduler_service.dart';
+import '../../alert_engine/widgets/alert_status_dot.dart' show kAlertStaleThreshold;
 import '../../iran_bourse/alerts/bourse_alert_draft.dart' show bourseExchangeId;
 
 /// Semantic styling and localized copy for manual "Check Now" feedback toasts.
@@ -158,25 +159,110 @@ class CheckNowFeedbackHelper {
             ? '$baseClosed ($localizedNextOpen)'
             : baseClosed;
       case CheckOutcome.serverManaged:
-        final baseServer = AppStrings.get('check_now_server_managed', lang);
-        if (rule.serverMarketOpen == false) {
-          final countdownLine = formatNextOpenCountdownLine(
-            rule,
-            lang: lang,
-            deviceNow: now,
-            persianDigits: persianDigits,
-            localOffsetOverride: localOffsetOverride,
-          );
-          if (countdownLine != null && countdownLine.isNotEmpty) {
-            return '$baseServer ($countdownLine)';
-          }
-        }
-        return baseServer;
+        return _buildServerManagedMessage(
+          rule: rule,
+          lang: lang,
+          localOffsetOverride: localOffsetOverride,
+          now: now,
+          persianDigits: persianDigits,
+        );
       case CheckOutcome.unavailable:
         return AppStrings.get('check_now_price_unavailable', lang);
       case CheckOutcome.offline:
         return AppStrings.get('offline_error', lang);
     }
+  }
+
+  /// Phase M1: Resolves the 4 clear Bourse (`tsetmc`) feedback messages for
+  /// [CheckOutcome.serverManaged]:
+  /// 1. Open & fresh (`OPEN` + checked <= 10m): open + last check `HH:MM` (Tehran time)
+  /// 2. Open & stale (`market_state == 'STALE'` or open + checked > 10m): delayed warning
+  /// 3. Closed (`serverMarketOpen == false` / `CLOSED`): closed + countdown / Tehran open time
+  /// 4. Unknown (`serverMarketOpen == null` and no recognized `serverMarketState`): try shortly
+  static String _buildServerManagedMessage({
+    required AlertRule rule,
+    required String lang,
+    Duration? localOffsetOverride,
+    DateTime? now,
+    bool? persianDigits,
+  }) {
+    final stateUpper = rule.serverMarketState?.trim().toUpperCase();
+    final adjustedNow = ServerAlertService.adjustedNowUtc(
+      now,
+      rule.serverNowUtc,
+    );
+    final checkedAt = rule.serverLastCheckedAt ?? rule.lastCheckedAt;
+    final isStaleByAge = checkedAt != null &&
+        adjustedNow.difference(checkedAt.toUtc()) > kAlertStaleThreshold;
+
+    if (stateUpper == 'STALE') {
+      return AppStrings.get('check_now_bourse_open_stale', lang);
+    }
+
+    final isExplicitlyOpen = rule.serverMarketOpen == true ||
+        stateUpper == 'OPEN' ||
+        stateUpper == 'REGULAR';
+    if (isExplicitlyOpen && rule.serverMarketOpen != false) {
+      if (isStaleByAge) {
+        return AppStrings.get('check_now_bourse_open_stale', lang);
+      }
+      if (checkedAt == null) {
+        return AppStrings.get('check_now_bourse_open_fresh', lang);
+      }
+      final isBourse = rule.exchangeId.trim().toLowerCase() == bourseExchangeId;
+      final checkedUtc = checkedAt.toUtc();
+      final DateTime wallTime;
+      if (isBourse) {
+        wallTime = checkedUtc.add(
+          const Duration(minutes: tehranUtcOffsetMinutes),
+        );
+      } else if (localOffsetOverride != null) {
+        wallTime = checkedUtc.add(localOffsetOverride);
+      } else {
+        wallTime = checkedUtc.toLocal();
+      }
+      final hh = wallTime.hour.toString().padLeft(2, '0');
+      final mm = wallTime.minute.toString().padLeft(2, '0');
+      final useFaDigits = persianDigits ?? (lang == 'fa');
+      final timeStr = useFaDigits ? _toPersianDigits('$hh:$mm') : '$hh:$mm';
+      return AppStrings.tr(
+        'check_now_bourse_open_fresh_checked',
+        lang,
+        {'time': timeStr},
+      );
+    }
+
+    if (rule.serverMarketOpen == false || stateUpper == 'CLOSED') {
+      final countdownLine = formatNextOpenCountdownLine(
+        rule,
+        lang: lang,
+        deviceNow: now,
+        persianDigits: persianDigits,
+        localOffsetOverride: localOffsetOverride,
+      );
+      if (countdownLine != null && countdownLine.isNotEmpty) {
+        return AppStrings.tr(
+          'check_now_bourse_closed_with_schedule',
+          lang,
+          {'schedule': countdownLine},
+        );
+      }
+      final localizedNextOpen = localizeMarketNextOpen(
+        rule.serverMarketNextOpenFa,
+        lang,
+        localOffsetOverride: localOffsetOverride,
+      );
+      if (localizedNextOpen != null && localizedNextOpen.isNotEmpty) {
+        return AppStrings.tr(
+          'check_now_bourse_closed_with_schedule',
+          lang,
+          {'schedule': localizedNextOpen},
+        );
+      }
+      return AppStrings.get('check_now_bourse_closed', lang);
+    }
+
+    return AppStrings.get('check_now_bourse_unknown', lang);
   }
 
   static String _titleFor(CheckOutcome outcome, String lang) {

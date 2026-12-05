@@ -291,16 +291,31 @@ void main() {
       expect(marketLayout, contains('@+id/mkt_empty_container'));
       expect(marketLayout, contains('@+id/mkt_locked_container'));
 
+      final dateTickerRowItem = File(
+        'android/app/src/main/res/layout/alarmer_date_ticker_row_item.xml',
+      ).readAsStringSync();
+      final widgetServiceSrc = File(
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt',
+      ).readAsStringSync();
+
       expect(dateTickerLayout, contains('@+id/dt_clock'));
       expect(dateTickerLayout, contains('@+id/dt_date_title'));
       expect(dateTickerLayout, contains('@+id/dt_rows_container'));
-      for (int i = 0; i < 3; i++) {
-        expect(dateTickerLayout, contains('@+id/dt_row_$i'));
-        expect(dateTickerLayout, contains('@+id/dt_accent_$i'));
-        expect(dateTickerLayout, contains('@+id/dt_symbol_$i'));
-        expect(dateTickerLayout, contains('@+id/dt_price_$i'));
-        expect(dateTickerLayout, contains('@+id/dt_badge_$i'));
-      }
+      expect(dateTickerLayout, contains('@+id/dt_listview'));
+      expect(dateTickerLayout, isNot(contains('dt_pager_group')));
+
+      expect(dateTickerRowItem, contains('@+id/dt_row_root'));
+      expect(dateTickerRowItem, contains('@+id/dt_row_accent'));
+      expect(dateTickerRowItem, contains('@+id/dt_row_symbol'));
+      expect(dateTickerRowItem, contains('@+id/dt_row_price'));
+      expect(dateTickerRowItem, contains('@+id/dt_row_badge'));
+      expect(dateTickerRowItem, contains('android:layout_height="28dp"'));
+      expect(dateTickerRowItem, contains('android:textSize="12sp"'));
+      expect(dateTickerRowItem, contains('android:textSize="15.5sp"'));
+      expect(dateTickerRowItem, contains('android:textSize="9.5sp"'));
+
+      expect(widgetServiceSrc, contains('MODE_DATE_TICKER'));
+      expect(widgetServiceSrc, contains('DateTickerRemoteViewsFactory'));
     });
 
     test('AlarmerCalendarHelper.kt keeps exact Umm al-Qura and Jalali lookup tables synced with Dart', () {

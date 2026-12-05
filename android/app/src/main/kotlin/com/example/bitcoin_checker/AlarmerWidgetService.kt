@@ -2,6 +2,7 @@ package com.example.bitcoin_checker
 
 import android.content.Context
 import android.content.Intent
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -10,8 +11,159 @@ import org.json.JSONObject
 
 class AlarmerWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
-        return AlarmerListRemoteViewsFactory(this.applicationContext, intent)
+        return when (intent.getStringExtra(EXTRA_WIDGET_MODE)) {
+            MODE_DATE_TICKER -> DateTickerRemoteViewsFactory(this.applicationContext)
+            else -> AlarmerListRemoteViewsFactory(this.applicationContext, intent)
+        }
     }
+
+    companion object {
+        const val EXTRA_WIDGET_MODE = "com.example.bitcoin_checker.EXTRA_WIDGET_MODE"
+        const val MODE_DATE_TICKER = "date_ticker"
+    }
+}
+
+class DateTickerRemoteViewsFactory(
+    private val context: Context
+) : RemoteViewsService.RemoteViewsFactory {
+
+    private var activeItems: List<JSONObject> = emptyList()
+    private var isDark: Boolean = true
+
+    override fun onCreate() {
+        loadData()
+    }
+
+    override fun onDataSetChanged() {
+        loadData()
+    }
+
+    private fun loadData() {
+        try {
+            val (dark, _, items) = MarketWidgetSupport.readThemeAndPayload(context)
+            isDark = dark
+            activeItems = items
+        } catch (_: Exception) {
+            isDark = true
+            activeItems = emptyList()
+        }
+    }
+
+    override fun onDestroy() {}
+
+    override fun getCount(): Int = activeItems.size
+
+    override fun getViewAt(position: Int): RemoteViews {
+        val rowView = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_row_item)
+        if (position < 0 || position >= activeItems.size) {
+            return rowView
+        }
+
+        try {
+            val item = activeItems[position]
+            val symbol = item.optString("symbol", "—")
+            val price = item.optString("price", "—")
+            val badge = item.optString("badge", "• 0.00%").trim()
+            val isNeutral = item.optBoolean("isNeutral", false)
+            val isPositive = item.optBoolean("isPositive", false)
+            val isNearTarget = item.optBoolean("isNearTarget", false)
+            val proximity = item.optInt("proximity", 0).coerceIn(0, 100)
+            val isGoldState = isNearTarget || proximity >= 85
+
+            val rowBgRes = when {
+                isGoldState -> if (isDark) R.drawable.ticker_row_gold_dark else R.drawable.ticker_row_gold_light
+                isNeutral -> if (isDark) R.drawable.ticker_row_neutral_dark else R.drawable.ticker_row_neutral_light
+                isPositive -> if (isDark) R.drawable.ticker_row_green_dark else R.drawable.ticker_row_green_light
+                else -> if (isDark) R.drawable.ticker_row_red_dark else R.drawable.ticker_row_red_light
+            }
+            rowView.setInt(R.id.dt_row_root, "setBackgroundResource", rowBgRes)
+
+            val accentRes = when {
+                isGoldState -> R.drawable.widget_accent_gold
+                isNeutral -> R.drawable.widget_accent_neutral
+                isPositive -> R.drawable.widget_accent_green
+                else -> R.drawable.widget_accent_red
+            }
+            rowView.setInt(R.id.dt_row_accent, "setBackgroundResource", accentRes)
+
+            val primaryColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+            val priceSp = when {
+                price.length <= 10 -> 16.5f
+                price.length <= 13 -> 15f
+                price.length <= 16 -> 13.5f
+                else -> 12.5f
+            }
+            val badgeSp = if (badge.length > 10) 8.5f else 9.5f
+
+            rowView.setTextViewText(R.id.dt_row_symbol, symbol)
+            rowView.setTextColor(R.id.dt_row_symbol, primaryColor)
+
+            rowView.setTextViewText(R.id.dt_row_price, price)
+            rowView.setTextColor(R.id.dt_row_price, primaryColor)
+            rowView.setTextViewTextSize(R.id.dt_row_price, TypedValue.COMPLEX_UNIT_SP, priceSp)
+
+            rowView.setTextViewText(R.id.dt_row_badge, badge)
+            rowView.setTextViewTextSize(R.id.dt_row_badge, TypedValue.COMPLEX_UNIT_SP, badgeSp)
+            when {
+                isGoldState -> {
+                    rowView.setInt(
+                        R.id.dt_row_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_done_dark else R.drawable.badge_done_light
+                    )
+                    rowView.setTextColor(
+                        R.id.dt_row_badge,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
+                }
+                isNeutral -> {
+                    rowView.setInt(
+                        R.id.dt_row_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_neutral_dark else R.drawable.badge_neutral_light
+                    )
+                    rowView.setTextColor(
+                        R.id.dt_row_badge,
+                        if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
+                    )
+                }
+                isPositive -> {
+                    rowView.setInt(
+                        R.id.dt_row_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_green_dark else R.drawable.badge_green_light
+                    )
+                    rowView.setTextColor(
+                        R.id.dt_row_badge,
+                        if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                    )
+                }
+                else -> {
+                    rowView.setInt(
+                        R.id.dt_row_badge,
+                        "setBackgroundResource",
+                        if (isDark) R.drawable.badge_red_dark else R.drawable.badge_red_light
+                    )
+                    rowView.setTextColor(
+                        R.id.dt_row_badge,
+                        if (isDark) 0xFFF43F5E.toInt() else 0xFFDC2626.toInt()
+                    )
+                }
+            }
+
+            val fillInIntent = Intent().apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            rowView.setOnClickFillInIntent(R.id.dt_row_root, fillInIntent)
+        } catch (_: Exception) {}
+
+        return rowView
+    }
+
+    override fun getLoadingView(): RemoteViews? = null
+    override fun getViewTypeCount(): Int = 1
+    override fun getItemId(position: Int): Long = position.toLong()
+    override fun hasStableIds(): Boolean = true
 }
 
 class AlarmerListRemoteViewsFactory(
