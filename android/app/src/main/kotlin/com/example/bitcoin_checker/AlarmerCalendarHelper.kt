@@ -141,12 +141,61 @@ object AlarmerCalendarHelper {
         )
     }
 
-    fun formatTitle(
+    fun formatTodayParts(
+        context: Context,
+        root: JSONObject? = null,
+        nowCal: Calendar = Calendar.getInstance()
+    ): Pair<String, String> {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val lang = try {
+            if (prefs.contains("flutter.widget_lang")) {
+                prefs.getString("flutter.widget_lang", "fa") ?: "fa"
+            } else {
+                root?.optString("lang", "fa")?.ifBlank { "fa" } ?: "fa"
+            }
+        } catch (_: Exception) {
+            "fa"
+        }
+        val calPref = try {
+            if (prefs.contains("flutter.widget_calendar_pref")) {
+                prefs.getString("flutter.widget_calendar_pref", "auto") ?: "auto"
+            } else {
+                root?.optString("calendarPref", "auto")?.ifBlank { "auto" } ?: "auto"
+            }
+        } catch (_: Exception) {
+            "auto"
+        }
+        val hijriOffset = try {
+            when {
+                prefs.contains("flutter.widget_hijri_offset") -> {
+                    try {
+                        prefs.getInt("flutter.widget_hijri_offset", 0)
+                    } catch (_: ClassCastException) {
+                        prefs.getLong("flutter.widget_hijri_offset", 0L).toInt()
+                    }
+                }
+                root != null -> root.optInt("hijriOffsetDays", 0)
+                else -> 0
+            }
+        } catch (_: Exception) {
+            0
+        }.coerceIn(-1, 1)
+
+        val resolvedCalendar = resolveCalendarType(calPref, lang)
+        return formatParts(
+            nowCal = nowCal,
+            calendarType = resolvedCalendar,
+            lang = lang,
+            hijriOffsetDays = hijriOffset
+        )
+    }
+
+    fun formatParts(
         nowCal: Calendar,
         calendarType: String,
         lang: String,
         hijriOffsetDays: Int = 0
-    ): String {
+    ): Pair<String, String> {
         val fa = lang == "fa"
         val weekdayIdx = when (nowCal.get(Calendar.DAY_OF_WEEK)) {
             Calendar.MONDAY -> 0
@@ -185,8 +234,23 @@ object AlarmerCalendarHelper {
             datePart = "$gDay ${months[gMonth - 1]} $gYear"
         }
 
-        val line = "$weekday · $datePart"
-        return if (fa) toPersianDigits(line) else line
+        val finalDate = if (fa) toPersianDigits(datePart) else datePart
+        return Pair(weekday, finalDate)
+    }
+
+    fun formatTitle(
+        nowCal: Calendar,
+        calendarType: String,
+        lang: String,
+        hijriOffsetDays: Int = 0
+    ): String {
+        val (weekday, datePart) = formatParts(
+            nowCal = nowCal,
+            calendarType = calendarType,
+            lang = lang,
+            hijriOffsetDays = hijriOffsetDays
+        )
+        return "$weekday · $datePart"
     }
 
     private fun epochDay(year: Int, month1to12: Int, dayOfMonth: Int): Int {

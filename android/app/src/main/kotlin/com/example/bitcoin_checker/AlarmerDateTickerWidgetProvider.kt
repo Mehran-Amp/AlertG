@@ -14,13 +14,13 @@ import android.widget.RemoteViews
 import org.json.JSONObject
 
 /**
- * Home Screen Widget 5: Sleek Today Date + Dual-Column Compact Active Ticker Widget.
+ * Home Screen Widget 5: Dedicated Clock & Date Hero Card + Dual-Column Active Ticker Widget.
  *
- * - Header displays Today's Weekday & Date matching user's calendar setting
- *   (`auto` / `jalali` / `gregorian` / `hijri` + Hijri offset) computed cleanly offline
- *   via `AlarmerCalendarHelper`.
- * - Body renders slim, ultra-readable 2-column ticker rows (2 active alerts per row, up to 8 per page)
- *   showing ONLY Symbol Name, Price, and Up/Down % Change so it stays minimal and uncluttered.
+ * - Top separate card displays a large, auto-updating system `TextClock` on the left and
+ *   Today's Weekday & Date (smaller font, matching user's calendar setting:
+ *   `auto` / `jalali` / `gregorian` / `hijri` + Hijri offset) on the right.
+ * - Below the Clock & Date frame, displays slim 2-column ticker rows (2 active alerts per row,
+ *   up to 6 per page) showing Symbol Name, % Change, and large readable Price.
  * - Zero extra server load: shares the single cached `flutter.widget_alerts_json` and global 60s cooldown.
  */
 class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
@@ -129,14 +129,13 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
 
         private const val PREFS_DATE_TICKER = "AlarmerDateTickerWidgetPrefs"
         private const val KEY_PAGE_PREFIX = "dt_page_"
-        private const val ITEMS_PER_PAGE = 8
+        private const val ITEMS_PER_PAGE = 6
         private const val REQUEST_CODE_BASE = 500000
 
         private val ROW_IDS = intArrayOf(
             R.id.dt_row_0,
             R.id.dt_row_1,
-            R.id.dt_row_2,
-            R.id.dt_row_3
+            R.id.dt_row_2
         )
 
         private val SLOTS = arrayOf(
@@ -145,9 +144,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             CompactSlot(R.id.dt_slot_2, R.id.dt_symbol_2, R.id.dt_pct_2, R.id.dt_price_2),
             CompactSlot(R.id.dt_slot_3, R.id.dt_symbol_3, R.id.dt_pct_3, R.id.dt_price_3),
             CompactSlot(R.id.dt_slot_4, R.id.dt_symbol_4, R.id.dt_pct_4, R.id.dt_price_4),
-            CompactSlot(R.id.dt_slot_5, R.id.dt_symbol_5, R.id.dt_pct_5, R.id.dt_price_5),
-            CompactSlot(R.id.dt_slot_6, R.id.dt_symbol_6, R.id.dt_pct_6, R.id.dt_price_6),
-            CompactSlot(R.id.dt_slot_7, R.id.dt_symbol_7, R.id.dt_pct_7, R.id.dt_price_7)
+            CompactSlot(R.id.dt_slot_5, R.id.dt_symbol_5, R.id.dt_pct_5, R.id.dt_price_5)
         )
 
         private fun stepPage(context: Context, appWidgetId: Int, delta: Int) {
@@ -256,7 +253,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     openAppIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                views.setOnClickPendingIntent(R.id.dt_header_date_group, openAppPending)
+                views.setOnClickPendingIntent(R.id.dt_clock_date_card, openAppPending)
 
                 val prevIntent = Intent(context, AlarmerDateTickerWidgetProvider::class.java).apply {
                     action = ACTION_DATE_TICKER_PREV_PAGE
@@ -284,14 +281,17 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
 
                 val (isDark, root, activeItems) = MarketWidgetSupport.readThemeAndPayload(context)
                 val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                val usePersianDigits = if (prefs.contains("flutter.widget_persian_digits")) {
-                    prefs.getBoolean("flutter.widget_persian_digits", false)
-                } else {
-                    root?.optBoolean("persianDigits", false) ?: false
+                val usePersianDigits = try {
+                    if (prefs.contains("flutter.widget_persian_digits")) {
+                        prefs.getBoolean("flutter.widget_persian_digits", false)
+                    } else {
+                        root?.optBoolean("persianDigits", false) ?: false
+                    }
+                } catch (_: Exception) {
+                    false
                 }
                 val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
-
-                val todayTitle = AlarmerCalendarHelper.formatTodayTitle(context, root)
+                val (weekday, datePart) = AlarmerCalendarHelper.formatTodayParts(context, root)
 
                 // Theme styling
                 views.setInt(
@@ -300,9 +300,14 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     if (isDark) R.drawable.widget_background_dark else R.drawable.widget_background_light
                 )
                 views.setInt(
-                    R.id.dt_divider,
+                    R.id.dt_clock_date_card,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.widget_clock_card_dark else R.drawable.widget_clock_card_light
+                )
+                views.setInt(
+                    R.id.dt_clock_divider,
                     "setBackgroundColor",
-                    if (isDark) 0xFF1E293B.toInt() else 0xFFE2E8F0.toInt()
+                    if (isDark) 0xFF26354F.toInt() else 0xFFCBD5E1.toInt()
                 )
                 views.setInt(
                     R.id.dt_add_btn,
@@ -330,7 +335,10 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 val liveColor = if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
                 val addColor = if (isDark) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt()
 
+                views.setTextColor(R.id.dt_clock, primaryColor)
+                views.setTextColor(R.id.dt_weekday, addColor)
                 views.setTextColor(R.id.dt_date_title, primaryColor)
+                views.setTextColor(R.id.dt_live_dot, liveColor)
                 views.setTextColor(R.id.dt_sub_meta, secondaryColor)
                 views.setTextColor(R.id.dt_prev_btn, secondaryColor)
                 views.setTextColor(R.id.dt_next_btn, secondaryColor)
@@ -338,7 +346,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setTextColor(R.id.dt_add_btn, addColor)
                 views.setTextColor(R.id.dt_refresh_btn, liveColor)
 
-                views.setTextViewText(R.id.dt_date_title, todayTitle)
+                views.setTextViewText(R.id.dt_weekday, weekday)
+                views.setTextViewText(R.id.dt_date_title, datePart)
                 views.setTextViewText(R.id.dt_refresh_btn, "⟳")
 
                 if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
@@ -361,6 +370,10 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.dt_add_btn, View.GONE)
                     views.setViewVisibility(R.id.dt_refresh_btn, View.GONE)
                     views.setViewVisibility(R.id.dt_locked_container, View.VISIBLE)
+                    views.setTextColor(
+                        R.id.dt_live_dot,
+                        if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                    )
                     views.setTextViewText(R.id.dt_sub_meta, "ویجت زنده • ویژه Plus و Premium")
                     views.setTextColor(R.id.dt_locked_title, primaryColor)
                     views.setTextColor(R.id.dt_locked_subtitle, secondaryColor)
@@ -503,17 +516,17 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             val pctSp = if (isDensePage) 8.5f else 9.5f
             val priceSp = if (isDensePage) {
                 when {
-                    price.length <= 9 -> 13.5f
-                    price.length <= 12 -> 12.5f
-                    price.length <= 15 -> 11.5f
-                    else -> 10.5f
+                    price.length <= 9 -> 14.5f
+                    price.length <= 12 -> 13.5f
+                    price.length <= 15 -> 12f
+                    else -> 11f
                 }
             } else {
                 when {
-                    price.length <= 9 -> 16f
-                    price.length <= 12 -> 14.5f
-                    price.length <= 15 -> 13f
-                    else -> 11.5f
+                    price.length <= 9 -> 16.5f
+                    price.length <= 12 -> 15f
+                    price.length <= 15 -> 13.5f
+                    else -> 12f
                 }
             }
 

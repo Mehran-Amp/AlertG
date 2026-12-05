@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
-    android:minHeight="150dp"
+    android:minHeight="175dp"
     android:targetCellWidth="4"
     android:targetCellHeight="3"
     android:minResizeWidth="220dp"
-    android:minResizeHeight="115dp"
+    android:minResizeHeight="135dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/alarmer_date_ticker_widget_layout"

@@ -13,6 +13,6 @@
     <string name="widget_bourse_desc">آلارم‌های فعال بورس تهران روی صفحه اصلی</string>
     <string name="widget_gold_fx_name">AlertG طلا و ارز (Gold &amp; FX)</string>
     <string name="widget_gold_fx_desc">آلارم‌های فعال طلا، سکه و ارز روی صفحه اصلی</string>
-    <string name="widget_date_ticker_name">AlertG تاریخ روز و تیکر فعال</string>
-    <string name="widget_date_ticker_desc">نمایش تاریخ روز و آلارم‌های فعال در ردیف‌های باریک دوتایی</string>
+    <string name="widget_date_ticker_name">AlertG ساعت، تاریخ و تیکر فعال</string>
+    <string name="widget_date_ticker_desc">نمایش ساعت بزرگ سیستم و تاریخ روز در کادر مجزا همراه با آلارم‌های فعال</string>
 </resources>
