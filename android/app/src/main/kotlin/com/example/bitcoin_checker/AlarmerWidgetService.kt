@@ -160,7 +160,19 @@ class DateTickerRemoteViewsFactory(
         return rowView
     }
 
-    override fun getLoadingView(): RemoteViews? = null
+    override fun getLoadingView(): RemoteViews {
+        val loadingView = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_row_item)
+        loadingView.setInt(
+            R.id.dt_row_root,
+            "setBackgroundResource",
+            if (isDark) R.drawable.ticker_row_neutral_dark else R.drawable.ticker_row_neutral_light
+        )
+        loadingView.setInt(R.id.dt_row_accent, "setBackgroundResource", R.drawable.widget_accent_neutral)
+        loadingView.setTextViewText(R.id.dt_row_symbol, "")
+        loadingView.setTextViewText(R.id.dt_row_price, "")
+        loadingView.setTextViewText(R.id.dt_row_badge, "")
+        return loadingView
+    }
     override fun getViewTypeCount(): Int = 1
     override fun getItemId(position: Int): Long = position.toLong()
     override fun hasStableIds(): Boolean = true
@@ -385,7 +397,20 @@ class AlarmerListRemoteViewsFactory(
         return rowView
     }
 
-    override fun getLoadingView(): RemoteViews? = null
+    override fun getLoadingView(): RemoteViews {
+        val loadingView = RemoteViews(context.packageName, R.layout.alarmer_widget_row_item)
+        loadingView.setInt(
+            R.id.item_root,
+            "setBackgroundResource",
+            if (isDark) R.drawable.widget_row_bg_dark else R.drawable.widget_row_bg_light
+        )
+        loadingView.setTextViewText(R.id.item_symbol, "")
+        loadingView.setTextViewText(R.id.item_price, "")
+        loadingView.setTextViewText(R.id.item_subtitle, "")
+        loadingView.setTextViewText(R.id.item_badge, "")
+        loadingView.setTextViewText(R.id.item_proximity_pct, "")
+        return loadingView
+    }
     override fun getViewTypeCount(): Int = 1
     override fun getItemId(position: Int): Long = position.toLong()
     override fun hasStableIds(): Boolean = true

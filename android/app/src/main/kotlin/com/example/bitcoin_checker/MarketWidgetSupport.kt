@@ -811,11 +811,14 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
             }
             if (pendingResult != null) {
                 Thread {
+                    var changed = false
                     try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
+                        changed = AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
-                        AlarmerAppWidgetProvider.updateAllWidgets(context)
+                        if (changed) {
+                            AlarmerAppWidgetProvider.updateAllWidgets(context)
+                        }
                         try {
                             pendingResult.finish()
                         } catch (_: Exception) {}

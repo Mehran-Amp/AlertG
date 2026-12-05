@@ -15,6 +15,7 @@ import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Home Screen Widget 5: Dedicated Clock & Single-Line Date Hero Card + Scrollable Uniform-Height Market Ticker Widget.
@@ -70,7 +71,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         for (appWidgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId)
+            lastBoundStructuralState.remove(appWidgetId)
+            updateAppWidget(context, appWidgetManager, appWidgetId, forceFullRebind = true)
         }
         if (AlarmerAppWidgetProvider.shouldAutoRefresh(context)) {
             val pendingResult = try {
@@ -80,11 +82,14 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             }
             if (pendingResult != null) {
                 Thread {
+                    var changed = false
                     try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
+                        changed = AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
-                        AlarmerAppWidgetProvider.updateAllWidgets(context)
+                        if (changed) {
+                            AlarmerAppWidgetProvider.updateAllWidgets(context)
+                        }
                         try {
                             pendingResult.finish()
                         } catch (_: Exception) {}
@@ -97,6 +102,13 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_DATE_TICKER_REFRESH = "com.example.bitcoin_checker.ACTION_DATE_TICKER_REFRESH"
         private const val REQUEST_CODE_BASE = 500000
+        private val lastBoundStructuralState = ConcurrentHashMap<Int, String>()
+        private val lastNotifiedListSignature = ConcurrentHashMap<Int, String>()
+
+        fun invalidateBoundState() {
+            lastBoundStructuralState.clear()
+            lastNotifiedListSignature.clear()
+        }
 
         private fun setRefreshingState(context: Context, refreshing: Boolean) {
             try {
@@ -143,7 +155,6 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     for (id in ids) {
                         updateAppWidget(context, manager, id)
                     }
-                    manager.notifyAppWidgetViewDataChanged(ids, R.id.dt_listview)
                 }
             } catch (_: Exception) {}
         }
@@ -151,9 +162,140 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
         fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
+            forceFullRebind: Boolean = false
         ) {
             try {
+                val (isDark, root, activeItems) = MarketWidgetSupport.readThemeAndPayload(context)
+                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                val usePersianDigits = try {
+                    if (prefs.contains("flutter.widget_persian_digits")) {
+                        prefs.getBoolean("flutter.widget_persian_digits", false)
+                    } else {
+                        root?.optBoolean("persianDigits", false) ?: false
+                    }
+                } catch (_: Exception) {
+                    false
+                }
+                val lang = try {
+                    if (prefs.contains("flutter.widget_lang")) {
+                        prefs.getString("flutter.widget_lang", "fa")?.ifBlank { "fa" } ?: "fa"
+                    } else {
+                        root?.optString("lang", "fa")?.ifBlank { "fa" } ?: "fa"
+                    }
+                } catch (_: Exception) {
+                    "fa"
+                }
+                val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
+                val fullDateText = AlarmerCalendarHelper.formatTodayTitle(context, root)
+
+                val primaryColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+                val secondaryColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
+                val liveColor = if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                val addColor = if (isDark) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt()
+
+                val sepIdx = fullDateText.indexOf(" · ")
+                val styledDate: CharSequence = if (sepIdx > 0) {
+                    SpannableString(fullDateText).apply {
+                        setSpan(
+                            ForegroundColorSpan(addColor),
+                            0,
+                            sepIdx,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                        setSpan(
+                            ForegroundColorSpan(secondaryColor),
+                            sepIdx,
+                            (sepIdx + 3).coerceAtMost(fullDateText.length),
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                    }
+                } else {
+                    fullDateText
+                }
+                val dateSp = when {
+                    fullDateText.length <= 16 -> 16.5f
+                    fullDateText.length <= 20 -> 15.5f
+                    fullDateText.length <= 24 -> 14.5f
+                    else -> 13.5f
+                }
+
+                val isFa = lang.lowercase() == "fa"
+                val isLocked = AlarmerAppWidgetProvider.isWidgetLocked(context)
+                val isEmpty = activeItems.isEmpty()
+                val structuralState = "$isDark|$isLocked|$isEmpty|$lang"
+                val listSig = "$isDark|${AlarmerAppWidgetProvider.computeListItemsVisualSignature(root)}"
+
+                if (!forceFullRebind && !isLocked && !isEmpty && lastBoundStructuralState[appWidgetId] == structuralState) {
+                    val partialViews = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_widget_layout)
+                    partialViews.setTextViewText(R.id.dt_date_title, styledDate)
+                    partialViews.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
+                    partialViews.setTextViewText(R.id.dt_refresh_btn, "⟳")
+
+                    val nearestEvent = resolveNearestUpcomingEvent(
+                        root = root,
+                        lang = lang,
+                        usePersianDigits = usePersianDigits,
+                        isDark = isDark,
+                        defaultDotColor = liveColor
+                    )
+                    if (nearestEvent != null) {
+                        partialViews.setTextColor(R.id.dt_live_dot, nearestEvent.dotColor)
+                        val fullEventLine = "${nearestEvent.title} · ${nearestEvent.countdownText}"
+                        val titleEnd = nearestEvent.title.length
+                        val sepEnd = (titleEnd + 3).coerceAtMost(fullEventLine.length)
+                        val styledEventLine = SpannableString(fullEventLine).apply {
+                            setSpan(
+                                ForegroundColorSpan(primaryColor),
+                                0,
+                                titleEnd,
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                            )
+                            setSpan(
+                                ForegroundColorSpan(secondaryColor),
+                                titleEnd,
+                                sepEnd,
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                            )
+                            setSpan(
+                                ForegroundColorSpan(addColor),
+                                sepEnd,
+                                fullEventLine.length,
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                            )
+                        }
+                        partialViews.setTextViewText(R.id.dt_sub_meta, styledEventLine)
+                    } else {
+                        partialViews.setTextColor(R.id.dt_live_dot, liveColor)
+                        partialViews.setTextColor(R.id.dt_sub_meta, secondaryColor)
+                        val rawCount = activeItems.size.toString()
+                        val showFaDigits = isFa && usePersianDigits
+                        val countStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
+                        val timeStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
+                        val meta = if (isFa) {
+                            if (timeStr.isNotEmpty()) {
+                                "$countStr آلارم فعال • بروزرسانی $timeStr"
+                            } else {
+                                "$countStr آلارم فعال"
+                            }
+                        } else {
+                            if (timeStr.isNotEmpty()) {
+                                "$countStr active alerts • Updated $timeStr"
+                            } else {
+                                "$countStr active alerts"
+                            }
+                        }
+                        partialViews.setTextViewText(R.id.dt_sub_meta, meta)
+                    }
+
+                    appWidgetManager.partiallyUpdateAppWidget(appWidgetId, partialViews)
+                    if (lastNotifiedListSignature[appWidgetId] != listSig) {
+                        lastNotifiedListSignature[appWidgetId] = listSig
+                        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.dt_listview)
+                    }
+                    return
+                }
+
                 val views = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_widget_layout)
 
                 val refreshIntent = Intent(context, AlarmerDateTickerWidgetProvider::class.java).apply {
@@ -198,29 +340,6 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.dt_sub_meta, openAppPending)
                 views.setOnClickPendingIntent(R.id.dt_live_dot, openAppPending)
 
-                val (isDark, root, activeItems) = MarketWidgetSupport.readThemeAndPayload(context)
-                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                val usePersianDigits = try {
-                    if (prefs.contains("flutter.widget_persian_digits")) {
-                        prefs.getBoolean("flutter.widget_persian_digits", false)
-                    } else {
-                        root?.optBoolean("persianDigits", false) ?: false
-                    }
-                } catch (_: Exception) {
-                    false
-                }
-                val lang = try {
-                    if (prefs.contains("flutter.widget_lang")) {
-                        prefs.getString("flutter.widget_lang", "fa")?.ifBlank { "fa" } ?: "fa"
-                    } else {
-                        root?.optString("lang", "fa")?.ifBlank { "fa" } ?: "fa"
-                    }
-                } catch (_: Exception) {
-                    "fa"
-                }
-                val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
-                val fullDateText = AlarmerCalendarHelper.formatTodayTitle(context, root)
-
                 // Theme styling
                 views.setInt(
                     R.id.dt_root,
@@ -248,11 +367,6 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     if (isDark) R.drawable.widget_live_pill_dark else R.drawable.widget_live_pill_light
                 )
 
-                val primaryColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
-                val secondaryColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
-                val liveColor = if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
-                val addColor = if (isDark) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt()
-
                 views.setTextColor(R.id.dt_clock, primaryColor)
                 views.setTextColor(R.id.dt_date_title, primaryColor)
                 views.setTextColor(R.id.dt_live_dot, liveColor)
@@ -260,38 +374,11 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setTextColor(R.id.dt_add_btn, addColor)
                 views.setTextColor(R.id.dt_refresh_btn, liveColor)
 
-                // Single-line Weekday + Date with two-tone editorial styling and larger legible font
-                val sepIdx = fullDateText.indexOf(" · ")
-                val styledDate: CharSequence = if (sepIdx > 0) {
-                    SpannableString(fullDateText).apply {
-                        setSpan(
-                            ForegroundColorSpan(addColor),
-                            0,
-                            sepIdx,
-                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                        )
-                        setSpan(
-                            ForegroundColorSpan(secondaryColor),
-                            sepIdx,
-                            (sepIdx + 3).coerceAtMost(fullDateText.length),
-                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                        )
-                    }
-                } else {
-                    fullDateText
-                }
-                val dateSp = when {
-                    fullDateText.length <= 16 -> 16.5f
-                    fullDateText.length <= 20 -> 15.5f
-                    fullDateText.length <= 24 -> 14.5f
-                    else -> 13.5f
-                }
                 views.setTextViewText(R.id.dt_date_title, styledDate)
                 views.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
                 views.setTextViewText(R.id.dt_refresh_btn, "⟳")
 
-                val isFa = lang.lowercase() == "fa"
-                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
+                if (isLocked) {
                     val openPlansIntent = Intent(context, MainActivity::class.java).apply {
                         action = AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
                         putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
@@ -344,6 +431,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     )
                     views.setOnClickPendingIntent(R.id.dt_locked_container, openPlansPending)
                     views.setOnClickPendingIntent(R.id.dt_locked_cta, openPlansPending)
+                    lastBoundStructuralState[appWidgetId] = structuralState
                     appWidgetManager.updateAppWidget(appWidgetId, views)
                     return
                 }
@@ -408,7 +496,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.dt_sub_meta, meta)
                 }
 
-                if (activeItems.isEmpty()) {
+                if (isEmpty) {
                     views.setViewVisibility(R.id.dt_rows_container, View.GONE)
                     views.setViewVisibility(R.id.dt_empty_container, View.VISIBLE)
                     views.setTextViewText(
@@ -426,6 +514,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                         if (isDark) R.drawable.widget_add_pill_dark else R.drawable.widget_add_pill_light
                     )
                     views.setTextColor(R.id.dt_empty_cta, addColor)
+                    lastBoundStructuralState[appWidgetId] = structuralState
                     appWidgetManager.updateAppWidget(appWidgetId, views)
                     return
                 }
@@ -443,6 +532,9 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 }
                 views.setRemoteAdapter(R.id.dt_listview, serviceIntent)
                 views.setPendingIntentTemplate(R.id.dt_listview, openAppPending)
+
+                lastBoundStructuralState[appWidgetId] = structuralState
+                lastNotifiedListSignature[appWidgetId] = listSig
 
                 appWidgetManager.updateAppWidget(appWidgetId, views)
                 appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.dt_listview)

@@ -326,7 +326,22 @@ class MainActivity : FlutterActivity() {
                         .putString("flutter.widget_alerts_json", finalJson)
                         .apply()
 
-                    AlarmerAppWidgetProvider.updateAllWidgets(this)
+                    val hasExplicitSettingChange = themeExplicit ||
+                        planExplicit ||
+                        digitsExplicit ||
+                        calendarExplicit ||
+                        hijriOffsetExplicit ||
+                        langExplicit ||
+                        themeOnly
+                    val previousVisualSig = AlarmerAppWidgetProvider.computeVisualSignature(existingJson)
+                    val newVisualSig = AlarmerAppWidgetProvider.computeVisualSignature(finalJson)
+
+                    if (hasExplicitSettingChange) {
+                        AlarmerAppWidgetProvider.invalidateBoundState()
+                        AlarmerAppWidgetProvider.updateAllWidgets(this)
+                    } else if (previousVisualSig != newVisualSig) {
+                        AlarmerAppWidgetProvider.updateAllWidgets(this)
+                    }
                     result.success(true)
                 }
                 "updateWidget" -> {

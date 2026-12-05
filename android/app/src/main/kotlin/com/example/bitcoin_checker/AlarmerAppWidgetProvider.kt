@@ -87,7 +87,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
     ) {
         // 1. Paint cached state immediately so the widget is never blank
         for (appWidgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId)
+            lastBoundStructuralState.remove(appWidgetId)
+            updateAppWidget(context, appWidgetManager, appWidgetId, forceFullRebind = true)
         }
 
         // 2. Periodically fetch fresh live prices from server when unlocked & due
@@ -99,11 +100,14 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             }
             if (pendingResult != null) {
                 Thread {
+                    var changed = false
                     try {
-                        refreshPricesInBackground(context, isManual = false)
+                        changed = refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
-                        updateAllWidgets(context)
+                        if (changed) {
+                            updateAllWidgets(context)
+                        }
                         try {
                             pendingResult.finish()
                         } catch (_: Exception) {}
@@ -248,8 +252,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
          * - Active + due checkIntervalSeconds filtering on automatic periodic updates
          * - Symbol deduplication & per-refresh cap
          */
-        internal fun refreshPricesInBackground(context: Context, isManual: Boolean = false) {
-            if (isWidgetLocked(context)) return
+        internal fun refreshPricesInBackground(context: Context, isManual: Boolean = false): Boolean {
+            if (isWidgetLocked(context)) return false
 
             val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
             val jsonStr: String
@@ -260,28 +264,28 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             val uniquePairs = LinkedHashSet<Pair<String, String>>()
 
             synchronized(refreshLock) {
-                if (isWidgetLocked(context)) return
+                if (isWidgetLocked(context)) return false
                 val lastNetMs = prefs.getLong(KEY_LAST_NETWORK_REFRESH_MS, 0L)
                 now = System.currentTimeMillis()
                 val minInterval = if (isManual) MANUAL_REFRESH_COOLDOWN_MS else AUTO_REFRESH_MIN_INTERVAL_MS
                 if (lastNetMs > 0L && (now - lastNetMs) in 0 until minInterval) {
-                    return
+                    return false
                 }
 
-                jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return
-                if (jsonStr.isEmpty()) return
+                jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return false
+                if (jsonStr.isEmpty()) return false
 
                 root = JSONObject(jsonStr)
                 if (!isManual) {
                     val lastRefreshMs = maxOf(root.optLong("lastRefreshEpochMs", 0L), lastNetMs)
                     if (lastRefreshMs > 0L && (now - lastRefreshMs) in 0 until AUTO_REFRESH_MIN_INTERVAL_MS) {
-                        return
+                        return false
                     }
                 }
 
                 serverUrl = root.optString("serverUrl", "https://aisocialfeed.com").trimEnd('/')
-                items = root.optJSONArray("items") ?: return
-                if (items.length() == 0) return
+                items = root.optJSONArray("items") ?: return false
+                if (items.length() == 0) return false
 
                 // Collect eligible unique (apiExchange, rawSymbol) pairs for deduplicated parallel fetching
                 for (i in 0 until items.length()) {
@@ -314,7 +318,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     uniquePairs.add(Pair(apiExchange, rawSymbol))
                 }
 
-                if (uniquePairs.isEmpty()) return
+                if (uniquePairs.isEmpty()) return false
 
                 // Claim the shared 1-minute cooldown atomically BEFORE spawning HTTP requests
                 // so concurrent widget onUpdate/refresh calls never hit the server in parallel.
@@ -339,6 +343,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             } finally {
                 executor.shutdownNow()
             }
+
+            if (fetchedQuotes.isEmpty()) return false
 
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
@@ -499,7 +505,10 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             root.put("lastUpdated", timeNow)
             root.put("lastRefreshEpochMs", System.currentTimeMillis())
 
-            prefs.edit().putString("flutter.widget_alerts_json", root.toString()).apply()
+            val newJsonStr = root.toString()
+            val visualChanged = computeVisualSignature(jsonStr) != computeVisualSignature(newJsonStr)
+            prefs.edit().putString("flutter.widget_alerts_json", newJsonStr).apply()
+            return isManual || visualChanged
         }
 
         private fun computeTargetProximity(
@@ -712,12 +721,148 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
             return finish(raw)
         }
 
+        private val lastBoundStructuralState = ConcurrentHashMap<Int, String>()
+        private val lastNotifiedListSignature = ConcurrentHashMap<Int, String>()
+
+        fun invalidateBoundState() {
+            lastBoundStructuralState.clear()
+            lastNotifiedListSignature.clear()
+            AlarmerDateTickerWidgetProvider.invalidateBoundState()
+        }
+
+        internal fun computeListItemsVisualSignature(root: JSONObject?): String {
+            if (root == null) return ""
+            val items = root.optJSONArray("items") ?: return ""
+            val sb = StringBuilder(items.length() * 64)
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                sb.append(item.optString("symbol", ""))
+                    .append('|').append(item.optString("rawSymbol", ""))
+                    .append('|').append(item.optString("exchangeId", ""))
+                    .append('|').append(item.optString("marketGroup", ""))
+                    .append('|').append(item.optString("sourceLabel", ""))
+                    .append('|').append(item.optString("targetText", ""))
+                    .append('|').append(item.optString("subtitle", ""))
+                    .append('|').append(item.optString("price", ""))
+                    .append('|').append(item.optString("badge", ""))
+                    .append('|').append(item.optBoolean("isDone", false))
+                    .append('|').append(item.optBoolean("isActive", true))
+                    .append('|').append(item.optBoolean("isTriggered", false))
+                    .append('|').append(item.optBoolean("isPaused", false))
+                    .append('|').append(item.optBoolean("isTrulyActive", true))
+                    .append('|').append(item.optBoolean("isNeutral", false))
+                    .append('|').append(item.optBoolean("isNearTarget", false))
+                    .append('|').append(item.optBoolean("isPositive", false))
+                    .append('|').append(item.optBoolean("isNegative", false))
+                    .append('|').append(item.optInt("proximity", 0))
+                    .append(';')
+            }
+            return sb.toString()
+        }
+
+        internal fun computeVisualSignature(jsonStr: String?): String {
+            if (jsonStr.isNullOrEmpty()) return ""
+            return try {
+                val root = JSONObject(jsonStr)
+                val themeObj = root.optJSONObject("theme")
+                val isDark = when {
+                    themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                    root.has("isDark") -> root.optBoolean("isDark", true)
+                    else -> true
+                }
+                val sb = StringBuilder(256)
+                sb.append(isDark)
+                    .append('|').append(root.optBoolean("widgetLocked", false))
+                    .append('|').append(root.optBoolean("persianDigits", false))
+                    .append('|').append(root.optString("calendarPref", "auto"))
+                    .append('|').append(root.optInt("hijriOffsetDays", 0))
+                    .append('|').append(root.optString("lang", "fa"))
+                    .append('|').append(root.optInt("activeCount", 0))
+                    .append('|').append(root.optInt("hitCount", 0))
+                    .append('|').append(root.optString("title", ""))
+                    .append('|')
+
+                val events = root.optJSONArray("upcomingEvents")
+                if (events != null) {
+                    for (i in 0 until events.length()) {
+                        val ev = events.optJSONObject(i) ?: continue
+                        sb.append(ev.optString("id", ""))
+                            .append(':').append(ev.optString("title", ""))
+                            .append(':').append(ev.optLong("startUtc", 0L))
+                            .append(':').append(ev.optString("category", ""))
+                            .append(':').append(ev.optString("impact", ""))
+                            .append(',')
+                    }
+                }
+                sb.append('|').append(computeListItemsVisualSignature(root))
+                sb.toString()
+            } catch (_: Exception) {
+                jsonStr
+            }
+        }
+
         fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
+            forceFullRebind: Boolean = false
         ) {
             try {
+                // Read SharedPreferences state
+                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                val jsonStr = prefs.getString("flutter.widget_alerts_json", null)
+
+                val hasAuthoritativeTheme = prefs.contains("flutter.widget_is_dark")
+                var isDark = if (hasAuthoritativeTheme) {
+                    prefs.getBoolean("flutter.widget_is_dark", true)
+                } else {
+                    true
+                }
+                var root: JSONObject? = null
+                if (jsonStr != null && jsonStr.isNotEmpty()) {
+                    try {
+                        val parsed = JSONObject(jsonStr)
+                        root = parsed
+                        if (!hasAuthoritativeTheme) {
+                            val themeObj = parsed.optJSONObject("theme")
+                            isDark = when {
+                                themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                                parsed.has("isDark") -> parsed.optBoolean("isDark", true)
+                                else -> true
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                val isLocked = isWidgetLocked(context)
+                val itemsCount = root?.optJSONArray("items")?.length() ?: 0
+                val isEmpty = itemsCount == 0
+                val structuralState = "$isDark|$isLocked|$isEmpty"
+                val listSig = "$isDark|${computeListItemsVisualSignature(root)}"
+
+                if (!forceFullRebind && !isLocked && lastBoundStructuralState[appWidgetId] == structuralState) {
+                    val partialViews = RemoteViews(context.packageName, R.layout.alarmer_appwidget_layout)
+                    if (root != null) {
+                        try {
+                            val activeCount = root.optInt("activeCount", 0)
+                            val headerTitle = root.optString("title", "Alarmer Pro")
+                            val subtitle = root.optString("subtitle", "$activeCount آلارم فعال")
+                            val refreshText = root.optString("refreshText", "⟳ بروزرسانی")
+
+                            partialViews.setTextViewText(R.id.widget_header_title, headerTitle)
+                            partialViews.setTextViewText(R.id.widget_subtitle, subtitle)
+                            partialViews.setTextViewText(R.id.widget_refresh_btn, refreshText)
+                        } catch (_: Exception) {}
+                    }
+                    partialViews.setTextViewText(R.id.widget_live_dot, "● LIVE")
+                    appWidgetManager.partiallyUpdateAppWidget(appWidgetId, partialViews)
+                    if (lastNotifiedListSignature[appWidgetId] != listSig) {
+                        lastNotifiedListSignature[appWidgetId] = listSig
+                        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_listview)
+                    }
+                    return
+                }
+
                 val views = RemoteViews(context.packageName, R.layout.alarmer_appwidget_layout)
 
                 // 1. Silent Background Refresh Button ('⟳ بروزرسانی') -> Broadcast only, does NOT open app!
@@ -758,32 +903,6 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.widget_header_brand, openAppPendingIntent)
-
-                // Read SharedPreferences state
-                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                val jsonStr = prefs.getString("flutter.widget_alerts_json", null)
-
-                val hasAuthoritativeTheme = prefs.contains("flutter.widget_is_dark")
-                var isDark = if (hasAuthoritativeTheme) {
-                    prefs.getBoolean("flutter.widget_is_dark", true)
-                } else {
-                    true
-                }
-                var root: JSONObject? = null
-                if (jsonStr != null && jsonStr.isNotEmpty()) {
-                    try {
-                        val parsed = JSONObject(jsonStr)
-                        root = parsed
-                        if (!hasAuthoritativeTheme) {
-                            val themeObj = parsed.optJSONObject("theme")
-                            isDark = when {
-                                themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
-                                parsed.has("isDark") -> parsed.optBoolean("isDark", true)
-                                else -> true
-                            }
-                        }
-                    } catch (_: Exception) {}
-                }
 
                 // Apply 2-theme styling (Dark vs Light) to container, header, actions, divider, and empty state
                 views.setInt(
@@ -844,7 +963,6 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     } catch (_: Exception) {}
                 }
 
-                val isLocked = isWidgetLocked(context)
                 if (isLocked) {
                     val openPlansIntent = Intent(context, MainActivity::class.java).apply {
                         action = ACTION_OPEN_SUBSCRIPTION_PLANS
@@ -887,6 +1005,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     )
                     views.setOnClickPendingIntent(R.id.widget_locked_container, openPlansPendingIntent)
                     views.setOnClickPendingIntent(R.id.widget_locked_cta, openPlansPendingIntent)
+                    lastBoundStructuralState[appWidgetId] = structuralState
                     appWidgetManager.updateAppWidget(appWidgetId, views)
                     return
                 }
@@ -917,7 +1036,10 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 )
                 views.setPendingIntentTemplate(R.id.widget_listview, itemClickPendingIntent)
 
-                // Push update and notify dataset changed
+                lastBoundStructuralState[appWidgetId] = structuralState
+                lastNotifiedListSignature[appWidgetId] = listSig
+
+                // Push update and notify dataset changed ONCE
                 appWidgetManager.updateAppWidget(appWidgetId, views)
                 appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_listview)
             } catch (_: Exception) {}
@@ -932,7 +1054,6 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     for (appWidgetId in appWidgetIds) {
                         updateAppWidget(context, appWidgetManager, appWidgetId)
                     }
-                    appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_listview)
                 }
             } catch (_: Exception) {}
             AlarmerBentoWidgetProvider.updateAllWidgets(context)
