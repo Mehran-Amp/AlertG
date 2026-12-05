@@ -563,7 +563,7 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.space16,
-        vertical: AppTokens.space6,
+        vertical: 5,
       ),
       child: Dismissible(
         key: Key('history_dismiss_${log.uuid}'),
@@ -573,7 +573,7 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
           padding: const EdgeInsets.symmetric(horizontal: AppTokens.space20),
           decoration: BoxDecoration(
             color: AppTokens.negative,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -594,424 +594,398 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage>
         onDismissed: (_) => _deleteSingleLog(log, lang),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
             onTap: () => showSocialShareSheet(context, log),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             child: Container(
-              padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    theme.colorScheme.surface,
-                    theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(18),
+                color: theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: statusColor.withValues(alpha: isDark ? 0.38 : 0.28),
-                  width: 1.2,
+                  color: statusColor.withValues(alpha: isDark ? 0.30 : 0.22),
+                  width: 1.0,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                    color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Header: Avatar + Symbol & Subtitle + Market Badges + Time
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _buildAssetAvatar(vm, statusColor, theme),
-                      const SizedBox(width: 10),
-                      Expanded(
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Side Directional Accent Bar (Bento Timeline signature)
+                    Container(
+                      width: 4,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        borderRadius: const BorderRadiusDirectional.only(
+                          topStart: Radius.circular(16),
+                          bottomStart: Radius.circular(16),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Wrap(
-                              spacing: 5,
-                              runSpacing: 3,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                            // 1. Two-Sided Hero Row: Avatar + Symbol/Market on Start | Triggered Price + Move % Pill on End
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Text(
-                                  vm.primarySymbol,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14.5,
-                                    color: theme.colorScheme.onSurface,
+                                _buildAssetAvatar(vm, statusColor, theme),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Wrap(
+                                        spacing: 5,
+                                        runSpacing: 3,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            vm.primarySymbol,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 14.5,
+                                              color: theme.colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme.surfaceContainerHighest,
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              vm.exchangeLabel,
+                                              style: TextStyle(
+                                                color: theme.colorScheme.primary,
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                            decoration: BoxDecoration(
+                                              color: statusColor.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              vm.conditionBadge,
+                                              style: TextStyle(
+                                                color: statusColor,
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (vm.secondaryName.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          vm.secondaryName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: theme.colorScheme.onSurface.withValues(alpha: 0.56),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    vm.exchangeLabel,
-                                    style: TextStyle(
-                                      color: theme.colorScheme.primary,
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        displayHeroValue,
+                                        style: TextStyle(
+                                          fontSize: 15.5,
+                                          fontFamily: 'monospace',
+                                          fontWeight: FontWeight.w900,
+                                          color: statusColor,
+                                        ),
+                                      ),
                                     ),
+                                    const SizedBox(height: 3),
+                                    if (vm.formattedMovePercent != null)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: statusColor.withValues(alpha: 0.13),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          vm.formattedMovePercent!,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            fontFamily: 'monospace',
+                                            color: statusColor,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      Text(
+                                        '$clockTime · $timeAgo',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontFamily: 'monospace',
+                                          color: theme.colorScheme.onSurface.withValues(alpha: 0.52),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 8),
+
+                            // 2. Clean Flat Condition & Metrics Line (no nested gray box clutter)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 1.5),
+                                  child: Icon(
+                                    vm.isSuppressed
+                                        ? Icons.shield_outlined
+                                        : (vm.isUpward
+                                            ? Icons.trending_up_rounded
+                                            : (vm.isDownward
+                                                ? Icons.trending_down_rounded
+                                                : Icons.notifications_active_rounded)),
+                                    size: 13.5,
+                                    color: statusColor,
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: statusColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
+                                const SizedBox(width: 5),
+                                Expanded(
                                   child: Text(
-                                    vm.conditionBadge,
+                                    vm.conditionHeadline,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: statusColor,
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.colorScheme.onSurface.withValues(alpha: 0.84),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            if (vm.secondaryName.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                vm.secondaryName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            clockTime,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w700,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
-                            ),
-                          ),
-                          Text(
-                            timeAgo,
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.48),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
 
-                  const SizedBox(height: 10),
-
-                  // 2. Unified Trigger Highlight Strip (Watchlist-style card section)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: statusColor.withValues(alpha: 0.22),
-                        width: 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              vm.isSuppressed
-                                  ? Icons.shield_outlined
-                                  : (vm.isUpward
-                                      ? Icons.trending_up_rounded
-                                      : (vm.isDownward
-                                          ? Icons.trending_down_rounded
-                                          : Icons.notifications_active_rounded)),
-                              size: 14,
-                              color: statusColor,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                vm.conditionHeadline,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.88),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 7),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Text(
-                                    displayHeroValue,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontFamily: 'monospace',
-                                      fontWeight: FontWeight.w900,
-                                      color: statusColor,
+                            if (vm.formattedPreviousPrice != null ||
+                                vm.formattedTargetText != null ||
+                                hasSecondaryVolume) ...[
+                              const SizedBox(height: 5),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 3,
+                                children: [
+                                  if (vm.formattedTargetText != null)
+                                    _buildMetricRef(
+                                      AppStrings.get('history_target_label', lang),
+                                      vm.formattedTargetText!,
+                                      theme,
                                     ),
-                                  ),
-                                ),
+                                  if (vm.formattedPreviousPrice != null)
+                                    _buildMetricRef(
+                                      AppStrings.get('history_previous_price', lang),
+                                      vm.formattedPreviousPrice!,
+                                      theme,
+                                    ),
+                                  if (hasSecondaryVolume)
+                                    _buildMetricRef(
+                                      AppStrings.get('history_volume_label', lang),
+                                      vm.formattedVolumeText!,
+                                      theme,
+                                    ),
+                                ],
                               ),
-                            ),
-                            if (vm.formattedMovePercent != null) ...[
-                              const SizedBox(width: 8),
+                            ],
+
+                            // 3. Pinned Strategy Note Chip (only when present)
+                            if (vm.hasNote) ...[
+                              const SizedBox(height: 7),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: statusColor.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(7),
+                                  color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Text(
-                                  vm.formattedMovePercent!,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    fontFamily: 'monospace',
-                                    color: statusColor,
-                                  ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.edit_note_rounded,
+                                      size: 15,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Expanded(
+                                      child: Text(
+                                        vm.cleanedNote!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
+
+                            // 4. Compact Action Footer: Timestamp + Status on Start | Share Card + Copy + Delete on End
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: statusColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          '${vm.isSuppressed ? AppStrings.get('filter_suppressed', lang) : AppStrings.get('filter_triggered', lang)} · $clockTime ($timeAgo)',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.colorScheme.onSurface.withValues(alpha: 0.50),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    InkWell(
+                                      onTap: () => showSocialShareSheet(context, log),
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.primary.withValues(alpha: 0.11),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.image_outlined,
+                                              size: 13,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              AppStrings.get('history_share_card', lang),
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: theme.colorScheme.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    InkWell(
+                                      onTap: () {
+                                        final textToCopy = HistoryLogPresenter.buildShareCaption(
+                                          vm,
+                                          cardLang: lang,
+                                          calendarPref: calendarPref,
+                                          hijriOffsetDays: hijriOffsetDays,
+                                        );
+                                        Clipboard.setData(ClipboardData(text: textToCopy));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(AppStrings.get('history_copied', lang)),
+                                            duration: const Duration(seconds: 2),
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      },
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.copy_rounded,
+                                              size: 12.5,
+                                              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              AppStrings.get('history_copy', lang),
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    InkWell(
+                                      onTap: () => _deleteSingleLog(log, lang),
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 15,
+                                          color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ],
                         ),
-                        if (vm.formattedPreviousPrice != null ||
-                            vm.formattedTargetText != null ||
-                            hasSecondaryVolume) ...[
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              if (vm.formattedPreviousPrice != null)
-                                _buildMetricRef(
-                                  AppStrings.get('history_previous_price', lang),
-                                  vm.formattedPreviousPrice!,
-                                  theme,
-                                ),
-                              if (vm.formattedTargetText != null)
-                                _buildMetricRef(
-                                  AppStrings.get('history_target_label', lang),
-                                  vm.formattedTargetText!,
-                                  theme,
-                                ),
-                              if (hasSecondaryVolume)
-                                _buildMetricRef(
-                                  AppStrings.get('history_volume_label', lang),
-                                  vm.formattedVolumeText!,
-                                  theme,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  // 3. Custom Strategy Note (cleaned & distinct)
-                  if (vm.hasNote) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.24),
-                          width: 0.9,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.edit_note_rounded,
-                            size: 16,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              vm.cleanedNote!,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                   ],
-
-                  // 4. Footer: Status indicator + Share Studio CTA + Copy + Delete
-                  const SizedBox(height: 9),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: statusColor,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                vm.isSuppressed
-                                    ? AppStrings.get('filter_suppressed', lang)
-                                    : AppStrings.get('filter_triggered', lang),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.52),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          InkWell(
-                            onTap: () => showSocialShareSheet(context, log),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: theme.colorScheme.primary.withValues(alpha: 0.30),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.image_outlined,
-                                    size: 13.5,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    AppStrings.get('history_share_card', lang),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          InkWell(
-                            onTap: () {
-                              final textToCopy = HistoryLogPresenter.buildShareCaption(
-                                vm,
-                                cardLang: lang,
-                                calendarPref: calendarPref,
-                                hijriOffsetDays: hijriOffsetDays,
-                              );
-                              Clipboard.setData(ClipboardData(text: textToCopy));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(AppStrings.get('history_copied', lang)),
-                                  duration: const Duration(seconds: 2),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4.5),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.copy_rounded,
-                                    size: 13,
-                                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    AppStrings.get('history_copy', lang),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          InkWell(
-                            onTap: () => _deleteSingleLog(log, lang),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.all(4.5),
-                              child: Icon(
-                                Icons.delete_outline_rounded,
-                                size: 15,
-                                color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),

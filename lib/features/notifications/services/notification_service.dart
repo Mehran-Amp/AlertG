@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../models/alert_dispatch_result.dart';
+import '../utils/notification_banner_presenter.dart';
 import '../../settings/models/app_settings.dart';
 import '../../settings/utils/quiet_hours.dart';
 import '../../../core/services/tts_service.dart';
@@ -606,13 +607,20 @@ class NotificationService implements NotificationServiceInterface {
         .toLowerCase()
         .trim();
 
+    final banner = NotificationBannerPresenter.present(
+      title: title,
+      body: body,
+      lang: settings.language,
+      persianDigits: settings.usePersianPriceDigits,
+    );
+
     final androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,
       channelDescription: channelDescription,
       importance: (effSound || effVibration) ? Importance.max : Importance.high,
       priority: Priority.max,
-      ticker: '⚡ Price Alert Triggered',
+      ticker: banner.cleanTitle,
       enableVibration: false,          // 3C-2: vibration played by playAlarm, not the OS channel
       vibrationPattern: null,          // 3C-2
       playSound: false,                // 3C-2: sound played by playAlarm
@@ -623,15 +631,17 @@ class NotificationService implements NotificationServiceInterface {
       showWhen: true,
       when: DateTime.now().millisecondsSinceEpoch,
       enableLights: effFlash || effSound || effVibration,
-      ledColor: const Color.fromARGB(255, 255, 0, 0),
+      ledColor: banner.accentColor,
       ledOnMs: 1000,
       ledOffMs: 500,
-      color: const Color(0xFF0284C7),
+      color: banner.accentColor,
       colorized: true,
+      subText: banner.summarySubText,
+      largeIcon: ByteArrayAndroidBitmap(banner.avatarPngBytes),
       styleInformation: BigTextStyleInformation(
-        body,
-        contentTitle: title,
-        summaryText: 'SignalAlert',
+        banner.expandedBody,
+        contentTitle: banner.cleanTitle,
+        summaryText: banner.summarySubText,
       ),
     );
 
@@ -639,6 +649,7 @@ class NotificationService implements NotificationServiceInterface {
       presentAlert: true,
       presentBadge: true,
       presentSound: effSound,
+      subtitle: banner.summarySubText,
       interruptionLevel: InterruptionLevel.timeSensitive,
     );
 
@@ -647,11 +658,11 @@ class NotificationService implements NotificationServiceInterface {
 
     // 1. Banner first, one retry on transient plugin failure.
     try {
-      await _plugin.show(id, title, body, details, payload: payload);
+      await _plugin.show(id, banner.cleanTitle, banner.collapsedBody, details, payload: payload);
     } catch (e) {
       debugPrint('⚠️ [NotificationService] show() failed, retrying: $e');
       await Future.delayed(const Duration(milliseconds: 300));
-      await _plugin.show(id, title, body, details, payload: payload);
+      await _plugin.show(id, banner.cleanTitle, banner.collapsedBody, details, payload: payload);
     }
 
     // FLASH-1: independent of sound/vibration/TTS, but muted cleanly in Silent Mode.

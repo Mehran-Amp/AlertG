@@ -10,6 +10,7 @@ import 'package:bitcoin_checker/features/notifications/models/notification_log.d
 import 'package:bitcoin_checker/features/notifications/pages/notification_history_page.dart';
 import 'package:bitcoin_checker/features/notifications/repositories/notification_repository.dart';
 import 'package:bitcoin_checker/features/notifications/utils/history_log_presenter.dart';
+import 'package:bitcoin_checker/features/notifications/utils/notification_banner_presenter.dart';
 import 'package:bitcoin_checker/features/notifications/widgets/history_group_header.dart';
 import 'package:bitcoin_checker/features/notifications/widgets/social_alert_card.dart';
 import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
@@ -410,6 +411,42 @@ void main() {
       expect(calledMethod, 'shareImage');
       expect(calledArgs?['filePath'], '/tmp/alert_test.png');
       expect(calledArgs?['text'], 'فولاد صف خرید');
+    });
+
+    test('NotificationBannerPresenter produces dynamic emerald/coral colors, clean terminal copy, and valid offline PNG largeIcon', () {
+      final upBanner = NotificationBannerPresenter.present(
+        title: '🟢 BTC/USDT +3.25% \$96,500 ▲',
+        body: '🏛️ Binance\n🎯 Target: \$95,000\n📝 Take profit 25%',
+        lang: 'en',
+        persianDigits: false,
+      );
+      expect(upBanner.isUpward, isTrue);
+      expect(upBanner.isDownward, isFalse);
+      expect(upBanner.accentColor, NotificationBannerPresenter.emeraldUp);
+      expect(upBanner.tickerSymbol, 'BTC');
+      expect(upBanner.summarySubText, 'Binance');
+      expect(upBanner.cleanTitle.startsWith('🟢'), isFalse);
+      expect(upBanner.collapsedBody, contains('Target: \$95,000'));
+      expect(upBanner.collapsedBody, contains('📝 Note: Take profit 25%'));
+      expect(upBanner.expandedBody, isNot(contains('🏛️')));
+      // Verify valid 8-byte PNG signature
+      expect(upBanner.avatarPngBytes.length, greaterThan(100));
+      expect(upBanner.avatarPngBytes.sublist(0, 8), equals([137, 80, 78, 71, 13, 10, 26, 10]));
+
+      final downIranBanner = NotificationBannerPresenter.present(
+        title: '🔴 طلای ۱۸ عیار -1.80% 26,100,000 تومان ▼',
+        body: '🏛️ Iran Market\nکاهش قیمت زیر محدوده ۲۶,۵۰۰,۰۰۰ تومان\n📝 خرید پله اول',
+        lang: 'fa',
+        persianDigits: true,
+      );
+      expect(downIranBanner.isDownward, isTrue);
+      expect(downIranBanner.isUpward, isFalse);
+      expect(downIranBanner.accentColor, NotificationBannerPresenter.coralDown);
+      expect(downIranBanner.tickerSymbol, 'GOLD');
+      expect(downIranBanner.summarySubText, 'بازار ایران');
+      expect(downIranBanner.cleanTitle.startsWith('🔴'), isFalse);
+      expect(downIranBanner.expandedBody, contains('📝 یادداشت: خرید پله اول'));
+      expect(downIranBanner.avatarPngBytes.sublist(0, 8), equals([137, 80, 78, 71, 13, 10, 26, 10]));
     });
   });
 }
