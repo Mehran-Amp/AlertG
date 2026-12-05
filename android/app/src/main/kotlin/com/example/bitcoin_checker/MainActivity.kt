@@ -171,6 +171,12 @@ class MainActivity : FlutterActivity() {
                     val explicitLocked = call.argument<Boolean>("widgetLocked")
                     val digitsExplicit = call.argument<Boolean>("digitsExplicit") ?: false
                     val explicitPersianDigits = call.argument<Boolean>("persianDigits")
+                    val calendarExplicit = call.argument<Boolean>("calendarExplicit") ?: false
+                    val explicitCalendarPref = call.argument<String>("calendarPref")
+                    val hijriOffsetExplicit = call.argument<Boolean>("hijriOffsetExplicit") ?: false
+                    val explicitHijriOffset = call.argument<Int>("hijriOffsetDays")
+                    val langExplicit = call.argument<Boolean>("langExplicit") ?: false
+                    val explicitLang = call.argument<String>("lang")
                     val themeOnly = call.argument<Boolean>("themeOnly") ?: false
                     val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                     val editor = prefs.edit()
@@ -231,6 +237,58 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    val resolvedCalendarPref: String = when {
+                        calendarExplicit && !explicitCalendarPref.isNullOrBlank() -> {
+                            editor.putString("flutter.widget_calendar_pref", explicitCalendarPref)
+                            explicitCalendarPref
+                        }
+                        prefs.contains("flutter.widget_calendar_pref") -> {
+                            prefs.getString("flutter.widget_calendar_pref", "auto") ?: "auto"
+                        }
+                        else -> {
+                            try {
+                                org.json.JSONObject(json).optString("calendarPref", "auto").ifBlank { "auto" }
+                            } catch (_: Exception) {
+                                explicitCalendarPref ?: "auto"
+                            }
+                        }
+                    }
+
+                    val resolvedHijriOffset: Int = when {
+                        hijriOffsetExplicit && explicitHijriOffset != null -> {
+                            val clamped = explicitHijriOffset.coerceIn(-1, 1)
+                            editor.putInt("flutter.widget_hijri_offset", clamped)
+                            clamped
+                        }
+                        prefs.contains("flutter.widget_hijri_offset") -> {
+                            prefs.getInt("flutter.widget_hijri_offset", 0).coerceIn(-1, 1)
+                        }
+                        else -> {
+                            try {
+                                org.json.JSONObject(json).optInt("hijriOffsetDays", 0).coerceIn(-1, 1)
+                            } catch (_: Exception) {
+                                (explicitHijriOffset ?: 0).coerceIn(-1, 1)
+                            }
+                        }
+                    }
+
+                    val resolvedLang: String = when {
+                        langExplicit && !explicitLang.isNullOrBlank() -> {
+                            editor.putString("flutter.widget_lang", explicitLang)
+                            explicitLang
+                        }
+                        prefs.contains("flutter.widget_lang") -> {
+                            prefs.getString("flutter.widget_lang", "fa") ?: "fa"
+                        }
+                        else -> {
+                            try {
+                                org.json.JSONObject(json).optString("lang", "fa").ifBlank { "fa" }
+                            } catch (_: Exception) {
+                                explicitLang ?: "fa"
+                            }
+                        }
+                    }
+
                     val existingJson = prefs.getString("flutter.widget_alerts_json", null)
                     val finalJson = try {
                         val baseJson = if (themeOnly && !existingJson.isNullOrEmpty()) existingJson else json
@@ -239,6 +297,9 @@ class MainActivity : FlutterActivity() {
                             root.put("isDark", resolvedIsDark)
                             root.put("widgetLocked", resolvedLocked)
                             root.put("persianDigits", resolvedPersianDigits)
+                            root.put("calendarPref", resolvedCalendarPref)
+                            root.put("hijriOffsetDays", resolvedHijriOffset)
+                            root.put("lang", resolvedLang)
                             val themeObj = root.optJSONObject("theme") ?: org.json.JSONObject()
                             themeObj.put("isDark", if (resolvedIsDark) 1 else 0)
                             root.put("theme", themeObj)

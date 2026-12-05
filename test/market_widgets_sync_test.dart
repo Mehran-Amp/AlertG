@@ -1,0 +1,323 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
+import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
+import 'package:bitcoin_checker/features/notifications/background/persistent_notification_text.dart';
+import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
+import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
+
+AlertRule _rule({
+  String uuid = 'r1',
+  String baseCurrency = 'BTC',
+  String counterCurrency = 'USDT',
+  String marketSymbol = 'BTCUSDT',
+  String exchangeId = 'binance',
+  AlertConditionType conditionType = AlertConditionType.priceThreshold,
+  AlertDirection direction = AlertDirection.above,
+  TriggerMode triggerMode = TriggerMode.oneShot,
+  double? targetPrice = 100000,
+  double? percent,
+  double? deltaAbsolute,
+  double? basePrice = 90000,
+  double? lastCheckedPrice = 95000,
+  bool isActive = true,
+  bool isTriggered = false,
+}) {
+  return AlertRule(
+    uuid: uuid,
+    baseCurrency: baseCurrency,
+    counterCurrency: counterCurrency,
+    marketSymbol: marketSymbol,
+    exchangeId: exchangeId,
+    checkIntervalSeconds: 60,
+    conditionType: conditionType,
+    direction: direction,
+    triggerMode: triggerMode,
+    targetPrice: targetPrice,
+    percent: percent,
+    deltaAbsolute: deltaAbsolute,
+    basePrice: basePrice,
+    lastCheckedPrice: lastCheckedPrice,
+    isActive: isActive,
+    isTriggered: isTriggered,
+    createdAt: DateTime.utc(2026, 12, 4, 12, 0),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('NativeWidgetSyncService.resolveMarketGroup — 4 dedicated markets', () {
+    test('classifies Crypto alerts including global exchanges, Tether, and CryptoMacro', () {
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'binance', marketSymbol: 'BTCUSDT')),
+        NativeWidgetSyncService.marketCrypto,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'bybit', marketSymbol: 'SOLUSDT', baseCurrency: 'SOL')),
+        NativeWidgetSyncService.marketCrypto,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'tabdeal', marketSymbol: 'BTCIRT', baseCurrency: 'BTC', counterCurrency: 'IRT')),
+        NativeWidgetSyncService.marketCrypto,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'USDT_TABDEAL', baseCurrency: 'USDT_TABDEAL', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketCrypto,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'BTC.D', baseCurrency: 'BTC.D', counterCurrency: '%')),
+        NativeWidgetSyncService.marketCrypto,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'TOTAL', baseCurrency: 'TOTAL', counterCurrency: 'B USD')),
+        NativeWidgetSyncService.marketCrypto,
+      );
+    });
+
+    test('classifies US & Global Stocks, ETFs, Indices, and non-precious Commodities', () {
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'AAPL', baseCurrency: 'AAPL', counterCurrency: 'USD')),
+        NativeWidgetSyncService.marketUsStocks,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'NVDA', baseCurrency: 'NVDA', counterCurrency: 'USD')),
+        NativeWidgetSyncService.marketUsStocks,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'SPY', baseCurrency: 'SPY', counterCurrency: 'USD')),
+        NativeWidgetSyncService.marketUsStocks,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'CL=F', baseCurrency: 'OIL_WTI', counterCurrency: 'USD')),
+        NativeWidgetSyncService.marketUsStocks,
+      );
+    });
+
+    test('classifies Tehran Bourse (tsetmc + Bourse leaders/funds on iran_market)', () {
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'tsetmc', marketSymbol: '46348559193224090', baseCurrency: 'فولاد', counterCurrency: 'IRR')),
+        NativeWidgetSyncService.marketTehranBourse,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_bourse', marketSymbol: 'شستا', baseCurrency: 'شستا', counterCurrency: 'IRR')),
+        NativeWidgetSyncService.marketTehranBourse,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'TEDPIX', baseCurrency: 'TEDPIX', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketTehranBourse,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'FOOLAD', baseCurrency: 'FOOLAD', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketTehranBourse,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'AHRAM', baseCurrency: 'AHRAM', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketTehranBourse,
+      );
+    });
+
+    test('classifies Gold, Coins, Digital Gold & FX (both Iran free market and global)', () {
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'GERAM18', baseCurrency: 'GERAM18', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketGoldFx,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'COIN_EMAMI', baseCurrency: 'COIN_EMAMI', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketGoldFx,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'USD_TMN', baseCurrency: 'USD_TMN', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketGoldFx,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'iran_market', marketSymbol: 'GOLD_TABDEAL', baseCurrency: 'GOLD_TABDEAL', counterCurrency: 'TMN')),
+        NativeWidgetSyncService.marketGoldFx,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'GC=F', baseCurrency: 'GOLD', counterCurrency: 'USD')),
+        NativeWidgetSyncService.marketGoldFx,
+      );
+      expect(
+        NativeWidgetSyncService.resolveMarketGroup(_rule(exchangeId: 'global_stocks', marketSymbol: 'EURUSD=X', baseCurrency: 'EURUSD', counterCurrency: 'USD')),
+        NativeWidgetSyncService.marketGoldFx,
+      );
+    });
+  });
+
+  group('NativeWidgetSyncService — active-only flag & single shared payload sync', () {
+    const lifecycleChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+    const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(lifecycleChannel, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(widgetChannel, null);
+    });
+
+    test('emits isTrulyActive, marketGroup, and calendar prefs in single shared broadcast', () async {
+      final List<Map<dynamic, dynamic>> calls = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(lifecycleChannel, (call) async {
+        calls.add(Map<dynamic, dynamic>.from(call.arguments as Map));
+        return true;
+      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(widgetChannel, (_) async => true);
+
+      final rules = [
+        _rule(uuid: 'active-btc', exchangeId: 'binance', marketSymbol: 'BTCUSDT', isActive: true, isTriggered: false),
+        _rule(
+          uuid: 'recurring-usd',
+          exchangeId: 'iran_market',
+          marketSymbol: 'USD_TMN',
+          baseCurrency: 'USD_TMN',
+          counterCurrency: 'TMN',
+          conditionType: AlertConditionType.percentChange,
+          direction: AlertDirection.bothSides,
+          triggerMode: TriggerMode.recurring,
+          targetPrice: null,
+          percent: 1.5,
+          isActive: true,
+          isTriggered: false,
+        ),
+        _rule(uuid: 'triggered-aapl', exchangeId: 'global_stocks', marketSymbol: 'AAPL', baseCurrency: 'AAPL', counterCurrency: 'USD', isActive: false, isTriggered: true),
+        _rule(uuid: 'paused-bourse', exchangeId: 'tsetmc', marketSymbol: 'فولاد', baseCurrency: 'فولاد', counterCurrency: 'IRR', isActive: false, isTriggered: false),
+      ];
+
+      await NativeWidgetSyncService.syncAlerts(
+        rules,
+        themePalette: AppThemePalette.darkGreen,
+        subscriptionTier: SubscriptionTier.plus,
+        calendarPref: PersistentNotificationText.prefHijri,
+        hijriOffsetDays: 1,
+        lang: 'fa',
+      );
+
+      // Zero extra calls — exactly 1 broadcast updates all 7 home screen widgets
+      expect(calls.length, 1);
+      final args = calls.single;
+      expect(args['calendarExplicit'], isTrue);
+      expect(args['calendarPref'], 'hijri');
+      expect(args['hijriOffsetExplicit'], isTrue);
+      expect(args['hijriOffsetDays'], 1);
+      expect(args['langExplicit'], isTrue);
+      expect(args['lang'], 'fa');
+
+      final payload = jsonDecode(args['json'] as String) as Map<String, dynamic>;
+      expect(payload['activeCount'], 2);
+      expect(payload['calendarPref'], 'hijri');
+      expect(payload['hijriOffsetDays'], 1);
+      expect(payload['lang'], 'fa');
+
+      final items = (payload['items'] as List).cast<Map<String, dynamic>>();
+      expect(items[0]['marketGroup'], 'crypto');
+      expect(items[0]['isTrulyActive'], isTrue);
+      expect(items[1]['marketGroup'], 'gold_fx');
+      expect(items[1]['isTrulyActive'], isTrue);
+      expect(items[2]['marketGroup'], 'us_stocks');
+      expect(items[2]['isTrulyActive'], isFalse);
+      expect(items[3]['marketGroup'], 'tehran_bourse');
+      expect(items[3]['isTrulyActive'], isFalse);
+    });
+  });
+
+  group('Android 5 New AppWidgets wiring, zero-extra-load & calendar table parity', () {
+    test('all 5 providers are registered in Manifest, strings, XML infos, layouts & shared updateAllWidgets', () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      final strings = File('android/app/src/main/res/values/strings.xml').readAsStringSync();
+      final listProvider = File(
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt',
+      ).readAsStringSync();
+      final marketSupport = File(
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/MarketWidgetSupport.kt',
+      ).readAsStringSync();
+      final dateTickerProvider = File(
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerDateTickerWidgetProvider.kt',
+      ).readAsStringSync();
+      final marketLayout = File(
+        'android/app/src/main/res/layout/alarmer_market_widget_layout.xml',
+      ).readAsStringSync();
+      final dateTickerLayout = File(
+        'android/app/src/main/res/layout/alarmer_date_ticker_widget_layout.xml',
+      ).readAsStringSync();
+
+      const expectedProviders = [
+        '.AlarmerCryptoWidgetProvider',
+        '.AlarmerStocksWidgetProvider',
+        '.AlarmerBourseWidgetProvider',
+        '.AlarmerGoldFxWidgetProvider',
+        '.AlarmerDateTickerWidgetProvider',
+      ];
+      for (final p in expectedProviders) {
+        expect(manifest, contains('android:name="$p"'));
+        expect(listProvider, contains('${p.substring(1)}.updateAllWidgets(context)'));
+      }
+
+      const expectedXmlInfos = [
+        'android/app/src/main/res/xml/alarmer_crypto_widget_info.xml',
+        'android/app/src/main/res/xml/alarmer_stocks_widget_info.xml',
+        'android/app/src/main/res/xml/alarmer_bourse_widget_info.xml',
+        'android/app/src/main/res/xml/alarmer_gold_fx_widget_info.xml',
+        'android/app/src/main/res/xml/alarmer_date_ticker_widget_info.xml',
+      ];
+      for (final path in expectedXmlInfos) {
+        expect(File(path).existsSync(), isTrue, reason: '$path must exist');
+      }
+
+      expect(strings, contains('widget_crypto_name'));
+      expect(strings, contains('widget_stocks_name'));
+      expect(strings, contains('widget_bourse_name'));
+      expect(strings, contains('widget_gold_fx_name'));
+      expect(strings, contains('widget_date_ticker_name'));
+
+      // Shared zero-extra-load refresh cooldown & active-only filtering
+      expect(marketSupport, contains('isTrulyActiveItem'));
+      expect(marketSupport, contains('AlarmerAppWidgetProvider.refreshPricesInBackground'));
+      expect(marketSupport, contains('AlarmerAppWidgetProvider.remainingManualCooldownSec'));
+      expect(marketSupport, isNot(contains('HttpURLConnection')));
+
+      expect(dateTickerProvider, contains('AlarmerCalendarHelper.formatTodayTitle'));
+      expect(dateTickerProvider, contains('AlarmerAppWidgetProvider.refreshPricesInBackground'));
+      expect(dateTickerProvider, contains('AlarmerAppWidgetProvider.remainingManualCooldownSec'));
+      expect(dateTickerProvider, isNot(contains('HttpURLConnection')));
+
+      expect(marketLayout, contains('@+id/mkt_grid_container'));
+      expect(marketLayout, contains('@+id/mkt_empty_container'));
+      expect(marketLayout, contains('@+id/mkt_locked_container'));
+
+      expect(dateTickerLayout, contains('@+id/dt_date_title'));
+      expect(dateTickerLayout, contains('@+id/dt_rows_container'));
+      for (int i = 0; i < 8; i++) {
+        expect(dateTickerLayout, contains('@+id/dt_slot_$i'));
+        expect(dateTickerLayout, contains('@+id/dt_symbol_$i'));
+        expect(dateTickerLayout, contains('@+id/dt_pct_$i'));
+        expect(dateTickerLayout, contains('@+id/dt_price_$i'));
+      }
+    });
+
+    test('AlarmerCalendarHelper.kt keeps exact Umm al-Qura and Jalali lookup tables synced with Dart', () {
+      final dartSrc = File(
+        'lib/features/notifications/background/persistent_notification_text.dart',
+      ).readAsStringSync();
+      final ktSrc = File(
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerCalendarHelper.kt',
+      ).readAsStringSync();
+
+      // Spot check boundary constants shared verbatim between Dart & Kotlin
+      expect(dartSrc, contains('3610, 3965, 4318'));
+      expect(ktSrc, contains('3610, 3965, 4318'));
+      expect(dartSrc, contains('38693, 39047'));
+      expect(ktSrc, contains('38693, 39047'));
+      expect(dartSrc, contains('2741, 1706'));
+      expect(ktSrc, contains('2741, 1706'));
+      expect(dartSrc, contains('-61, 9, 38, 199, 426'));
+      expect(ktSrc, contains('-61, 9, 38, 199, 426'));
+    });
+  });
+}

@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../features/alert_engine/models/alert_rule.dart';
 import '../../features/exchanges/stocks/iran_domestic_exchange.dart';
+import '../../features/notifications/background/persistent_notification_text.dart';
 import '../../features/settings/models/app_settings.dart';
 import '../../features/subscription/models/subscription_tier.dart';
 import '../../features/subscription/services/subscription_policy.dart';
 import '../utils/format_utils.dart';
+import 'catalog_sync_service.dart';
 import 'server_alert_service.dart';
 
 /// Resolved presentation model for a single compact 2-line financial row in the Home Widget.
@@ -62,6 +64,15 @@ class NativeWidgetSyncService {
   static bool _isDarkTheme = true;
   static bool _isWidgetLocked = false;
   static bool _persianPriceDigits = false;
+  static String _calendarPref = PersistentNotificationText.prefAuto;
+  static int _hijriOffsetDays = 0;
+  static String _language = 'fa';
+
+  /// Canonical Home Widget market buckets for client-side filtering (zero extra API calls).
+  static const String marketCrypto = 'crypto';
+  static const String marketUsStocks = 'us_stocks';
+  static const String marketTehranBourse = 'tehran_bourse';
+  static const String marketGoldFx = 'gold_fx';
 
   /// Resolves any of the 10 app palettes into the widget's 2-theme model:
   /// Dark (true) for all dark* palettes, Light (false) for all light* palettes.
@@ -103,6 +114,15 @@ class NativeWidgetSyncService {
   /// Current resolved Persian digit setting for Home Screen widget prices & percentages.
   static bool get currentPersianPriceDigits => _persianPriceDigits;
 
+  /// Current resolved calendar preference ('auto' | 'jalali' | 'gregorian' | 'hijri').
+  static String get currentCalendarPref => _calendarPref;
+
+  /// Current resolved Hijri offset days (-1..+1).
+  static int get currentHijriOffsetDays => _hijriOffsetDays;
+
+  /// Current resolved widget display language code.
+  static String get currentLanguage => _language;
+
   /// Updates this isolate's cached widget theme without triggering a native write.
   /// Used to keep the background service isolate aligned with UI theme switches.
   static void setCachedDarkTheme(bool isDark) {
@@ -117,6 +137,19 @@ class NativeWidgetSyncService {
   /// Updates this isolate's cached Persian digit preference without triggering a native write.
   static void setCachedPersianPriceDigits(bool enabled) {
     _persianPriceDigits = enabled;
+  }
+
+  /// Updates this isolate's cached calendar preference without triggering a native write.
+  static void setCachedCalendarPref(
+    String calendarPref,
+    int hijriOffsetDays, {
+    String? lang,
+  }) {
+    _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
+    _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
+    if (lang != null && lang.trim().isNotEmpty) {
+      _language = lang.trim();
+    }
   }
 
   static const Map<String, String> _conciseIranNames = {
@@ -221,6 +254,180 @@ class NativeWidgetSyncService {
         counter == 'IRR' ||
         rule.counterCurrency.contains('تومان') ||
         rule.counterCurrency.contains('ریال');
+  }
+
+  static const Set<String> _cryptoMacroSymbols = {
+    'TOTAL',
+    'TOTAL2',
+    'TOTAL3',
+    'BTC.D',
+    'USDT.D',
+    'ETH.D',
+    'CRYPTO_FGI',
+  };
+
+  static const Set<String> _globalGoldFxSymbols = {
+    'GOLD',
+    'GC=F',
+    'SILVER',
+    'SI=F',
+    'XAUUSD',
+    'XAGUSD',
+    'XAU',
+    'XAG',
+    'XAU_USD',
+    'XAG_USD',
+    'PLATINUM',
+    'PL=F',
+    'PALLADIUM',
+    'PA=F',
+    'DXY',
+    'DX-Y.NYB',
+    'EURUSD',
+    'GBPUSD',
+    'USDJPY',
+    'USDCHF',
+    'USDCAD',
+    'AUDUSD',
+    'NZDUSD',
+    'EURGBP',
+    'EURJPY',
+    'GBPJPY',
+    'USDTRY',
+    'USDAED',
+  };
+
+  /// Returns whether [rule] is currently active and waiting (excludes paused & one-shot triggered alerts).
+  static bool isTrulyActiveRule(AlertRule rule) {
+    final isPermanentRecurring =
+        (rule.conditionType == AlertConditionType.percentChange &&
+            rule.direction == AlertDirection.bothSides) ||
+        (rule.conditionType == AlertConditionType.absolutePriceChange &&
+            rule.triggerMode == TriggerMode.recurring);
+    final isTriggeredOneShot = !isPermanentRecurring && rule.isTriggered;
+    final isPaused = !isPermanentRecurring && !rule.isActive && !rule.isTriggered;
+    return rule.isActive && !isTriggeredOneShot && !isPaused;
+  }
+
+  /// Classifies any [AlertRule] into one of the 4 Home Widget markets
+  /// ('crypto', 'us_stocks', 'tehran_bourse', 'gold_fx') without network calls.
+  static String resolveMarketGroup(AlertRule rule) {
+    final ex = rule.exchangeId.toLowerCase().trim();
+    final symUpper = rule.marketSymbol.toUpperCase().trim();
+    final baseUpper = rule.baseCurrency.toUpperCase().trim();
+
+    if (isBourseRule(rule)) {
+      return marketTehranBourse;
+    }
+
+    if (ex == 'iran_market' || ex == 'iran_domestic') {
+      if (symUpper == 'TEDPIX' ||
+          symUpper == 'TEDPIX_EQUAL' ||
+          symUpper == 'IFX' ||
+          baseUpper == 'TEDPIX' ||
+          baseUpper == 'TEDPIX_EQUAL' ||
+          baseUpper == 'IFX') {
+        return marketTehranBourse;
+      }
+      String? cat;
+      for (final asset in IranDomesticExchange.predefinedAssets) {
+        final code = (asset['symbol']?.toString() ?? '').toUpperCase();
+        if (code == symUpper || code == baseUpper) {
+          cat = asset['cat']?.toString();
+          break;
+        }
+      }
+      if (cat == 'GoldFunds' ||
+          cat == 'LeveragedFunds' ||
+          cat == 'IndexFunds' ||
+          cat == 'TopStocks' ||
+          cat == 'Bourse') {
+        return marketTehranBourse;
+      }
+      if (cat == 'Tether') {
+        return marketCrypto;
+      }
+      if (cat == 'Gold' ||
+          cat == 'Coins' ||
+          cat == 'DigitalGold' ||
+          cat == 'Currencies') {
+        return marketGoldFx;
+      }
+      if (symUpper.startsWith('USDT_') || baseUpper.startsWith('USDT_')) {
+        return marketCrypto;
+      }
+      if (symUpper.startsWith('GERAM') ||
+          symUpper.startsWith('MESGHAL') ||
+          symUpper.startsWith('MITHQAL') ||
+          symUpper.startsWith('GOLD_') ||
+          symUpper.startsWith('COIN_') ||
+          symUpper.startsWith('SEKE_') ||
+          symUpper.startsWith('XAUT_') ||
+          symUpper.endsWith('_TMN') ||
+          symUpper.contains('_REMIT') ||
+          symUpper == 'CNY_REMIT') {
+        return marketGoldFx;
+      }
+      return marketGoldFx;
+    }
+
+    if (ex == 'forex' || ex == 'metals' || ex == 'commodities') {
+      return marketGoldFx;
+    }
+
+    if (ex == 'tabdeal' || ex == 'kifpool') {
+      if (baseUpper == 'PAXG' ||
+          baseUpper == 'XAUT' ||
+          symUpper.startsWith('GOLD_') ||
+          symUpper.startsWith('XAUT_')) {
+        return marketGoldFx;
+      }
+      return marketCrypto;
+    }
+
+    if (_cryptoMacroSymbols.contains(symUpper) ||
+        _cryptoMacroSymbols.contains(baseUpper)) {
+      return marketCrypto;
+    }
+
+    if (ex == 'global_stocks' ||
+        ex == 'stocks' ||
+        ex == 'wallstreet' ||
+        ex == 'yahoo' ||
+        ex == 'macro' ||
+        ex == 'bonds') {
+      if (_globalGoldFxSymbols.contains(symUpper) ||
+          _globalGoldFxSymbols.contains(baseUpper) ||
+          symUpper.endsWith('=X') ||
+          baseUpper.endsWith('=X')) {
+        return marketGoldFx;
+      }
+      for (final item in CatalogSyncService.instance.items) {
+        final itemId = item.id.toUpperCase().trim();
+        final itemSym = item.symbol.toUpperCase().trim();
+        if (itemId == symUpper ||
+            itemSym == symUpper ||
+            itemId == baseUpper ||
+            itemSym == baseUpper) {
+          if (item.category == 'forex') {
+            return marketGoldFx;
+          }
+          if (item.category == 'commodity' &&
+              (itemId.contains('GOLD') ||
+                  itemId.contains('SILVER') ||
+                  itemId.contains('XAU') ||
+                  itemId.contains('XAG') ||
+                  itemId.contains('PLATINUM') ||
+                  itemId.contains('PALLADIUM'))) {
+            return marketGoldFx;
+          }
+          break;
+        }
+      }
+      return marketUsStocks;
+    }
+
+    return marketCrypto;
   }
 
   /// Resolves a crisp, human-readable Persian title for Iranian market assets
@@ -814,6 +1021,8 @@ class NativeWidgetSyncService {
     bool? enforcePlanOverride,
     bool? persianDigits,
     String? lang,
+    String? calendarPref,
+    int? hijriOffsetDays,
     bool themeOnly = false,
   }) async {
     try {
@@ -835,6 +1044,18 @@ class NativeWidgetSyncService {
       if (persianDigits != null) {
         _persianPriceDigits = persianDigits;
       }
+      final bool calendarExplicit = calendarPref != null;
+      if (calendarPref != null) {
+        _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
+      }
+      final bool hijriOffsetExplicit = hijriOffsetDays != null;
+      if (hijriOffsetDays != null) {
+        _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
+      }
+      final bool langExplicit = lang != null && lang.trim().isNotEmpty;
+      if (langExplicit) {
+        _language = lang.trim();
+      }
 
       final items = rules.map((rule) {
         final vm = computeRowViewModel(rule, persianDigits: _persianPriceDigits);
@@ -847,6 +1068,8 @@ class NativeWidgetSyncService {
         final isTriggeredOneShot = !isPermanentRecurring && rule.isTriggered;
         final isPaused =
             !isPermanentRecurring && !rule.isActive && !rule.isTriggered;
+        final isTrulyActive = rule.isActive && !isTriggeredOneShot && !isPaused;
+        final marketGroup = resolveMarketGroup(rule);
         final effTarget = rule.targetPrice ??
             rule.upperTargetPrice ??
             rule.lowerTargetPrice ??
@@ -872,6 +1095,8 @@ class NativeWidgetSyncService {
           'isDone': vm.isDone,
           'isTriggered': isTriggeredOneShot,
           'isPaused': isPaused,
+          'isTrulyActive': isTrulyActive,
+          'marketGroup': marketGroup,
           'isNearTarget': vm.isNearTarget,
           'isIranAsset': vm.isIranAsset,
           'isBourseAsset': isBourse,
@@ -896,9 +1121,8 @@ class NativeWidgetSyncService {
         };
       }).toList();
 
-      final activeCount =
-          rules.where((r) => r.isActive && !r.isTriggered).length;
-      final hitCount = rules.where((r) => r.isTriggered || !r.isActive).length;
+      final activeCount = rules.where(isTrulyActiveRule).length;
+      final hitCount = rules.where((r) => !isTrulyActiveRule(r)).length;
       final timeNow = DateFormat('HH:mm').format(DateTime.now());
       final subtitle = hitCount > 0
           ? '$activeCount فعال • $hitCount زده‌شده • $timeNow'
@@ -919,6 +1143,12 @@ class NativeWidgetSyncService {
         'planExplicit': planExplicit,
         'persianDigits': _persianPriceDigits,
         'digitsExplicit': digitsExplicit,
+        'calendarPref': _calendarPref,
+        'calendarExplicit': calendarExplicit,
+        'hijriOffsetDays': _hijriOffsetDays,
+        'hijriOffsetExplicit': hijriOffsetExplicit,
+        'lang': _language,
+        'langExplicit': langExplicit,
         'theme': buildWidgetThemeMap(isDark: _isDarkTheme),
         'items': items,
       };
@@ -932,6 +1162,12 @@ class NativeWidgetSyncService {
         'widgetLocked': _isWidgetLocked,
         'digitsExplicit': digitsExplicit,
         'persianDigits': _persianPriceDigits,
+        'calendarExplicit': calendarExplicit,
+        'calendarPref': _calendarPref,
+        'hijriOffsetExplicit': hijriOffsetExplicit,
+        'hijriOffsetDays': _hijriOffsetDays,
+        'langExplicit': langExplicit,
+        'lang': _language,
         'themeOnly': themeOnly,
       };
 
@@ -988,12 +1224,35 @@ class NativeWidgetSyncService {
     );
   }
 
-  /// Sync theme, subscription plan lock, and optional Persian digits in a single atomic broadcast.
+  /// Sync calendar preference, Hijri offset, and display language for the Date Widget.
+  static Future<void> syncCalendarPref({
+    required String calendarPref,
+    required int hijriOffsetDays,
+    String? lang,
+  }) async {
+    _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
+    _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
+    if (lang != null && lang.trim().isNotEmpty) {
+      _language = lang.trim();
+    }
+    await syncAlerts(
+      _cachedRules,
+      calendarPref: _calendarPref,
+      hijriOffsetDays: _hijriOffsetDays,
+      lang: _language,
+      themeOnly: _cachedRules.isEmpty,
+    );
+  }
+
+  /// Sync theme, subscription plan lock, optional Persian digits, and calendar preferences atomically.
   static Future<void> syncThemeAndPlan({
     required AppThemePalette palette,
     required SubscriptionTier tier,
     bool? enforceOverride,
     bool? persianDigits,
+    String? calendarPref,
+    int? hijriOffsetDays,
+    String? lang,
   }) async {
     _isDarkTheme = isDarkPalette(palette);
     _isWidgetLocked =
@@ -1001,12 +1260,24 @@ class NativeWidgetSyncService {
     if (persianDigits != null) {
       _persianPriceDigits = persianDigits;
     }
+    if (calendarPref != null) {
+      _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
+    }
+    if (hijriOffsetDays != null) {
+      _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
+    }
+    if (lang != null && lang.trim().isNotEmpty) {
+      _language = lang.trim();
+    }
     await syncAlerts(
       _cachedRules,
       themePalette: palette,
       subscriptionTier: tier,
       enforcePlanOverride: enforceOverride,
       persianDigits: persianDigits,
+      calendarPref: calendarPref,
+      hijriOffsetDays: hijriOffsetDays,
+      lang: lang,
       themeOnly: _cachedRules.isEmpty,
     );
   }

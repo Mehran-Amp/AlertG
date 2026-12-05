@@ -111,6 +111,94 @@
                 android:resource="@xml/alarmer_bento_widget_info" />
         </receiver>
 
+        <!-- 1. Crypto Market Active Alerts AppWidget -->
+        <receiver
+            android:name=".AlarmerCryptoWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_crypto_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_CRYPTO_REFRESH" />
+                <action android:name="com.example.bitcoin_checker.ACTION_CRYPTO_NEXT_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_CRYPTO_PREV_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/alarmer_crypto_widget_info" />
+        </receiver>
+
+        <!-- 2. US & Global Stocks Active Alerts AppWidget -->
+        <receiver
+            android:name=".AlarmerStocksWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_stocks_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_STOCKS_REFRESH" />
+                <action android:name="com.example.bitcoin_checker.ACTION_STOCKS_NEXT_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_STOCKS_PREV_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/alarmer_stocks_widget_info" />
+        </receiver>
+
+        <!-- 3. Tehran Bourse Active Alerts AppWidget -->
+        <receiver
+            android:name=".AlarmerBourseWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_bourse_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_BOURSE_REFRESH" />
+                <action android:name="com.example.bitcoin_checker.ACTION_BOURSE_NEXT_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_BOURSE_PREV_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/alarmer_bourse_widget_info" />
+        </receiver>
+
+        <!-- 4. Gold & FX Active Alerts AppWidget -->
+        <receiver
+            android:name=".AlarmerGoldFxWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_gold_fx_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_GOLDFX_REFRESH" />
+                <action android:name="com.example.bitcoin_checker.ACTION_GOLDFX_NEXT_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_GOLDFX_PREV_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/alarmer_gold_fx_widget_info" />
+        </receiver>
+
+        <!-- 5. Today Date + Dual-Column Slim Active Ticker AppWidget -->
+        <receiver
+            android:name=".AlarmerDateTickerWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_date_ticker_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="com.example.bitcoin_checker.ACTION_DATE_TICKER_REFRESH" />
+                <action android:name="com.example.bitcoin_checker.ACTION_DATE_TICKER_NEXT_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_DATE_TICKER_PREV_PAGE" />
+                <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/alarmer_date_ticker_widget_info" />
+        </receiver>
+
         <!-- RemoteViewsService for Scrollable Widget ListView -->
         <service
             android:name=".AlarmerWidgetService"

@@ -38,6 +38,9 @@ class SettingsService extends ChangeNotifier {
             palette: _settings.themePalette,
             tier: _settings.effectiveSubscriptionTier,
             persianDigits: _settings.usePersianPriceDigits,
+            calendarPref: _settings.notificationCalendar,
+            hijriOffsetDays: _settings.hijriOffsetDays,
+            lang: _settings.language,
           );
           return;
         }
@@ -62,6 +65,11 @@ class SettingsService extends ChangeNotifier {
     NativeWidgetSyncService.setCachedPersianPriceDigits(
       _settings.usePersianPriceDigits,
     );
+    NativeWidgetSyncService.setCachedCalendarPref(
+      _settings.notificationCalendar,
+      _settings.hijriOffsetDays,
+      lang: _settings.language,
+    );
   }
 
   Future<void> update(AppSettings newSettings) async {
@@ -70,30 +78,31 @@ class SettingsService extends ChangeNotifier {
         newSettings.effectiveSubscriptionTier;
     final digitsChanged =
         _settings.usePersianPriceDigits != newSettings.usePersianPriceDigits;
+    final calendarChanged =
+        _settings.notificationCalendar != newSettings.notificationCalendar ||
+            _settings.hijriOffsetDays != newSettings.hijriOffsetDays ||
+            _settings.language != newSettings.language;
     _settings = newSettings;
     FormatUtils.configurePriceDigits(
       lang: _settings.language,
       enabled: _settings.persianPriceDigits,
     );
     notifyListeners();
-    if (themeChanged || tierChanged || digitsChanged) {
+    if (themeChanged || tierChanged || digitsChanged || calendarChanged) {
       final isDark =
           NativeWidgetSyncService.isDarkPalette(_settings.themePalette);
       final isLocked = NativeWidgetSyncService.isWidgetLockedForTier(
         _settings.effectiveSubscriptionTier,
       );
       final usePersianDigits = _settings.usePersianPriceDigits;
-      if (themeChanged && tierChanged) {
+      if (themeChanged || calendarChanged) {
         NativeWidgetSyncService.syncThemeAndPlan(
           palette: _settings.themePalette,
           tier: _settings.effectiveSubscriptionTier,
           persianDigits: usePersianDigits,
-        );
-      } else if (themeChanged) {
-        NativeWidgetSyncService.syncThemeAndPlan(
-          palette: _settings.themePalette,
-          tier: _settings.effectiveSubscriptionTier,
-          persianDigits: usePersianDigits,
+          calendarPref: _settings.notificationCalendar,
+          hijriOffsetDays: _settings.hijriOffsetDays,
+          lang: _settings.language,
         );
       } else if (tierChanged) {
         NativeWidgetSyncService.syncPlan(_settings.effectiveSubscriptionTier);
@@ -107,6 +116,9 @@ class SettingsService extends ChangeNotifier {
         isDark: isDark,
         widgetLocked: isLocked,
         persianDigits: usePersianDigits,
+        calendarPref: _settings.notificationCalendar,
+        hijriOffsetDays: _settings.hijriOffsetDays,
+        lang: _settings.language,
       );
     }
     if (_storageDirectoryPath.isEmpty) return;

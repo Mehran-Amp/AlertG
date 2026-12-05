@@ -121,12 +121,15 @@ void main() async {
     );
   }
 
-  // Sync initial widget state with loaded alerts, active theme, subscription tier, and digit format
+  // Sync initial widget state with loaded alerts, active theme, subscription tier, digit format, and calendar
   await NativeWidgetSyncService.syncAlerts(
     alertRuleRepository.allRules,
     themePalette: settingsService.settings.themePalette,
     subscriptionTier: settingsService.settings.effectiveSubscriptionTier,
     persianDigits: settingsService.settings.usePersianPriceDigits,
+    calendarPref: settingsService.settings.notificationCalendar,
+    hijriOffsetDays: settingsService.settings.hijriOffsetDays,
+    lang: settingsService.settings.language,
   );
 
   // 4. Initialize Central Exchange Registry (inspired by BitcoinChecker DataModule)

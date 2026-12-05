@@ -125,6 +125,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         internal const val MANUAL_REFRESH_COOLDOWN_MS = 60_000L
         private const val KEY_LAST_NETWORK_REFRESH_MS = "flutter.widget_last_network_refresh_ms"
         private const val MAX_REFRESH_SYMBOLS = 25
+        private val refreshLock = Any()
 
         private val NON_CRYPTO_EXCHANGES = setOf(
             "tsetmc",
@@ -249,55 +250,76 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
          */
         internal fun refreshPricesInBackground(context: Context, isManual: Boolean = false) {
             if (isWidgetLocked(context)) return
-            if (isManual && remainingManualCooldownSec(context) > 0) return
 
             val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            val jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return
-            if (jsonStr.isEmpty()) return
-
-            val root = JSONObject(jsonStr)
-            val serverUrl = root.optString("serverUrl", "https://aisocialfeed.com").trimEnd('/')
-            val items = root.optJSONArray("items") ?: return
-            if (items.length() == 0) return
-
-            val now = System.currentTimeMillis()
-
-            // Collect eligible unique (apiExchange, rawSymbol) pairs for deduplicated parallel fetching
+            val jsonStr: String
+            val root: JSONObject
+            val serverUrl: String
+            val items: org.json.JSONArray
+            val now: Long
             val uniquePairs = LinkedHashSet<Pair<String, String>>()
-            for (i in 0 until items.length()) {
-                if (uniquePairs.size >= MAX_REFRESH_SYMBOLS) break
-                val item = items.optJSONObject(i) ?: continue
-                val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT).trim()
-                val rawSymbol = item.optString("rawSymbol", "").trim()
-                if (rawExchange.isEmpty() || rawSymbol.isEmpty()) continue
-                val apiExchange = mapApiExchange(rawExchange)
 
-                // Rule 4: Never hit server for closed non-crypto markets
-                if (isNonCryptoMarket(rawExchange, apiExchange) && !item.optBoolean("marketOpen", true)) {
-                    continue
+            synchronized(refreshLock) {
+                if (isWidgetLocked(context)) return
+                val lastNetMs = prefs.getLong(KEY_LAST_NETWORK_REFRESH_MS, 0L)
+                now = System.currentTimeMillis()
+                val minInterval = if (isManual) MANUAL_REFRESH_COOLDOWN_MS else AUTO_REFRESH_MIN_INTERVAL_MS
+                if (lastNetMs > 0L && (now - lastNetMs) in 0 until minInterval) {
+                    return
                 }
 
-                // Rule 2: Manual refresh allowed on demand; automatic refresh respects active state & checkIntervalSeconds
-                if (!isManual) {
-                    val isDone = item.optBoolean("isDone", false)
-                    val isTriggered = item.optBoolean("isTriggered", false)
-                    val isPaused = item.optBoolean("isPaused", false)
-                    if (isDone || isTriggered || isPaused) continue
+                jsonStr = prefs.getString("flutter.widget_alerts_json", null) ?: return
+                if (jsonStr.isEmpty()) return
 
-                    val intervalSec = item.optInt("checkIntervalSeconds", 60).coerceAtLeast(60)
-                    val lastCheckedMs = item.optLong("lastCheckedEpochMs", 0L)
-                    if (lastCheckedMs > 0L && (now - lastCheckedMs) < intervalSec * 1000L) {
-                        continue
+                root = JSONObject(jsonStr)
+                if (!isManual) {
+                    val lastRefreshMs = maxOf(root.optLong("lastRefreshEpochMs", 0L), lastNetMs)
+                    if (lastRefreshMs > 0L && (now - lastRefreshMs) in 0 until AUTO_REFRESH_MIN_INTERVAL_MS) {
+                        return
                     }
                 }
 
-                uniquePairs.add(Pair(apiExchange, rawSymbol))
+                serverUrl = root.optString("serverUrl", "https://aisocialfeed.com").trimEnd('/')
+                items = root.optJSONArray("items") ?: return
+                if (items.length() == 0) return
+
+                // Collect eligible unique (apiExchange, rawSymbol) pairs for deduplicated parallel fetching
+                for (i in 0 until items.length()) {
+                    if (uniquePairs.size >= MAX_REFRESH_SYMBOLS) break
+                    val item = items.optJSONObject(i) ?: continue
+                    val rawExchange = item.optString("exchangeId", "").lowercase(Locale.ROOT).trim()
+                    val rawSymbol = item.optString("rawSymbol", "").trim()
+                    if (rawExchange.isEmpty() || rawSymbol.isEmpty()) continue
+                    val apiExchange = mapApiExchange(rawExchange)
+
+                    // Rule 4: Never hit server for closed non-crypto markets
+                    if (isNonCryptoMarket(rawExchange, apiExchange) && !item.optBoolean("marketOpen", true)) {
+                        continue
+                    }
+
+                    // Rule 2: Manual refresh allowed on demand; automatic refresh respects active state & checkIntervalSeconds
+                    if (!isManual) {
+                        val isDone = item.optBoolean("isDone", false)
+                        val isTriggered = item.optBoolean("isTriggered", false)
+                        val isPaused = item.optBoolean("isPaused", false)
+                        if (isDone || isTriggered || isPaused) continue
+
+                        val intervalSec = item.optInt("checkIntervalSeconds", 60).coerceAtLeast(60)
+                        val lastCheckedMs = item.optLong("lastCheckedEpochMs", 0L)
+                        if (lastCheckedMs > 0L && (now - lastCheckedMs) < intervalSec * 1000L) {
+                            continue
+                        }
+                    }
+
+                    uniquePairs.add(Pair(apiExchange, rawSymbol))
+                }
+
+                if (uniquePairs.isEmpty()) return
+
+                // Claim the shared 1-minute cooldown atomically BEFORE spawning HTTP requests
+                // so concurrent widget onUpdate/refresh calls never hit the server in parallel.
+                prefs.edit().putLong(KEY_LAST_NETWORK_REFRESH_MS, now).apply()
             }
-
-            if (uniquePairs.isEmpty()) return
-
-            // Record network refresh timestamp so both list & Bento widgets share the 1-minute cooldown
-            prefs.edit().putLong(KEY_LAST_NETWORK_REFRESH_MS, now).apply()
 
             val fetchedQuotes = ConcurrentHashMap<String, LiveQuote>()
             val poolSize = uniquePairs.size.coerceIn(1, 6)
@@ -914,6 +936,11 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 }
             } catch (_: Exception) {}
             AlarmerBentoWidgetProvider.updateAllWidgets(context)
+            AlarmerCryptoWidgetProvider.updateAllWidgets(context)
+            AlarmerStocksWidgetProvider.updateAllWidgets(context)
+            AlarmerBourseWidgetProvider.updateAllWidgets(context)
+            AlarmerGoldFxWidgetProvider.updateAllWidgets(context)
+            AlarmerDateTickerWidgetProvider.updateAllWidgets(context)
         }
     }
 }

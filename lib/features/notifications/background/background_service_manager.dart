@@ -129,12 +129,15 @@ class BackgroundServiceManager {
     }
   }
 
-  /// Keeps the background service isolate's cached widget theme, plan lock, & digit mode synchronized
+  /// Keeps the background service isolate's cached widget theme, plan lock, calendar, & digit mode synchronized
   /// whenever the user changes Dark/Light palette, subscription plan, language, or Persian digits in the UI isolate.
   static void updateWidgetTheme({
     required bool isDark,
     bool? widgetLocked,
     bool? persianDigits,
+    String? calendarPref,
+    int? hijriOffsetDays,
+    String? lang,
   }) {
     if (_currentServiceInstance != null) {
       NativeWidgetSyncService.setCachedDarkTheme(isDark);
@@ -144,8 +147,15 @@ class BackgroundServiceManager {
       if (persianDigits != null) {
         NativeWidgetSyncService.setCachedPersianPriceDigits(persianDigits);
         FormatUtils.configurePriceDigits(
-          lang: persianDigits ? 'fa' : 'en',
+          lang: lang ?? (persianDigits ? 'fa' : 'en'),
           enabled: persianDigits,
+        );
+      }
+      if (calendarPref != null || hijriOffsetDays != null || lang != null) {
+        NativeWidgetSyncService.setCachedCalendarPref(
+          calendarPref ?? NativeWidgetSyncService.currentCalendarPref,
+          hijriOffsetDays ?? NativeWidgetSyncService.currentHijriOffsetDays,
+          lang: lang,
         );
       }
       return;
@@ -155,6 +165,9 @@ class BackgroundServiceManager {
         'isDark': isDark,
         if (widgetLocked != null) 'widgetLocked': widgetLocked,
         if (persianDigits != null) 'persianDigits': persianDigits,
+        if (calendarPref != null) 'calendarPref': calendarPref,
+        if (hijriOffsetDays != null) 'hijriOffsetDays': hijriOffsetDays,
+        if (lang != null) 'lang': lang,
       });
     } catch (_) {}
   }
@@ -304,6 +317,9 @@ class BackgroundServiceManager {
         themePalette: resetSettingsService?.settings.themePalette,
         subscriptionTier: resetSettingsService?.settings.effectiveSubscriptionTier,
         persianDigits: resetSettingsService?.settings.usePersianPriceDigits,
+        calendarPref: resetSettingsService?.settings.notificationCalendar,
+        hijriOffsetDays: resetSettingsService?.settings.hijriOffsetDays,
+        lang: lang,
       );
     }
 
@@ -352,6 +368,7 @@ class BackgroundServiceManager {
           _calendarPref = PersistentNotificationText.sanitizePref(event['calendar'] as String?);
           final off = event['hijriOffset'];
           _hijriOffset = off is num ? off.toInt().clamp(-1, 1).toInt() : 0;
+          NativeWidgetSyncService.setCachedCalendarPref(_calendarPref, _hijriOffset);
           _applyNotificationInfo(isFromServer: _lastPriceFromServer, lang: _lastLang);
         }
       });
@@ -375,12 +392,24 @@ class BackgroundServiceManager {
               event['widgetLocked'] as bool,
             );
           }
+          final eventLang = event['lang'] as String?;
           if (event['persianDigits'] is bool) {
             final enabled = event['persianDigits'] as bool;
             NativeWidgetSyncService.setCachedPersianPriceDigits(enabled);
             FormatUtils.configurePriceDigits(
-              lang: enabled ? 'fa' : 'en',
+              lang: eventLang ?? (enabled ? 'fa' : 'en'),
               enabled: enabled,
+            );
+          }
+          if (event['calendarPref'] is String ||
+              event['hijriOffsetDays'] is num ||
+              eventLang != null) {
+            NativeWidgetSyncService.setCachedCalendarPref(
+              (event['calendarPref'] as String?) ??
+                  NativeWidgetSyncService.currentCalendarPref,
+              (event['hijriOffsetDays'] as num?)?.toInt() ??
+                  NativeWidgetSyncService.currentHijriOffsetDays,
+              lang: eventLang,
             );
           }
         }
