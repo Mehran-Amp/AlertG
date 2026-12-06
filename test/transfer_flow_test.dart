@@ -111,6 +111,9 @@ void main() {
     activeDocsDir = rootTempDir.createTempSync('case_');
     lastClipboardText = null;
     ServerAlertService.resetSyncStateForTesting();
+    FCMNotificationService.deleteTokenOverrideForTesting = null;
+    FCMNotificationService.getTokenOverrideForTesting = null;
+    FCMNotificationService.onTokenChanged = null;
     ServerAlertService.httpClientForTesting = MockClient(
       (_) async => http.Response(jsonEncode({'status': 'ok'}), 200),
     );
@@ -118,6 +121,9 @@ void main() {
   });
 
   tearDown(() {
+    FCMNotificationService.deleteTokenOverrideForTesting = null;
+    FCMNotificationService.getTokenOverrideForTesting = null;
+    FCMNotificationService.onTokenChanged = null;
     ServerAlertService.resetSyncStateForTesting();
   });
 
@@ -211,7 +217,7 @@ void main() {
 
       // Reload from disk to confirm alerts.json itself was cleared.
       final repoReloaded = JsonAlertRuleRepository(activeDocsDir.path);
-      await repoReloaded.load();
+      await repoReloaded.load(syncToServer: false);
       expect(repoReloaded.allRules, isEmpty);
 
       // Phase X1: Subsequent createAlertOnServer and syncAllRulesToServer are NOT

@@ -327,8 +327,6 @@ class ServerAlertService {
     _transferHandlingInFlight = null;
     _lastRotatedFromToken = null;
     transferredNoticePending.value = false;
-    FCMNotificationService.deleteTokenOverrideForTesting = null;
-    FCMNotificationService.getTokenOverrideForTesting = null;
     httpClientForTesting = null;
     clockForTesting = null;
     _lastServerStatusRefreshAt = null;
