@@ -46,6 +46,7 @@ dependencies:
 
   # --- 9. Account Authentication (PR-gated) ---
   google_sign_in: ^6.2.1
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

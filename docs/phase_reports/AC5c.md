@@ -1,11 +1,11 @@
 # Phase AC5c — ورود با Google در اپ (`AuthService.signInWithGoogle`)
 
-- **وضعیت:** PENDING_PC_VERIFY (کد و تست‌های با fake در کانتینر نوشته شدند؛ به‌علت افزوده‌شدن `google_sign_in` در `pubspec.yaml`، اجرای `flutter pub get` و `check.ps1 -SkipPull` روی PC مالک لازم است. تست واقعی Google Sign-In روی گوشی تا زمان تحویل `GOOGLE_SERVER_CLIENT_ID`، `applicationId` نهایی و SHA-1 کیستور عمداً انجام نمی‌شود)
-- **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. **PR لازم است** (`pubspec.yaml`). پیام کامیت پیشنهادی: `feat(AC5c): add Google Sign-In flow to AuthService`
+- **وضعیت:** DONE (تأییدشده روی PC مالک با fake؛ تست واقعی گوگل منتظر تحویل `GOOGLE_SERVER_CLIENT_ID`، `applicationId` نهایی و SHA-1 کیستور؛ فایل PR-gated: `pubspec.yaml`)
+- **کامیت(ها) / شاخه:** `eeba1b2`، `390cda3` (**PR لازم** برای `pubspec.yaml`)
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `pubspec.yaml` (افزودن `google_sign_in: ^6.2.1` — **PR لازم**)
   - `lib/core/config.dart` (افزودن `AppConfig.googleServerClientId` با `--dart-define=GOOGLE_SERVER_CLIENT_ID` و پیش‌فرض خالی `''`)
-  - `lib/core/services/auth_service.dart` (افزودن `AuthResultStatus`، `AuthResult`، رابط تزریق‌پذیر `GoogleSignInClient` / `FlutterGoogleSignInClient`، `isGoogleSignInConfigured`، `maskEmail` و `signInWithGoogle()` با پشتیبانی از `link` هنگام وجود session)
+  - `lib/core/services/auth_service.dart` (افزودن `AuthResultStatus`، `AuthResult`، رابط تزریق‌پذیر `GoogleSignInClient` / `FlutterGoogleSignInClient`، `isGoogleSignInConfigured`، `maskEmail`، `AuthService.httpClientForTesting` و `signInWithGoogle()` با پشتیبانی از `link` هنگام وجود session)
   - `test/auth_google_flow_test.dart` (جدید — ۵ تست واحد با fake برای حالت `notConfigured`، ورود موفق + ارسال `fcm_token`، لغو کاربر، `401 invalid_token` و خطای شبکه، و حالت اتصال روش دوم / `409 already_linked`)
   - `docs/phase_reports/AC5c.md` (جدید)
 
@@ -16,11 +16,25 @@
 - `android/app/build.gradle` نیازی به تغییر نداشت (`minSdk = 24` و `com.google.gms.google-services` از قبل فعال هستند).
 
 ## تست‌های اجراشده (خروجی واقعی)
-- در محیط کانتینر Flutter SDK نصب نیست. دستورات اجرای PC مالک:
-```powershell
-flutter pub get
-flutter test --no-pub test/auth_google_flow_test.dart
-powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+- روی PC مالک (`390cda3`):
+```text
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> flutter test --no-pub test/auth_google_flow_test.dart
+Flutter assets will be downloaded from https://storage.flutter-io.cn. Make sure you trust this source!
+00:02 +5: All tests passed!
+
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+Running flutter analyze ...
+Running flutter test ... (this can take a minute or two)
+
+================= SUMMARY =================
+commit : 390cda3 (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +740 passed, 0 skipped, 0 failed
+time   : 0m 36s
+
+logs   : C:\Users\0XFARI~1\AppData\Local\Temp\alertg_check_analyze.log
+         C:\Users\0XFARI~1\AppData\Local\Temp\alertg_check_test.log
+RESULT : GREEN
 ```
 
 ## تصمیم‌های فنی

@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/settings/services/settings_service.dart';
 import '../config.dart';
+import '../utils/app_lifecycle_helper.dart';
 import 'fcm_notification_service.dart';
 import 'server_alert_service.dart';
 
@@ -124,7 +126,46 @@ enum AuthResultStatus {
   serverError,
 }
 
-/// Outcome returned by [AuthService.signInWithGoogle] and future auth flows.
+/// Phases for an active Telegram deep-link login attempt (AC5d).
+enum TelegramLoginPhase {
+  idle,
+  starting,
+  waitingForBot,
+}
+
+/// Callback used to open external `https://t.me/...` deep links (AC5d).
+typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
+
+Future<bool> _defaultExternalUrlLauncher(Uri uri) async {
+  try {
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (launched) return true;
+  } catch (_) {}
+  return AppLifecycleHelper.openExternalUrl(uri.toString());
+}
+
+class _ActiveTelegramAttempt {
+  final String nonce;
+  final String pollSecret;
+  final String deepLink;
+  final DateTime deadline;
+  final String? linkingSessionToken;
+  final Completer<AuthResult> completer;
+  int consecutiveNetworkErrors = 0;
+  bool pollInFlight = false;
+  bool cancelled = false;
+
+  _ActiveTelegramAttempt({
+    required this.nonce,
+    required this.pollSecret,
+    required this.deepLink,
+    required this.deadline,
+    required this.linkingSessionToken,
+    required this.completer,
+  });
+}
+
+/// Outcome returned by [AuthService.signInWithGoogle] and [AuthService.signInWithTelegram].
 class AuthResult {
   final AuthResultStatus status;
   final String? acctId;
@@ -211,40 +252,64 @@ class AuthService {
   @visibleForTesting
   static http.Client? httpClientForTesting;
 
+  static const Duration defaultTelegramPollInterval = Duration(seconds: 2);
+  static const Duration defaultTelegramTimeout = Duration(minutes: 10);
+
   final AuthSecureStorage _storage;
   final GoogleSignInClient _googleClient;
+  final ExternalUrlLauncher _urlLauncher;
   final http.Client? _httpClient;
   final Future<String> Function() _fcmTokenProvider;
   final String Function() _baseUrlProvider;
   final String Function() _apiKeyProvider;
   final String? _googleServerClientIdOverride;
+  final DateTime Function() _nowProvider;
+  final Duration _telegramPollInterval;
+  final Duration? _telegramTimeoutOverride;
   SettingsService? _settingsService;
   String? _sessionToken;
+  _ActiveTelegramAttempt? _activeTelegram;
+  Timer? _telegramPollTimer;
 
   /// Reactive authentication state (`guest` | `signedIn`).
   final ValueNotifier<AuthState> state = ValueNotifier<AuthState>(
     const AuthState.guest(),
   );
 
+  /// Reactive status of an ongoing Telegram deep-link sign-in attempt (AC5d).
+  final ValueNotifier<TelegramLoginPhase> telegramLoginPhase =
+      ValueNotifier<TelegramLoginPhase>(TelegramLoginPhase.idle);
+
   AuthService({
     AuthSecureStorage? storage,
     SettingsService? settingsService,
     GoogleSignInClient? googleClient,
+    ExternalUrlLauncher? urlLauncher,
     http.Client? httpClient,
     Future<String> Function()? fcmTokenProvider,
     String Function()? baseUrlProvider,
     String Function()? apiKeyProvider,
     String? googleServerClientId,
+    DateTime Function()? nowProvider,
+    Duration telegramPollInterval = defaultTelegramPollInterval,
+    Duration? telegramTimeoutOverride,
   })  : _storage = storage ?? const FlutterAuthSecureStorage(),
         _settingsService = settingsService,
         _googleClient = googleClient ?? const FlutterGoogleSignInClient(),
+        _urlLauncher = urlLauncher ?? _defaultExternalUrlLauncher,
         _httpClient = httpClient,
         _fcmTokenProvider =
             fcmTokenProvider ?? FCMNotificationService.getFCMToken,
         _baseUrlProvider =
             baseUrlProvider ?? (() => ServerAlertService.effectiveBaseUrl),
         _apiKeyProvider = apiKeyProvider ?? (() => ServerAlertService.apiKey),
-        _googleServerClientIdOverride = googleServerClientId;
+        _googleServerClientIdOverride = googleServerClientId,
+        _nowProvider = nowProvider ?? DateTime.now,
+        _telegramPollInterval = telegramPollInterval,
+        _telegramTimeoutOverride = telegramTimeoutOverride;
+
+  /// Deep link of the currently active Telegram login attempt, if any.
+  String? get activeTelegramDeepLink => _activeTelegram?.deepLink;
 
   /// Attaches a [SettingsService] so display-only `AppSettings.userEmail`
   /// mirrors signed-in account info without affecting session token security.
@@ -595,6 +660,453 @@ class AuthService {
     }
   }
 
+  /// Starts Telegram deep-link login (or links Telegram to the active session),
+  /// launches the bot URL externally, and polls every 2s up to 10 minutes (AC5d).
+  ///
+  /// `poll_secret` stays strictly in memory (never written to disk or logs).
+  Future<AuthResult> signInWithTelegram() async {
+    if (_activeTelegram != null) {
+      cancelTelegramSignIn();
+    }
+
+    telegramLoginPhase.value = TelegramLoginPhase.starting;
+
+    final base = _resolveBaseUrl();
+    final startUrl = Uri.parse('$base/api/auth/telegram/start');
+    final apiKey = _apiKeyProvider().trim();
+    final startHeaders = <String, String>{
+      'Content-Type': 'application/json',
+      if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+    };
+
+    final http.Response startResponse;
+    try {
+      startResponse = await _postJson(
+        startUrl,
+        headers: startHeaders,
+        body: const <String, dynamic>{},
+      );
+    } on SocketException {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return const AuthResult(
+        status: AuthResultStatus.networkError,
+        message: 'خطای اتصال به سرور.',
+      );
+    } on TimeoutException {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return const AuthResult(
+        status: AuthResultStatus.networkError,
+        message: 'پاسخ سرور دریافت نشد.',
+      );
+    } on http.ClientException {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return const AuthResult(
+        status: AuthResultStatus.networkError,
+        message: 'خطای شبکه در ارتباط با سرور.',
+      );
+    } catch (e) {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      debugPrint('⚠️ [AuthService] POST /api/auth/telegram/start failed: $e');
+      return const AuthResult(
+        status: AuthResultStatus.serverError,
+        message: 'شروع ورود با تلگرام ناموفق بود.',
+      );
+    }
+
+    if (startResponse.statusCode == 503) {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return const AuthResult(
+        status: AuthResultStatus.notConfigured,
+        message: 'ورود با تلگرام روی سرور فعال نیست.',
+      );
+    }
+    if (startResponse.statusCode == 429) {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return const AuthResult(
+        status: AuthResultStatus.rateLimited,
+        message: 'تلاش‌های بیش از حد؛ کمی بعد دوباره امتحان کنید.',
+      );
+    }
+
+    final decodedStart = _tryDecodeMap(startResponse.bodyBytes);
+    if (startResponse.statusCode != 200 || decodedStart == null) {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return const AuthResult(
+        status: AuthResultStatus.serverError,
+        message: 'خطای سرور در شروع ورود تلگرام.',
+      );
+    }
+
+    final nonce = (decodedStart['nonce'] as String?)?.trim() ?? '';
+    final pollSecret = (decodedStart['poll_secret'] as String?)?.trim() ?? '';
+    final deepLink = (decodedStart['deep_link'] as String?)?.trim() ?? '';
+    final expiresInRaw = (decodedStart['expires_in'] as num?)?.toInt() ?? 600;
+    final parsedUri = Uri.tryParse(deepLink);
+
+    if (nonce.isEmpty ||
+        pollSecret.isEmpty ||
+        deepLink.isEmpty ||
+        parsedUri == null ||
+        !(parsedUri.scheme == 'https' ||
+            parsedUri.scheme == 'http' ||
+            parsedUri.scheme == 'tg')) {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return const AuthResult(
+        status: AuthResultStatus.serverError,
+        message: 'لینک ورود تلگرام نامعتبر بود.',
+      );
+    }
+
+    final serverWindow = Duration(
+      seconds: expiresInRaw > 0 ? expiresInRaw : 600,
+    );
+    final effectiveTimeout = _telegramTimeoutOverride ??
+        (serverWindow < defaultTelegramTimeout
+            ? serverWindow
+            : defaultTelegramTimeout);
+    final deadline = _nowProvider().add(effectiveTimeout);
+    final linkingToken = _sessionToken?.trim();
+
+    final attempt = _ActiveTelegramAttempt(
+      nonce: nonce,
+      pollSecret: pollSecret,
+      deepLink: deepLink,
+      deadline: deadline,
+      linkingSessionToken:
+          (linkingToken != null && linkingToken.isNotEmpty) ? linkingToken : null,
+      completer: Completer<AuthResult>(),
+    );
+    _activeTelegram = attempt;
+    telegramLoginPhase.value = TelegramLoginPhase.waitingForBot;
+
+    var launched = false;
+    try {
+      launched = await _urlLauncher(parsedUri);
+    } catch (_) {
+      launched = false;
+    }
+
+    if (attempt.cancelled || !identical(_activeTelegram, attempt)) {
+      return attempt.completer.future;
+    }
+
+    if (!launched) {
+      _finishTelegramAttempt(
+        attempt,
+        const AuthResult(
+          status: AuthResultStatus.serverError,
+          message: 'باز کردن تلگرام یا مرورگر ناموفق بود.',
+        ),
+      );
+      return attempt.completer.future;
+    }
+
+    _scheduleNextTelegramPoll(attempt);
+    return attempt.completer.future;
+  }
+
+  /// Triggers an immediate Telegram poll when the user returns to the app and taps
+  /// «بررسی دوباره» while still pending (AC5d).
+  Future<AuthResult?> checkTelegramSignInNow() async {
+    final attempt = _activeTelegram;
+    if (attempt == null || attempt.cancelled) return null;
+    attempt.consecutiveNetworkErrors = 0;
+    return _pollTelegramOnce(attempt);
+  }
+
+  /// Cancels an active Telegram login attempt and cleans up its polling timer (AC5d).
+  void cancelTelegramSignIn() {
+    final attempt = _activeTelegram;
+    _telegramPollTimer?.cancel();
+    _telegramPollTimer = null;
+    if (attempt == null) {
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+      return;
+    }
+    attempt.cancelled = true;
+    _finishTelegramAttempt(
+      attempt,
+      const AuthResult(
+        status: AuthResultStatus.cancelled,
+        message: 'ورود با تلگرام لغو شد.',
+      ),
+    );
+  }
+
+  void _scheduleNextTelegramPoll(_ActiveTelegramAttempt attempt) {
+    _telegramPollTimer?.cancel();
+    if (attempt.cancelled ||
+        attempt.completer.isCompleted ||
+        !identical(_activeTelegram, attempt)) {
+      return;
+    }
+    _telegramPollTimer = Timer(_telegramPollInterval, () async {
+      if (attempt.cancelled ||
+          attempt.completer.isCompleted ||
+          !identical(_activeTelegram, attempt)) {
+        return;
+      }
+      final result = await _pollTelegramOnce(attempt);
+      if (result == null &&
+          !attempt.cancelled &&
+          !attempt.completer.isCompleted &&
+          identical(_activeTelegram, attempt)) {
+        _scheduleNextTelegramPoll(attempt);
+      }
+    });
+  }
+
+  Future<AuthResult?> _pollTelegramOnce(_ActiveTelegramAttempt attempt) async {
+    if (attempt.cancelled ||
+        attempt.completer.isCompleted ||
+        !identical(_activeTelegram, attempt)) {
+      return attempt.completer.isCompleted ? attempt.completer.future : null;
+    }
+
+    if (!_nowProvider().isBefore(attempt.deadline)) {
+      const expired = AuthResult(
+        status: AuthResultStatus.expired,
+        message: 'مهلت ورود با تلگرام تمام شد؛ دوباره تلاش کنید.',
+      );
+      _finishTelegramAttempt(attempt, expired);
+      return expired;
+    }
+
+    if (attempt.pollInFlight) {
+      return null;
+    }
+    attempt.pollInFlight = true;
+
+    try {
+      String? fcmToken;
+      try {
+        final rawFcm = (await _fcmTokenProvider()).trim();
+        if (rawFcm.isNotEmpty) {
+          fcmToken = rawFcm;
+        }
+      } catch (_) {}
+
+      final base = _resolveBaseUrl();
+      final pollUrl = Uri.parse('$base/api/auth/telegram/poll');
+      final apiKey = _apiKeyProvider().trim();
+      final linkToken = attempt.linkingSessionToken;
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+        if (linkToken != null && linkToken.isNotEmpty)
+          'Authorization': 'Bearer $linkToken',
+      };
+
+      final response = await _postJson(
+        pollUrl,
+        headers: headers,
+        body: <String, dynamic>{
+          'nonce': attempt.nonce,
+          'poll_secret': attempt.pollSecret,
+          'fcm_token': fcmToken,
+        },
+      );
+
+      if (attempt.cancelled || !identical(_activeTelegram, attempt)) {
+        return null;
+      }
+
+      attempt.consecutiveNetworkErrors = 0;
+      final decoded = _tryDecodeMap(response.bodyBytes);
+
+      if (response.statusCode == 200 && decoded != null) {
+        final statusTag = decoded['status']?.toString().trim() ?? '';
+        if (statusTag == 'pending') {
+          if (!_nowProvider().isBefore(attempt.deadline)) {
+            const expired = AuthResult(
+              status: AuthResultStatus.expired,
+              message: 'مهلت ورود با تلگرام تمام شد؛ دوباره تلاش کنید.',
+            );
+            _finishTelegramAttempt(attempt, expired);
+            return expired;
+          }
+          return null;
+        }
+
+        final acct = (decoded['acct_id'] as String?)?.trim() ?? '';
+        final providers = _decodeDynamicStringList(decoded['providers']);
+        final created = decoded['created'] == true;
+        final isLinked = statusTag == 'linked';
+
+        if (isLinked &&
+            acct.isNotEmpty &&
+            linkToken != null &&
+            linkToken.isNotEmpty) {
+          await setSession(
+            linkToken,
+            acct,
+            providers,
+            emailMasked: state.value.emailMasked,
+            telegramUsername: state.value.telegramUsername,
+          );
+          await _refreshAccountMetadataBestEffort(linkToken);
+          final linkedResult = AuthResult(
+            status: AuthResultStatus.linked,
+            acctId: acct,
+            providers: providers,
+            created: false,
+          );
+          _finishTelegramAttempt(attempt, linkedResult);
+          return linkedResult;
+        }
+
+        final newToken = (decoded['session_token'] as String?)?.trim() ?? '';
+        if (newToken.isNotEmpty && acct.isNotEmpty) {
+          await setSession(newToken, acct, providers);
+          await _refreshAccountMetadataBestEffort(newToken);
+          final okResult = AuthResult(
+            status: AuthResultStatus.ok,
+            acctId: acct,
+            providers: providers,
+            created: created,
+          );
+          _finishTelegramAttempt(attempt, okResult);
+          return okResult;
+        }
+
+        const badResp = AuthResult(
+          status: AuthResultStatus.serverError,
+          message: 'پاسخ سرور نامعتبر بود.',
+        );
+        _finishTelegramAttempt(attempt, badResp);
+        return badResp;
+      }
+
+      if (response.statusCode == 401) {
+        const invalidRes = AuthResult(
+          status: AuthResultStatus.invalidToken,
+          message: 'لینک ورود تلگرام منقضی یا نامعتبر است.',
+        );
+        _finishTelegramAttempt(attempt, invalidRes);
+        return invalidRes;
+      }
+
+      if (response.statusCode == 409 &&
+          decoded?['status']?.toString() == 'already_linked') {
+        const conflictRes = AuthResult(
+          status: AuthResultStatus.alreadyLinked,
+          message: 'این حساب تلگرام قبلاً به حساب دیگری متصل شده است.',
+        );
+        _finishTelegramAttempt(attempt, conflictRes);
+        return conflictRes;
+      }
+
+      if (response.statusCode == 429) {
+        const rateRes = AuthResult(
+          status: AuthResultStatus.rateLimited,
+          message: 'تلاش‌های بیش از حد؛ کمی بعد دوباره امتحان کنید.',
+        );
+        _finishTelegramAttempt(attempt, rateRes);
+        return rateRes;
+      }
+
+      const serverErr = AuthResult(
+        status: AuthResultStatus.serverError,
+        message: 'خطای سرور در ورود با تلگرام.',
+      );
+      _finishTelegramAttempt(attempt, serverErr);
+      return serverErr;
+    } on SocketException {
+      return _handleTelegramPollNetworkError(attempt);
+    } on TimeoutException {
+      return _handleTelegramPollNetworkError(attempt);
+    } on http.ClientException {
+      return _handleTelegramPollNetworkError(attempt);
+    } catch (e) {
+      debugPrint('⚠️ [AuthService] POST /api/auth/telegram/poll error: $e');
+      const errRes = AuthResult(
+        status: AuthResultStatus.serverError,
+        message: 'ورود با تلگرام ناموفق بود.',
+      );
+      _finishTelegramAttempt(attempt, errRes);
+      return errRes;
+    } finally {
+      attempt.pollInFlight = false;
+    }
+  }
+
+  AuthResult? _handleTelegramPollNetworkError(_ActiveTelegramAttempt attempt) {
+    attempt.consecutiveNetworkErrors++;
+    if (attempt.consecutiveNetworkErrors >= 5 ||
+        !_nowProvider().isBefore(attempt.deadline)) {
+      const netErr = AuthResult(
+        status: AuthResultStatus.networkError,
+        message: 'خطای اتصال به سرور.',
+      );
+      _finishTelegramAttempt(attempt, netErr);
+      return netErr;
+    }
+    return null;
+  }
+
+  void _finishTelegramAttempt(
+    _ActiveTelegramAttempt attempt,
+    AuthResult result,
+  ) {
+    if (identical(_activeTelegram, attempt)) {
+      _telegramPollTimer?.cancel();
+      _telegramPollTimer = null;
+      _activeTelegram = null;
+      telegramLoginPhase.value = TelegramLoginPhase.idle;
+    }
+    if (!attempt.completer.isCompleted) {
+      attempt.completer.complete(result);
+    }
+  }
+
+  Future<void> _refreshAccountMetadataBestEffort(String token) async {
+    try {
+      final base = _resolveBaseUrl();
+      final url = Uri.parse('$base/api/account');
+      final apiKey = _apiKeyProvider().trim();
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+      };
+      final response = await _getWithHeaders(url, headers: headers);
+      if (response.statusCode != 200) return;
+      final decoded = _tryDecodeMap(response.bodyBytes);
+      if (decoded == null) return;
+      final acct = (decoded['acct_id'] as String?)?.trim() ?? acctId ?? '';
+      if (acct.isEmpty) return;
+
+      final providersRaw = decoded['providers'];
+      if (providersRaw is! List) return;
+      final providerNames = <String>[];
+      String? emailMasked = state.value.emailMasked;
+      String? tgUsername = state.value.telegramUsername;
+
+      for (final item in providersRaw) {
+        if (item is Map) {
+          final name = (item['provider'] as String?)?.trim() ?? '';
+          if (name.isNotEmpty && !providerNames.contains(name)) {
+            providerNames.add(name);
+          }
+          final em = (item['email_masked'] as String?)?.trim();
+          if (em != null && em.isNotEmpty) emailMasked = em;
+          final un = (item['username'] as String?)?.trim();
+          if (un != null && un.isNotEmpty) tgUsername = un;
+        }
+      }
+
+      if (token == _sessionToken) {
+        await setSession(
+          token,
+          acct,
+          providerNames.isNotEmpty ? providerNames : state.value.providers,
+          emailMasked: emailMasked,
+          telegramUsername: tgUsername,
+        );
+      }
+    } catch (_) {}
+  }
+
   String _resolveBaseUrl() {
     var base = _baseUrlProvider().trim();
     while (base.endsWith('/')) {
@@ -619,6 +1131,22 @@ class AuthService {
       return await owned
           .post(url, headers: headers, body: jsonEncode(body))
           .timeout(const Duration(seconds: 15));
+    } finally {
+      owned.close();
+    }
+  }
+
+  Future<http.Response> _getWithHeaders(
+    Uri url, {
+    required Map<String, String> headers,
+  }) async {
+    final injected = _httpClient ?? httpClientForTesting;
+    if (injected != null) {
+      return injected.get(url, headers: headers).timeout(const Duration(seconds: 10));
+    }
+    final owned = http.Client();
+    try {
+      return await owned.get(url, headers: headers).timeout(const Duration(seconds: 10));
     } finally {
       owned.close();
     }
