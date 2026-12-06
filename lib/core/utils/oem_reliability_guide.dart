@@ -171,8 +171,8 @@ class OemDeviceGuide {
     switch (family) {
       case OemFamily.samsung:
         return isFa
-            ? 'در صفحه بازشده، وارد «محدودیت‌های مصرف پس‌زمینه ← برنامه‌هایی که هرگز به خواب نمی‌روند» (یا لیست شروع خودکار) شوید و SignalAlert را اضافه کنید.'
-            : 'In the opened Samsung screen, open "Never sleeping apps" (or Auto-run list) and add SignalAlert so One UI never puts it to sleep.';
+            ? 'در صفحه بازشده، وارد «برنامه‌هایی که هرگز به خواب نمی‌روند» (یا شروع خودکار) شوید و SignalAlert را اضافه کنید.'
+            : 'Open "Never sleeping apps" (or Auto-run list) and add SignalAlert so One UI never puts it to sleep.';
       case OemFamily.xiaomi:
         return isFa
             ? 'در لیست شروع خودکار (Autostart) که باز می‌شود، کلید SignalAlert را روشن کنید.'

@@ -1622,44 +1622,62 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Text(
-                    isFa ? '${visibleLogs.length} رویداد محلی' : '${visibleLogs.length} local entries',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                      fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isFa ? '${visibleLogs.length} رویداد محلی' : '${visibleLogs.length} local entries',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    key: const Key('diag_logs_refresh_btn'),
-                    onPressed: _isLoadingLogs ? null : _loadLocalLogs,
-                    icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: Text(isFa ? 'بروزرسانی' : 'Refresh', style: const TextStyle(fontSize: 12)),
-                  ),
-                  TextButton.icon(
-                    key: const Key('diag_logs_copy_btn'),
-                    onPressed: visibleLogs.isEmpty
-                        ? null
-                        : () async {
-                            await Clipboard.setData(ClipboardData(text: visibleLogs.join('\n')));
-                            if (!mounted) return;
-                            _showFeedback(isFa ? 'گزارش رویدادها کپی شد.' : 'Logs copied.');
-                          },
-                    icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: Text(isFa ? 'کپی' : 'Copy', style: const TextStyle(fontSize: 12)),
-                  ),
-                  TextButton.icon(
-                    key: const Key('diag_logs_clear_btn'),
-                    onPressed: _logLines.isEmpty ? null : () => _clearLocalLogs(isFa),
-                    style: TextButton.styleFrom(foregroundColor: AppTokens.negative),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                    label: Text(isFa ? 'پاک‌سازی' : 'Clear', style: const TextStyle(fontSize: 12)),
-                  ),
-                ],
+                    TextButton.icon(
+                      key: const Key('diag_logs_refresh_btn'),
+                      onPressed: _isLoadingLogs ? null : _loadLocalLogs,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      ),
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: Text(isFa ? 'بروزرسانی' : 'Refresh', style: const TextStyle(fontSize: 12)),
+                    ),
+                    TextButton.icon(
+                      key: const Key('diag_logs_copy_btn'),
+                      onPressed: visibleLogs.isEmpty
+                          ? null
+                          : () async {
+                              await Clipboard.setData(ClipboardData(text: visibleLogs.join('\n')));
+                              if (!mounted) return;
+                              _showFeedback(isFa ? 'گزارش رویدادها کپی شد.' : 'Logs copied.');
+                            },
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: Text(isFa ? 'کپی' : 'Copy', style: const TextStyle(fontSize: 12)),
+                    ),
+                    TextButton.icon(
+                      key: const Key('diag_logs_clear_btn'),
+                      onPressed: _logLines.isEmpty ? null : () => _clearLocalLogs(isFa),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTokens.negative,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                      label: Text(isFa ? 'پاک‌سازی' : 'Clear', style: const TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

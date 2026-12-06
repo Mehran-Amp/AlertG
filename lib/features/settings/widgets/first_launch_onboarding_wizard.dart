@@ -260,7 +260,7 @@ class _FirstLaunchOnboardingWizardState
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460, maxHeight: 680),
+            constraints: const BoxConstraints(maxWidth: 460, maxHeight: 760),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               child: _currentStep == 0
@@ -561,56 +561,58 @@ class _FirstLaunchOnboardingWizardState
 
           // Compact Actionable Checklist
           Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                _buildQuickRow(
-                  key: const Key('onboarding_step_notification'),
-                  theme: theme,
-                  icon: Icons.notifications_active_rounded,
-                  title: _isFa ? '۱. مجوز اعلان‌ها' : '1. Allow Notifications',
-                  subtitle: _isFa
-                      ? 'نمایش هشدار قیمت و آژیر روی صفحه قفل'
-                      : 'Show instant price alerts & alarms on lock screen',
-                  isDone: _notifGranted,
-                  actionLabel: _notifGranted
-                      ? (_isFa ? 'فعال' : 'Done')
-                      : (_isFa ? 'فعال‌سازی' : 'Allow'),
-                  onTap: _requestNotification,
-                ),
-                const SizedBox(height: 8),
-                _buildQuickRow(
-                  key: const Key('onboarding_step_battery'),
-                  theme: theme,
-                  icon: Icons.battery_charging_full_rounded,
-                  title: _isFa ? '۲. بدون محدودیت باتری' : '2. Unrestricted Battery',
-                  subtitle: _isFa
-                      ? 'جلوگیری از قطع اینترنت پس‌زمینه هنگام قفل گوشی'
-                      : 'Prevents Android Doze from delaying live alerts',
-                  isDone: _batteryExempt,
-                  actionLabel: _batteryExempt
-                      ? (_isFa ? 'فعال' : 'Done')
-                      : (_isFa ? 'تایید' : 'Allow'),
-                  onTap: _requestBattery,
-                ),
-                if (showOemStep) ...[
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildQuickRow(
+                    key: const Key('onboarding_step_notification'),
+                    theme: theme,
+                    icon: Icons.notifications_active_rounded,
+                    title: _isFa ? '۱. مجوز اعلان‌ها' : '1. Allow Notifications',
+                    subtitle: _isFa
+                        ? 'نمایش هشدار قیمت و آژیر روی صفحه قفل'
+                        : 'Show instant price alerts & alarms on lock screen',
+                    isDone: _notifGranted,
+                    actionLabel: _notifGranted
+                        ? (_isFa ? 'فعال' : 'Done')
+                        : (_isFa ? 'فعال‌سازی' : 'Allow'),
+                    onTap: _requestNotification,
+                  ),
                   const SizedBox(height: 8),
                   _buildQuickRow(
-                    key: const Key('onboarding_step_autostart'),
+                    key: const Key('onboarding_step_battery'),
                     theme: theme,
-                    icon: Icons.power_settings_new_rounded,
-                    title: _isFa
-                        ? '۳. ${_oemGuide.autostartTitle(isFa: true)}'
-                        : '3. ${_oemGuide.autostartTitle(isFa: false)}',
-                    subtitle: _oemGuide.autostartInstruction(isFa: _isFa),
-                    isDone: _oemVisited,
-                    actionLabel: _oemVisited
-                        ? (_isFa ? 'باز شد' : 'Opened')
-                        : (_isFa ? 'باز کردن' : 'Open'),
-                    onTap: _openOemAutostart,
+                    icon: Icons.battery_charging_full_rounded,
+                    title: _isFa ? '۲. بدون محدودیت باتری' : '2. Unrestricted Battery',
+                    subtitle: _isFa
+                        ? 'جلوگیری از قطع اینترنت پس‌زمینه هنگام قفل گوشی'
+                        : 'Prevents Android Doze from delaying live alerts',
+                    isDone: _batteryExempt,
+                    actionLabel: _batteryExempt
+                        ? (_isFa ? 'فعال' : 'Done')
+                        : (_isFa ? 'تایید' : 'Allow'),
+                    onTap: _requestBattery,
                   ),
+                  if (showOemStep) ...[
+                    const SizedBox(height: 8),
+                    _buildQuickRow(
+                      key: const Key('onboarding_step_autostart'),
+                      theme: theme,
+                      icon: Icons.power_settings_new_rounded,
+                      title: _isFa
+                          ? '۳. ${_oemGuide.autostartTitle(isFa: true)}'
+                          : '3. ${_oemGuide.autostartTitle(isFa: false)}',
+                      subtitle: _oemGuide.autostartInstruction(isFa: _isFa),
+                      isDone: _oemVisited,
+                      actionLabel: _oemVisited
+                          ? (_isFa ? 'باز شد' : 'Opened')
+                          : (_isFa ? 'باز کردن' : 'Open'),
+                      onTap: _openOemAutostart,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
 

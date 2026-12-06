@@ -386,7 +386,11 @@ void main() {
             ChangeNotifierProvider<SettingsService>.value(
               value: settings1,
               child: const MaterialApp(
-                home: Scaffold(body: FirstLaunchOnboardingWizard()),
+                home: Scaffold(
+                  body: FirstLaunchOnboardingWizard(
+                    key: Key('onboarding_samsung_case'),
+                  ),
+                ),
               ),
             ),
           );
@@ -430,7 +434,11 @@ void main() {
             ChangeNotifierProvider<SettingsService>.value(
               value: settings2,
               child: const MaterialApp(
-                home: Scaffold(body: FirstLaunchOnboardingWizard()),
+                home: Scaffold(
+                  body: FirstLaunchOnboardingWizard(
+                    key: Key('onboarding_stock_case'),
+                  ),
+                ),
               ),
             ),
           );
@@ -480,17 +488,34 @@ void main() {
           expect(find.byKey(const Key('diag_open_notif_health_btn')), findsOneWidget);
           expect(find.byKey(const Key('diag_check_server')), findsOneWidget);
           expect(find.byKey(const Key('diag_check_fcm')), findsOneWidget);
+
+          final verticalScrollable = find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          );
+
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('diag_check_permissions')),
+            250,
+            scrollable: verticalScrollable,
+          );
           expect(find.byKey(const Key('diag_check_sync')), findsOneWidget);
           expect(find.byKey(const Key('diag_check_permissions')), findsOneWidget);
+
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('diag_open_notif_health_btn')),
+            -250,
+            scrollable: verticalScrollable,
+          );
 
           // Open relocated NotificationHealthPage from Diagnostics
           await tester.tap(find.byKey(const Key('diag_open_notif_health_btn')));
           await tester.pump();
-          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pump(const Duration(milliseconds: 350));
           expect(find.byType(NotificationHealthPage), findsOneWidget);
 
           await tester.pageBack();
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
 
           // Tab 2: Live Delivery & Hardware Tests (includes relocated Heartbeat button)
           await tester.tap(find.byKey(const Key('diag_tab_tests')));
@@ -498,6 +523,12 @@ void main() {
 
           expect(find.byKey(const Key('diag_test_push_btn')), findsOneWidget);
           expect(find.byKey(const Key('diag_send_heartbeat_btn')), findsOneWidget);
+
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('diag_test_flash_btn')),
+            250,
+            scrollable: verticalScrollable,
+          );
           expect(find.byKey(const Key('diag_test_alarm_btn')), findsOneWidget);
           expect(find.byKey(const Key('diag_stop_alarm_btn')), findsOneWidget);
           expect(find.byKey(const Key('diag_test_tts_btn')), findsOneWidget);
