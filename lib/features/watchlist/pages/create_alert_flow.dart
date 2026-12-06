@@ -21,6 +21,7 @@ import '../../../core/services/catalog_sync_service.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/symbol_filter_helper.dart';
+import '../../auth/widgets/sign_in_sheet.dart';
 import '../utils/check_now_feedback_helper.dart';
 
 enum CheckUnit { seconds, minutes, hours, days }
@@ -1086,11 +1087,23 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         lowerSound: _selectedLowerSound,
         rawRule: newRule.toJson(),
       );
+      await _maybePromptSignInAfterCreate();
     }
 
     if (mounted) {
       Navigator.of(context).pop(true);
     }
+  }
+
+  Future<void> _maybePromptSignInAfterCreate() async {
+    if (!mounted) return;
+    try {
+      await SignInSheet.maybePromptAfterAlertCreation(
+        context,
+        settingsService: context.read<SettingsService>(),
+        totalAlertCount: widget.repository.allRules.length,
+      );
+    } catch (_) {}
   }
 
   void _handleBackNavigation() {
@@ -1281,7 +1294,10 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       saveRule: (rule) => widget.repository.saveRule(rule, syncToServer: false),
     );
     if (created == true && mounted) {
-      Navigator.of(context).pop(true);
+      await _maybePromptSignInAfterCreate();
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
     }
   }
 

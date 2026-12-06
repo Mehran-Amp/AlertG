@@ -1,7 +1,7 @@
 # Phase AC5d — ورود با Telegram در اپ (`AuthService.signInWithTelegram`)
 
-- **وضعیت:** PENDING_PC_VERIFY (کد و تست‌ها نوشته شد؛ منتظر `flutter pub get` و `check.ps1` روی PC مالک؛ فایل PR-gated: `pubspec.yaml`)
-- **کامیت(ها) / شاخه:** در حال آماده‌سازی برای کامیت روی سیستم مالک (**PR لازم** برای `pubspec.yaml`)
+- **وضعیت:** DONE (تأییدشده روی PC مالک با fake؛ تست بات واقعی در CHECKPOINT-P؛ فایل PR-gated: `pubspec.yaml`)
+- **کامیت(ها) / شاخه:** `5c92e8b` (**PR لازم** برای `pubspec.yaml`)
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `pubspec.yaml` (افزودن `url_launcher: ^6.3.1` — **PR لازم**)
   - `lib/core/services/auth_service.dart` (افزودن `TelegramLoginPhase`، `telegramLoginPhase`، `activeTelegramDeepLink`، `_ActiveTelegramAttempt` فقط در حافظه، `signInWithTelegram()`، `checkTelegramSignInNow()` و `cancelTelegramSignIn()`)
@@ -14,7 +14,26 @@
 - **بازگشت به اپ و خطاها:** وضعیت فعلی در `AuthService.telegramLoginPhase` (`idle | starting | waitingForBot`) منتشر می‌شود و متد `checkTelegramSignInNow()` امکان poll فوری برای دکمه‌ی «بررسی دوباره» را در UI فراهم می‌کند. پاسخ `401`/`409 already_linked`/`429`/`503`، انقضا و لغو کاربر بدون کرش و با پیام فارسی کوتاه هندل می‌شوند و در ورود/اتصال موفق، نام کاربری تلگرام با فراخوانی بهترین-تلاش `GET /api/account` تکمیل می‌گردد.
 
 ## تست‌های اجراشده (خروجی واقعی)
-- هنوز روی PC مالک اجرا نشده است (محیط کانتینر بدون Flutter/Dart SDK است). پس از اجرای `flutter pub get` و `check.ps1 -SkipPull` توسط مالک تکمیل می‌شود.
+- روی PC مالک (`5c92e8b`):
+```text
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> flutter test --no-pub test/auth_telegram_flow_test.dart
+Flutter assets will be downloaded from https://storage.flutter-io.cn. Make sure you trust this source!
+00:01 +6: All tests passed!
+
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+Running flutter analyze ...
+Running flutter test ... (this can take a minute or two)
+
+================= SUMMARY =================
+commit : 5c92e8b (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +746 passed, 0 skipped, 0 failed
+time   : 0m 46s
+
+logs   : C:\Users\0XFARI~1\AppData\Local\Temp\alertg_check_analyze.log
+         C:\Users\0XFARI~1\AppData\Local\Temp\alertg_check_test.log
+RESULT : GREEN
+```
 
 ## تصمیم‌های فنی
 - استفاده از `Timer` تک‌ضرب (`_scheduleNextTelegramPoll`) به‌جای `Timer.periodic` مانع از هم‌پوشانی درخواست‌های کند شبکه روی گوشی‌های ضعیف می‌شود.

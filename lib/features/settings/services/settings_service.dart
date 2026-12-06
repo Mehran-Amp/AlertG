@@ -401,6 +401,26 @@ class SettingsService extends ChangeNotifier {
     ));
   }
 
+  /// Persists the user's "Not now" dismissal of the first-alert sign-in sheet (AC6a).
+  Future<void> markSignInPromptDismissed({
+    required int totalAlertCount,
+    DateTime? nowUtc,
+  }) async {
+    final now = (nowUtc ?? DateTime.now()).toUtc();
+    final current = settings;
+    final prevCount = current.signInPromptDismissCount > 0
+        ? current.signInPromptDismissCount
+        : (current.signInPromptDismissedAtUtc != null ? 1 : 0);
+    await updateSettings(
+      current.copyWith(
+        signInPromptDismissedAtUtc: now,
+        signInPromptDismissCount: prevCount + 1,
+        signInPromptDismissedAtAlertCount:
+            totalAlertCount < 0 ? 0 : totalAlertCount,
+      ),
+    );
+  }
+
   /// Phase D2: Wipes `settings.json` and resets all in-memory settings to factory
   /// defaults (`hasCompletedLanguageSetup: false`), returning the user to first-launch onboarding.
   Future<void> resetToFactoryDefaults() async {

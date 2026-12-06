@@ -67,6 +67,11 @@ class AppSettings {
   final int quietEndMinutes;
   final int quietDaysMask;
 
+  /// First-alert guest sign-in prompt dismissal tracking (AC6a).
+  final DateTime? signInPromptDismissedAtUtc;
+  final int signInPromptDismissCount;
+  final int signInPromptDismissedAtAlertCount;
+
   const AppSettings({
     this.themePalette = AppThemePalette.lightPurpleBlue,
     this.language = 'en',
@@ -105,6 +110,9 @@ class AppSettings {
     this.quietStartMinutes = kDefaultQuietStartMinutes,
     this.quietEndMinutes = kDefaultQuietEndMinutes,
     this.quietDaysMask = kQuietDaysAllMask,
+    this.signInPromptDismissedAtUtc,
+    this.signInPromptDismissCount = 0,
+    this.signInPromptDismissedAtAlertCount = 0,
   });
 
   /// Helper whether user is logged in with Google
@@ -228,6 +236,9 @@ class AppSettings {
     int? quietStartMinutes,
     int? quietEndMinutes,
     int? quietDaysMask,
+    Object? signInPromptDismissedAtUtc = _sentinel,
+    int? signInPromptDismissCount,
+    int? signInPromptDismissedAtAlertCount,
   }) {
     return AppSettings(
       themePalette: themePalette ?? this.themePalette,
@@ -272,6 +283,13 @@ class AppSettings {
       quietStartMinutes: quietStartMinutes ?? this.quietStartMinutes,
       quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,
       quietDaysMask: quietDaysMask ?? this.quietDaysMask,
+      signInPromptDismissedAtUtc: identical(signInPromptDismissedAtUtc, _sentinel)
+          ? this.signInPromptDismissedAtUtc
+          : (signInPromptDismissedAtUtc as DateTime?),
+      signInPromptDismissCount:
+          signInPromptDismissCount ?? this.signInPromptDismissCount,
+      signInPromptDismissedAtAlertCount: signInPromptDismissedAtAlertCount ??
+          this.signInPromptDismissedAtAlertCount,
     );
   }
 
@@ -316,6 +334,13 @@ class AppSettings {
         if (quietEndMinutes != kDefaultQuietEndMinutes)
           'quietEndMinutes': quietEndMinutes,
         if (quietDaysMask != kQuietDaysAllMask) 'quietDaysMask': quietDaysMask,
+        if (signInPromptDismissedAtUtc != null)
+          'signInPromptDismissedAtUtc':
+              signInPromptDismissedAtUtc!.toUtc().toIso8601String(),
+        if (signInPromptDismissCount > 0)
+          'signInPromptDismissCount': signInPromptDismissCount,
+        if (signInPromptDismissedAtAlertCount > 0)
+          'signInPromptDismissedAtAlertCount': signInPromptDismissedAtAlertCount,
       };
 
   static String _sanitizeCalendarPref(Object? v) {
@@ -393,6 +418,19 @@ class AppSettings {
           kDefaultQuietEndMinutes,
       quietDaysMask: (json['quietDaysMask'] as num?)?.toInt() ??
           kQuietDaysAllMask,
+      signInPromptDismissedAtUtc: () {
+        final raw = json['signInPromptDismissedAtUtc'] as String?;
+        if (raw == null || raw.trim().isEmpty) return null;
+        return DateTime.tryParse(raw.trim())?.toUtc();
+      }(),
+      signInPromptDismissCount:
+          ((json['signInPromptDismissCount'] as num?)?.toInt() ?? 0)
+              .clamp(0, 1000)
+              .toInt(),
+      signInPromptDismissedAtAlertCount:
+          ((json['signInPromptDismissedAtAlertCount'] as num?)?.toInt() ?? 0)
+              .clamp(0, 100000)
+              .toInt(),
     );
   }
 
