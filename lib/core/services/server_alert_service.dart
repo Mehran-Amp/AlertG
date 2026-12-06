@@ -10,6 +10,7 @@ import '../../features/alert_engine/models/alert_rule.dart';
 import '../../features/alert_engine/repositories/json_alert_rule_repository.dart';
 import '../../features/watchlist/pages/create_alert_flow.dart' show CheckUnit;
 import 'fcm_notification_service.dart';
+import 'service_logger.dart';
 
 /// Error categories for device-to-device alert transfer requests (Phase C3).
 enum TransferErrorCode {
@@ -179,10 +180,24 @@ class ServerAlertService {
 
   static bool _deviceTransferred = false;
   static bool _transferredNoticeShown = false;
+  static int _transferTokenRefreshAttempts = 0;
+  static bool _handlingTransfer409 = false;
+  static Future<void>? _transferHandlingInFlight;
+  static String? _lastRotatedFromToken;
   static int _resetEpoch = 0;
 
-  /// True once the server returns `409 {"status":"transferred"}` for this device.
-  /// While true, all push/sync calls are stopped to prevent ping-pong.
+  /// Phase X1: Maximum number of FCM token rotation attempts when the server
+  /// returns `409 {"status":"transferred"}`:
+  /// - Attempt 1: rotate away from the original transferred token.
+  /// - Attempt 2: if the new token also receives 409, try only one more time.
+  /// - On a 3rd 409: stop rotating, keep [isDeviceTransferred] = true, and log.
+  static const int maxTransferTokenRefreshAttempts = 2;
+
+  @visibleForTesting
+  static int get transferTokenRefreshAttempts => _transferTokenRefreshAttempts;
+
+  /// True when the server returned `409 {"status":"transferred"}` and either
+  /// token rotation is currently in flight or the retry ceiling was reached.
   static bool get isDeviceTransferred => _deviceTransferred;
 
   /// Fires once (value becomes `true`) so the UI can display a one-time notice
@@ -208,6 +223,10 @@ class ServerAlertService {
     _syncPending = false;
     _deviceTransferred = false;
     _transferredNoticeShown = false;
+    _transferTokenRefreshAttempts = 0;
+    _handlingTransfer409 = false;
+    _transferHandlingInFlight = null;
+    _lastRotatedFromToken = null;
     transferredNoticePending.value = false;
     await _clearSyncFlag();
     await deleteBaseline();
@@ -303,7 +322,13 @@ class ServerAlertService {
     _clearLocalRulesHandler = null;
     _deviceTransferred = false;
     _transferredNoticeShown = false;
+    _transferTokenRefreshAttempts = 0;
+    _handlingTransfer409 = false;
+    _transferHandlingInFlight = null;
+    _lastRotatedFromToken = null;
     transferredNoticePending.value = false;
+    FCMNotificationService.deleteTokenOverrideForTesting = null;
+    FCMNotificationService.getTokenOverrideForTesting = null;
     httpClientForTesting = null;
     clockForTesting = null;
     _lastServerStatusRefreshAt = null;
@@ -338,12 +363,45 @@ class ServerAlertService {
     }
   }
 
-  /// Handles confirmed device transfer on the old phone:
-  /// stops pushing, clears local rules, deletes sync baseline, and triggers one-time notice.
-  static Future<void> _handleDeviceTransferred() async {
+  /// Handles confirmed device transfer on the source phone (Phase C3 + Phase X1):
+  /// 1. Clears local rules (never touching transferred alerts on the server),
+  ///    deletes sync baseline, and triggers the one-time transferred notice.
+  /// 2. Phase X1: Invalidates the old FCM token (`deleteToken` + `getToken`)
+  ///    and registers the new token through the same `onTokenRefresh` path,
+  ///    then resets in-memory skip flags so `sync` and `createAlert` work again.
+  /// 3. Loop guard: if the new token also gets 409, tries only one more time
+  ///    ([maxTransferTokenRefreshAttempts] = 2); after that, stops, logs, and
+  ///    leaves [_deviceTransferred] = true.
+  static Future<void> _handleDeviceTransferred({String? failedToken}) async {
+    if (_transferHandlingInFlight != null) {
+      await _transferHandlingInFlight;
+      return;
+    }
+    if (failedToken != null &&
+        failedToken.isNotEmpty &&
+        failedToken == _lastRotatedFromToken &&
+        FCMNotificationService.currentToken != failedToken) {
+      // A concurrent in-flight request that was sent with the already-rotated
+      // token arrived late; ignore so it does not consume a retry attempt.
+      return;
+    }
+
+    final future = _doHandleDeviceTransferred(failedToken: failedToken);
+    _transferHandlingInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_transferHandlingInFlight, future)) {
+        _transferHandlingInFlight = null;
+      }
+    }
+  }
+
+  static Future<void> _doHandleDeviceTransferred({String? failedToken}) async {
     _deviceTransferred = true;
     _retryTimer?.cancel();
     _retryTimer = null;
+    _retryIndex = 0;
     _syncDirty = false;
     _pendingRules = null;
     _pendingUserId = null;
@@ -362,6 +420,59 @@ class ServerAlertService {
 
     if (!_transferredNoticeShown) {
       transferredNoticePending.value = true;
+    }
+
+    if (_transferTokenRefreshAttempts >= maxTransferTokenRefreshAttempts) {
+      debugPrint(
+        '🛑 [Transfer] Repeated 409 transferred after $_transferTokenRefreshAttempts token rotation attempt(s). Stopping further sync/createAlert.',
+      );
+      await ServiceLogger.log(
+        'transfer.recovery',
+        'stopped after repeated 409 transferred (attempts=$_transferTokenRefreshAttempts)',
+      );
+      return;
+    }
+
+    _transferTokenRefreshAttempts++;
+    final attemptNum = _transferTokenRefreshAttempts;
+    final tokenBeforeRotation = failedToken ?? FCMNotificationService.currentToken;
+    _handlingTransfer409 = true;
+    try {
+      final newToken = await FCMNotificationService.rotateTokenAfterTransfer();
+      if (newToken.trim().isNotEmpty) {
+        _lastRotatedFromToken = tokenBeforeRotation;
+        // Phase X1 Step 2: Reset in-memory skip flags after obtaining the new token
+        // so subsequent syncAllRulesToServer and createAlertOnServer calls work.
+        _deviceTransferred = false;
+        _syncDirty = false;
+        _pendingRules = null;
+        _pendingUserId = null;
+        _syncPending = false;
+        _retryIndex = 0;
+        final suffix = newToken.length > 6
+            ? newToken.substring(newToken.length - 6)
+            : newToken;
+        debugPrint(
+          '🔄 [Transfer] Rotated FCM token after 409 transferred (attempt $attemptNum/$maxTransferTokenRefreshAttempts -> ...$suffix); reset skip flags for fresh start.',
+        );
+        await ServiceLogger.log(
+          'transfer.recovery',
+          'rotated FCM token after 409 (attempt=$attemptNum/$maxTransferTokenRefreshAttempts tokenSuffix=$suffix)',
+        );
+      } else {
+        debugPrint(
+          '🛑 [Transfer] Failed to obtain new FCM token on attempt $attemptNum/$maxTransferTokenRefreshAttempts; keeping skip active.',
+        );
+        await ServiceLogger.log(
+          'transfer.recovery',
+          'empty token on attempt=$attemptNum; keeping skip active',
+        );
+      }
+    } catch (e, st) {
+      debugPrint('⚠️ [Transfer] Token rotation after 409 failed: $e');
+      await ServiceLogger.logError('transfer.recovery', e, st);
+    } finally {
+      _handlingTransfer409 = false;
     }
   }
 
@@ -507,6 +618,8 @@ class ServerAlertService {
             : 0;
         // This device is now an active recipient.
         _deviceTransferred = false;
+        _transferTokenRefreshAttempts = 0;
+        _lastRotatedFromToken = null;
         return TransferRedeemResult(
           ok: true,
           movedCount: movedCount,
@@ -883,7 +996,7 @@ class ServerAlertService {
       return false;
     }
 
-    if (_deviceTransferred) {
+    if (_deviceTransferred || _handlingTransfer409) {
       debugPrint('⏸️ [Sync] skipped: device alerts were transferred to another phone');
       return false;
     }
@@ -1079,6 +1192,8 @@ class ServerAlertService {
         lastSyncOk = DateTime.now();
         _retryIndex = 0;
         _retryTimer?.cancel();
+        _transferTokenRefreshAttempts = 0;
+        _lastRotatedFromToken = null;
         await _clearSyncFlag();
         // FIX-BASELINE-1: baseline is only written when the payload is
         // non-empty. An empty merge sync (e.g. before restore from server)
@@ -1090,8 +1205,8 @@ class ServerAlertService {
         debugPrint('✅ All alerts successfully synced to Python server for user $effectiveUserId (mode: $syncMode)');
         return true;
       } else if (_isTransferredResponse(response)) {
-        debugPrint('ℹ️ [Sync] Server reported device alerts were transferred (409). Clearing local rules and stopping push.');
-        await _handleDeviceTransferred();
+        debugPrint('ℹ️ [Sync] Server reported device alerts were transferred (409). Clearing local rules and rotating FCM token for fresh start.');
+        await _handleDeviceTransferred(failedToken: fcmToken);
         return false;
       } else {
         debugPrint('❌ Sync error: ${_parseErrorMessage(response)}');
@@ -1587,11 +1702,13 @@ class ServerAlertService {
               .timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        _transferTokenRefreshAttempts = 0;
+        _lastRotatedFromToken = null;
         debugPrint('✅ Alert successfully created on Python server: ${utf8.decode(response.bodyBytes)}');
         return true;
       } else if (_isTransferredResponse(response)) {
-        debugPrint('ℹ️ [CreateAlert] Server reported device alerts were transferred (409).');
-        await _handleDeviceTransferred();
+        debugPrint('ℹ️ [CreateAlert] Server reported device alerts were transferred (409). Rotating FCM token for fresh start.');
+        await _handleDeviceTransferred(failedToken: fcmToken);
         return false;
       } else {
         debugPrint('❌ Failed to create alert on server: ${_parseErrorMessage(response)}');

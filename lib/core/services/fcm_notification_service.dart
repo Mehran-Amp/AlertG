@@ -420,10 +420,7 @@ class FCMNotificationService {
         });
 
         fcm.onTokenRefresh.listen((t) {
-          _cachedToken = t;
-          _saveTokenToDisk(t);
-          _stopBackgroundTokenRetry();
-          onTokenChanged?.call(t);
+          _registerRefreshedToken(t);
           debugPrint('🔄 FCM token refreshed / discovered: ...${t.length > 6 ? t.substring(t.length - 6) : t}');
         });
       } catch (e) {
@@ -443,10 +440,7 @@ class FCMNotificationService {
       try {
         final token = await fcm.getToken().timeout(const Duration(seconds: 8));
         if (token != null && token.isNotEmpty) {
-          _cachedToken = token;
-          await _saveTokenToDisk(token);
-          _stopBackgroundTokenRetry();
-          onTokenChanged?.call(token);
+          await _registerRefreshedToken(token);
           debugPrint('✅ FCM Token successfully resolved: ...${token.length > 6 ? token.substring(token.length - 6) : token}');
           return;
         }
@@ -489,10 +483,8 @@ class FCMNotificationService {
               .getToken()
               .timeout(const Duration(seconds: 6));
           if (token != null && token.isNotEmpty && isRealFCMToken(token)) {
-            _cachedToken = token;
-            await _saveTokenToDisk(token);
             timer.cancel();
-            onTokenChanged?.call(token);
+            await _registerRefreshedToken(token);
             debugPrint('🎯 [FCM Retry] Real token obtained after retry #$_retryAttempts: ...${token.substring(token.length - 6)}');
           }
         }
@@ -505,6 +497,17 @@ class FCMNotificationService {
   static void _stopBackgroundTokenRetry() {
     _retryTimer?.cancel();
     _retryTimer = null;
+  }
+
+  /// Shared registration path used by [FirebaseMessaging.onTokenRefresh],
+  /// initial token resolution, and [rotateTokenAfterTransfer] (Phase X1).
+  static Future<void> _registerRefreshedToken(String token) async {
+    final clean = token.trim();
+    if (clean.isEmpty) return;
+    _cachedToken = clean;
+    await _saveTokenToDisk(clean);
+    _stopBackgroundTokenRetry();
+    onTokenChanged?.call(clean);
   }
 
   static Future<void> _saveTokenToDisk(String token) async {
@@ -544,8 +547,13 @@ class FCMNotificationService {
     }
   }
 
-  /// Current token (upgrades from `dev_` fallback to the real Google token).
+  /// Current token (upgrades from `dev_` fallback to the real Google token,
+  /// and syncs from `device_token.txt` if another isolate rotated the token).
   static Future<String> getFCMToken() async {
+    final diskToken = await _loadTokenFromDisk();
+    if (diskToken != null && diskToken.isNotEmpty && diskToken != _cachedToken) {
+      _cachedToken = diskToken;
+    }
     if (isRealFCMToken(_cachedToken)) {
       return _cachedToken!;
     }
@@ -555,10 +563,7 @@ class FCMNotificationService {
             .getToken()
             .timeout(const Duration(seconds: 4));
         if (token != null && token.isNotEmpty && isRealFCMToken(token)) {
-          _cachedToken = token;
-          await _saveTokenToDisk(token);
-          _stopBackgroundTokenRetry();
-          onTokenChanged?.call(token);
+          await _registerRefreshedToken(token);
           return token;
         }
       }
@@ -570,6 +575,74 @@ class FCMNotificationService {
 
     await initialize();
     return _cachedToken ?? 'dev_${DateTime.now().millisecondsSinceEpoch}';
+  }
+
+  /// Phase X1: Test overrides for [rotateTokenAfterTransfer] so unit tests can
+  /// verify `FirebaseMessaging.deleteToken()` and `FirebaseMessaging.getToken()`
+  /// calls deterministically without a live Firebase app.
+  @visibleForTesting
+  static Future<void> Function()? deleteTokenOverrideForTesting;
+
+  @visibleForTesting
+  static Future<String?> Function()? getTokenOverrideForTesting;
+
+  /// Phase X1: Invalidates the transferred FCM token on the source device
+  /// (`FirebaseMessaging.deleteToken`), requests a fresh token (`getToken`),
+  /// and registers it through the same [_registerRefreshedToken] path used by
+  /// `onTokenRefresh`.
+  static Future<String> rotateTokenAfterTransfer({
+    String? storageDirectoryPath,
+  }) async {
+    _stopBackgroundTokenRetry();
+    final previousToken = _cachedToken;
+    final dirPath = storageDirectoryPath ?? _storageDir;
+    if (dirPath != null) {
+      _storageDir = dirPath;
+      try {
+        final f = File('$dirPath/device_token.txt');
+        if (f.existsSync()) {
+          f.deleteSync();
+        }
+      } catch (_) {}
+    }
+
+    String? freshToken;
+    final hasTestingOverrides =
+        deleteTokenOverrideForTesting != null || getTokenOverrideForTesting != null;
+    if (hasTestingOverrides) {
+      try {
+        if (deleteTokenOverrideForTesting != null) {
+          await deleteTokenOverrideForTesting!();
+        }
+        if (getTokenOverrideForTesting != null) {
+          freshToken = await getTokenOverrideForTesting!();
+        }
+      } catch (e, st) {
+        await ServiceLogger.logError('fcm.rotateTokenAfterTransfer.testHook', e, st);
+      }
+    } else if (_firebaseInitialized && !forceFirebaseInitializedForTesting) {
+      try {
+        final fcm = FirebaseMessaging.instance;
+        await fcm.deleteToken().timeout(const Duration(seconds: 4));
+        freshToken = await fcm.getToken().timeout(const Duration(seconds: 4));
+      } catch (e, st) {
+        await ServiceLogger.logError('fcm.rotateTokenAfterTransfer', e, st);
+      }
+    }
+
+    if (freshToken == null ||
+        freshToken.trim().isEmpty ||
+        (!hasTestingOverrides && freshToken.trim() == previousToken)) {
+      freshToken = 'dev_${const Uuid().v4().replaceAll('-', '').substring(0, 16)}';
+    }
+    final resolved = freshToken.trim();
+    await _registerRefreshedToken(resolved);
+    if (!isRealFCMToken(resolved) &&
+        _firebaseInitialized &&
+        !forceFirebaseInitializedForTesting) {
+      _startBackgroundTokenRetry();
+    }
+    return resolved;
   }
 
   /// Phase D2: Resets the device FCM token on "Delete all my data":
