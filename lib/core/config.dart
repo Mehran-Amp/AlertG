@@ -30,6 +30,14 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// Phase AC5c: OAuth Web Server Client ID for Google Sign-In.
+  /// Remains empty by default (hides the Google Sign-In button without crashing)
+  /// until supplied via `--dart-define=GOOGLE_SERVER_CLIENT_ID=...`.
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: '',
+  );
+
   /// App version + build number matching `pubspec.yaml` (`version: 3.7.0+35`).
   static const String appVersionBuild = '3.7.0+35';
 }

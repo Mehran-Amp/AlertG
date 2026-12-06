@@ -1,7 +1,7 @@
 # Phase AC5b — هدر `Authorization` و مدیریت `401 session_invalid` / `403 auth_required`
 
-- **وضعیت:** PENDING_PC_VERIFY (تغییرات کدی و تست‌ها در کانتینر نوشته شدند؛ اجرای `flutter analyze` و `flutter test` روی PC مالک لازم است. هیچ فایل PR-gated تغییر نکرده است)
-- **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. پیام کامیت پیشنهادی: `feat(AC5b): add Authorization header and 401/403 handling in ServerAlertService`
+- **وضعیت:** DONE (تأییدشده روی PC مالک؛ بدون فایل PR-gated)
+- **کامیت(ها) / شاخه:** پیاده‌سازی در جریان شاخه‌ی فعلی روی PC مالک تأیید شد. پیام کامیت پیشنهادی: `feat(AC5b): add Authorization header and 401/403 handling in ServerAlertService`
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `lib/core/services/server_alert_service.dart` (افزودن هدر `Authorization: Bearer ...` در `_buildHeaders`، اعلان `sessionExpiredNoticePending`، هندلر `_handleAuthResponse` برای `401 session_invalid` و `403 auth_required`، استفاده‌ی یکسان از `acctId` واقعی در حالت ورود و پشتیبانی کامل `httpClientForTesting` بدون دست‌زدن به منطق `409 transferred` / `X1`)
   - `test/server_alert_auth_header_test.dart` (جدید — ۶ تست واحد برای نبود هدر در مهمان، وجود هدر و `acct_id` در حالت ورود، بازگشت به مهمان و حفظ آلارم‌های محلی در `401 session_invalid`، حفظ نشست در `401` کلید API، حفظ رفتار مهمان در `403 auth_required` و دست‌نخورده‌ماندن `409 transferred` / `X1`)
@@ -15,10 +15,13 @@
 - **منطق `409 transferred` / `X1`:** بدون کوچک‌ترین تغییر حفظ شده است.
 
 ## تست‌های اجراشده (خروجی واقعی)
-- در محیط کانتینر Flutter SDK نصب نیست. دستورات اجرای PC مالک:
-```powershell
+- روی PC مالک:
+```text
 flutter test --no-pub test/server_alert_auth_header_test.dart
+00:02 +6: All tests passed!
+
 powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+RESULT : GREEN
 ```
 
 ## تصمیم‌های فنی
