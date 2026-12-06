@@ -1,1148 +1,1738 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
+
+import '../../../core/config.dart';
+import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/server_alert_service.dart';
+import '../../../core/services/service_logger.dart';
+import '../../../core/services/tts_service.dart';
 import '../../../core/theme/tokens.dart';
-import '../../notifications/services/notification_service.dart';
+import '../../../core/utils/oem_reliability_guide.dart';
+import '../../alert_engine/repositories/json_alert_rule_repository.dart';
+import '../models/app_settings.dart';
 import '../services/settings_service.dart';
-import '../widgets/device_health_card.dart';
+import 'notification_health_page.dart';
+import 'subpages/reliability_settings_page.dart';
 
-/// Comprehensive Market Diagnostics & Deep Server Debugging Page
+enum _CheckState { checking, pass, warn, fail }
+
+enum _LogFilter { all, errors, notifications, syncAndHealth }
+
+/// User-facing System Diagnostics, Notification Delivery Health & Hardware Test Center.
 class DebugDiagnosticsPage extends StatefulWidget {
-  const DebugDiagnosticsPage({super.key});
+  /// Allows widget tests to render deterministically without kicking off
+  /// live network/platform probes automatically when set to `false`.
+  final bool autoRunChecks;
+
+  const DebugDiagnosticsPage({
+    super.key,
+    this.autoRunChecks = true,
+  });
 
   @override
   State<DebugDiagnosticsPage> createState() => _DebugDiagnosticsPageState();
 }
 
-class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
+    with SingleTickerProviderStateMixin {
+  static const MethodChannel _nativeChannel =
+      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
 
-  final TextEditingController _symbolController = TextEditingController(text: 'BTCUSDT');
-  String _selectedExchange = 'binance';
-  bool _isInspecting = false;
-  Map<String, dynamic>? _lastInspectionReport;
+  late final TabController _tabController;
 
-  bool _isLoadingLogs = false;
-  List<Map<String, dynamic>> _serverLogs = [];
+  // --- Diagnostics state (Tab 1) ---
+  bool _isRunningChecks = false;
+  DateTime? _lastCheckedAt;
 
-  bool _isPingingExchanges = false;
-  Map<String, Map<String, dynamic>> _pingResults = {};
+  // 1. Server connectivity
+  _CheckState _serverState = _CheckState.checking;
+  int? _serverPingMs;
+  String? _serverDetail;
 
+  // 2. FCM Cloud Push
+  _CheckState _fcmState = _CheckState.checking;
+  String? _fcmTail;
+
+  // 3. Rules Sync
+  _CheckState _syncState = _CheckState.checking;
+  DateTime? _lastSyncOk;
+  bool _syncPending = false;
+  bool _deviceTransferred = false;
+  bool _isResyncing = false;
+
+  // 4. Device Permissions & Background Service
+  _CheckState _permState = _CheckState.checking;
+  bool? _notifGranted;
+  bool? _batteryExempt;
+  bool? _fgsRunning;
+  OemDeviceGuide _oemGuide = OemDeviceGuide.generic;
+
+  // 5. Heartbeat & Pending Acks
+  _CheckState _heartbeatState = _CheckState.checking;
+  int? _heartbeatAgeSec;
+  int _pendingAcksCount = 0;
+
+  // 6. Local Silence / Sound settings
+  _CheckState _silenceState = _CheckState.pass;
+  String? _silenceDetail;
+
+  // --- Live Test state (Tab 2) ---
   bool _isSendingTestPush = false;
-  Map<String, dynamic>? _testPushResult;
-  String? _currentFcmToken;
+  bool? _testPushOk;
+  String? _testPushMessage;
 
-  final List<Map<String, String>> _exchanges = const [
-    {'id': 'tabdeal', 'name': 'تبدیل (Tabdeal)'},
-    {'id': 'kifpool', 'name': 'کیف پول من (Kifpool)'},
-    {'id': 'binance', 'name': 'بایننس (Binance)'},
-    {'id': 'kucoin', 'name': 'کوکوین (KuCoin)'},
-    {'id': 'mexc', 'name': 'مکسی (MEXC)'},
-    {'id': 'gateio', 'name': 'گیت (Gate.io)'},
-    {'id': 'lbank', 'name': 'ال‌بانک (LBank)'},
-    {'id': 'global_stocks', 'name': 'سهام، جفت‌ارزها و طلا (Yahoo Finance)'},
-  ];
+  bool _isSendingHeartbeat = false;
+  bool? _heartbeatSendOk;
+  String? _heartbeatSendMessage;
+
+  bool _isPlayingAlarm = false;
+  bool _isSpeakingTts = false;
+  bool _isTestingFlash = false;
+  Timer? _flashTimer;
+
+  // --- Local Logs state (Tab 3) ---
+  bool _isLoadingLogs = false;
+  List<String> _logLines = const [];
+  _LogFilter _logFilter = _LogFilter.all;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-    _fetchServerLogs();
-    _loadFcmToken();
-  }
-
-  Future<void> _loadFcmToken() async {
-    final token = await FCMNotificationService.getFCMToken();
-    if (mounted) {
-      setState(() => _currentFcmToken = token);
-    }
-  }
-
-  Future<void> _sendLiveTestPush() async {
-    setState(() {
-      _isSendingTestPush = true;
-      _testPushResult = null;
-    });
-
-    final res = await ServerAlertService.sendTestPush(
-      customTitle: '🔔 [SignalAlert Live Test]',
-      customBody: '✅ App is connected to server! Live Push Channel Active.',
-    );
-
-    if (mounted) {
-      setState(() {
-        _isSendingTestPush = false;
-        _testPushResult = res;
-      });
+    _tabController = TabController(length: 3, vsync: this);
+    if (widget.autoRunChecks) {
+      unawaited(_runAllDiagnostics());
+      unawaited(_loadLocalLogs());
+    } else {
+      _serverState = _CheckState.warn;
+      _fcmState = _CheckState.warn;
+      _syncState = _CheckState.warn;
+      _permState = _CheckState.warn;
+      _heartbeatState = _CheckState.warn;
     }
   }
 
   @override
   void dispose() {
+    _flashTimer?.cancel();
     _tabController.dispose();
-    _symbolController.dispose();
     super.dispose();
   }
 
-  Future<void> _runDeepInspection() async {
-    final sym = _symbolController.text.trim();
-    if (sym.isEmpty) return;
+  bool _isFaLang(String lang) => lang == 'fa' || lang == 'ar' || lang == 'ckb';
+
+  // ---------------------------------------------------------------------------
+  // Tab 1: Automated System Diagnostics
+  // ---------------------------------------------------------------------------
+
+  Future<void> _runAllDiagnostics() async {
+    if (!mounted) return;
+    final settings = context.read<SettingsService>().settings;
+    final isFa = _isFaLang(settings.language);
 
     setState(() {
-      _isInspecting = true;
-      _lastInspectionReport = null;
+      _isRunningChecks = true;
+      _serverState = _CheckState.checking;
+      _fcmState = _CheckState.checking;
+      _syncState = _CheckState.checking;
+      _permState = _CheckState.checking;
+      _heartbeatState = _CheckState.checking;
     });
 
-    final report = await ServerAlertService.inspectMarketSource(_selectedExchange, sym);
+    // Evaluate local silence/sound immediately
+    _evaluateSilenceCheck(settings, isFa);
+
+    // Run independent probes concurrently
+    await Future.wait([
+      _probeServer(isFa),
+      _probeFcm(),
+      _probeSync(),
+      _probePermissionsAndDevice(),
+      _probeHeartbeatAndAcks(settings.userEmail),
+    ]);
 
     if (mounted) {
       setState(() {
-        _isInspecting = false;
-        _lastInspectionReport = report;
+        _isRunningChecks = false;
+        _lastCheckedAt = DateTime.now();
       });
     }
   }
 
-  Future<void> _fetchServerLogs() async {
-    setState(() => _isLoadingLogs = true);
-    final logs = await ServerAlertService.fetchDebugLogs();
+  void _evaluateSilenceCheck(AppSettings settings, bool isFa) {
+    final reasons = <String>[];
+    if (settings.isSilentModeActive) {
+      reasons.add(isFa ? 'حالت سکوت موقت فعال است' : 'Temporary Silent Mode is ON');
+    }
+    if (settings.quietHoursEnabled) {
+      reasons.add(isFa ? 'ساعات خاموشی برنامه‌ریزی‌شده فعال است' : 'Scheduled Quiet Hours are ON');
+    }
+    if (!settings.soundEnabled && !settings.vibrationEnabled) {
+      reasons.add(isFa ? 'هم صدا و هم ویبره خاموش هستند' : 'Both sound and vibration are disabled');
+    } else if (!settings.soundEnabled) {
+      reasons.add(isFa ? 'صدای آژیر خاموش است (فقط ویبره)' : 'Alarm sound is disabled (vibration only)');
+    }
+
+    if (reasons.isEmpty) {
+      _silenceState = _CheckState.pass;
+      _silenceDetail = isFa
+          ? 'صدا (${(settings.alarmVolume * 100).round()}%) و تنظیمات هشدار بدون محدودیت آماده هستند.'
+          : 'Alarm sound (${(settings.alarmVolume * 100).round()}%) and haptics are active with no mute overrides.';
+    } else {
+      _silenceState = _CheckState.warn;
+      _silenceDetail = reasons.join(' • ');
+    }
+  }
+
+  Future<void> _probeServer(bool isFa) async {
+    final sw = Stopwatch()..start();
+    try {
+      final res = await http
+          .get(Uri.parse(ServerAlertService.baseUrl))
+          .timeout(const Duration(seconds: 6));
+      sw.stop();
+      final ms = sw.elapsedMilliseconds;
+      final ok = res.statusCode >= 200 && res.statusCode < 500;
+      if (mounted) {
+        setState(() {
+          _serverPingMs = ms;
+          if (ok && ms <= 1800) {
+            _serverState = _CheckState.pass;
+            _serverDetail = isFa
+                ? 'پاسخ سرور پایدار (${ms}ms)'
+                : 'Server reachable (${ms}ms)';
+          } else if (ok) {
+            _serverState = _CheckState.warn;
+            _serverDetail = isFa
+                ? 'اتصال برقرار است اما پینگ بالاست (${ms}ms)'
+                : 'Reachable with high latency (${ms}ms)';
+          } else {
+            _serverState = _CheckState.fail;
+            _serverDetail = isFa
+                ? 'پاسخ غیرمنتظره سرور (کد ${res.statusCode})'
+                : 'Unexpected server status (${res.statusCode})';
+          }
+        });
+      }
+    } catch (_) {
+      sw.stop();
+      if (mounted) {
+        setState(() {
+          _serverPingMs = null;
+          _serverState = _CheckState.fail;
+          _serverDetail = isFa
+              ? 'ارتباط با سرور برقرار نشد. اینترنت یا VPN را بررسی کنید.'
+              : 'Could not reach server. Check your internet or VPN.';
+        });
+      }
+    }
+  }
+
+  Future<void> _probeFcm() async {
+    String? token = FCMNotificationService.currentToken;
+    if (token == null || token.trim().isEmpty) {
+      try {
+        token = await FCMNotificationService.getFCMToken();
+      } catch (_) {}
+    }
+    final trimmed = token?.trim() ?? '';
+    final isReal = FCMNotificationService.isRealFCMActive ||
+        (trimmed.isNotEmpty && !trimmed.startsWith('offline_'));
+    final tail = trimmed.length > 6
+        ? trimmed.substring(trimmed.length - 6)
+        : (trimmed.isNotEmpty ? trimmed : null);
+
     if (mounted) {
       setState(() {
-        _isLoadingLogs = false;
-        _serverLogs = logs;
+        _fcmTail = tail;
+        if (isReal && tail != null) {
+          _fcmState = _CheckState.pass;
+        } else if (tail != null) {
+          _fcmState = _CheckState.warn;
+        } else {
+          _fcmState = _CheckState.fail;
+        }
       });
     }
   }
 
-  Future<void> _runExchangePings() async {
-    setState(() {
-      _isPingingExchanges = true;
-      _pingResults.clear();
-    });
+  Future<void> _probeSync() async {
+    final lastOk = ServerAlertService.lastSyncOk;
+    final pending = ServerAlertService.syncPending;
+    final transferred = ServerAlertService.isDeviceTransferred;
 
-    final testTargets = [
-      {'ex': 'tabdeal', 'sym': 'USDTTMN', 'label': 'Tabdeal (تتر/تومان)'},
-      {'ex': 'kifpool', 'sym': 'USDTTMN', 'label': 'Kifpool (تتر/تومان)'},
-      {'ex': 'binance', 'sym': 'BTCUSDT', 'label': 'Binance Spot'},
-      {'ex': 'mexc', 'sym': 'BTCUSDT', 'label': 'MEXC Spot'},
-      {'ex': 'kucoin', 'sym': 'BTCUSDT', 'label': 'KuCoin Spot'},
-      {'ex': 'gateio', 'sym': 'BTCUSDT', 'label': 'Gate.io Spot'},
-      {'ex': 'lbank', 'sym': 'btc_usdt', 'label': 'LBank Spot'},
-      {'ex': 'global_stocks', 'sym': 'GOLD', 'label': 'انس طلا جهانی (XAU/USD)'},
-      {'ex': 'global_stocks', 'sym': 'EURUSD', 'label': 'یورو / دلار (Forex)'},
-      {'ex': 'global_stocks', 'sym': 'DX-Y', 'label': 'شاخص دلار (DXY)'},
-      {'ex': 'global_stocks', 'sym': 'US10Y', 'label': 'اوراق ۱۰ ساله آمریکا (US10Y)'},
-      {'ex': 'global_stocks', 'sym': 'NVDA', 'label': 'سهام انویدیا (NVIDIA / WallStreet)'},
+    _CheckState state;
+    if (transferred) {
+      state = _CheckState.fail;
+    } else if (pending) {
+      state = _CheckState.warn;
+    } else if (lastOk != null) {
+      state = _CheckState.pass;
+    } else {
+      state = _CheckState.warn;
+    }
+
+    if (mounted) {
+      setState(() {
+        _lastSyncOk = lastOk;
+        _syncPending = pending;
+        _deviceTransferred = transferred;
+        _syncState = state;
+      });
+    }
+  }
+
+  Future<void> _probePermissionsAndDevice() async {
+    OemDeviceGuide guide = _oemGuide;
+    try {
+      guide = await OemDeviceGuide.detect();
+    } catch (_) {}
+
+    bool? notif;
+    bool? battery;
+    bool? fgs;
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        notif = await Permission.notification.status.isGranted;
+      } catch (_) {}
+      try {
+        battery = await Permission.ignoreBatteryOptimizations.status.isGranted;
+      } catch (_) {}
+      try {
+        fgs = await FlutterBackgroundService().isRunning();
+      } catch (_) {}
+    }
+
+    _CheckState state;
+    if (notif == false) {
+      state = _CheckState.fail;
+    } else if (battery == false || fgs == false) {
+      state = _CheckState.warn;
+    } else if (notif == true && battery == true) {
+      state = _CheckState.pass;
+    } else {
+      state = _CheckState.warn;
+    }
+
+    if (mounted) {
+      setState(() {
+        _oemGuide = guide;
+        _notifGranted = notif;
+        _batteryExempt = battery;
+        _fgsRunning = fgs;
+        _permState = state;
+      });
+    }
+  }
+
+  Future<void> _probeHeartbeatAndAcks(String? userEmail) async {
+    int? ageSec;
+    int pendingAcks = 0;
+
+    final uid = (userEmail ?? '').trim();
+    if (uid.isNotEmpty) {
+      try {
+        final record = await DeviceHealthService.getDeviceHealth(userId: uid);
+        if (record != null) {
+          ageSec = (record['age_seconds'] as num?)?.toInt();
+        }
+      } catch (_) {}
+    }
+
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final acksDir = Directory('${dir.path}/acks');
+      if (acksDir.existsSync()) {
+        pendingAcks = acksDir
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.json') && !f.path.endsWith('.tmp'))
+            .length;
+      }
+    } catch (_) {}
+
+    _CheckState state;
+    if (ageSec != null && !DeviceHealthService.isSilent(ageSec) && pendingAcks == 0) {
+      state = _CheckState.pass;
+    } else if (ageSec != null && DeviceHealthService.isSilent(ageSec)) {
+      state = _CheckState.fail;
+    } else {
+      state = _CheckState.warn;
+    }
+
+    if (mounted) {
+      setState(() {
+        _heartbeatAgeSec = ageSec;
+        _pendingAcksCount = pendingAcks;
+        _heartbeatState = state;
+      });
+    }
+  }
+
+  Future<void> _triggerManualResync(bool isFa) async {
+    setState(() => _isResyncing = true);
+    bool ok = false;
+    try {
+      final repo = Provider.of<JsonAlertRuleRepository?>(context, listen: false);
+      if (repo != null) {
+        ok = await ServerAlertService.syncAllRulesToServer(repo.allRules);
+      }
+    } catch (e, st) {
+      ServiceLogger.logError('diagnostics.resync', e, st).ignore();
+    }
+    if (!mounted) return;
+    setState(() => _isResyncing = false);
+    await _probeSync();
+    if (!mounted) return;
+    _showFeedback(
+      ok
+          ? (isFa ? 'همگام‌سازی هشدارها با سرور با موفقیت انجام شد.' : 'Alert rules synced with server.')
+          : (isFa ? 'همگام‌سازی انجام نشد. اتصال سرور را بررسی کنید.' : 'Sync failed. Check server connection.'),
+      isError: !ok,
+    );
+  }
+
+  Future<void> _copyDiagnosticReport(AppSettings settings) async {
+    final isFa = _isFaLang(settings.language);
+    final lines = <String>[
+      '=== AlertGG Diagnostic Report ===',
+      'App Version: ${AppConfig.appVersionBuild}',
+      'Device: ${_oemGuide.deviceLabel(isFa: false)} (OEM: ${_oemGuide.family.name}, SDK: ${_oemGuide.sdkInt})',
+      'Timestamp: ${DateTime.now().toIso8601String()}',
+      'Server: ${_serverState.name} (${_serverPingMs != null ? "${_serverPingMs}ms" : "no-ping"})',
+      'FCM Push: ${_fcmState.name} (tail: ${_fcmTail != null ? "...$_fcmTail" : "none"})',
+      'Sync: ${_syncState.name} (pending=$_syncPending, transferred=$_deviceTransferred, lastOk=${_lastSyncOk?.toIso8601String() ?? "never"})',
+      'Permissions: notif=$_notifGranted, batteryUnrestricted=$_batteryExempt, fgsRunning=$_fgsRunning',
+      'Heartbeat: ageSec=${_heartbeatAgeSec ?? "unknown"}, pendingAcks=$_pendingAcksCount',
+      'Audio/Mute: sound=${settings.soundEnabled}, vibrate=${settings.vibrationEnabled}, tts=${settings.ttsEnabled}, vol=${(settings.alarmVolume * 100).round()}%, silentMode=${settings.isSilentModeActive}, quietHours=${settings.quietHoursEnabled}',
     ];
 
-    // Run all ping tests concurrently in parallel (Fast & Non-blocking)
-    final futures = testTargets.map((target) async {
-      final res = await ServerAlertService.inspectMarketSource(target['ex']!, target['sym']!);
-      return MapEntry(
-        target['label']!,
-        res ?? {
-          'status': 'FAILED',
-          'resolved_price': null,
-          'recommendation': 'Server Unreachable or Timeout'
-        },
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    if (!mounted) return;
+    _showFeedback(
+      isFa
+          ? 'گزارش عیب‌یابی در کلیپ‌بورد کپی شد (بدون اطلاعات حساس).'
+          : 'Diagnostic report copied to clipboard.',
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 2: Live Delivery & Hardware Tests
+  // ---------------------------------------------------------------------------
+
+  Future<void> _runTestPush(bool isFa) async {
+    setState(() {
+      _isSendingTestPush = true;
+      _testPushOk = null;
+      _testPushMessage = null;
+    });
+
+    try {
+      final res = await ServerAlertService.sendTestPush(
+        customTitle: isFa ? '🔔 تست پوش ابری' : '🔔 Live Cloud Push Test',
+        customBody: isFa
+            ? 'اتصال سرور و کانال پوش گوشی شما کاملاً فعال است.'
+            : 'Server and cloud push channel are active.',
       );
-    }).toList();
+      final ok = res['success'] == true;
+      if (mounted) {
+        setState(() {
+          _isSendingTestPush = false;
+          _testPushOk = ok;
+          _testPushMessage = ok
+              ? (isFa
+                  ? 'درخواست پوش با موفقیت از سرور ارسال شد. اعلان باید ظرف چند ثانیه روی گوشی ظاهر شود.'
+                  : 'Test push dispatched by server. Notification should arrive within seconds.')
+              : (res['error']?.toString() ??
+                  (isFa ? 'ارسال پوش ناموفق بود.' : 'Failed to dispatch test push.'));
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSendingTestPush = false;
+          _testPushOk = false;
+          _testPushMessage = isFa ? 'خطا در ارتباط با سرور: $e' : 'Server error: $e';
+        });
+      }
+    }
+  }
 
-    final resultsList = await Future.wait(futures);
+  Future<void> _runSendHeartbeat(bool isFa) async {
+    setState(() {
+      _isSendingHeartbeat = true;
+      _heartbeatSendOk = null;
+      _heartbeatSendMessage = null;
+    });
 
+    final uid = (context.read<SettingsService>().settings.userEmail ?? '').trim();
+    bool ok = false;
+    if (uid.isNotEmpty) {
+      ok = await DeviceHealthService.sendHeartbeat(userId: uid);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isSendingHeartbeat = false;
+      _heartbeatSendOk = ok;
+      _heartbeatSendMessage = ok
+          ? (isFa
+              ? 'نبض سلامت دستگاه با موفقیت در سرور ثبت شد.'
+              : 'Device health heartbeat recorded on server.')
+          : (uid.isEmpty
+              ? (isFa
+                  ? 'شناسه دستگاه/کاربر ثبت نشده است.'
+                  : 'No user/device ID registered yet.')
+              : (isFa
+                  ? 'ارسال نبض سلامت ناموفق بود. اتصال اینترنت را بررسی کنید.'
+                  : 'Heartbeat failed. Check internet connection.'));
+    });
+
+    if (ok) {
+      await _probeHeartbeatAndAcks(uid);
+    }
+  }
+
+  Future<void> _runTestAlarm(AppSettings settings, bool isFa) async {
+    setState(() => _isPlayingAlarm = true);
+    try {
+      await _nativeChannel.invokeMethod('playAlarm', {
+        'sound': settings.soundName,
+        'vibrate': true,
+        'volume': settings.alarmVolume,
+      });
+      _showFeedback(
+        isFa ? 'آژیر تست در حال پخش است. برای قطع دکمه توقف را بزنید.' : 'Playing test alarm. Tap Stop to silence.',
+      );
+    } catch (_) {
+      if (mounted) setState(() => _isPlayingAlarm = false);
+      _showFeedback(
+        isFa ? 'پخش آژیر در این دستگاه پشتیبانی نشد.' : 'Native alarm playback unavailable on this device.',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _stopTestAlarm(bool isFa) async {
+    try {
+      await _nativeChannel.invokeMethod('stopAlarm');
+    } catch (_) {}
     if (mounted) {
       setState(() {
-        for (final entry in resultsList) {
-          _pingResults[entry.key] = entry.value;
-        }
-        _isPingingExchanges = false;
+        _isPlayingAlarm = false;
+        _isSpeakingTts = false;
+      });
+    }
+    _showFeedback(isFa ? 'آژیر و صدای تست متوقف شد.' : 'Test alarm stopped.');
+  }
+
+  Future<void> _runTestTts(String lang, bool isFa) async {
+    setState(() => _isSpeakingTts = true);
+    try {
+      await TtsService.instance.testVoice(lang);
+      _showFeedback(
+        isFa ? 'نمونه خوانش صوتی (TTS) اجرا شد.' : 'Voice TTS sample played.',
+      );
+    } catch (_) {
+      _showFeedback(
+        isFa ? 'موتور خوانش صوتی (TTS) پاسخ نداد.' : 'TTS engine unavailable.',
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isSpeakingTts = false);
+    }
+  }
+
+  Future<void> _runTestVibrate(bool isFa) async {
+    try {
+      await _nativeChannel.invokeMethod('vibrate');
+    } catch (_) {
+      try {
+        await HapticFeedback.heavyImpact();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    _showFeedback(isFa ? 'دستور ویبره ارسال شد.' : 'Vibration triggered.');
+  }
+
+  Future<void> _toggleTestFlash(bool isFa) async {
+    if (_isTestingFlash) {
+      _flashTimer?.cancel();
+      _flashTimer = null;
+      try {
+        await _nativeChannel.invokeMethod('stopFlashSOS');
+      } catch (_) {}
+      if (mounted) setState(() => _isTestingFlash = false);
+      return;
+    }
+
+    setState(() => _isTestingFlash = true);
+    try {
+      await _nativeChannel.invokeMethod('startFlashSOS');
+      _showFeedback(
+        isFa ? 'فلاش SOS به مدت ۵ ثانیه فعال شد.' : 'SOS flash active for 5 seconds.',
+      );
+      _flashTimer?.cancel();
+      _flashTimer = Timer(const Duration(seconds: 5), () async {
+        try {
+          await _nativeChannel.invokeMethod('stopFlashSOS');
+        } catch (_) {}
+        if (mounted) setState(() => _isTestingFlash = false);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isTestingFlash = false);
+      _showFeedback(
+        isFa ? 'فلاش دوربین در این دستگاه در دسترس نیست.' : 'Camera flash unavailable on this device.',
+        isError: true,
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 3: Local Service Logs
+  // ---------------------------------------------------------------------------
+
+  Future<void> _loadLocalLogs() async {
+    if (!mounted) return;
+    setState(() => _isLoadingLogs = true);
+    List<String> lines = const [];
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final logFile = File('${dir.path}/service_log.txt');
+      if (logFile.existsSync()) {
+        final raw = await logFile.readAsString();
+        final all = LineSplitter.split(raw).where((l) => l.trim().isNotEmpty).toList();
+        lines = all.length > 250 ? all.sublist(all.length - 250) : all;
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _logLines = lines.reversed.toList();
+        _isLoadingLogs = false;
       });
     }
   }
 
-  void _copyReportToClipboard(BuildContext context, Map<String, dynamic> report, String lang) {
-    final theme = Theme.of(context);
-    final jsonStr = const JsonEncoder.withIndent('  ').convert(report);
-    final markdownBlock = '''
-```json
-// --- SignalAlert Market Diagnostics Report ---
-$jsonStr
-```
-''';
-    Clipboard.setData(ClipboardData(text: markdownBlock));
+  Future<void> _clearLocalLogs(bool isFa) async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final logFile = File('${dir.path}/service_log.txt');
+      if (logFile.existsSync()) {
+        await logFile.writeAsString('');
+      }
+      if (mounted) setState(() => _logLines = const []);
+      _showFeedback(isFa ? 'گزارش رویدادهای محلی پاک شد.' : 'Local logs cleared.');
+    } catch (_) {
+      _showFeedback(
+        isFa ? 'امکان پاک‌سازی فایل گزارش وجود نداشت.' : 'Could not clear local logs.',
+        isError: true,
+      );
+    }
+  }
 
+  List<String> _filteredLogs() {
+    switch (_logFilter) {
+      case _LogFilter.all:
+        return _logLines;
+      case _LogFilter.errors:
+        return _logLines.where((l) {
+          final low = l.toLowerCase();
+          return low.contains('error') || low.contains('fail') || low.contains('exception');
+        }).toList();
+      case _LogFilter.notifications:
+        return _logLines.where((l) {
+          final low = l.toLowerCase();
+          return low.contains('fcm') ||
+              low.contains('notif') ||
+              low.contains('alarm') ||
+              low.contains('flash') ||
+              low.contains('push');
+        }).toList();
+      case _LogFilter.syncAndHealth:
+        return _logLines.where((l) {
+          final low = l.toLowerCase();
+          return low.contains('sync') ||
+              low.contains('health') ||
+              low.contains('heartbeat') ||
+              low.contains('ack');
+        }).toList();
+    }
+  }
+
+  void _showFeedback(String message, {bool isError = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(lang == 'fa' ? '📋 گزارش دیباگ با موفقیت کپی شد! می‌توانید آن را ارسال فرمایید.' : '📋 Diagnostic report copied to clipboard!'),
-        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+        content: Text(message),
+        backgroundColor: isError ? AppTokens.negative : AppTokens.positive,
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
       ),
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Formatting & Styling Helpers
+  // ---------------------------------------------------------------------------
+
+  int get _passedChecksCount {
+    int count = 0;
+    for (final s in [
+      _serverState,
+      _fcmState,
+      _syncState,
+      _permState,
+      _heartbeatState,
+      _silenceState,
+    ]) {
+      if (s == _CheckState.pass) count++;
+    }
+    return count;
+  }
+
+  int get _failedChecksCount {
+    int count = 0;
+    for (final s in [
+      _serverState,
+      _fcmState,
+      _syncState,
+      _permState,
+      _heartbeatState,
+      _silenceState,
+    ]) {
+      if (s == _CheckState.fail) count++;
+    }
+    return count;
+  }
+
+  Color _stateColor(_CheckState state, ThemeData theme) {
+    switch (state) {
+      case _CheckState.checking:
+        return theme.colorScheme.primary;
+      case _CheckState.pass:
+        return AppTokens.positive;
+      case _CheckState.warn:
+        return AppTokens.warning;
+      case _CheckState.fail:
+        return AppTokens.negative;
+    }
+  }
+
+  IconData _stateIcon(_CheckState state) {
+    switch (state) {
+      case _CheckState.checking:
+        return Icons.hourglass_top_rounded;
+      case _CheckState.pass:
+        return Icons.check_circle_rounded;
+      case _CheckState.warn:
+        return Icons.warning_amber_rounded;
+      case _CheckState.fail:
+        return Icons.error_rounded;
+    }
+  }
+
+  String _stateBadgeText(_CheckState state, bool isFa) {
+    switch (state) {
+      case _CheckState.checking:
+        return isFa ? 'در حال بررسی' : 'Checking';
+      case _CheckState.pass:
+        return isFa ? 'سالم' : 'OK';
+      case _CheckState.warn:
+        return isFa ? 'نیاز به توجه' : 'Notice';
+      case _CheckState.fail:
+        return isFa ? 'خطا' : 'Issue';
+    }
+  }
+
+  String _formatAge(int? seconds, bool isFa) {
+    if (seconds == null) return isFa ? 'ثبت نشده' : 'None yet';
+    if (seconds < 60) return isFa ? '$seconds ثانیه قبل' : '${seconds}s ago';
+    final min = seconds ~/ 60;
+    if (min < 60) return isFa ? '$min دقیقه قبل' : '${min}m ago';
+    final hrs = min ~/ 60;
+    return isFa ? '$hrs ساعت قبل' : '${hrs}h ago';
+  }
+
+  String _formatTime(DateTime? dt, bool isFa) {
+    if (dt == null) return isFa ? 'هرگز' : 'Never';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inSeconds < 60) {
+      return isFa ? '${diff.inSeconds} ثانیه قبل' : '${diff.inSeconds}s ago';
+    }
+    if (diff.inMinutes < 60) {
+      return isFa ? '${diff.inMinutes} دقیقه قبل' : '${diff.inMinutes}m ago';
+    }
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
-    final settingsService = context.watch<SettingsService>();
-    final lang = settingsService.settings.language;
-    final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
+    final settings = context.watch<SettingsService>().settings;
+    final lang = settings.language;
+    final isFa = _isFaLang(lang);
     final theme = Theme.of(context);
 
     return Directionality(
       textDirection: isFa ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: theme.colorScheme.surface,
-          elevation: 0,
-          title: Text(
-            isFa ? '🛠️ مرکز عیب‌یابی و دیباگ هوشمند' : '🛠️ Debug & Diagnostics Center',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-          ),
+          title: Text(isFa ? 'عیب‌یابی و تست سیستم' : 'Diagnostics & System Tests'),
+          actions: [
+            IconButton(
+              key: const Key('diag_appbar_refresh_btn'),
+              tooltip: isFa ? 'بررسی مجدد' : 'Re-run checks',
+              onPressed: _isRunningChecks ? null : _runAllDiagnostics,
+              icon: _isRunningChecks
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded),
+            ),
+          ],
           bottom: TabBar(
             controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            indicatorColor: theme.colorScheme.primary,
-            labelColor: theme.colorScheme.primary,
-            unselectedLabelColor: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            indicatorWeight: 2.5,
+            labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
             tabs: [
-              Tab(text: isFa ? '🔍 تست نماد' : 'Inspect Symbol'),
-              Tab(text: isFa ? '🔔 تست پوش سرور' : 'Test Push'),
-              Tab(text: isFa ? '📜 لاگ‌های سرور' : 'Server Logs'),
-              Tab(text: isFa ? '🌐 مانیتورینگ صرافی' : 'Health Matrix'),
+              Tab(
+                key: const Key('diag_tab_system'),
+                icon: const Icon(Icons.health_and_safety_rounded, size: 19),
+                text: isFa ? 'عیب‌یابی' : 'Diagnostics',
+              ),
+              Tab(
+                key: const Key('diag_tab_tests'),
+                icon: const Icon(Icons.tune_rounded, size: 19),
+                text: isFa ? 'تست عملی' : 'Live Tests',
+              ),
+              Tab(
+                key: const Key('diag_tab_logs'),
+                icon: const Icon(Icons.receipt_long_rounded, size: 19),
+                text: isFa ? 'رویدادها' : 'Logs',
+              ),
             ],
           ),
         ),
         body: TabBarView(
           controller: _tabController,
           children: [
-            _buildSymbolInspectorTab(context, theme, lang, isFa),
-            _buildTestPushTab(context, theme, lang, isFa),
-            _buildServerLogsTab(context, theme, lang, isFa),
-            _buildHealthMatrixTab(context, theme, lang, isFa),
+            _buildSystemCheckTab(context, theme, settings, lang, isFa),
+            _buildLiveTestsTab(context, theme, settings, lang, isFa),
+            _buildLogsTab(context, theme, isFa),
           ],
         ),
       ),
     );
   }
 
-  // TAB 1: Live Symbol Inspector
-  Widget _buildSymbolInspectorTab(BuildContext context, ThemeData theme, String lang, bool isFa) {
-    return ListView(
-      padding: const EdgeInsets.all(AppTokens.space16),
-      children: [
-        // Description Card
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.bug_report_rounded, color: theme.colorScheme.primary, size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  isFa
-                      ? 'هر نمادی که قیمتش دریافتی نشد یا خطا داشت را اینجا تست فرمایید. گزارش عمیق علت عدم دریافت قیمت فوراً تولید شده و قابل کپی جهت عیب‌یابی است.'
-                      : 'Deeply test and diagnose any unresolvable market symbol. Generates full step-by-step API trace logs for troubleshooting.',
-                  style: TextStyle(fontSize: 11.5, color: theme.colorScheme.onSurface.withValues(alpha: 0.8), height: 1.35),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
+  // ---------------------------------------------------------------------------
+  // Tab 1 UI: System Diagnostics + Relocated Notification Delivery Health
+  // ---------------------------------------------------------------------------
 
-        // Controls Box
-        Container(
-          padding: const EdgeInsets.all(AppTokens.space16),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Exchange Selector
-              Text(
-                isFa ? 'صرافی یا منبع بازار:' : 'Target Exchange Source:',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _selectedExchange,
-                    isExpanded: true,
-                    dropdownColor: theme.colorScheme.surface,
-                    items: _exchanges.map((ex) {
-                      return DropdownMenuItem<String>(
-                        value: ex['id'],
-                        child: Text(
-                          ex['name']!,
-                          style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedExchange = val);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
+  Widget _buildSystemCheckTab(
+    BuildContext context,
+    ThemeData theme,
+    AppSettings settings,
+    String lang,
+    bool isFa,
+  ) {
+    final passed = _passedChecksCount;
+    final hasFail = _failedChecksCount > 0;
+    final allOk = passed == 6 && !_isRunningChecks;
+    final accent = _isRunningChecks
+        ? theme.colorScheme.primary
+        : allOk
+            ? AppTokens.positive
+            : hasFail
+                ? AppTokens.negative
+                : AppTokens.warning;
 
-              // Symbol Input Field
-              Text(
-                isFa ? 'نماد بازار (مثلاً BTCUSDT, GOLD, EURUSD, USDTTMN):' : 'Market Symbol (e.g. BTCUSDT, GOLD, EURUSD):',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _symbolController,
-                textCapitalization: TextCapitalization.characters,
-                style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold, fontSize: 14, color: theme.colorScheme.onSurface),
-                decoration: InputDecoration(
-                  hintText: 'e.g. BTCUSDT, GOLD, EURUSD',
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
-              ),
-              const SizedBox(height: 16),
+    final permSubtitle = () {
+      if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+        return isFa
+            ? 'بررسی مجوزهای پس‌زمینه مخصوص دستگاه‌های اندروید است.'
+            : 'Background keep-alive checks apply on Android devices.';
+      }
+      final n = _notifGranted == true ? (isFa ? 'فعال' : 'ON') : (isFa ? 'غیرفعال' : 'OFF');
+      final b = _batteryExempt == true ? (isFa ? 'بدون محدودیت' : 'Unrestricted') : (isFa ? 'محدود' : 'Restricted');
+      final f = _fgsRunning == true ? (isFa ? 'در حال اجرا' : 'Running') : (isFa ? 'متوقف' : 'Stopped');
+      return isFa
+          ? 'اعلان: $n • باتری: $b • سرویس پس‌زمینه: $f'
+          : 'Notifications: $n • Battery: $b • Service: $f';
+    }();
 
-              // Run Inspection Button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _isInspecting ? null : _runDeepInspection,
-                  icon: _isInspecting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.manage_search_rounded, size: 20),
-                  label: Text(
-                    _isInspecting ? (isFa ? 'در حال تست عمیق سرور...' : 'Inspecting Server...') : (isFa ? '🚀 تست و دیباگ عمیق نماد' : '🚀 Run Deep Inspection'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
+    final syncSubtitle = () {
+      if (_deviceTransferred) {
+        return isFa
+            ? 'این دستگاه به گوشی دیگری منتقل شده است و هشدارها روی دستگاه جدید فعال‌اند.'
+            : 'Alerts were transferred to another device.';
+      }
+      if (_syncPending) {
+        return isFa
+            ? 'همگام‌سازی در صف انتظار است • آخرین همگام‌سازی موفق: ${_formatTime(_lastSyncOk, isFa)}'
+            : 'Sync pending • Last OK: ${_formatTime(_lastSyncOk, isFa)}';
+      }
+      return isFa
+          ? 'آخرین همگام‌سازی موفق با سرور: ${_formatTime(_lastSyncOk, isFa)}'
+          : 'Last successful server sync: ${_formatTime(_lastSyncOk, isFa)}';
+    }();
 
-        // Report Card Output
-        if (_lastInspectionReport != null) ...[
-          _buildInspectionReportCard(context, theme, lang, isFa, _lastInspectionReport!),
-        ],
-      ],
-    );
-  }
+    final fcmSubtitle = () {
+      if (_fcmState == _CheckState.pass) {
+        return isFa
+            ? 'توکن پوش واقعی فعال است (شناسه: ...$_fcmTail)'
+            : 'Real FCM push token active (ID: ...$_fcmTail)';
+      }
+      if (_fcmState == _CheckState.warn) {
+        return isFa
+            ? 'شناسه آفلاین موقت ثبت شده؛ برای دریافت اعلان فوری اینترنت را بررسی کنید.'
+            : 'Temporary offline token; check connectivity to register live FCM.';
+      }
+      return isFa
+          ? 'توکن پوش دریافت نشده است. روی تلاش مجدد بزنید.'
+          : 'No FCM push token registered yet. Tap retry.';
+    }();
 
-  Widget _buildInspectionReportCard(BuildContext context, ThemeData theme, String lang, bool isFa, Map<String, dynamic> report) {
-    final isSuccess = report['status'] == 'OK' && report['resolved_price'] != null;
-    final traces = (report['traces'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    final resolvedPrice = report['resolved_price'];
-    final duration = report['total_duration_ms'];
+    final heartbeatSubtitle = () {
+      final ageStr = _formatAge(_heartbeatAgeSec, isFa);
+      if (_pendingAcksCount > 0) {
+        return isFa
+            ? 'آخرین نبض: $ageStr • $_pendingAcksCount تاییدیه دریافت در صف ارسال'
+            : 'Last heartbeat: $ageStr • $_pendingAcksCount pending delivery acks';
+      }
+      return isFa
+          ? 'آخرین نبض سلامت ثبت‌شده در سرور: $ageStr'
+          : 'Last heartbeat recorded on server: $ageStr';
+    }();
 
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isSuccess ? AppTokens.positive.withValues(alpha: 0.5) : AppTokens.negative.withValues(alpha: 0.5),
-          width: 1.5,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: _runAllDiagnostics,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          // Header Status Badge
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isSuccess ? AppTokens.positive.withValues(alpha: 0.15) : AppTokens.negative.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      isSuccess ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                      color: isSuccess ? AppTokens.positive : AppTokens.negative,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      isSuccess ? (isFa ? 'شناسایی و دریافت موفق' : 'PRICE RESOLVED') : (isFa ? 'خطا در دریافت قیمت' : 'RESOLVE FAILED'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: isSuccess ? AppTokens.positive : AppTokens.negative,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '⏱️ ${duration}ms',
-                style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Price Output if success
-          if (resolvedPrice != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    isFa ? 'قیمت نهایی شناسایی شده:' : 'Resolved Live Price:',
-                    style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
-                  ),
-                  Text(
-                    '\$$resolvedPrice',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-
-          // Recommendation text
-          Text(
-            isFa ? 'نتیجه و تحلیل دیباگ:' : 'Diagnostic Trace:',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            report['recommendation'] ?? '',
-            style: TextStyle(fontSize: 11.5, color: theme.colorScheme.onSurface.withValues(alpha: 0.75)),
-          ),
-          const SizedBox(height: 12),
-
-          // Step-by-step traces
-          Text(
-            isFa ? 'جزئیات تست گیت‌وی‌ها (Step-by-Step API Traces):' : 'API Gateways Test Details:',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-          ),
-          const SizedBox(height: 6),
-
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: traces.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
-            itemBuilder: (ctx, i) {
-              final tr = traces[i];
-              final ok = tr['success'] == true;
-              final code = tr['status_code'];
-              final sourceName = tr['source'];
-              final lat = tr['latency_ms'];
-              final err = tr['error'];
-              final p = tr['parsed_price'];
-
-              return Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: ok ? AppTokens.positive.withValues(alpha: 0.3) : AppTokens.negative.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(ok ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded, color: ok ? AppTokens.positive : AppTokens.negative, size: 16),
-                        const SizedBox(width: 6),
-                        Text(sourceName ?? 'API Source', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: theme.colorScheme.onSurface)),
-                        const Spacer(),
-                        Text('HTTP $code (${lat}ms)', style: TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tr['url'] ?? '',
-                      style: TextStyle(fontSize: 10, fontFamily: 'monospace', color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (ok && p != null) ...[
-                      const SizedBox(height: 2),
-                      Text('✅ Parsed Price: $p', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTokens.positive)),
-                    ],
-                    if (!ok && err != null) ...[
-                      const SizedBox(height: 2),
-                      Text('❌ Reason: $err', style: const TextStyle(fontSize: 10.5, color: AppTokens.negative)),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 14),
-
-          // Copy Report Button
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => _copyReportToClipboard(context, report, lang),
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              label: Text(
-                isFa ? '📋 کپی کامل گزارش دیباگ جهت ارسال به هوش‌مصنوعی' : '📋 Copy Full Diagnostic Report',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.colorScheme.primary,
-                side: BorderSide(color: theme.colorScheme.primary),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // TAB 2: Live Server Logs
-  Widget _buildServerLogsTab(BuildContext context, ThemeData theme, String lang, bool isFa) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(AppTokens.space16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isFa ? 'آخرین لاگ‌های خطای سرور (${_serverLogs.length}):' : 'Recent Server Diagnostic Logs (${_serverLogs.length}):',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-              ),
-              IconButton(
-                icon: _isLoadingLogs
-                    ? const SizedBox(width: 16, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.refresh_rounded, size: 20),
-                onPressed: _fetchServerLogs,
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _serverLogs.isEmpty
-              ? Center(
-                  child: Text(
-                    isFa ? 'هیچ لاگ خطایی روی سرور ثبت نشده است ✨' : 'No server diagnostic logs found.',
-                    style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: AppTokens.space16),
-                  itemCount: _serverLogs.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (ctx, i) {
-                    final log = _serverLogs[i];
-                    return _buildInspectionReportCard(context, theme, lang, isFa, log);
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  // TAB 3: Health Matrix
-  Widget _buildHealthMatrixTab(BuildContext context, ThemeData theme, String lang, bool isFa) {
-    return ListView(
-      padding: const EdgeInsets.all(AppTokens.space16),
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: _isPingingExchanges ? null : _runExchangePings,
-            icon: _isPingingExchanges
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.network_ping_rounded, size: 20),
-            label: Text(
-              _isPingingExchanges ? (isFa ? 'در حال تست پینگ تمام صرافی‌ها...' : 'Testing All Exchange Gateways...') : (isFa ? '⚡ شروع تست سلامت تمام صرافی‌ها' : '⚡ Test All Exchange Gateways'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.colorScheme.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
-
-        if (_pingResults.isNotEmpty) ...[
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _pingResults.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (ctx, i) {
-              final key = _pingResults.keys.elementAt(i);
-              final res = _pingResults[key]!;
-              final ok = res['status'] == 'OK' && res['resolved_price'] != null;
-              final price = res['resolved_price'];
-              final duration = res['total_duration_ms'];
-
-              return Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: ok ? AppTokens.positive.withValues(alpha: 0.4) : AppTokens.negative.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(ok ? Icons.check_circle_rounded : Icons.cancel_rounded, color: ok ? AppTokens.positive : AppTokens.negative, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(key, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: theme.colorScheme.onSurface)),
-                          if (ok && price != null) ...[
-                            Text('Live Price: \$$price', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTokens.positive)),
-                          ] else ...[
-                            Text(res['recommendation'] ?? 'Unreachable', style: const TextStyle(fontSize: 10.5, color: AppTokens.negative)),
-                          ]
-                        ],
-                      ),
-                    ),
-                    if (duration != null) ...[
-                      Text('${duration}ms', style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ],
-    );
-  }
-
-  Future<void> _triggerLocalNotificationTest(String lang) async {
-    final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
-    final service = NotificationService();
-    await service.showCriticalAlert(
-      id: 999,
-      title: isFa ? '🔔 هشدار تست زنده در صفحه قفل' : '🔔 Live Lock Screen Test Alert',
-      body: isFa
-          ? 'تست موفقیت‌آمیز! نوتیفیکیشن با حداکثر اولویت (MAX) و صدای اختصاصی در بالای صفحه قفل نمایش داده شد.'
-          : 'Success! Max-priority notification with custom alarm triggered on lock screen.',
-      soundName: 'alarm_siren',
-      volume: 1.0,
-      soundEnabled: true,
-      vibrationEnabled: true,
-    );
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isFa ? '🚀 اعلان آزمایشی روی صفحه قفل ارسال شد!' : '🚀 Test notification sent to lock screen!'),
-          duration: const Duration(seconds: 3),
-        ),
-      );
-    }
-  }
-
-  void _showEditServerUrlDialog(BuildContext context, String lang, bool isFa) {
-    final controller = TextEditingController(text: ServerAlertService.baseUrl);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isFa ? 'تنظیم آدرس سرور (IP یا دامنه)' : 'Edit Server URL / IP'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isFa
-                  ? 'آدرس IP سرور یا دامنه خود را وارد کنید (مثال: http://194.5.188.10:8000 یا https://aisocialfeed.com):'
-                  : 'Enter your server IP or domain (e.g. http://194.5.188.10:8000 or https://aisocialfeed.com):',
-              style: const TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              decoration: InputDecoration(
-                hintText: 'http://127.0.0.1:8000',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(isFa ? 'انصراف' : 'Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newUrl = controller.text.trim();
-              if (newUrl.isNotEmpty) {
-                await ServerAlertService.setBaseUrl(newUrl);
-                setState(() {});
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: Text(isFa ? 'ذخیره' : 'Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showEditTokenDialog(BuildContext context, String lang, bool isFa) {
-    final controller = TextEditingController(text: _currentFcmToken ?? '');
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isFa ? 'ویرایش یا ثبت توکن اختصاصی' : 'Edit Device / FCM Token'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isFa
-                  ? 'می‌توانید توکن اختصاصی FCM یا شناسه دلخواه دستگاه خود را وارد کنید:'
-                  : 'Enter or paste custom FCM Token or device identifier:',
-              style: const TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              maxLines: 3,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-              decoration: InputDecoration(
-                hintText: 'e.g. dev_xxxx or fcm_token',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(isFa ? 'انصراف' : 'Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newTok = controller.text.trim();
-              if (newTok.isNotEmpty) {
-                await FCMNotificationService.setCustomToken(newTok);
-                setState(() => _currentFcmToken = newTok);
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: Text(isFa ? 'ذخیره' : 'Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // TAB 4: Live Server Push Notification Tester
-  Widget _buildTestPushTab(BuildContext context, ThemeData theme, String lang, bool isFa) {
-    return ListView(
-      padding: const EdgeInsets.all(AppTokens.space16),
-      children: [
-        // Description Card
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.mark_email_read_rounded, color: theme.colorScheme.primary, size: 24),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  isFa
-                      ? 'تست زنده دریافت نوتیفیکیشن با حداکثر اولویت (MAX) در صفحه قفل گوشی همراه با آلارم و لرزش.'
-                      : 'Live Push Delivery Verification. Trigger Max-Priority notifications on lock screen with audio & vibration.',
-                  style: const TextStyle(fontSize: 11.5, height: 1.4),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
-
-        // Device Health Status Card (Phase 3B)
-        DeviceHealthCard(lang: lang),
-        const SizedBox(height: AppTokens.space16),
-
-        // 1-Tap Instant Local Lock-Screen Notification Test
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: ElevatedButton.icon(
-            onPressed: () => _triggerLocalNotificationTest(lang),
-            icon: const Icon(Icons.notifications_active_rounded, size: 20),
-            label: Text(
-              isFa ? '⚡ تست فوری اعلان و آلارم در صفحه قفل گوشی' : '⚡ Test Lock Screen Alarm (Instant Local)',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
-
-        // Server URL & Host Configuration Card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.dns_rounded, size: 18, color: theme.colorScheme.primary),
-                      const SizedBox(width: 8),
-                      Text(
-                        isFa ? 'آدرس سرور مرکزی (Server Address):' : 'Server Engine Address:',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.edit_rounded, size: 18),
-                    tooltip: isFa ? 'تغییر IP / دامنه سرور' : 'Edit Server IP',
-                    onPressed: () => _showEditServerUrlDialog(context, lang, isFa),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: SelectableText(
-                  ServerAlertService.baseUrl.isNotEmpty
-                      ? ServerAlertService.baseUrl
-                      : (isFa ? 'تنظیم نشده (حالت دریافت مستقیم و محلی فعال است)' : 'Not configured (Local direct mode active)'),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w600,
-                    color: ServerAlertService.baseUrl.isNotEmpty ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
-
-        // Device Token Card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    isFa ? 'توکن اختصاصی این دستگاه (Device Token)' : 'Device FCM / Push Token',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                  ),
-                  Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        tooltip: isFa ? 'دریافت مجدد توکن از گوگل' : 'Refresh Google Token',
-                        onPressed: () async {
-                          final tok = await FCMNotificationService.getFCMToken();
-                          setState(() => _currentFcmToken = tok);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(tok.startsWith('dev_') ? (isFa ? 'توکن محلی (آفلاین)' : 'Local Token') : (isFa ? 'توکن رسمی گوگل دریافت شد!' : 'Real Google FCM Token fetched!')),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.edit_rounded, size: 18),
-                        tooltip: isFa ? 'ویرایش توکن' : 'Edit Token',
-                        onPressed: () => _showEditTokenDialog(context, lang, isFa),
-                      ),
-                      if (_currentFcmToken != null)
-                        IconButton(
-                          icon: const Icon(Icons.copy_rounded, size: 18),
-                          tooltip: isFa ? 'کپی توکن' : 'Copy Token',
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: _currentFcmToken!));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(isFa ? 'توکن کپی شد!' : 'Token copied!'),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: SelectableText(
-                  _currentFcmToken ?? 'Loading device token...',
-                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
-
-        // Action Button: Send Test Push from Server
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: ElevatedButton.icon(
-            onPressed: _isSendingTestPush ? null : _sendLiveTestPush,
-            icon: _isSendingTestPush
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.send_rounded, size: 18),
-            label: Text(
-              _isSendingTestPush
-                  ? (isFa ? 'در حال ارسال پیام تست از سرور...' : 'Sending Test Push from Server...')
-                  : (isFa ? '🚀 ارسال نوتیفیکیشن تست از سرور به گوشی' : '🚀 Send Live Test Push via Server'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.colorScheme.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
-
-        // Terminal CLI Guide Card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.terminal_rounded, color: Color(0xFF38BDF8), size: 18),
-                  const SizedBox(width: 8),
-                  Text(
-                    isFa ? 'دستور تست از ترمینال سرور (CLI)' : 'Server Terminal CLI Test Command',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                isFa
-                    ? 'روی سرور یا سیستم خود، دستور زیر را برای تست مستقیم ارسال کنید:'
-                    : 'Run this command on your host/VPS to test push delivery:',
-                style: const TextStyle(fontSize: 10.5, color: Colors.white70),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.black45,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: SelectableText(
-                  'python test_push.py "App is connected to server! 🚀" "Live Push Active" "${_currentFcmToken ?? "YOUR_TOKEN"}"',
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Color(0xFF4ADE80)),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.space16),
-
-        // Test Push Result
-        if (_testPushResult != null) ...[
+          // Top Health Summary Card
           Container(
-            padding: const EdgeInsets.all(14),
+            key: const Key('diag_summary_card'),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
+              color: theme.cardColor,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _testPushResult!['success'] == true
-                    ? AppTokens.positive.withValues(alpha: 0.5)
-                    : AppTokens.negative.withValues(alpha: 0.5),
-                width: 1.4,
-              ),
+              border: Border.all(color: accent.withValues(alpha: 0.45)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(
-                      _testPushResult!['success'] == true ? Icons.check_circle_rounded : Icons.error_rounded,
-                      color: _testPushResult!['success'] == true ? AppTokens.positive : AppTokens.negative,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _testPushResult!['success'] == true
-                            ? (isFa ? '✅ نوتیفیکیشن با موفقیت توسط سرور شلیک شد!' : '✅ Push Notification Dispatched Successfully!')
-                            : (isFa ? '❌ خطا در ارسال نوتیفیکیشن' : '❌ Push Dispatch Failed'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        allOk
+                            ? Icons.verified_rounded
+                            : hasFail
+                                ? Icons.gpp_bad_rounded
+                                : Icons.shield_outlined,
+                        color: accent,
+                        size: 24,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.copy_rounded, size: 18),
-                      tooltip: isFa ? 'کپی متن خطا و گزارش' : 'Copy Error & Report',
-                      onPressed: () {
-                        final rawJson = const JsonEncoder.withIndent('  ').convert(_testPushResult);
-                        Clipboard.setData(ClipboardData(text: rawJson));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(isFa ? '📋 متن خطا و گزارش سرور کپی شد!' : '📋 Error & Report copied to clipboard!'),
-                            duration: const Duration(seconds: 2),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isRunningChecks
+                                ? (isFa ? 'در حال بررسی سلامت سیستم...' : 'Running system checks...')
+                                : allOk
+                                    ? (isFa ? 'همه بخش‌ها سالم و آماده‌اند' : 'All systems healthy')
+                                    : (isFa ? '$passed از ۶ بررسی در وضعیت سالم' : '$passed of 6 checks passed'),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
-                        );
-                      },
+                          const SizedBox(height: 3),
+                          Text(
+                            '${_oemGuide.deviceLabel(isFa: isFa)} • v${AppConfig.appVersionBuild}'
+                            '${_lastCheckedAt != null ? " • ${_formatTime(_lastCheckedAt, isFa)}" : ""}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: SelectableText(
-                    const JsonEncoder.withIndent('  ').convert(_testPushResult),
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      final rawJson = const JsonEncoder.withIndent('  ').convert(_testPushResult);
-                      Clipboard.setData(ClipboardData(text: rawJson));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(isFa ? '📋 متن خطا و گزارش سرور کپی شد!' : '📋 Error & Report copied to clipboard!'),
-                          duration: const Duration(seconds: 2),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('diag_run_all_btn'),
+                        onPressed: _isRunningChecks ? null : _runAllDiagnostics,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: Text(
-                      isFa ? '📋 کپی متن کامل خطای سرور جهت ارسال' : '📋 Copy Full Error Log',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _testPushResult!['success'] == true ? AppTokens.positive : AppTokens.negative,
-                      side: BorderSide(
-                        color: _testPushResult!['success'] == true ? AppTokens.positive : AppTokens.negative,
+                        icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                        label: Text(isFa ? 'اجرای عیب‌یابی' : 'Run Checks'),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    OutlinedButton.icon(
+                      key: const Key('diag_copy_report_btn'),
+                      onPressed: () => _copyDiagnosticReport(settings),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 17),
+                      label: Text(isFa ? 'کپی گزارش' : 'Copy Report'),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 14),
+
+          // Relocated Notification Delivery Health Card (moved from 24/7 Reliability)
+          Material(
+            color: theme.cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.35)),
+            ),
+            child: InkWell(
+              key: const Key('diag_open_notif_health_btn'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => NotificationHealthPage(lang: lang),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        Icons.notifications_active_rounded,
+                        color: theme.colorScheme.primary,
+                        size: 21,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isFa ? 'بررسی سلامت تحویل اعلان‌ها' : 'Notification Delivery Health',
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isFa
+                                ? 'بررسی کامل صف تحویل، تاییدیه‌های دریافت و تست انتها به انتهای اعلان'
+                                : 'Full delivery pipeline inspection, acks queue & end-to-end verification',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Text(
+              isFa ? 'چک‌لیست خودکار عیب‌یابی' : 'AUTOMATED SYSTEM CHECKS',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          // Check 1: Server & Ping
+          _buildDiagnosticRow(
+            key: const Key('diag_check_server'),
+            theme: theme,
+            isFa: isFa,
+            state: _serverState,
+            title: isFa ? 'اتصال سرور و پینگ' : 'Server Connection & Ping',
+            subtitle: _serverDetail ??
+                (isFa ? 'در حال بررسی ارتباط با سرور هشدار...' : 'Checking alert server connectivity...'),
+            actionLabel: _serverState == _CheckState.fail
+                ? (isFa ? 'تست مجدد' : 'Retry')
+                : null,
+            onAction: _serverState == _CheckState.fail ? () => _probeServer(isFa) : null,
+          ),
+
+          // Check 2: FCM Cloud Push
+          _buildDiagnosticRow(
+            key: const Key('diag_check_fcm'),
+            theme: theme,
+            isFa: isFa,
+            state: _fcmState,
+            title: isFa ? 'کانال پوش ابری (FCM)' : 'Cloud Push Channel (FCM)',
+            subtitle: fcmSubtitle,
+            actionLabel: _fcmState != _CheckState.pass
+                ? (isFa ? 'دریافت مجدد توکن' : 'Refresh Token')
+                : null,
+            onAction: _fcmState != _CheckState.pass ? _probeFcm : null,
+          ),
+
+          // Check 3: Alert Rules Sync
+          _buildDiagnosticRow(
+            key: const Key('diag_check_sync'),
+            theme: theme,
+            isFa: isFa,
+            state: _syncState,
+            title: isFa ? 'همگام‌سازی هشدارها با سرور' : 'Alert Rules Sync',
+            subtitle: syncSubtitle,
+            actionLabel: _syncState != _CheckState.pass && !_deviceTransferred
+                ? (_isResyncing
+                    ? (isFa ? 'در حال همگام‌سازی...' : 'Syncing...')
+                    : (isFa ? 'همگام‌سازی مجدد' : 'Re-sync'))
+                : null,
+            onAction: (_syncState != _CheckState.pass && !_deviceTransferred && !_isResyncing)
+                ? () => _triggerManualResync(isFa)
+                : null,
+          ),
+
+          // Check 4: OS Permissions & Background Service
+          _buildDiagnosticRow(
+            key: const Key('diag_check_permissions'),
+            theme: theme,
+            isFa: isFa,
+            state: _permState,
+            title: isFa ? 'مجوزها و سرویس پس‌زمینه ۲۴/۷' : 'Permissions & 24/7 Background',
+            subtitle: permSubtitle,
+            actionLabel: _permState != _CheckState.pass
+                ? (isFa ? 'اصلاح در پایداری ۲۴/۷' : 'Fix in Reliability')
+                : null,
+            onAction: _permState != _CheckState.pass
+                ? () {
+                    Navigator.of(context)
+                        .push(
+                          MaterialPageRoute(
+                            builder: (_) => const ReliabilitySettingsPage(),
+                          ),
+                        )
+                        .then((_) => _probePermissionsAndDevice());
+                  }
+                : null,
+          ),
+
+          // Check 5: Device Heartbeat & Pending Acks
+          _buildDiagnosticRow(
+            key: const Key('diag_check_heartbeat'),
+            theme: theme,
+            isFa: isFa,
+            state: _heartbeatState,
+            title: isFa ? 'نبض سلامت دستگاه و صف تایید' : 'Device Heartbeat & Ack Queue',
+            subtitle: heartbeatSubtitle,
+            actionLabel: _heartbeatState != _CheckState.pass
+                ? (isFa ? 'ارسال نبض' : 'Send Pulse')
+                : null,
+            onAction: _heartbeatState != _CheckState.pass
+                ? () => _runSendHeartbeat(isFa)
+                : null,
+          ),
+
+          // Check 6: Local Silence / Audio Overrides
+          _buildDiagnosticRow(
+            key: const Key('diag_check_silence'),
+            theme: theme,
+            isFa: isFa,
+            state: _silenceState,
+            title: isFa ? 'وضعیت صدا، سکوت و ساعات خاموشی' : 'Audio, Silent Mode & Quiet Hours',
+            subtitle: _silenceDetail ??
+                (isFa ? 'بررسی محدودیت‌های صدای هشدار' : 'Checking local audio overrides'),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDiagnosticRow({
+    required Key key,
+    required ThemeData theme,
+    required bool isFa,
+    required _CheckState state,
+    required String title,
+    required String subtitle,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    final color = _stateColor(state, theme);
+
+    return Container(
+      key: key,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: state == _CheckState.fail
+              ? AppTokens.negative.withValues(alpha: 0.45)
+              : theme.dividerColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: state == _CheckState.checking
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: color),
+                      )
+                    : Icon(_stateIcon(state), size: 20, color: color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _stateBadgeText(state, isFa),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: OutlinedButton(
+                onPressed: onAction,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                ),
+                child: Text(actionLabel, style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 2 UI: Live Delivery & Hardware Tests
+  // ---------------------------------------------------------------------------
+
+  Widget _buildLiveTestsTab(
+    BuildContext context,
+    ThemeData theme,
+    AppSettings settings,
+    String lang,
+    bool isFa,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: [
+        // 1. Live Server Push Test
+        _buildActionCard(
+          theme: theme,
+          icon: Icons.cloud_done_rounded,
+          iconColor: theme.colorScheme.primary,
+          title: isFa ? 'تست پوش ابری از سرور (FCM)' : 'Live Server Push Test (FCM)',
+          description: isFa
+              ? 'یک اعلان واقعی از سرور به همین گوشی ارسال می‌کند تا از باز بودن کامل مسیر دریافت مطمئن شوید.'
+              : 'Dispatches a real push notification from the server to verify end-to-end delivery.',
+          feedbackOk: _testPushOk,
+          feedbackMessage: _testPushMessage,
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: const Key('diag_test_push_btn'),
+              onPressed: _isSendingTestPush ? null : () => _runTestPush(isFa),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              icon: _isSendingTestPush
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.notifications_active_rounded, size: 19),
+              label: Text(
+                _isSendingTestPush
+                    ? (isFa ? 'در حال ارسال پوش تست...' : 'Sending Test Push...')
+                    : (isFa ? 'ارسال پوش تست از سرور' : 'Send Test Push'),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 2. Relocated Immediate Health Heartbeat
+        _buildActionCard(
+          theme: theme,
+          icon: Icons.monitor_heart_rounded,
+          iconColor: AppTokens.positive,
+          title: isFa ? 'ارسال فوری نبض سلامت (Heartbeat)' : 'Send Immediate Health Pulse',
+          description: isFa
+              ? 'وضعیت فعلی مجوزها، باتری و سرویس پس‌زمینه گوشی را همین الان به سرور گزارش می‌کند.'
+              : 'Reports current notification, battery, and background service status to the server now.',
+          feedbackOk: _heartbeatSendOk,
+          feedbackMessage: _heartbeatSendMessage,
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('diag_send_heartbeat_btn'),
+              onPressed: _isSendingHeartbeat ? null : () => _runSendHeartbeat(isFa),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              icon: _isSendingHeartbeat
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.favorite_rounded, size: 18),
+              label: Text(
+                _isSendingHeartbeat
+                    ? (isFa ? 'در حال ارسال نبض...' : 'Sending Pulse...')
+                    : (isFa ? 'ارسال فوری نبض سلامت' : 'Send Health Heartbeat'),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Text(
+            isFa ? 'تست سخت‌افزار و صدای هشدار' : 'HARDWARE & ALERT PLAYBACK TESTS',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        // 3. Alarm Sound & Stop
+        _buildActionCard(
+          theme: theme,
+          icon: Icons.volume_up_rounded,
+          iconColor: AppTokens.warning,
+          title: isFa ? 'آژیر صوتی و ویبره' : 'Audible Alarm & Vibration',
+          description: isFa
+              ? 'پخش زنگ انتخابی فعلی (${settings.soundName}) با بلندی ${(settings.alarmVolume * 100).round()}%.'
+              : 'Plays your selected alarm (${settings.soundName}) at ${(settings.alarmVolume * 100).round()}% volume.',
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  key: const Key('diag_test_alarm_btn'),
+                  onPressed: () => _runTestAlarm(settings, isFa),
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                  label: Text(isFa ? 'پخش آژیر تست' : 'Play Alarm'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                key: const Key('diag_stop_alarm_btn'),
+                onPressed: () => _stopTestAlarm(isFa),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  foregroundColor: AppTokens.negative,
+                  side: _isPlayingAlarm
+                      ? const BorderSide(color: AppTokens.negative, width: 1.5)
+                      : null,
+                ),
+                icon: const Icon(Icons.stop_rounded, size: 19),
+                label: Text(
+                  _isPlayingAlarm
+                      ? (isFa ? 'توقف آژیر' : 'Stop Alarm')
+                      : (isFa ? 'توقف' : 'Stop'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 4. TTS, Vibrate & SOS Flash quick grid
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.dividerColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isFa ? 'تست سریع امکانات جانبی' : 'Quick Hardware Checks',
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('diag_test_tts_btn'),
+                      onPressed: _isSpeakingTts ? null : () => _runTestTts(lang, isFa),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                      icon: const Icon(Icons.record_voice_over_rounded, size: 18),
+                      label: Text(isFa ? 'تست خوانش صوتی' : 'Test TTS'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('diag_test_vibrate_btn'),
+                      onPressed: () => _runTestVibrate(isFa),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                      icon: const Icon(Icons.vibration_rounded, size: 18),
+                      label: Text(isFa ? 'تست ویبره' : 'Vibrate'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('diag_test_flash_btn'),
+                  onPressed: () => _toggleTestFlash(isFa),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: _isTestingFlash ? AppTokens.warning : null,
+                  ),
+                  icon: Icon(
+                    _isTestingFlash ? Icons.flashlight_off_rounded : Icons.flashlight_on_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _isTestingFlash
+                        ? (isFa ? 'خاموش کردن فلاش SOS' : 'Stop SOS Flash')
+                        : (isFa ? 'تست فلاش دوربین (SOS ۵ ثانیه)' : 'Test Camera Flash (5s SOS)'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+
+  Widget _buildActionCard({
+    required ThemeData theme,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String description,
+    required Widget child,
+    bool? feedbackOk,
+    String? feedbackMessage,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            description,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.45,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+          if (feedbackMessage != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                color: (feedbackOk == true ? AppTokens.positive : AppTokens.negative)
+                    .withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: (feedbackOk == true ? AppTokens.positive : AppTokens.negative)
+                      .withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                feedbackMessage,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.4,
+                  color: feedbackOk == true ? AppTokens.positive : AppTokens.negative,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 3 UI: Local Device Event Logs
+  // ---------------------------------------------------------------------------
+
+  Widget _buildLogsTab(BuildContext context, ThemeData theme, bool isFa) {
+    final visibleLogs = _filteredLogs();
+
+    return Column(
+      children: [
+        // Filter & Action Toolbar
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildLogFilterButton(theme, _LogFilter.all, isFa ? 'همه' : 'All'),
+                    const SizedBox(width: 8),
+                    _buildLogFilterButton(theme, _LogFilter.errors, isFa ? 'خطاها' : 'Errors'),
+                    const SizedBox(width: 8),
+                    _buildLogFilterButton(theme, _LogFilter.notifications, isFa ? 'اعلان و پوش' : 'Push & Alerts'),
+                    const SizedBox(width: 8),
+                    _buildLogFilterButton(theme, _LogFilter.syncAndHealth, isFa ? 'همگام‌سازی و نبض' : 'Sync & Health'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Text(
+                    isFa ? '${visibleLogs.length} رویداد محلی' : '${visibleLogs.length} local entries',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    key: const Key('diag_logs_refresh_btn'),
+                    onPressed: _isLoadingLogs ? null : _loadLocalLogs,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: Text(isFa ? 'بروزرسانی' : 'Refresh', style: const TextStyle(fontSize: 12)),
+                  ),
+                  TextButton.icon(
+                    key: const Key('diag_logs_copy_btn'),
+                    onPressed: visibleLogs.isEmpty
+                        ? null
+                        : () async {
+                            await Clipboard.setData(ClipboardData(text: visibleLogs.join('\n')));
+                            if (!mounted) return;
+                            _showFeedback(isFa ? 'گزارش رویدادها کپی شد.' : 'Logs copied.');
+                          },
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: Text(isFa ? 'کپی' : 'Copy', style: const TextStyle(fontSize: 12)),
+                  ),
+                  TextButton.icon(
+                    key: const Key('diag_logs_clear_btn'),
+                    onPressed: _logLines.isEmpty ? null : () => _clearLocalLogs(isFa),
+                    style: TextButton.styleFrom(foregroundColor: AppTokens.negative),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                    label: Text(isFa ? 'پاک‌سازی' : 'Clear', style: const TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: _isLoadingLogs
+              ? const Center(child: CircularProgressIndicator())
+              : visibleLogs.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.receipt_long_rounded,
+                              size: 40,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              isFa
+                                  ? 'هنوز رویدادی در این دسته ثبت نشده است.'
+                                  : 'No local events recorded for this filter yet.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.all(14),
+                        itemCount: visibleLogs.length,
+                        separatorBuilder: (_, __) => const Divider(height: 10),
+                        itemBuilder: (context, index) {
+                          final line = visibleLogs[index];
+                          final lower = line.toLowerCase();
+                          final isErr = lower.contains('error') ||
+                              lower.contains('fail') ||
+                              lower.contains('exception');
+                          return SelectableText(
+                            line,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 11,
+                              height: 1.45,
+                              color: isErr
+                                  ? AppTokens.negative
+                                  : theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLogFilterButton(ThemeData theme, _LogFilter filter, String label) {
+    final selected = _logFilter == filter;
+    return ChoiceChip(
+      label: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+      selected: selected,
+      onSelected: (_) => setState(() => _logFilter = filter),
+      visualDensity: VisualDensity.compact,
     );
   }
 }

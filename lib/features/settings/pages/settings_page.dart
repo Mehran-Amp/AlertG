@@ -1187,10 +1187,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   SettingsNavRow(
                     key: const Key('settings_nav_diagnostics'),
-                    icon: Icons.bug_report_rounded,
-                    iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                    icon: Icons.health_and_safety_rounded,
+                    iconColor: theme.colorScheme.primary,
                     title: AppStrings.get('settings_row_diagnostics_title', lang),
-                    subtitle: AppStrings.get('device_health_title', lang),
+                    subtitle: (lang == 'fa' || lang == 'ar' || lang == 'ckb')
+                        ? 'بررسی سلامت سیستم، تحویل اعلان‌ها، نبض سلامت و تست سخت‌افزار'
+                        : 'System checks, notification delivery health, heartbeat & hardware tests',
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const DebugDiagnosticsPage()),
