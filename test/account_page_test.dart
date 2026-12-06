@@ -555,8 +555,8 @@ void main() {
       (tester) async {
         final settings = await createSettings(lang: 'fa');
         final ruleRepo = JsonAlertRuleRepository(activeDocsDir.path);
-        await ruleRepo.load();
-        await ruleRepo.saveRule(_makeRule('rule_keep_1'));
+        await ruleRepo.load(syncToServer: false);
+        await ruleRepo.saveRule(_makeRule('rule_keep_1'), syncToServer: false);
         final notifRepo = NotificationRepository(activeDocsDir.path);
         await notifRepo.load();
         await notifRepo.saveLog(_makeLog('log_keep_1'));
@@ -637,8 +637,8 @@ void main() {
       (tester) async {
         final settings = await createSettings(lang: 'fa');
         final ruleRepo = JsonAlertRuleRepository(activeDocsDir.path);
-        await ruleRepo.load();
-        await ruleRepo.saveRule(_makeRule('rule_del_1'));
+        await ruleRepo.load(syncToServer: false);
+        await ruleRepo.saveRule(_makeRule('rule_del_1'), syncToServer: false);
         final notifRepo = NotificationRepository(activeDocsDir.path);
         await notifRepo.load();
         await notifRepo.saveLog(_makeLog('log_del_1'));
