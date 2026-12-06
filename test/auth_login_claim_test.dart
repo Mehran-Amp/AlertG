@@ -64,6 +64,7 @@ AlertRule _makeRule({
     checkIntervalSeconds: 180,
     conditionType: AlertConditionType.priceThreshold,
     direction: AlertDirection.above,
+    triggerMode: TriggerMode.oneShot,
     targetPrice: targetPrice,
     createdAt: createdAt ?? DateTime.utc(2026, 6, 1, 12, 0),
   );
@@ -112,14 +113,16 @@ void main() {
   setUp(() async {
     activeDocsDir = rootTempDir.createTempSync('case_');
     ServerAlertService.resetSyncStateForTesting();
-    FCMNotificationService.rotateTokenForTesting = null;
+    FCMNotificationService.deleteTokenOverrideForTesting = null;
+    FCMNotificationService.getTokenOverrideForTesting = null;
     await FCMNotificationService.setCustomToken(
       'fcm_guest_phone_token_1111111111',
     );
   });
 
   tearDown(() {
-    FCMNotificationService.rotateTokenForTesting = null;
+    FCMNotificationService.deleteTokenOverrideForTesting = null;
+    FCMNotificationService.getTokenOverrideForTesting = null;
     ServerAlertService.httpClientForTesting = null;
     ServerAlertService.resetSyncStateForTesting();
   });
@@ -656,12 +659,9 @@ void main() {
         ServerAlertService.repositoryForSync = phoneARepo;
 
         await FCMNotificationService.setCustomToken('fcm_phone_a_old_token');
-        FCMNotificationService.rotateTokenForTesting = () async {
-          await FCMNotificationService.setCustomToken(
-            'fcm_phone_a_rotated_token',
-          );
-          return 'fcm_phone_a_rotated_token';
-        };
+        FCMNotificationService.deleteTokenOverrideForTesting = () async {};
+        FCMNotificationService.getTokenOverrideForTesting = () async =>
+            'fcm_phone_a_rotated_token';
 
         final phoneAStorage = _FakeAuthSecureStorage();
         final fakeGoogleA = _FakeGoogleSignInClient()
