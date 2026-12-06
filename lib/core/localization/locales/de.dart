@@ -627,5 +627,7 @@ const Map<String, String> stringsDe = {
   'auth_account_delete_confirm_btn': 'Ja, Konto dauerhaft löschen',
   'auth_account_delete_success': 'Dein Konto und alle zugehörigen Daten wurden dauerhaft gelöscht.',
   'auth_account_delete_error': 'Konto konnte auf dem Server nicht gelöscht werden. Lokale Daten wurden NICHT gelöscht; bitte Verbindung prüfen.',
+  'auth_alerts_claimed_notice': '{count} Alarm(e) wurden deinem Konto hinzugefügt',
+  'auth_session_expired_notice': 'Kontositzung abgelaufen; Nutzung wird im Gastmodus fortgesetzt.',
 };
 

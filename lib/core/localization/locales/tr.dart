@@ -627,5 +627,7 @@ const Map<String, String> stringsTr = {
   'auth_account_delete_confirm_btn': 'Evet, hesabı kalıcı olarak sil',
   'auth_account_delete_success': 'Hesabınız ve ilgili tüm veriler kalıcı olarak silindi.',
   'auth_account_delete_error': 'Hesap sunucuda silinemedi. Yerel veriler SİLİNMEDİ; bağlantınızı kontrol edip tekrar deneyin.',
+  'auth_alerts_claimed_notice': '{count} alarm hesabınıza eklendi',
+  'auth_session_expired_notice': 'Hesap oturumu sona erdi; misafir modunda devam ediliyor.',
 };
 

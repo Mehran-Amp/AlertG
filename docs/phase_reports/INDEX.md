@@ -57,7 +57,8 @@
 | AC5d | DONE | `5c92e8b` (**PR لازم**: `pubspec.yaml` + `lib/core/services/auth_service.dart`, `test/auth_telegram_flow_test.dart`) | NOT RUN (فقط اپ) | `check.ps1 -SkipPull` (`5c92e8b`): analyze 0 issues; **+746/0/0 (GREEN, 46s)** | یادآوری: `pubspec.yaml` روی PR جداگانه بماند؛ تست بات واقعی در CHECKPOINT-P |
 | AC6a | DONE | `b5d2dc7` (`sign_in_sheet.dart`, `create_alert_flow.dart`, `app_settings.dart`, `settings_service.dart`, ۱۰ زبان, `test/sign_in_sheet_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | `check.ps1 -SkipPull` (`b5d2dc7`): analyze 0 issues; **+750/0/0 (GREEN, 38s)** | No |
 | AC6b | DONE | `af7fec3` (`account_page.dart`, `settings_page.dart`, `auth_service.dart`, ۱۰ زبان, `test/account_page_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | `test/account_page_test.dart`: **+8/0/0**؛ `check.ps1 -SkipPull`: **RESULT : GREEN** | No |
-| AC6c | PENDING_PC_VERIFY | کانتینر بدون `.git` (`subscription_policy.dart`, `test/subscription_policy_account_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | NOT RUN (منتظر `check.ps1` روی PC مالک) | No |
+| AC6c | DONE | `8c1c198` (`subscription_policy.dart`, `test/subscription_policy_account_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | `check.ps1 -SkipPull` (`8c1c198`): analyze 0 issues; **+764/0/0 (GREEN, 37s)** | No |
+| AC6d | PENDING_OWNER_PC_TEST | کانتینر بدون `.git` (`auth_service.dart`, `server_alert_service.dart`, `app_shell.dart`, ۱۰ زبان, `test/auth_login_claim_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | PENDING (`test/auth_login_claim_test.dart` + `check.ps1 -SkipPull` روی PC مالک) | بله — اجرای تست‌های فلاتر روی PC مالک و سپس CHECKPOINT-P |
 
 ---
 

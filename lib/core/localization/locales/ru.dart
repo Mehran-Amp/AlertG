@@ -627,5 +627,7 @@ const Map<String, String> stringsRu = {
   'auth_account_delete_confirm_btn': 'Да, удалить аккаунт навсегда',
   'auth_account_delete_success': 'Ваш аккаунт и все связанные данные навсегда удалены.',
   'auth_account_delete_error': 'Не удалось удалить аккаунт на сервере. Локальные данные НЕ удалены; проверьте подключение и повторите попытку.',
+  'auth_alerts_claimed_notice': 'В ваш аккаунт добавлено {count} алерт(ов)',
+  'auth_session_expired_notice': 'Сессия аккаунта истекла; работа продолжается в гостевом режиме.',
 };
 

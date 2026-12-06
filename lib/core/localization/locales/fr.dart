@@ -627,5 +627,7 @@ const Map<String, String> stringsFr = {
   'auth_account_delete_confirm_btn': 'Oui, supprimer définitivement le compte',
   'auth_account_delete_success': 'Votre compte et toutes les données associées ont été supprimés définitivement.',
   'auth_account_delete_error': 'Impossible de supprimer le compte sur le serveur. Les données locales n\'ont PAS été effacées ; vérifiez votre connexion.',
+  'auth_alerts_claimed_notice': '{count} alerte(s) ajoutée(s) à votre compte',
+  'auth_session_expired_notice': 'Session expirée ; poursuite en mode invité.',
 };
 

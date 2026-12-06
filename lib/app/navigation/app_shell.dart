@@ -31,6 +31,50 @@ class AppShell extends StatefulWidget {
 
   const AppShell({super.key, this.subscriptionUiOverride});
 
+  /// Consumes any pending [ServerAlertService.claimedAlertsNoticeCount] (`N > 0`)
+  /// and displays the one-time localized SnackBar («N آلارم به حساب شما اضافه شد»).
+  static bool consumeAndShowClaimedAlertsNotice(
+    BuildContext context, {
+    required String lang,
+  }) {
+    final count = ServerAlertService.claimedAlertsNoticeCount.value;
+    if (count == null || count <= 0) return false;
+    ServerAlertService.markClaimedAlertsNoticeConsumed();
+
+    final message = AppStrings.tr(
+      'auth_alerts_claimed_notice',
+      lang,
+      <String, String>{'count': '$count'},
+    );
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        key: const Key('auth_claimed_alerts_snackbar'),
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    return true;
+  }
+
+  /// Consumes any pending [ServerAlertService.sessionExpiredNoticePending]
+  /// and displays the one-time localized SnackBar.
+  static bool consumeAndShowSessionExpiredNotice(
+    BuildContext context, {
+    required String lang,
+  }) {
+    if (!ServerAlertService.sessionExpiredNoticePending.value) return false;
+    ServerAlertService.markSessionExpiredNoticeConsumed();
+
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        key: const Key('auth_session_expired_snackbar'),
+        content: Text(AppStrings.get('auth_session_expired_notice', lang)),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    return true;
+  }
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -64,11 +108,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       });
     }
     ServerAlertService.transferredNoticePending.addListener(_onTransferredNoticeChanged);
+    ServerAlertService.claimedAlertsNoticeCount.addListener(_onClaimedAlertsNoticeChanged);
+    ServerAlertService.sessionExpiredNoticePending.addListener(_onSessionExpiredNoticeChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        try {
+          ServerAlertService.repositoryForSync =
+              context.read<JsonAlertRuleRepository>();
+        } catch (_) {}
         FirstLaunchOnboardingWizard.showIfNeeded(context);
         _consumePendingWidgetAction();
         _onTransferredNoticeChanged();
+        _onClaimedAlertsNoticeChanged();
+        _onSessionExpiredNoticeChanged();
         final settings = context.read<SettingsService>().settings;
         MarketEventsService.instance.ensureFreshForLanguage(
           settings.language,
@@ -76,6 +128,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         );
       }
     });
+  }
+
+  void _onClaimedAlertsNoticeChanged() {
+    if (!mounted) return;
+    final lang = context.read<SettingsService>().settings.language;
+    AppShell.consumeAndShowClaimedAlertsNotice(context, lang: lang);
+  }
+
+  void _onSessionExpiredNoticeChanged() {
+    if (!mounted) return;
+    final lang = context.read<SettingsService>().settings.language;
+    AppShell.consumeAndShowSessionExpiredNotice(context, lang: lang);
   }
 
   void _onTransferredNoticeChanged() {
@@ -160,6 +224,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     ServerAlertService.transferredNoticePending.removeListener(_onTransferredNoticeChanged);
+    ServerAlertService.claimedAlertsNoticeCount.removeListener(_onClaimedAlertsNoticeChanged);
+    ServerAlertService.sessionExpiredNoticePending.removeListener(_onSessionExpiredNoticeChanged);
     if (!kIsWeb) {
       _widgetChannel.setMethodCallHandler(null);
     }

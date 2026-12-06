@@ -627,5 +627,7 @@ const Map<String, String> stringsCkb = {
   'auth_account_delete_confirm_btn': 'بەڵێ، هەژمارەکە بۆ هەمیشە بسڕەوە',
   'auth_account_delete_success': 'هەژمار و هەموو داتا پەیوەندیدارەکان بە هەمیشەیی سڕانەوە.',
   'auth_account_delete_error': 'سڕینەوەی هەژمار لە سێرڤەر سەرکەوتوو نەبوو. داتای ناوخۆیی نەسڕایەوە؛ هێڵی ئینتەرنێت بپشکنە و دووبارە هەوڵ بدە.',
+  'auth_alerts_claimed_notice': '{count} ئاگادارکەرەوە زیاد کرا بۆ هەژمارەکەت',
+  'auth_session_expired_notice': 'دانیشتنی هەژمار بەسەرچوو؛ لە دۆخی میواندا بەردەوام دەبیت.',
 };
 

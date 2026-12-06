@@ -220,6 +220,21 @@ class ServerAlertService {
     sessionExpiredNoticePending.value = false;
   }
 
+  /// Phase AC6d: fires with `N > 0` when guest alerts on this device are claimed
+  /// into the newly signed-in account so [AppShell] can display the one-time
+  /// localized SnackBar («N آلارم به حساب شما اضافه شد»).
+  static final ValueNotifier<int?> claimedAlertsNoticeCount =
+      ValueNotifier<int?>(null);
+
+  /// Marks the claimed-alerts SnackBar notice as consumed.
+  static void markClaimedAlertsNoticeConsumed() {
+    claimedAlertsNoticeCount.value = null;
+  }
+
+  /// Phase AC6d: optional active [JsonAlertRuleRepository] reference so
+  /// post-login cloud restore updates the live in-memory repository directly.
+  static JsonAlertRuleRepository? repositoryForSync;
+
   /// Test-only hook: inject an [AuthService] instance (e.g. with fake storage).
   @visibleForTesting
   static AuthService? authServiceForTesting;
@@ -246,6 +261,7 @@ class ServerAlertService {
     _lastRotatedFromToken = null;
     transferredNoticePending.value = false;
     sessionExpiredNoticePending.value = false;
+    claimedAlertsNoticeCount.value = null;
     await _clearSyncFlag();
     await deleteBaseline();
   }
@@ -408,6 +424,8 @@ class ServerAlertService {
     _lastRotatedFromToken = null;
     transferredNoticePending.value = false;
     sessionExpiredNoticePending.value = false;
+    claimedAlertsNoticeCount.value = null;
+    repositoryForSync = null;
     authServiceForTesting = null;
     httpClientForTesting = null;
     clockForTesting = null;
@@ -497,6 +515,13 @@ class ServerAlertService {
     }
 
     await deleteBaseline();
+
+    // Phase AC6d + X1: When this phone's alerts were transferred to a new device
+    // (including via account login on Phone B), revert any local signed-in session
+    // to guest so this phone cleanly operates as a fresh guest device.
+    try {
+      await _activeAuthService.clear();
+    } catch (_) {}
 
     if (!_transferredNoticeShown) {
       transferredNoticePending.value = true;
@@ -1380,6 +1405,8 @@ class ServerAlertService {
     required String userId,
     String? fcmToken,
     String? apiKey,
+    String? sessionTokenOverride,
+    String? baseUrlOverride,
     http.Client? client,
   }) async {
     final cleanUid = userId.trim().toLowerCase();
@@ -1396,7 +1423,10 @@ class ServerAlertService {
         return 0;
       }
 
-      final url = Uri.parse('$effectiveBaseUrl/api/alerts/claim');
+      final base = (baseUrlOverride != null && baseUrlOverride.trim().isNotEmpty)
+          ? baseUrlOverride.trim()
+          : effectiveBaseUrl;
+      final url = Uri.parse('$base/api/alerts/claim');
       final payload = jsonEncode({
         'user_id': cleanUid,
         'fcm_token': token,
@@ -1405,8 +1435,11 @@ class ServerAlertService {
       final injectedClient = client ?? httpClientForTesting;
       final effectiveClient = injectedClient ?? http.Client();
       try {
+        final cleanSession = sessionTokenOverride?.trim();
         final headers = _buildHeaders(extra: {
           if (apiKey != null && apiKey.isNotEmpty) 'X-API-Key': apiKey,
+          if (cleanSession != null && cleanSession.isNotEmpty)
+            'Authorization': 'Bearer $cleanSession',
         });
         final response = await effectiveClient.post(
           url,
@@ -1436,25 +1469,86 @@ class ServerAlertService {
     return 0;
   }
 
+  /// Phase AC6d: Called immediately after `AuthService.setSession` on a new login
+  /// (Google or Telegram).
+  /// 1. Calls `POST /api/alerts/claim` with `fcm_token` (`claimGuestAlerts`).
+  /// 2. Calls `restoreUserAlertsFromCloud` (respecting R2 `sync_pending.flag`)
+  ///    and reloads the repository (`JsonAlertRuleRepository`).
+  /// 3. If `claimedCount > 0`, sets [claimedAlertsNoticeCount] so [AppShell]
+  ///    displays the localized SnackBar («N آلارم به حساب شما اضافه شد»).
+  static Future<int> claimAndRestoreOnLogin({
+    required String acctId,
+    String? fcmToken,
+    String? sessionToken,
+    String? baseUrl,
+    String? apiKey,
+    JsonAlertRuleRepository? repository,
+    http.Client? client,
+  }) async {
+    final cleanAcct = acctId.trim().toLowerCase();
+    if (cleanAcct.isEmpty || cleanAcct == 'user_default') return 0;
+
+    final claimedCount = await claimGuestAlerts(
+      userId: cleanAcct,
+      fcmToken: fcmToken,
+      apiKey: apiKey,
+      sessionTokenOverride: sessionToken,
+      baseUrlOverride: baseUrl,
+      client: client,
+    );
+
+    await restoreUserAlertsFromCloud(
+      userEmail: cleanAcct,
+      repository: repository ?? repositoryForSync,
+      fcmTokenOverride: fcmToken,
+      apiKeyOverride: apiKey,
+      sessionTokenOverride: sessionToken,
+      baseUrlOverride: baseUrl,
+      client: client,
+    );
+
+    if (claimedCount > 0) {
+      claimedAlertsNoticeCount.value = claimedCount;
+    }
+    return claimedCount;
+  }
+
   /// Restores user alerts from cloud server when signing in or reinstalling app
   static Future<int> restoreUserAlertsFromCloud({
     BuildContext? context,
     JsonAlertRuleRepository? repository,
     required String userEmail,
+    String? fcmTokenOverride,
+    String? apiKeyOverride,
+    String? sessionTokenOverride,
+    String? baseUrlOverride,
+    http.Client? client,
   }) async {
     if (userEmail.trim().isEmpty) return 0;
     try {
-      final fcmToken = await FCMNotificationService.getFCMToken();
+      final fcmToken = (fcmTokenOverride != null && fcmTokenOverride.trim().isNotEmpty)
+          ? fcmTokenOverride.trim()
+          : await FCMNotificationService.getFCMToken();
       final cleanUser = userEmail.trim().toLowerCase();
-      final url = Uri.parse('$effectiveBaseUrl/api/alerts/$cleanUser').replace(
+      final base = (baseUrlOverride != null && baseUrlOverride.trim().isNotEmpty)
+          ? baseUrlOverride.trim()
+          : effectiveBaseUrl;
+      final url = Uri.parse('$base/api/alerts/$cleanUser').replace(
         queryParameters: {
           if (fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
       );
-      final client = httpClientForTesting;
-      final response = await (client != null
-              ? client.get(url, headers: _buildHeaders())
-              : http.get(url, headers: _buildHeaders()))
+      final cleanSession = sessionTokenOverride?.trim();
+      final headers = _buildHeaders(extra: {
+        if (apiKeyOverride != null && apiKeyOverride.isNotEmpty)
+          'X-API-Key': apiKeyOverride,
+        if (cleanSession != null && cleanSession.isNotEmpty)
+          'Authorization': 'Bearer $cleanSession',
+      });
+      final effectiveClient = client ?? httpClientForTesting;
+      final response = await (effectiveClient != null
+              ? effectiveClient.get(url, headers: headers)
+              : http.get(url, headers: headers))
           .timeout(const Duration(seconds: 8));
       debugPrint('🔍 [Restore] GET $url');
       debugPrint('🔍 [Restore] status: ${response.statusCode}');
@@ -1464,7 +1558,7 @@ class ServerAlertService {
         final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
         if (decoded is List && decoded.isNotEmpty) {
           debugPrint('🔍 [Restore] decoded: ${decoded.length} alerts');
-          JsonAlertRuleRepository? repo = repository;
+          JsonAlertRuleRepository? repo = repository ?? repositoryForSync;
           if (repo == null && context != null) {
             try {
               repo = context.read<JsonAlertRuleRepository>();
@@ -1473,7 +1567,7 @@ class ServerAlertService {
           if (repo == null) {
             final dir = await getApplicationDocumentsDirectory();
             repo = JsonAlertRuleRepository(dir.path);
-            await repo.load();
+            await repo.load(syncToServer: false);
           }
 
           final bool hasSyncPending = await refreshSyncPending();
@@ -1682,7 +1776,10 @@ class ServerAlertService {
             debugPrint('🛡️ [Restore] sync_pending.flag active: preserved $preservedLocalCount local alert(s).');
           }
           if (imported > 0) {
-            await repo.load();
+            await repo.load(syncToServer: false);
+            if (repositoryForSync != null && !identical(repo, repositoryForSync)) {
+              await repositoryForSync!.load(syncToServer: false);
+            }
           }
           // SYNC-2: write baseline after a successful restore (even 0 alerts).
           await _writeBaseline();

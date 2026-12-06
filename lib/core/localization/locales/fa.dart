@@ -627,5 +627,7 @@ const Map<String, String> stringsFa = {
   'auth_account_delete_confirm_btn': 'بله، حساب را برای همیشه حذف کن',
   'auth_account_delete_success': 'حساب کاربری و تمام داده‌های مرتبط با موفقیت حذف شدند.',
   'auth_account_delete_error': 'حذف حساب روی سرور انجام نشد. داده‌های محلی پاک نشدند؛ اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.',
+  'auth_alerts_claimed_notice': '{count} آلارم به حساب شما اضافه شد',
+  'auth_session_expired_notice': 'نشست حساب منقضی شد؛ در حالت مهمان ادامه می‌دهید.',
 };
 

@@ -627,5 +627,7 @@ const Map<String, String> stringsEn = {
   'auth_account_delete_confirm_btn': 'Yes, permanently delete account',
   'auth_account_delete_success': 'Your account and all associated data have been permanently deleted.',
   'auth_account_delete_error': 'Could not delete your account on the server. Local data was NOT wiped; check your connection and try again.',
+  'auth_alerts_claimed_notice': '{count} alert(s) added to your account',
+  'auth_session_expired_notice': 'Account session expired; continuing in guest mode.',
 };
 

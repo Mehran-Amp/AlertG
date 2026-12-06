@@ -627,5 +627,7 @@ const Map<String, String> stringsZh = {
   'auth_account_delete_confirm_btn': '是的，永久删除账户',
   'auth_account_delete_success': '您的账户及所有相关数据已永久删除。',
   'auth_account_delete_error': '无法在服务器上删除账户。本地数据未被清除；请检查网络后重试。',
+  'auth_alerts_claimed_notice': '已将 {count} 个提醒添加到您的账户',
+  'auth_session_expired_notice': '账户会话已过期；当前继续使用访客模式。',
 };
 

@@ -627,5 +627,7 @@ const Map<String, String> stringsAr = {
   'auth_account_delete_confirm_btn': 'نعم، احذف الحساب نهائياً',
   'auth_account_delete_success': 'تم حذف حسابك وجميع البيانات المرتبطة به نهائياً.',
   'auth_account_delete_error': 'تعذر حذف الحساب على الخادم. لم تُمسح البيانات المحلية؛ تحقق من اتصالك وحاول مرة أخرى.',
+  'auth_alerts_claimed_notice': 'تمت إضافة {count} تنبيه(ات) إلى حسابك',
+  'auth_session_expired_notice': 'انتهت جلسة الحساب؛ تستمر الآن في وضع الضيف.',
 };
 

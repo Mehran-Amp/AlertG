@@ -597,6 +597,11 @@ class AuthService {
           providers,
           emailMasked: masked,
         );
+        await _runPostLoginClaimAndRestore(
+          acctId: acct,
+          fcmToken: fcmToken,
+          sessionToken: newToken,
+        );
         return AuthResult(
           status: AuthResultStatus.ok,
           acctId: acct,
@@ -959,6 +964,11 @@ class AuthService {
         if (newToken.isNotEmpty && acct.isNotEmpty) {
           await setSession(newToken, acct, providers);
           await _refreshAccountMetadataBestEffort(newToken);
+          await _runPostLoginClaimAndRestore(
+            acctId: acct,
+            fcmToken: fcmToken,
+            sessionToken: newToken,
+          );
           final okResult = AuthResult(
             status: AuthResultStatus.ok,
             acctId: acct,
@@ -1340,6 +1350,34 @@ class AuthService {
         );
       }
     } catch (_) {}
+  }
+
+  /// Phase AC6d: Runs post-login guest alert claim (`POST /api/alerts/claim`)
+  /// followed by cloud restore (`GET /api/alerts/<acct_id>`) and sets
+  /// [ServerAlertService.claimedAlertsNoticeCount] when `N > 0` alerts are claimed.
+  ///
+  /// When [AuthService] has an injected [_httpClient] in isolated auth-only unit
+  /// tests and [ServerAlertService.httpClientForTesting] is `null`, skips live
+  /// network calls to `ServerAlertService`.
+  Future<void> _runPostLoginClaimAndRestore({
+    required String acctId,
+    required String? fcmToken,
+    required String sessionToken,
+  }) async {
+    if (_httpClient != null && ServerAlertService.httpClientForTesting == null) {
+      return;
+    }
+    try {
+      await ServerAlertService.claimAndRestoreOnLogin(
+        acctId: acctId,
+        fcmToken: fcmToken,
+        sessionToken: sessionToken,
+        baseUrl: _resolveBaseUrl(),
+        apiKey: _apiKeyProvider().trim(),
+      );
+    } catch (e) {
+      debugPrint('⚠️ [AuthService] Post-login claim/restore error: $e');
+    }
   }
 
   String _resolveBaseUrl() {
