@@ -8,10 +8,9 @@ import 'package:bitcoin_checker/features/subscription/services/subscription_poli
 
 const AuthState _kGuestAuth = AuthState.guest();
 
-const AuthState _kSignedInAuth = AuthState(
-  status: AuthStatus.signedIn,
+final AuthState _kSignedInAuth = AuthState.signedIn(
   acctId: 'acct_ac6c_test_1',
-  providers: <String>['telegram'],
+  providers: const <String>['telegram'],
   telegramUsername: 'farid_trader',
 );
 
@@ -481,7 +480,7 @@ void main() {
     test(
       'Matrix: With enforceOverride=false (and default enforce), all guest/signedIn x free/plus/premium x all gates are allowed',
       () {
-        for (final auth in const <AuthState>[_kGuestAuth, _kSignedInAuth]) {
+        for (final auth in <AuthState>[_kGuestAuth, _kSignedInAuth]) {
           for (final tier in SubscriptionTier.values) {
             for (final gate in PlanFeatureGate.values) {
               final explicitOff = _evaluateGate(
