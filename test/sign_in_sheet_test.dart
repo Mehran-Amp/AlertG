@@ -333,6 +333,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      ServerAlertService.authServiceForTesting = authService;
+      ServerAlertService.httpClientForTesting = MockClient(
+        (_) async => http.Response('{}', 200),
+      );
       ServerAlertService.registerLoadFailedProvider(() => true);
       ServerAlertService.tripCircuitBreakerForTesting();
       CatalogSyncService.instance.resetForTesting(
@@ -354,7 +358,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            Provider<AuthService?>.value(value: authService),
+            Provider<AuthService>.value(value: authService),
             Provider<JsonAlertRuleRepository>.value(value: repo),
             Provider<ExchangeRegistry>.value(value: registry),
             ChangeNotifierProvider<SettingsService>.value(value: settings),
@@ -395,7 +399,9 @@ void main() {
       await tester.ensureVisible(find.text('NVDA · NASDAQ'));
       await tester.tap(find.text('NVDA · NASDAQ'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 300));
 
       await tester.ensureVisible(find.byKey(const Key('condition_tab_price_target')));
       await tester.tap(find.byKey(const Key('condition_tab_price_target')));
@@ -443,7 +449,8 @@ void main() {
       );
 
       await tester.tap(find.byKey(const Key('sticky_save_alert_btn')));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
@@ -453,7 +460,8 @@ void main() {
 
       // Dismiss with "فعلاً نه" -> pops sheet & flow with true.
       await tester.tap(find.byKey(const Key('sign_in_not_now_btn')));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
       await tester.pumpAndSettle();
 
       expect(firstResult, isTrue);
@@ -471,7 +479,8 @@ void main() {
         onPopped: (r) => secondResult = r,
       );
       await tester.tap(find.byKey(const Key('sticky_save_alert_btn')));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
       await tester.pumpAndSettle();
 
       expect(repo.allRules.length, 2);
@@ -512,7 +521,8 @@ void main() {
       );
 
       await tester.tap(find.byKey(const Key('sticky_save_alert_btn')));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
       await tester.pumpAndSettle();
 
       expect(repo.allRules.length, 1);

@@ -46,6 +46,9 @@ class SignInSheet extends StatefulWidget {
   ) {
     if (override != null) return override;
     try {
+      return Provider.of<AuthService>(context, listen: false);
+    } catch (_) {}
+    try {
       final provided = Provider.of<AuthService?>(context, listen: false);
       if (provided != null) return provided;
     } catch (_) {}
