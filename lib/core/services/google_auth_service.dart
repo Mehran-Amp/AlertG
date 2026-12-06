@@ -1,32 +1,20 @@
 import 'package:flutter/material.dart';
-import '../../features/settings/services/settings_service.dart';
-import '../config.dart';
 
-/// Service managing optional Google Account Authentication and Cloud Sync
-/// preparation.
+import '../../features/settings/services/settings_service.dart';
+import 'auth_service.dart';
+
+/// Backwards-compatible wrapper preserved for existing settings call sites (AC5a).
 ///
-/// AUTH-OFF-1: Google Sign-In is disabled until the server verifies Google
-/// ID tokens. The previous implementation showed a mock Google dialog with
-/// a hardcoded email (the project owner's account), which let any user on
-/// any device sign in as that account. The cloud-sync pipeline itself
-/// (`ServerAlertService.restoreUserAlertsFromCloud`, `claimGuestAlerts`,
-/// `syncAllRulesToServer`) is unchanged and will be re-enabled once real
-/// server-side token verification is in place.
+/// The real Google Sign-In flow lives in [AuthService] (AC5c) and never creates
+/// fake local sessions.
 class GoogleAuthService {
-  /// AUTH-OFF-1: no-op. Returns false and shows nothing.
-  ///
-  /// Set [AppConfig.kCloudAccountEnabled] to true only after the server
-  /// verifies Google ID tokens and a real device build has been tested.
+  /// Returns whether an authenticated account session is already active.
+  /// Interactive Google Sign-In is wired in AC5c/AC6b.
   static Future<bool> promptGoogleSignIn(
-      BuildContext context,
-      SettingsService settingsService,
-      String lang,
-      ) async {
-    if (!AppConfig.kCloudAccountEnabled) {
-      debugPrint('ℹ [GoogleAuth] Cloud account is disabled (AUTH-OFF-1).');
-      return false;
-    }
-    debugPrint('⚠ [GoogleAuth] Cloud account flag is on but feature is not implemented yet.');
-    return false;
+    BuildContext context,
+    SettingsService settingsService,
+    String lang,
+  ) async {
+    return AuthService.instance.isSignedIn;
   }
 }

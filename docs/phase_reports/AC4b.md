@@ -1,6 +1,6 @@
 # Phase AC4b — Secure Session-Bound Claim & New-Device Rebind
 
-- **وضعیت:** PENDING_SERVER_VERIFY (کد و تست‌ها در کانتینر پیاده‌سازی و با `py_compile`/`unittest`/شبیه‌ساز آفلاین تأیید شدند؛ اجرای `pytest` روی `server360` لازم است. فایل PR-gated: `app/routes/alerts.py`)
+- **وضعیت:** DONE (تأییدشده توسط مالک روی `server360` در `CHECKPOINT-S`: کل suite سبز؛ فایل PR-gated: `app/routes/alerts.py`)
 - **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. **PR لازم است** (`app/routes/alerts.py`). نام شاخه‌ی پیشنهادی: `feat/ac4b-claim-and-device-rebind` و پیام کامیت: `feat(AC4b): require session on claim and rebind account alerts on login`
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `app/routes/alerts.py` (افزودن `rebind_account_alerts(acct_id, new_fcm_token)` و امن‌سازی `POST /api/alerts/claim` با session — PR لازم)

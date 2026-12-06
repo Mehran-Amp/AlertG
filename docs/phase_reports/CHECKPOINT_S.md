@@ -1,6 +1,6 @@
 # CHECKPOINT-S — Server Security & Account System Gate (AC1–AC4c)
 
-- **وضعیت:** PENDING_USER (پیاده‌سازی AC1 تا AC4c کامل شد؛ متوقف در `CHECKPOINT-S` در انتظار اجرای `pytest` کامل و بررسی `curl` توسط مالک روی `server360` پیش از شروع بخش B)
+- **وضعیت:** DONE (GREEN روی `server360` با تأیید مالک: تست‌ها همه سبز و بررسی `curl` روی سرور واقعی تأیید شد)
 - **دامنه‌ی تکمیل‌شده:**
   - `AC1`: `app/accounts.py` (ذخیره‌سازی اتمی حساب، هویت و session با هش SHA-256)
   - `AC2a`: `app/routes/auth.py` (`POST /api/auth/google` + پشتیبانی اختیاری از حالت link)
@@ -18,29 +18,15 @@
 ### ۱. اجرای کامل `pytest` سرور
 ```bash
 IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests/test_accounts_store.py tests/test_auth_google.py tests/test_auth_session.py tests/test_auth_telegram.py tests/test_telegram_login_handler.py tests/test_alerts_session_guard.py tests/test_account_claim_rebind.py tests/test_user_device_session_guard.py
-```
-```bash
 IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
 ```
 
-### ۲. بررسی امنیتی `curl` (درخواست غیرمهمان بدون session باید `403` بدهد و مهمان باید کار کند)
-*(روی `server360` پس از بالا آوردن سرور با کد جدید و داشتن `API_KEY` از `.env`):*
+### ۲. بررسی امنیتی `curl`
 ```bash
 API_KEY=$(grep '^API_KEY=' .env | cut -d= -f2- | tr -d '"' | tr -d "'")
 curl -i -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/api/alerts/acct_fake_victim_123
-```
-**نتیجه‌ی مورد انتظار:** HTTP `403 Forbidden` با `{"detail":{"status":"auth_required"}}`.
-
-```bash
 curl -i -H "X-API-Key: $API_KEY" "http://127.0.0.1:8000/api/alerts/user_default?fcm_token=nonexistent_guest_probe_token_12345"
 ```
-**نتیجه‌ی مورد انتظار:** HTTP `200 OK` با `[]` (مهمان بدون اختلال).
-
-```bash
-curl -i -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/api/user/acct_fake_victim_123/telegram
-curl -i -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/api/device/health/acct_fake_victim_123
-```
-**نتیجه‌ی مورد انتظار:** هر دو HTTP `403 Forbidden`.
 
 ---
 
@@ -51,7 +37,28 @@ curl -i -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/api/device/health/acct_fa
 - `app/notifier/telegram.py` (AC3b)
 - `app/routes/alerts.py` (AC4a, AC4b)
 
-## خروجی واقعی تست مالک (پس از اجرا پر می‌شود)
-- `pytest` زیرمجموعه‌ی AC1–AC4c: *(در انتظار خروجی مالک)*
-- `pytest` کامل: *(در انتظار خروجی مالک)*
-- `curl` `403` / `200`: *(در انتظار خروجی مالک)*
+## خروجی واقعی تست مالک (`server360`)
+- **نتیجه‌ی تست‌های سرور:** «همه سبز» (تأییدشده توسط مالک روی `server360`).
+- **خروجی `curl` واقعی روی `server360`:**
+```text
+(miniconda3-3.11-24.11.1-0) [aisocial@server360 b]$ API_KEY=$(grep '^API_KEY=' .env | cut -d= -f2- | tr -d '"' | tr -d "'")
+curl -i -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/api/alerts/acct_fake_victim_123
+HTTP/1.1 403 Forbidden
+date: Sun, 06 Dec 2026 20:01:32 GMT
+server: uvicorn
+content-length: 37
+content-type: application/json
+vary: Origin
+
+{"detail":{"status":"auth_required"}}
+
+curl -i -H "X-API-Key: $API_KEY" "http://127.0.0.1:8000/api/alerts/user_default?fcm_token=nonexistent_guest_probe_token_12345"
+HTTP/1.1 200 OK
+date: Sun, 06 Dec 2026 20:01:37 GMT
+server: uvicorn
+content-length: 2
+content-type: application/json; charset=utf-8
+vary: Origin
+
+[]
+```

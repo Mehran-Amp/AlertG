@@ -4,38 +4,24 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
-## Account System (Section A: AC1–AC4c پیاده‌سازی‌شده — توقف در CHECKPOINT-S)
+## Account System (Section A: AC1–AC4c تکمیل و CHECKPOINT-S GREEN — شروع بخش B از AC5a)
 
-- **نتیجه‌ی قبلی `server360` (AC1–AC3b):** `IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests` ← **`1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s`** (**GREEN**).
+- **نتیجه‌ی نهایی Section A روی `server360` (تأیید مالک):** همه‌ی تست‌های سرور سبز؛ و `curl` با تنها `X-API-Key` برای مسیر غیرمهمان `403 {"detail":{"status":"auth_required"}}` و برای مسیر مهمان `200 []` برگرداند (ثبت‌شده در `CHECKPOINT_S.md`).
 - **نتیجه‌ی PC فلاتر (`e55dbe3`):** `check.ps1 -SkipPull` ← **`analyze: No issues found`, `+725 passed, 0 skipped, 0 failed`** (**GREEN**).
 
 ### Q1 — تست‌های موجود با `user_id` غیرمهمان بدون session (**RESOLVED — Option 1 accepted**)
 مالک گزینه‌ی ۱ را تأیید کرد: `AUTH_ENFORCE=1` در سرور پیش‌فرض است و `tests/conftest.py` برای تست‌های قدیمی غیرحساب `AUTH_ENFORCE=False` تنظیم می‌کند، در حالی که `test_alerts_session_guard.py`، `test_account_claim_rebind.py` و `test_user_device_session_guard.py` با `AUTH_ENFORCE=True` اجرا می‌شوند.
 
 ### Q2 — ممیزی `scripts/audit_user_ids.py` روی `server360` (**DONE**)
-خروجی واقعی روی `server360`:
-```text
-Alerts file: alerts_data.json (exists=True)
-Total alerts: 3
-  user_default (guest): 3
-  empty user_id:        0
-  acct_* accounts:      0 alerts across 0 masked id(s)
-  legacy non-guest IDs: 0 alerts across 0 masked id(s)
-```
-هیچ شناسه‌ی غیرمهمان قدیمی در `alerts_data.json` وجود ندارد و نیازی به پاک‌سازی نیست.
+خروجی واقعی روی `server360`: `Total alerts: 3, guest: 3, legacy non-guest IDs: 0`. هیچ شناسه‌ی قدیمی غیرمهمانی روی دیسک نیست.
 
 ### Q3 — حالت لینک روش دوم روی `/api/auth/google` و `/api/auth/telegram/poll` (**APPROVED**)
-تأییدشده توسط مالک (پیاده‌سازی‌شده در AC2a/AC3a با هدر اختیاری `Authorization: Bearer <session>` و پاسخ `linked` / `409 already_linked`).
+تأییدشده توسط مالک.
 
-### وضعیت فعلی — `CHECKPOINT-S` (پیش از شروع بخش B / AC5a)
-- اجرای کامل `pytest` روی `server360` و تست `curl` برای اطمینان از `403` روی درخواست‌های غیرمهمان بدون session (دستورها در `docs/phase_reports/CHECKPOINT_S.md`).
-- **یادآوری PRهای لازم (فایل‌های PR-gated تغییریافته در Section A):**
-  - `requirements.txt`، `server.py` (AC2a)
-  - `app/security.py` (AC2b، AC4a)
-  - `app/notifier/telegram.py` (AC3b)
-  - `app/routes/alerts.py` (AC4a، AC4b)
-- تا تأیید صریح مالک روی `CHECKPOINT-S`، هیچ تغییری در `lib/` (فازهای AC5a–AC6d) انجام نمی‌شود.
-- همچنین پیش از رسیدن به **AC5c**، مقادیر واقعی `GOOGLE_CLIENT_IDS` / `GOOGLE_SERVER_CLIENT_ID`، `TELEGRAM_BOT_USERNAME` و نام نهایی `applicationId` / کیستور release لازم خواهد بود.
+### یادآوری‌های پیش از AC5c / بخش C
+- برای بخش A روی شاخه‌های جداگانه (PR-gated): `requirements.txt`، `server.py`، `app/security.py`، `app/notifier/telegram.py`، `app/routes/alerts.py`.
+- برای بخش B روی شاخه‌های جداگانه (PR-gated): `pubspec.yaml` (`flutter_secure_storage` در AC5a، `google_sign_in` در AC5c، و در صورت نیاز `url_launcher` در AC5d).
+- مقادیر واقعی پیش از فعال‌سازی نهایی AC5c / بخش C از مالک لازم خواهد بود: `GOOGLE_CLIENT_IDS` / `GOOGLE_SERVER_CLIENT_ID`، `TELEGRAM_BOT_USERNAME`، نام نهایی `applicationId` + SHA-1 کیستور release، و آدرس‌های `aegkala.com` برای حقوقی.
 
 ---
 

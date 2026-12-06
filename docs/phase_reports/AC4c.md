@@ -1,6 +1,6 @@
 # Phase AC4c — Session Enforcement on Telegram Profile & Device Health Routes
 
-- **وضعیت:** PENDING_SERVER_VERIFY (کد و تست‌ها در کانتینر پیاده‌سازی و با `py_compile`/`unittest`/شبیه‌ساز آفلاین تأیید شدند؛ اجرای `pytest` روی `server360` لازم است)
+- **وضعیت:** DONE (تأییدشده توسط مالک روی `server360` در `CHECKPOINT-S`: کل suite سبز)
 - **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. نام شاخه‌ی پیشنهادی: `feat/ac4c-user-device-session-guard` و پیام کامیت: `feat(AC4c): enforce resolve_owner session guard on user and device routes`
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `app/routes/user.py` (افزودن `Depends(optional_session)` و `resolve_owner` به `GET /api/user/{user_id}/telegram` و `POST /api/user/{user_id}/telegram`)

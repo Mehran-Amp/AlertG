@@ -1,6 +1,6 @@
 # Phase AC4a — Mandatory Session Enforcement for Non-Guest `user_id` (`alerts.py`)
 
-- **وضعیت:** PENDING_SERVER_VERIFY (کد و تست‌ها در کانتینر پیاده‌سازی و با `py_compile`/`unittest`/شبیه‌ساز آفلاین تأیید شدند؛ اجرای `pytest` کامل روی `server360` لازم است. فایل‌های PR-gated: `app/routes/alerts.py`، `app/security.py`)
+- **وضعیت:** DONE (تأییدشده توسط مالک روی `server360` در `CHECKPOINT-S`: کل suite سبز + `curl 403`؛ فایل‌های PR-gated: `app/routes/alerts.py`، `app/security.py`)
 - **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. **PR لازم است**. نام شاخه‌ی پیشنهادی: `feat/ac4a-alerts-session-guard` و پیام کامیت: `feat(AC4a): enforce session ownership on non-guest alerts routes`
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `app/config.py` (افزودن `AUTH_ENFORCE` با پیش‌فرض `1` / `True` و پشتیبانی از rollback با `0`)
