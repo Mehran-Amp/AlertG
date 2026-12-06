@@ -34,10 +34,12 @@ class DebugDiagnosticsPage extends StatefulWidget {
   /// Allows widget tests to render deterministically without kicking off
   /// live network/platform probes automatically when set to `false`.
   final bool autoRunChecks;
+  final http.Client? httpClient;
 
   const DebugDiagnosticsPage({
     super.key,
     this.autoRunChecks = true,
+    this.httpClient,
   });
 
   @override
@@ -197,7 +199,7 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
   Future<void> _probeServer(bool isFa) async {
     final sw = Stopwatch()..start();
     try {
-      final client = ServerAlertService.httpClientForTesting;
+      final client = widget.httpClient;
       final uri = Uri.parse(ServerAlertService.baseUrl);
       final res = await (client != null ? client.get(uri) : http.get(uri))
           .timeout(const Duration(seconds: 6));
