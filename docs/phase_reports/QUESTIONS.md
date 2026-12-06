@@ -4,6 +4,44 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
+## Account System (Section A: AC1–AC3b → توقف پیش از AC4a مطابق قانون ۱۰)
+
+فازهای **AC1، AC2a، AC2b، AC3a و AC3b** به‌همراه اسکریپت فقط‌خواندنی `scripts/audit_user_ids.py` پیاده‌سازی و با `py_compile`، `unittest` (`13/13 OK`)، تحلیل ایستای نام‌های تعریف‌نشده و تست دود آفلاین بررسی شدند. قبل از شروع **AC4a** و برای نهایی کردن **AC1–AC3b** روی `server360`، موارد زیر نیاز به اقدام/تصمیم مالک دارد:
+
+### Q1 (BLOCKER برای AC4a و AC4c) — تست‌های موجود با `user_id` غیرمهمان بدون session
+با `grep` در `tests/` مشخص شد چند فایل تست قدیمی‌تر بدون ارسال توکن `Authorization: Bearer` از `user_id`های غیرمهمان (مثل `u1`, `vip`, `user_alpha`, `user_beta`, `trader_active`, `merge_user`, `merge_user2`, `owner@example.com`, `p25_route@example.com`) روی مسیرها و توابع `alerts.py`، `user.py` و `devices.py` استفاده می‌کنند — از جمله:
+- از طریق HTTP `TestClient`: `tests/test_iran_bourse_api.py`، `tests/test_iran_bourse_validation_guard.py`، `tests/test_device_heartbeat.py`
+- از طریق فراخوانی مستقیم توابع route: `tests/test_user_telegram_isolation.py`، `tests/test_sync_mode.py`، `tests/test_duplicate_uuid_sync.py`، `tests/test_phase25_volume_progress.py` (و تست‌های همسان دیگری در `tests/`)
+
+وقتی `AUTH_ENFORCE=1` در AC4a و AC4c پیش‌فرض شود، اجرای کل `pytest` با این تست‌های قدیمی شکست می‌خورد مگر فایلی **خارج از لیست AC4a/AC4c** تغییر کند:
+- **گزینه‌ی ۱ (پیشنهادی — حداقل تغییر):** پیش‌فرض اجرای سرور و تنظیمات همچنان `AUTH_ENFORCE=1` بماند، و در `tests/conftest.py` (موقتی یا برای تست‌های غیرحساب) `AUTH_ENFORCE="0"` ست شود و هم‌زمان در `test_alerts_session_guard.py`، `test_account_claim_rebind.py` و `test_user_device_session_guard.py` صریحاً `AUTH_ENFORCE="1"` تست شود.
+- **گزینه‌ی ۲ (بازنویسی تست‌های قدیمی):** مجوز تغییر آن فایل‌های تست قدیمی داده شود تا برای `user_id` غیرمهمان، نشست بسازند/بفرستند یا از `user_default` استفاده کنند.
+
+**لطفاً انتخاب کنید: گزینه‌ی ۱ یا گزینه‌ی ۲؟**
+
+### Q2 (پیش‌نیاز AC4a) — اجرای `scripts/audit_user_ids.py` روی `server360`
+چون داده‌ی واقعی `alerts_data.json` سرور در کانتینر وجود ندارد، لطفاً این دستور فقط‌خواندنی را روی `server360` اجرا کنید و خروجی (ماسک‌شده) را بفرستید تا قبل از AC4a تصمیم بگیرید شناسه‌های قدیمی (اگر وجود دارند) حذف شوند یا به `user_default` منتقل شوند:
+```bash
+python3 scripts/audit_user_ids.py
+```
+
+### Q3 (تأیید طراحی لینک روش دوم — بند ۳.۳ و AC6b)
+برای اتصال روش ورود دوم روی همان endpointهای `/api/auth/google` و `/api/auth/telegram/poll`، هدر اختیاری `Authorization: Bearer <session>` پشتیبانی شده است (اگر ارسال شود هویت به حساب جاری وصل می‌شود و در تعارض `409 {"status": "already_linked"}` برمی‌گرداند؛ اگر ارسال نشود ورود عادی انجام می‌شود). لطفاً تأیید کنید این طراحی مورد تأیید است.
+
+### اجرای `pytest` و PRهای لازم برای AC1–AC3b روی `server360`
+1. **فایل‌های PR-gated تغییریافته تا اینجا** (باید روی برنچ جدا و PR باشند، مستقیم روی `main` نه):
+   - AC2a: `requirements.txt`، `server.py`
+   - AC2b: `app/security.py`
+   - AC3b: `app/notifier/telegram.py`
+2. **دستورهای اجرا روی `server360`:**
+```bash
+pip install -r requirements.txt
+IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests/test_accounts_store.py tests/test_auth_google.py tests/test_auth_session.py tests/test_auth_telegram.py tests/test_telegram_login_handler.py
+IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
+```
+
+---
+
 ## CHECKPOINT 5 — COMPLETED (GREEN)
 Owner confirmed `RESULT : GREEN` at CHECKPOINT 5 after documentation/audit phases **F1, F2 (skipped), G1, G2, G3, G4, G5** (zero product code modified since **CP4** commit `7edda00`, where PC Flutter passed `675/0/0` with 0 analyzer issues and `server360` pytest passed GREEN).
 - `docs/phase_reports/FINAL_SUMMARY.md` is now complete.

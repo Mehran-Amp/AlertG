@@ -1,0 +1,201 @@
+"""Phase AC3a tests: Telegram deep-link login start, nonce state store, and poll."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+import app.accounts as accounts
+import app.auth_telegram_state as tg_state
+import app.config as config
+import app.routes.auth as auth_mod
+import app.security as security
+
+TEST_API_KEY = "test_ac3a_api_key_0000"
+
+
+def _build_client() -> TestClient:
+    app = FastAPI()
+    app.include_router(auth_mod.router)
+    return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_ac3a(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "API_KEY", TEST_API_KEY)
+    monkeypatch.setattr(security, "API_KEY", TEST_API_KEY)
+    monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "AlertGBot")
+    accounts.reset_cache_for_testing()
+    tg_state.reset_cache_for_testing()
+    auth_mod.reset_auth_rate_limits_for_testing()
+    monkeypatch.setattr(auth_mod, "_now_fn", lambda: 1_750_000_000.0)
+    monkeypatch.setattr(tg_state, "_now_fn", lambda: 1_750_000_000.0)
+    monkeypatch.setattr(accounts, "_now_fn", lambda: 1_750_000_000.0)
+    yield
+    accounts.reset_cache_for_testing()
+    tg_state.reset_cache_for_testing()
+    auth_mod.reset_auth_rate_limits_for_testing()
+
+
+class TestTelegramAuthAC3a:
+    def test_empty_bot_username_returns_503(self, monkeypatch):
+        monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "")
+        client = _build_client()
+        r = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        assert r.status_code == 503
+
+    @pytest.mark.asyncio
+    async def test_full_start_pending_confirm_poll_and_single_use_replay_blocked(self):
+        client = _build_client()
+
+        r_start = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        assert r_start.status_code == 200
+        assert r_start.headers.get("cache-control") == "no-store"
+        start_data = r_start.json()
+        nonce = start_data["nonce"]
+        secret = start_data["poll_secret"]
+        assert start_data["deep_link"] == f"https://t.me/AlertGBot?start=login_{nonce}"
+        assert start_data["expires_in"] == 600
+
+        # Disk file must NOT contain raw poll_secret
+        with open(tg_state.get_telegram_login_file_path(), "r", encoding="utf-8") as f:
+            disk_text = f.read()
+        assert secret not in disk_text
+        assert tg_state.hash_secret(secret) in disk_text
+
+        # Poll while pending (also verifies spoofed telegram_user_id in body is ignored)
+        r_pend = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": secret, "telegram_user_id": "999999999"},
+        )
+        assert r_pend.status_code == 200
+        assert r_pend.json() == {"status": "pending"}
+
+        # Wrong poll_secret -> 401 invalid
+        r_bad_secret = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": "wrong_secret"},
+        )
+        assert r_bad_secret.status_code == 401
+
+        # Bot confirms nonce with real user id
+        ok = await tg_state.confirm_nonce(nonce, 123456789, "real_trader")
+        assert ok is True
+
+        # Poll after confirm (even with spoofed telegram_user_id in body) creates session for real user 123456789
+        r_ok = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": secret, "telegram_user_id": "999999999"},
+        )
+        assert r_ok.status_code == 200
+        ok_body = r_ok.json()
+        assert ok_body["status"] == "ok"
+        assert ok_body["acct_id"].startswith("acct_")
+        assert ok_body["providers"] == ["telegram"]
+        assert ok_body["created"] is True
+
+        idents = await accounts.list_identities(ok_body["acct_id"])
+        assert idents[0]["subject"] == "123456789"
+        assert idents[0]["username"] == "real_trader"
+
+        # Replay of used nonce must fail with 401
+        r_replay = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": secret},
+        )
+        assert r_replay.status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_expired_and_nonexistent_nonces_return_401(self, monkeypatch):
+        client = _build_client()
+        r_missing = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": "does_not_exist", "poll_secret": "sec"},
+        )
+        assert r_missing.status_code == 401
+
+        r_start = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        nonce = r_start.json()["nonce"]
+        secret = r_start.json()["poll_secret"]
+
+        # Advance time past 600s TTL
+        monkeypatch.setattr(tg_state, "_now_fn", lambda: 1_750_000_700.0)
+        assert await tg_state.confirm_nonce(nonce, 111, "u") is False
+
+        r_expired = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": secret},
+        )
+        assert r_expired.status_code == 401
+
+    def test_rate_limits_on_start_and_poll(self):
+        client = _build_client()
+        last_nonce = ""
+        last_secret = ""
+        for _ in range(auth_mod.TG_START_RATE_LIMIT_PER_MIN):
+            r = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+            assert r.status_code == 200
+            last_nonce = r.json()["nonce"]
+            last_secret = r.json()["poll_secret"]
+
+        assert client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY}).status_code == 429
+
+        for _ in range(auth_mod.TG_POLL_RATE_LIMIT_PER_MIN):
+            rp = client.post(
+                "/api/auth/telegram/poll",
+                headers={"X-API-Key": TEST_API_KEY},
+                json={"nonce": last_nonce, "poll_secret": last_secret},
+            )
+            assert rp.status_code == 200
+
+        rp_blocked = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": last_nonce, "poll_secret": last_secret},
+        )
+        assert rp_blocked.status_code == 429
+
+    @pytest.mark.asyncio
+    async def test_telegram_poll_link_mode_attaches_and_detects_409_conflict(self):
+        acct_g, _ = await accounts.get_or_create_account_for_identity("google", "g_sub_1", email="g@example.com")
+        sess_g = await accounts.create_session(acct_g)
+
+        client = _build_client()
+        r_start = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        nonce = r_start.json()["nonce"]
+        secret = r_start.json()["poll_secret"]
+
+        assert await tg_state.confirm_nonce(nonce, 888777666, "tg_linked") is True
+        r_link = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY, "Authorization": f"Bearer {sess_g}"},
+            json={"nonce": nonce, "poll_secret": secret},
+        )
+        assert r_link.status_code == 200
+        assert r_link.json()["status"] == "linked"
+        assert set(r_link.json()["providers"]) == {"google", "telegram"}
+
+        # Another account attempting to link same telegram subject gets 409 already_linked
+        acct_other, _ = await accounts.get_or_create_account_for_identity("google", "g_sub_2", email="g2@example.com")
+        sess_other = await accounts.create_session(acct_other)
+        r_start2 = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        n2, s2 = r_start2.json()["nonce"], r_start2.json()["poll_secret"]
+        assert await tg_state.confirm_nonce(n2, 888777666, "tg_linked") is True
+
+        r_conflict = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY, "Authorization": f"Bearer {sess_other}"},
+            json={"nonce": n2, "poll_secret": s2},
+        )
+        assert r_conflict.status_code == 409
+        assert r_conflict.json()["status"] == "already_linked"

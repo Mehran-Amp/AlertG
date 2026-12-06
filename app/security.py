@@ -9,6 +9,7 @@ from app.config import (
     MAX_NOTE_LEN
 )
 
+import app.accounts as accounts
 import app.config as config
 
 logger = logging.getLogger("signalalert.security")
@@ -31,6 +32,41 @@ async def require_admin(x_admin_key: Optional[str] = Header(None)):
         raise HTTPException(status_code=503, detail="Admin key is not configured on the server.")
     if not _key_matches(x_admin_key, admin_k):
         raise HTTPException(status_code=401, detail="Invalid or missing admin key.")
+
+def extract_bearer_token(authorization: Optional[str]) -> Optional[str]:
+    """Extracts the raw token from an `Authorization: Bearer <token>` header, or None."""
+    if not isinstance(authorization, str):
+        return None
+    clean = authorization.strip()
+    if not clean:
+        return None
+    parts = clean.split(None, 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return None
+    token = parts[1].strip()
+    return token or None
+
+async def require_session(authorization: Optional[str] = Header(None)) -> str:
+    """Validates `Authorization: Bearer <token>` and returns `acct_id`, else 401."""
+    token = extract_bearer_token(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail={"status": "session_invalid"})
+    acct_id = await accounts.resolve_session(token)
+    if not acct_id:
+        raise HTTPException(status_code=401, detail={"status": "session_invalid"})
+    return acct_id
+
+async def optional_session(authorization: Optional[str] = Header(None)) -> Optional[str]:
+    """Returns `acct_id` if a valid Bearer header is sent, `None` if absent, or 401 if invalid."""
+    if authorization is None or not isinstance(authorization, str) or not authorization.strip():
+        return None
+    token = extract_bearer_token(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail={"status": "session_invalid"})
+    acct_id = await accounts.resolve_session(token)
+    if not acct_id:
+        raise HTTPException(status_code=401, detail={"status": "session_invalid"})
+    return acct_id
 
 API_DEP = [Depends(require_api_key)]
 ADMIN_DEP = [Depends(require_admin)]

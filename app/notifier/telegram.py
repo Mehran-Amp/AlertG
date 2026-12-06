@@ -1,14 +1,19 @@
 import html
+import re
 import time
 import asyncio
 from typing import Optional, Any, Dict
 import httpx
+import app.config as config
 from app.config import TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_METADATA
+from app.auth_telegram_state import confirm_nonce
 from app.security import _scrub
 from app.state import METRICS
 import app.state as state
 import app.storage as storage
 from app.engine.formatter import format_exact_decimal, format_display_price
+
+_LOGIN_START_RE = re.compile(r"^/start login_([A-Za-z0-9_-]{4,64})$")
 
 # Two-button persistent menu keyboard for Telegram Bot
 TELEGRAM_BOT_KEYBOARD = {
@@ -478,6 +483,123 @@ async def init_telegram_bot(client: httpx.AsyncClient):
     except Exception as e:
         print(f"⚠️ [Telegram Bot Init Note] {_scrub(e)}")
 
+async def handle_telegram_bot_update(update: Dict[str, Any], client: Optional[Any] = None) -> bool:
+    """Processes a single Telegram Bot update.
+
+    Preserves existing `/start` and `/id` flows while adding private-chat
+    `/start login_<nonce>` confirmation for AC3b.
+    """
+    http = client or state.http_client
+    bot_token = TELEGRAM_BOT_TOKEN or getattr(config, "TELEGRAM_BOT_TOKEN", "")
+    if http is None or not bot_token or not isinstance(update, dict):
+        return False
+
+    msg = update.get("message") or {}
+    callback_query = update.get("callback_query") or {}
+
+    if callback_query:
+        cb_id = callback_query.get("id")
+        if cb_id:
+            try:
+                await http.post(
+                    f"https://api.telegram.org/bot{bot_token}/answerCallbackQuery",
+                    json={"callback_query_id": cb_id},
+                    timeout=3.0
+                )
+            except Exception:
+                pass
+        cb_msg = callback_query.get("message") or {}
+        chat = cb_msg.get("chat") or {}
+        chat_id = chat.get("id") or callback_query.get("from", {}).get("id")
+        text = callback_query.get("data") or ""
+        user_name = html.escape(str(callback_query.get("from", {}).get("first_name") or "User"))
+        chat_type = str(chat.get("type") or "").strip().lower()
+        from_user = {}
+    else:
+        chat = msg.get("chat") or {}
+        chat_id = chat.get("id")
+        chat_type = str(chat.get("type") or "").strip().lower()
+        from_user = msg.get("from") or {}
+        text = (msg.get("text") or "").strip()
+        user_name = html.escape(str(chat.get("first_name") or chat.get("username") or "User"))
+
+    if not chat_id:
+        return False
+
+    reply_url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    text_clean = text.strip()
+
+    # AC3b: Deep-link login confirmation (`/start login_<nonce>`) in private chat only
+    login_match = None if callback_query else _LOGIN_START_RE.match(text_clean)
+    if login_match:
+        if chat_type != "private":
+            return False
+        tg_user_id = from_user.get("id")
+        if not tg_user_id:
+            return False
+        nonce = login_match.group(1)
+        tg_username = from_user.get("username")
+        confirmed = await confirm_nonce(nonce, tg_user_id, tg_username)
+        if confirmed:
+            login_reply = (
+                "ورود تأیید شد؛ به اپ برگردید.\n"
+                "Login confirmed. Please return to the app."
+            )
+        else:
+            login_reply = (
+                "لینک ورود منقضی شده است؛ از اپ دوباره بزنید.\n"
+                "Login link expired or invalid. Please try again from the app."
+            )
+        await http.post(reply_url, json={
+            "chat_id": chat_id,
+            "text": login_reply,
+            "disable_web_page_preview": True,
+        }, timeout=5.0)
+        return True
+
+    text_lower = text_clean.lower()
+
+    is_id_request = (
+        "get telegram id" in text_lower or
+        text_lower in ("/id", "id", "chat_id", "myid", "my_id", "get_id", "cmd_id")
+    )
+
+    if is_id_request:
+        reply_text = (
+            f"<blockquote>"
+            f"🆔 <b>Your Telegram Chat ID:</b>\n"
+            f"<code>{chat_id}</code>"
+            f"</blockquote>\n\n"
+            f"<blockquote>"
+            f"📋 <i>Tap the number above to copy it instantly, then paste it in <b>AlertG App ➔ Settings ➔ Telegram Chat ID</b> to link your alerts.</i>"
+            f"</blockquote>"
+        )
+    else:
+        reply_text = (
+            f"👋 Hello <b>{user_name}</b>!\n\n"
+            f"<blockquote>"
+            f"⚡ <b>AlertG Real-Time Market Radar</b>\n"
+            f"Live high-frequency price & volatility alerts for Crypto, Stocks, Gold & Forex."
+            f"</blockquote>\n\n"
+            f"<blockquote>"
+            f"🆔 <b>Your Telegram Chat ID:</b> <code>{chat_id}</code>\n"
+            f"Tap the number above to copy and paste it into the <b>AlertG</b> app settings to receive real-time alert cards directly here."
+            f"</blockquote>\n\n"
+            f"<blockquote>"
+            f"👇 Use the menu buttons below to interact with the bot anytime."
+            f"</blockquote>"
+        )
+
+    await http.post(reply_url, json={
+        "chat_id": chat_id,
+        "text": reply_text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+        "reply_markup": TELEGRAM_BOT_KEYBOARD
+    }, timeout=5.0)
+    return True
+
+
 async def telegram_bot_polling_loop():
     """Background listener for user interactions with two-button menu and quote layout."""
     if not TELEGRAM_BOT_TOKEN:
@@ -497,76 +619,7 @@ async def telegram_bot_polling_loop():
                 data = res.json()
                 for update in data.get("result", []):
                     offset = update.get("update_id", offset) + 1
-                    msg = update.get("message") or {}
-                    callback_query = update.get("callback_query") or {}
-
-                    if callback_query:
-                        cb_id = callback_query.get("id")
-                        if cb_id:
-                            try:
-                                await state.http_client.post(
-                                    f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/answerCallbackQuery",
-                                    json={"callback_query_id": cb_id},
-                                    timeout=3.0
-                                )
-                            except Exception:
-                                pass
-                        msg = callback_query.get("message") or {}
-                        chat = msg.get("chat") or {}
-                        chat_id = chat.get("id") or callback_query.get("from", {}).get("id")
-                        text = callback_query.get("data") or ""
-                        user_name = html.escape(str(callback_query.get("from", {}).get("first_name") or "User"))
-                    else:
-                        chat = msg.get("chat") or {}
-                        chat_id = chat.get("id")
-                        text = (msg.get("text") or "").strip()
-                        user_name = html.escape(str(chat.get("first_name") or chat.get("username") or "User"))
-
-                    if not chat_id:
-                        continue
-
-                    reply_url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-                    text_clean = text.strip()
-                    text_lower = text_clean.lower()
-
-                    is_id_request = (
-                        "get telegram id" in text_lower or
-                        text_lower in ("/id", "id", "chat_id", "myid", "my_id", "get_id", "cmd_id")
-                    )
-
-                    if is_id_request:
-                        reply_text = (
-                            f"<blockquote>"
-                            f"🆔 <b>Your Telegram Chat ID:</b>\n"
-                            f"<code>{chat_id}</code>"
-                            f"</blockquote>\n\n"
-                            f"<blockquote>"
-                            f"📋 <i>Tap the number above to copy it instantly, then paste it in <b>AlertG App ➔ Settings ➔ Telegram Chat ID</b> to link your alerts.</i>"
-                            f"</blockquote>"
-                        )
-                    else:
-                        reply_text = (
-                            f"👋 Hello <b>{user_name}</b>!\n\n"
-                            f"<blockquote>"
-                            f"⚡ <b>AlertG Real-Time Market Radar</b>\n"
-                            f"Live high-frequency price & volatility alerts for Crypto, Stocks, Gold & Forex."
-                            f"</blockquote>\n\n"
-                            f"<blockquote>"
-                            f"🆔 <b>Your Telegram Chat ID:</b> <code>{chat_id}</code>\n"
-                            f"Tap the number above to copy and paste it into the <b>AlertG</b> app settings to receive real-time alert cards directly here."
-                            f"</blockquote>\n\n"
-                            f"<blockquote>"
-                            f"👇 Use the menu buttons below to interact with the bot anytime."
-                            f"</blockquote>"
-                        )
-
-                    await state.http_client.post(reply_url, json={
-                        "chat_id": chat_id,
-                        "text": reply_text,
-                        "parse_mode": "HTML",
-                        "disable_web_page_preview": True,
-                        "reply_markup": TELEGRAM_BOT_KEYBOARD
-                    }, timeout=5.0)
+                    await handle_telegram_bot_update(update, client=state.http_client)
             else:
                 print(f"⚠️ [Telegram Polling] HTTP {res.status_code}: {res.text[:120]}")
                 await asyncio.sleep(15 if res.status_code in (401, 409, 429) else 5)

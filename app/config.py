@@ -74,8 +74,11 @@ MAX_ALERTS_PER_USER = 200
 MAX_NOTE_LEN = 500
 MAX_WEBHOOK_LEN = 500
 
-# 1. Firebase Configuration & Telegram Bot Metadata
+# 1. Firebase Configuration, Auth & Telegram Bot Metadata
 SERVICE_ACCOUNT_FILE = os.path.join(DATA_DIR, "serviceAccountKey.json") if DATA_DIR != "." else "serviceAccountKey.json"
+
+GOOGLE_CLIENT_IDS = [c.strip() for c in os.getenv("GOOGLE_CLIENT_IDS", "").split(",") if c.strip()]
+TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_BOT_METADATA: Dict[str, Any] = {
