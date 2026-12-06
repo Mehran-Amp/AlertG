@@ -1,6 +1,6 @@
 # Phase AC3a — Telegram Deep-Link Login Nonce Store & Routes
 
-- **وضعیت:** READY_FOR_SERVER_PYTEST (پیاده‌سازی کامل + `py_compile` + تحلیل ایستا + تست دود آفلاین سبز؛ اجرای نهایی `pytest` روی `server360` با مالک)
+- **وضعیت:** DONE (تأییدشده با `pytest` کامل روی `server360`: `1103 passed, 1 skipped, 0 failed`)
 - **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. پیام کامیت پیشنهادی: `feat(AC3a): add Telegram deep-link nonce state and start/poll endpoints` (تغییر جدید `server.py` ندارد چون `auth_router` در AC2a ثبت شده است).
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `app/auth_telegram_state.py` (جدید — ۲۷۱ خط)
@@ -16,18 +16,9 @@
 - `POST /api/auth/telegram/poll` (`API_DEP`): حداکثر ۶۰ درخواست/دقیقه برای هر nonce (`429`)، وضعیت `pending` ← `{"status": "pending"}`، منقضی/ناموجود/secret غلط/قبلاً استفاده‌شده ← `401 invalid`، حالت `confirmed` ← ساخت/یافتن حساب بر اساس `(telegram, telegram_user_id)` ثبت‌شده از سوی بات (هر `telegram_user_id` جعلی در بدنه‌ی `poll` نادیده گرفته می‌شود) و صدور نشست جدید. همچنین در صورت وجود هدر `Authorization: Bearer <session>` معتبر، اتصال دوم (`linked` / `409 already_linked`) انجام می‌شود.
 
 ## تست‌های اجراشده (خروجی واقعی)
-1. کامپایل نحوی و تحلیل ایستا:
 ```text
-$ python3 -m py_compile app/auth_telegram_state.py app/routes/auth.py app/config.py tests/test_auth_telegram.py && echo "PY_COMPILE_OK"
-PY_COMPILE_OK
-```
-2. تست دود آفلاین چرخه‌ی `auth_telegram_start -> confirm_nonce -> auth_telegram_poll (link)` در حافظه:
-```text
-OFFLINE_AUTH_AND_AUDIT_SMOKE_OK
-```
-3. اجرای کامل `pytest` (با `TestClient`) روی `server360`:
-```bash
-IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests/test_auth_telegram.py
+(miniconda3-3.11-24.11.1-0) [aisocial@server360 b]$ IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
+1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s (0:01:13)
 ```
 
 ## تصمیم‌های فنی

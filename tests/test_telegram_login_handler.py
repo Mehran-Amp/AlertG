@@ -8,38 +8,39 @@ import tempfile
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
-# Offline mock setup ONLY when a real dependency cannot be imported.
-for mod in [
-    "fastapi",
-    "fastapi.middleware.cors",
-    "fastapi.responses",
-    "pydantic",
-    "httpx",
-    "apscheduler",
-    "apscheduler.schedulers",
-    "apscheduler.schedulers.asyncio",
-    "firebase_admin",
-    "firebase_admin.credentials",
-    "firebase_admin.messaging",
-    "firebase_admin.exceptions",
-]:
-    if mod not in sys.modules:
-        try:
-            importlib.import_module(mod)
-        except ImportError:
-            m = MagicMock()
-            if mod == "fastapi":
-                class HTTPException(Exception):
-                    def __init__(self, status_code=400, detail=""):
-                        super().__init__(detail)
-                        self.status_code = status_code
-                        self.detail = detail
-                m.HTTPException = HTTPException
-            sys.modules[mod] = m
-
 import app.auth_telegram_state as tg_state
 import app.config as config
-import app.notifier.telegram as tg_bot
+
+try:
+    import app.notifier.telegram as tg_bot
+except ImportError:
+    for mod in [
+        "fastapi",
+        "fastapi.responses",
+        "pydantic",
+        "httpx",
+        "apscheduler",
+        "apscheduler.schedulers",
+        "apscheduler.schedulers.asyncio",
+        "firebase_admin",
+        "firebase_admin.credentials",
+        "firebase_admin.messaging",
+        "firebase_admin.exceptions",
+    ]:
+        if mod not in sys.modules:
+            try:
+                importlib.import_module(mod)
+            except ImportError:
+                m = MagicMock()
+                if mod == "fastapi":
+                    class HTTPException(Exception):
+                        def __init__(self, status_code=400, detail=""):
+                            super().__init__(detail)
+                            self.status_code = status_code
+                            self.detail = detail
+                    m.HTTPException = HTTPException
+                sys.modules[mod] = m
+    import app.notifier.telegram as tg_bot
 
 
 class TestTelegramLoginBotHandlerAC3b(unittest.IsolatedAsyncioTestCase):

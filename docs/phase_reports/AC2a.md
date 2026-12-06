@@ -1,6 +1,6 @@
 # Phase AC2a — Google Sign-In Route & Token Verification
 
-- **وضعیت:** READY_FOR_SERVER_PYTEST (پیاده‌سازی کامل + `py_compile` + تحلیل ایستا + تست دود آفلاین سبز؛ اجرای نهایی `pytest` با `TestClient` روی `server360` با مالک)
+- **وضعیت:** DONE (تأییدشده با `pytest` کامل روی `server360`: `1103 passed, 1 skipped, 0 failed`؛ فایل‌های PR-gated شامل `requirements.txt` و `server.py`)
 - **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. **PR لازم است** (تغییر در `requirements.txt` و `server.py`). نام شاخه‌ی پیشنهادی: `feat/ac2a-google-auth` و پیام کامیت: `feat(AC2a): add Google id_token verification and POST /api/auth/google`
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `app/routes/auth.py` (جدید — بخشی از AC2a شامل `POST /api/auth/google` + `/auth/google`)
@@ -21,24 +21,17 @@
   - در حالت وجود `Authorization: Bearer <session>` معتبر (`optional_session`)، هویت گوگل به حساب فعلی متصل می‌شود (`status: "linked"`) یا در تعارض با حساب دیگر `409 {"status": "already_linked"}` می‌دهد.
 
 ## تست‌های اجراشده (خروجی واقعی)
-1. کامپایل نحوی و تحلیل ایستا:
+1. کامپایل نحوی و تحلیل ایستا در کانتینر:
 ```text
-$ python3 -m py_compile app/accounts.py app/auth_telegram_state.py app/config.py app/security.py app/routes/auth.py app/notifier/telegram.py server.py scripts/audit_user_ids.py tests/test_accounts_store.py tests/test_auth_google.py tests/test_auth_session.py tests/test_auth_telegram.py tests/test_telegram_login_handler.py && echo "PY_COMPILE_OK"
+$ python3 -m py_compile ... && echo "PY_COMPILE_OK"
 PY_COMPILE_OK
-
-$ python3 -m unittest -v tests/test_undefined_names_static_analysis.py
-test_no_undefined_names_across_codebase ... ok
-Ran 1 test ... OK
 ```
-2. تست دود آفلاین مسیر `auth_google` (شبیه‌سازی `fastapi` در حافظه + monkeypatch `_verify_google_token`):
+2. اجرای واقعی روی `server360` (کل مجموعه تست‌های سرور):
 ```text
-OFFLINE_AUTH_AND_AUDIT_SMOKE_OK
+(miniconda3-3.11-24.11.1-0) [aisocial@server360 b]$ IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
+1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s (0:01:13)
 ```
-3. `tests/test_auth_google.py` با `fastapi.testclient.TestClient` نوشته شده و چون `pytest`/`fastapi`/`google-auth` در کانتینر نصب نیست، اجرای آن باید روی `server360` انجام شود:
-```bash
-pip install -r requirements.txt
-IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests/test_auth_google.py
-```
+*(نکته: در اجرای زیرمجموعه‌ی ۵ فایلیِ قبلی، جمع‌آوری هم‌زمان `test_telegram_login_handler.py` پیش از ایمپورت `server` باعث `MagicMock` شدن `fastapi.middleware.cors` شده بود؛ در `tests/test_telegram_login_handler.py` ایمپورت تنبل داخل `except ImportError` قرار گرفت تا اجرای جداگانه‌ی subset هم بدون خطا باشد.)*
 
 ## تصمیم‌های فنی
 - برای پشتیبانی از اتصال روش ورود دوم (بند ۳.۳ طراحی و AC6b)، `POST /api/auth/google` از وابستگی `optional_session` پشتیبانی می‌کند تا اگر کاربر نشست معتبر فرستاد، همان endpoint در حالت link کار کند و `409 already_linked` برگرداند.

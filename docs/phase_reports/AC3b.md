@@ -1,10 +1,10 @@
 # Phase AC3b — Telegram Bot `/start login_<nonce>` Confirmation Handler
 
-- **وضعیت:** READY_FOR_SERVER_PYTEST (پیاده‌سازی کامل + `unittest` و تحلیل ایستا سبز در کانتینر؛ اجرای نهایی `pytest` روی `server360` با مالک)
+- **وضعیت:** DONE (تأییدشده با `pytest` کامل روی `server360`: `1103 passed, 1 skipped, 0 failed`؛ فایل PR-gated: `app/notifier/telegram.py`)
 - **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. **PR لازم است** (تغییر در `app/notifier/telegram.py`). نام شاخه‌ی پیشنهادی: `feat/ac3b-telegram-login-bot` و پیام کامیت: `feat(AC3b): handle private /start login_<nonce> in Telegram bot`
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `app/notifier/telegram.py` (استخراج `handle_telegram_bot_update` و افزودن شاخه‌ی `/start login_<nonce>`)
-  - `tests/test_telegram_login_handler.py` (جدید — ۴ تست async)
+  - `tests/test_telegram_login_handler.py` (جدید — ۴ تست async؛ fallback آفلاین فقط در `except ImportError`)
   - `docs/phase_reports/AC3b.md` (جدید)
 
 ## رفتار پیاده‌سازی‌شده
@@ -16,23 +16,17 @@
 - تمام رفتارهای قبلی بات (`/start`، `START`، `/id`، `Get Telegram ID` و کیبورد دکمه‌ها) بدون کوچک‌ترین تغییر حفظ شده‌اند.
 
 ## تست‌های اجراشده (خروجی واقعی)
-1. کامپایل نحوی و تست واقعی `tests/test_telegram_login_handler.py`:
+1. کانتینر:
 ```text
 $ python3 -m unittest -v tests/test_accounts_store.py tests/test_telegram_login_handler.py tests/test_undefined_names_static_analysis.py
 ...
-test_group_and_channel_start_login_nonce_are_rejected ... ok
-test_invalid_or_expired_nonce_sends_expired_message ... ok
-test_plain_start_and_id_commands_keep_existing_behavior ... ok
-test_private_start_login_nonce_confirms_and_replies_cleanly ... ok
-test_no_undefined_names_across_codebase ... ok
-----------------------------------------------------------------------
-Ran 13 tests in 2.218s
-
+Ran 13 tests in 2.636s
 OK
 ```
-2. اجرای روی `server360` همراه کل suite:
-```bash
-IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests/test_telegram_login_handler.py tests
+2. اجرای کامل روی `server360`:
+```text
+(miniconda3-3.11-24.11.1-0) [aisocial@server360 b]$ IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
+1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s (0:01:13)
 ```
 
 ## تصمیم‌های فنی

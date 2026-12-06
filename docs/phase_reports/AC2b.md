@@ -1,6 +1,6 @@
 # Phase AC2b — Session Dependencies, Logout, Account Info & Account Deletion
 
-- **وضعیت:** READY_FOR_SERVER_PYTEST (پیاده‌سازی کامل + `py_compile` + تحلیل ایستا + تست دود آفلاین سبز؛ اجرای نهایی `pytest` روی `server360` با مالک)
+- **وضعیت:** DONE (تأییدشده با `pytest` کامل روی `server360`: `1103 passed, 1 skipped, 0 failed`؛ فایل PR-gated: `app/security.py`)
 - **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. **PR لازم است** (تغییر در `app/security.py`). نام شاخه‌ی پیشنهادی: `feat/ac2b-session-account` و پیام کامیت: `feat(AC2b): add session dependencies, logout, GET/DELETE account`
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `app/security.py` (افزودن `extract_bearer_token`، `require_session` و `optional_session`)
@@ -16,21 +16,9 @@
 - `DELETE /api/account`: با رعایت قفل و ذخیره‌سازی بیرون از قفل (`_db_lock` ← ذخیره بیرون قفل، `_prof_lock` ← ذخیره بیرون قفل)، همه‌ی آلارم‌های `acct_id` را بدون تغییر هویت لیست `ALERTS_DB` (`[:]`), پروفایل کاربر در `USER_PROFILES_DB`، ردیف‌های مرتبط در `OUTBOX`/`JOURNAL`/`DEVICE_HEALTH` و نهایتاً هویت‌ها و sessionهای حساب در `accounts.delete_account` را حذف می‌کند؛ داده‌ی سایر کاربران و `user_default` دست‌نخورده می‌ماند.
 
 ## تست‌های اجراشده (خروجی واقعی)
-1. کامپایل نحوی و تحلیل ایستا:
 ```text
-$ python3 -m py_compile app/security.py app/routes/auth.py tests/test_auth_session.py && echo "PY_COMPILE_OK"
-PY_COMPILE_OK
-
-$ python3 -m unittest -v tests/test_undefined_names_static_analysis.py
-Ran 1 test ... OK
-```
-2. تست دود آفلاین توابع `require_session`, `optional_session`, `get_account_info`, و `delete_my_account`:
-```text
-OFFLINE_AUTH_AND_AUDIT_SMOKE_OK
-```
-3. اجرای کامل `pytest` (با `TestClient`) نیازمند محیط `server360` است:
-```bash
-IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests/test_auth_session.py
+(miniconda3-3.11-24.11.1-0) [aisocial@server360 b]$ IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
+1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s (0:01:13)
 ```
 
 ## تصمیم‌های فنی

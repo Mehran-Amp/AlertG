@@ -4,9 +4,11 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
-## Account System (Section A: AC1–AC3b → توقف پیش از AC4a مطابق قانون ۱۰)
+## Account System (Section A: AC1–AC3b تکمیل و سبز — توقف پیش از AC4a مطابق قانون ۱۰)
 
-فازهای **AC1، AC2a، AC2b، AC3a و AC3b** به‌همراه اسکریپت فقط‌خواندنی `scripts/audit_user_ids.py` پیاده‌سازی و با `py_compile`، `unittest` (`13/13 OK`)، تحلیل ایستای نام‌های تعریف‌نشده و تست دود آفلاین بررسی شدند. قبل از شروع **AC4a** و برای نهایی کردن **AC1–AC3b** روی `server360`، موارد زیر نیاز به اقدام/تصمیم مالک دارد:
+- **نتیجه‌ی اجرای کامل `server360`:** `IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests` ← **`1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s`** (**GREEN**).
+- **نتیجه‌ی PC فلاتر (`e55dbe3`):** `check.ps1 -SkipPull` ← **`analyze: No issues found`, `+725 passed, 0 skipped, 0 failed`** (**GREEN**).
+- *(اصلاح جانبی انجام‌شده در `tests/test_telegram_login_handler.py`: ایمپورت mock فقط داخل `except ImportError` منتقل شد تا اجرای مجزای ۵ فایل هم دچار `MagicMock` شدن `CORSMiddleware` نشود.)*
 
 ### Q1 (BLOCKER برای AC4a و AC4c) — تست‌های موجود با `user_id` غیرمهمان بدون session
 با `grep` در `tests/` مشخص شد چند فایل تست قدیمی‌تر بدون ارسال توکن `Authorization: Bearer` از `user_id`های غیرمهمان (مثل `u1`, `vip`, `user_alpha`, `user_beta`, `trader_active`, `merge_user`, `merge_user2`, `owner@example.com`, `p25_route@example.com`) روی مسیرها و توابع `alerts.py`، `user.py` و `devices.py` استفاده می‌کنند — از جمله:
@@ -19,26 +21,26 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 **لطفاً انتخاب کنید: گزینه‌ی ۱ یا گزینه‌ی ۲؟**
 
-### Q2 (پیش‌نیاز AC4a) — اجرای `scripts/audit_user_ids.py` روی `server360`
-چون داده‌ی واقعی `alerts_data.json` سرور در کانتینر وجود ندارد، لطفاً این دستور فقط‌خواندنی را روی `server360` اجرا کنید و خروجی (ماسک‌شده) را بفرستید تا قبل از AC4a تصمیم بگیرید شناسه‌های قدیمی (اگر وجود دارند) حذف شوند یا به `user_default` منتقل شوند:
-```bash
-python3 scripts/audit_user_ids.py
+### Q2 — ممیزی `scripts/audit_user_ids.py` روی `server360` (**DONE**)
+خروجی واقعی روی `server360`:
+```text
+Alerts file: alerts_data.json (exists=True)
+Total alerts: 3
+  user_default (guest): 3
+  empty user_id:        0
+  acct_* accounts:      0 alerts across 0 masked id(s)
+  legacy non-guest IDs: 0 alerts across 0 masked id(s)
 ```
+هیچ شناسه‌ی غیرمهمان قدیمی در `alerts_data.json` وجود ندارد و نیازی به پاک‌سازی نیست.
 
 ### Q3 (تأیید طراحی لینک روش دوم — بند ۳.۳ و AC6b)
 برای اتصال روش ورود دوم روی همان endpointهای `/api/auth/google` و `/api/auth/telegram/poll`، هدر اختیاری `Authorization: Bearer <session>` پشتیبانی شده است (اگر ارسال شود هویت به حساب جاری وصل می‌شود و در تعارض `409 {"status": "already_linked"}` برمی‌گرداند؛ اگر ارسال نشود ورود عادی انجام می‌شود). لطفاً تأیید کنید این طراحی مورد تأیید است.
 
-### اجرای `pytest` و PRهای لازم برای AC1–AC3b روی `server360`
-1. **فایل‌های PR-gated تغییریافته تا اینجا** (باید روی برنچ جدا و PR باشند، مستقیم روی `main` نه):
-   - AC2a: `requirements.txt`، `server.py`
-   - AC2b: `app/security.py`
-   - AC3b: `app/notifier/telegram.py`
-2. **دستورهای اجرا روی `server360`:**
-```bash
-pip install -r requirements.txt
-IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests/test_accounts_store.py tests/test_auth_google.py tests/test_auth_session.py tests/test_auth_telegram.py tests/test_telegram_login_handler.py
-IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
-```
+### یادآوری PRهای لازم برای AC1–AC3b
+فایل‌های PR-gated تغییریافته تا اینجا (نیازمند برنچ/PR جداگانه، نه push مستقیم روی `main`):
+- AC2a: `requirements.txt`، `server.py`
+- AC2b: `app/security.py`
+- AC3b: `app/notifier/telegram.py`
 
 ---
 
