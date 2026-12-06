@@ -207,6 +207,10 @@ class AuthService {
   /// Default app-wide singleton instance.
   static final AuthService instance = AuthService();
 
+  /// Test-only HTTP client fallback when constructing via [instance].
+  @visibleForTesting
+  static http.Client? httpClientForTesting;
+
   final AuthSecureStorage _storage;
   final GoogleSignInClient _googleClient;
   final http.Client? _httpClient;
@@ -604,7 +608,7 @@ class AuthService {
     required Map<String, String> headers,
     required Map<String, dynamic> body,
   }) async {
-    final injected = _httpClient ?? ServerAlertService.httpClientForTesting;
+    final injected = _httpClient ?? httpClientForTesting;
     if (injected != null) {
       return injected
           .post(url, headers: headers, body: jsonEncode(body))
