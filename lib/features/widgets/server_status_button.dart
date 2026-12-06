@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
-import '../../core/services/device_health_service.dart';
 import '../../core/services/fcm_notification_service.dart';
 import '../../core/services/server_alert_service.dart';
 import '../settings/models/app_settings.dart';
@@ -299,7 +298,6 @@ class _ServerStatusButtonState extends State<ServerStatusButton> {
             } catch (_) {}
 
             final bool isTelegramConnected = settings?.isTelegramConnected ?? false;
-            final String tgChatId = settings?.telegramChatId ?? '@Profi_car_bot';
             final String tgDisplay = isTelegramConnected
                 ? (isFa ? 'متصل به ربات @Profi_car_bot ✅' : 'Connected to @Profi_car_bot ✅')
                 : (isFa ? 'غیرمتصل (کلیک در تنظیمات)' : 'Not Connected');
@@ -448,136 +446,7 @@ class _ServerStatusButtonState extends State<ServerStatusButton> {
                     ),
                   ),
 
-                  if (isFcmReal || isTelegramConnected) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        if (isFcmReal)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () async {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(isFa ? '⏳ در حال ارسال پوش تست FCM از سرور...' : '⏳ Sending test FCM push...'),
-                                    duration: const Duration(seconds: 1),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                                final res = await ServerAlertService.sendTestPush();
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(res['success'] == true
-                                          ? (isFa ? '🎉 پوش تست با موفقیت توسط سرور FCM ارسال شد!' : '🎉 Test FCM push sent successfully!')
-                                          : (res['error'] ?? 'خطا در ارسال پوش تست')),
-                                      backgroundColor: res['success'] == true ? Colors.green : Colors.red,
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.cloud_upload_outlined, size: 16),
-                              label: Text(
-                                isFa ? 'تست پوش FCM' : 'Test FCM Push',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                            ),
-                          ),
-                        if (isFcmReal && isTelegramConnected) const SizedBox(width: 8),
-                        if (isTelegramConnected)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () async {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(isFa ? '⏳ در حال ارسال پیام تست به تلگرام...' : '⏳ Sending test alert to Telegram...'),
-                                    duration: const Duration(seconds: 1),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                                final res = await ServerAlertService.sendTelegramTestAlert(tgChatId);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(res['success'] == true
-                                          ? (isFa ? '🎉 پیام تست با موفقیت به تلگرام شما ارسال شد!' : '🎉 Test alert sent to Telegram!')
-                                          : (res['error'] ?? 'خطا در ارسال پیام به تلگرام')),
-                                      backgroundColor: res['success'] == true ? Colors.green : Colors.red,
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.send_outlined, size: 16),
-                              label: Text(
-                                isFa ? 'تست ربات تلگرام' : 'Test Telegram',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final uid = (settings?.userEmail ?? '').trim();
-                        if (uid.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(isFa ? '⚠️ شناسه کاربر تنظیم نشده است' : '⚠️ User ID is not configured'),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                          return;
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(isFa ? '⏳ در حال ارسال پالس سلامت دستگاه...' : '⏳ Sending device heartbeat...'),
-                            duration: const Duration(seconds: 1),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                        final ok = await DeviceHealthService.sendHeartbeat(userId: uid);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(ok
-                                  ? (isFa ? '💓 پالس سلامت دستگاه با موفقیت به سرور ارسال و ثبت شد' : '💓 Device heartbeat reported to server!')
-                                  : (isFa ? 'خطا در ثبت پالس سلامت' : 'Failed to report heartbeat')),
-                              backgroundColor: ok ? Colors.green : Colors.red,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.favorite_rounded, size: 16, color: Colors.pinkAccent),
-                      label: Text(
-                        isFa ? 'ارسال فوری پالس سلامت دستگاه (Heartbeat)' : 'Send Device Heartbeat Ping',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
 
                   // Legal Support Card
                   Container(

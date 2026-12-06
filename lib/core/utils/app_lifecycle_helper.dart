@@ -36,9 +36,26 @@ class AppLifecycleHelper {
     }
   }
 
-  /// Opens the OEM-specific Autostart permission screen directly (Xiaomi, Samsung, Huawei, Oppo, Vivo, etc.)
+  /// Returns detected Android OEM/manufacturer/model metadata from MainActivity.
+  static Future<Map<String, dynamic>?> getDeviceOemInfo() async {
+    try {
+      final raw = await _widgetChannel.invokeMethod<dynamic>('getDeviceOemInfo');
+      if (raw is Map) {
+        return raw.map((k, v) => MapEntry(k.toString(), v));
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Opens the OEM-specific Autostart / Background Launch permission screen directly
+  /// (Samsung One UI, Xiaomi MIUI/HyperOS, Huawei/Honor, Oppo/Realme, OnePlus, Vivo, Asus, etc.)
   static Future<bool> openAutostartSettings() async {
     return _invokeBool('openAutostartSettings');
+  }
+
+  /// Opens the app's native Notification Settings screen directly.
+  static Future<bool> openNotificationSettings() async {
+    return _invokeBool('openNotificationSettings');
   }
 
   /// Opens the app's system details settings page directly
@@ -46,7 +63,7 @@ class AppLifecycleHelper {
     return _invokeBool('openAppSettings');
   }
 
-  /// Opens system battery optimization settings
+  /// Opens brand-specific or system battery optimization settings
   static Future<bool> openBatteryOptimizationSettings() async {
     return _invokeBool('openBatteryOptimizationSettings');
   }

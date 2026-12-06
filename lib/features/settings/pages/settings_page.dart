@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -289,17 +288,38 @@ class _SettingsPageState extends State<SettingsPage> {
                   itemBuilder: (context, index) {
                     final l = _supportedLanguages[index];
                     final isSelected = currentLang == l['code'];
+                    final isPersian = l['code'] == 'fa';
                     return Material(
                       color: Colors.transparent,
                       child: ListTile(
                         leading: Text(l['flag']!, style: const TextStyle(fontSize: 22)),
-                        title: Text(
-                          l['native']!,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: theme.colorScheme.onSurface,
-                          ),
+                        title: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 2,
+                          children: [
+                            Text(
+                              l['native']!,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            if (isPersian)
+                              Directionality(
+                                textDirection: TextDirection.rtl,
+                                child: Text(
+                                  '· شامل بازار بورس، طلا و ارز',
+                                  key: const Key('language_picker_fa_markets_note'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         subtitle: Text(
                           l['name']!,
@@ -402,115 +422,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
-  }
-
-  Future<void> _exportBackup(BuildContext context, String lang) async {
-    final repo = context.read<JsonAlertRuleRepository>();
-    final theme = Theme.of(context);
-    final jsonString = await repo.exportAlertsToJson();
-    await Clipboard.setData(ClipboardData(text: jsonString));
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppStrings.get('backup_copied', lang)),
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-    }
-  }
-
-  Future<void> _importBackup(BuildContext context, String lang) async {
-    final controller = TextEditingController();
-    final theme = Theme.of(context);
-    final isRtl = AppStrings.isRtl(lang);
-
-    final jsonString = await showDialog<String>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-        child: AlertDialog(
-          backgroundColor: theme.colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            AppStrings.get('restore_backup', lang),
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: theme.colorScheme.onSurface),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                AppStrings.get('restore_dialog_hint', lang),
-                style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                maxLines: 6,
-                style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: theme.colorScheme.onSurface),
-                decoration: InputDecoration(
-                  hintText: '[{"uuid": "...", "marketSymbol": "BTCUSDT", ...}]',
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(
-                AppStrings.get('cancel', lang),
-                style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: Colors.white,
-              ),
-              child: Text(AppStrings.get('restore_dialog_btn', lang)),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (jsonString != null && jsonString.isNotEmpty && context.mounted) {
-      try {
-        final repo = context.read<JsonAlertRuleRepository>();
-        final count = await repo.importAlertsFromJson(jsonString);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('$count ${AppStrings.get('restore_success', lang)}'),
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      } catch (_) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppStrings.get('format_error_json', lang)),
-              backgroundColor: AppTokens.negative,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-    }
   }
 
   Future<void> _clearHistory(BuildContext context, String lang) async {
@@ -1243,22 +1154,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     MaterialPageRoute(builder: (_) => const DeviceTransferPage()),
                   );
                 },
-              ),
-              SettingsNavRow(
-                key: const Key('settings_action_export'),
-                icon: Icons.cloud_upload_rounded,
-                iconColor: theme.colorScheme.primary,
-                title: AppStrings.get('export_backup', lang),
-                subtitle: AppStrings.get('export_backup_desc', lang),
-                onTap: () => _exportBackup(context, lang),
-              ),
-              SettingsNavRow(
-                key: const Key('settings_action_restore'),
-                icon: Icons.cloud_download_rounded,
-                iconColor: theme.colorScheme.secondary,
-                title: AppStrings.get('restore_backup', lang),
-                subtitle: AppStrings.get('restore_backup_desc', lang),
-                onTap: () => _importBackup(context, lang),
               ),
               SettingsNavRow(
                 key: const Key('settings_action_clear_history'),

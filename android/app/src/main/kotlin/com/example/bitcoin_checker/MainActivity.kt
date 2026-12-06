@@ -3,14 +3,15 @@ package com.example.bitcoin_checker
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import java.util.Locale
 
 /**
  * Main Activity for Alarmer.
@@ -119,33 +120,35 @@ class MainActivity : FlutterActivity() {
                     val opened = openTelegramBotDeepLink(domain)
                     result.success(opened)
                 }
+                "getDeviceOemInfo" -> {
+                    val family = detectOemFamily()
+                    val oemIntents = buildOemAutostartIntents(family)
+                    val hasExact = oemIntents.any { isIntentLaunchable(it) }
+                    result.success(
+                        mapOf(
+                            "manufacturer" to (Build.MANUFACTURER ?: ""),
+                            "brand" to (Build.BRAND ?: ""),
+                            "model" to (Build.MODEL ?: ""),
+                            "sdkInt" to Build.VERSION.SDK_INT,
+                            "oemFamily" to family,
+                            "hasExactAutostart" to hasExact
+                        )
+                    )
+                }
                 "openAutostartSettings" -> {
                     val opened = openAutostartPermissionScreen()
                     result.success(opened)
                 }
+                "openNotificationSettings" -> {
+                    val opened = openAppNotificationSettings()
+                    result.success(opened)
+                }
                 "openAppSettings" -> {
-                    try {
-                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = Uri.parse("package:$packageName")
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(intent)
-                        result.success(true)
-                    } catch (_: Exception) {
-                        result.success(false)
-                    }
+                    result.success(openAppDetailsSettings())
                 }
                 "openBatteryOptimizationSettings" -> {
-                    try {
-                        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(intent)
-                        result.success(true)
-                    } catch (_: Exception) {
-                        val opened = openAutostartPermissionScreen()
-                        result.success(opened)
-                    }
+                    val opened = openBrandBatteryOptimizationSettings()
+                    result.success(opened)
                 }
                 "openExternalUrl" -> {
                     val rawUrl = call.argument<String>("url")?.trim() ?: ""
@@ -370,41 +373,51 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun openAutostartPermissionScreen(): Boolean {
-        val intents = listOf(
-            // Xiaomi / MIUI / HyperOS
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartActivity")),
-            Intent("miui.intent.action.OP_AUTO_START").addCategory(Intent.CATEGORY_DEFAULT),
+    private fun detectOemFamily(): String {
+        val raw = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
+        return when {
+            raw.contains("samsung") -> "samsung"
+            raw.contains("xiaomi") || raw.contains("redmi") || raw.contains("poco") || raw.contains("blackshark") -> "xiaomi"
+            raw.contains("huawei") || raw.contains("honor") -> "huawei"
+            raw.contains("oppo") || raw.contains("realme") -> "oppo"
+            raw.contains("oneplus") -> "oneplus"
+            raw.contains("vivo") || raw.contains("iqoo") -> "vivo"
+            raw.contains("asus") -> "asus"
+            raw.contains("meizu") -> "meizu"
+            raw.contains("lenovo") || raw.contains("letv") -> "lenovo"
+            raw.contains("nokia") || raw.contains("hmd") -> "nokia"
+            else -> "stock"
+        }
+    }
 
-            // Samsung
-            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
-            Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.ui.battery.BatteryActivity")),
-            Intent().setComponent(ComponentName("com.samsung.android.sm_cn", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+    private fun isIntentLaunchable(intent: Intent): Boolean {
+        return try {
+            val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.resolveActivity(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+            resolved?.activityInfo?.exported == true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
-            // Huawei / Honor
-            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
-            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
-            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")),
-
-            // Oppo / Realme / ColorOS
-            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.coloros.oppoguardelf", "com.coloros.powermanager.fuelgaard.PowerConsumptionActivity")),
-
-            // Vivo / iQOO / FuntouchOS
-            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
-            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
-            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager")),
-
-            // OnePlus
-            Intent().setComponent(ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListAct")),
-
-            // ASUS
-            Intent().setComponent(ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"))
-        )
-
+    private fun tryLaunchIntents(intents: List<Intent>): Boolean {
+        for (intent in intents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (!isIntentLaunchable(intent)) continue
+                startActivity(intent)
+                return true
+            } catch (_: Exception) {}
+        }
+        // Second pass without strict exported pre-check for ROMs where resolveActivity
+        // omits exported flags on custom system intents.
         for (intent in intents) {
             try {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -412,18 +425,162 @@ class MainActivity : FlutterActivity() {
                 return true
             } catch (_: Exception) {}
         }
+        return false
+    }
 
-        // Generic Fallback: Application Details Settings page
-        try {
-            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+    private fun buildOemAutostartIntents(oemFamily: String): List<Intent> {
+        return when (oemFamily) {
+            "samsung" -> listOf(
+                // Samsung SmartManager CN exact Auto-run list
+                Intent().setComponent(ComponentName("com.samsung.android.sm_cn", "com.samsung.android.sm.ui.ram.AutoRunActivity")),
+                // Samsung One UI 4/5/6/7 Background usage limits / Sleeping & Never sleeping apps
+                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.usage.UnusedAppActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.AppSleepListActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.sm_cn", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.dashboard.SmartManagerDashBoardActivity")),
+                Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.app.dashboard.SmartManagerDashBoardActivity"))
+            )
+            "xiaomi" -> listOf(
+                Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")).apply {
+                    putExtra("extra_pkgname", packageName)
+                },
+                Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartActivity")),
+                Intent("miui.intent.action.OP_AUTO_START").addCategory(Intent.CATEGORY_DEFAULT),
+                Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")).apply {
+                    putExtra("extra_pkgname", packageName)
+                }
+            )
+            "huawei" -> listOf(
+                Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")),
+                Intent().setComponent(ComponentName("com.hihonor.systemmanager", "com.hihonor.systemmanager.appcontrol.activity.StartupAppControlActivity")),
+                Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+                Intent().setComponent(ComponentName("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+                Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"))
+            )
+            "oppo" -> listOf(
+                Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+                Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
+                Intent().setComponent(ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity")),
+                Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
+                Intent().setComponent(ComponentName("com.coloros.oppoguardelf", "com.coloros.powermanager.fuelgaue.PowerUsageModelActivity"))
+            )
+            "oneplus" -> listOf(
+                Intent().setComponent(ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListAct")),
+                Intent().setComponent(ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity")),
+                Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"))
+            )
+            "vivo" -> listOf(
+                Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+                Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager")),
+                Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+                Intent().setComponent(ComponentName("com.vivo.abe", "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity"))
+            )
+            "asus" -> listOf(
+                Intent().setComponent(ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity")),
+                Intent().setComponent(ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.powersaver.PowerSaverSettings"))
+            )
+            "meizu" -> listOf(
+                Intent().setComponent(ComponentName("com.meizu.safe", "com.meizu.safe.permission.SmartBGActivity")),
+                Intent("com.meizu.safe.security.SHOW_APPSEC").apply {
+                    addCategory(Intent.CATEGORY_DEFAULT)
+                    putExtra("packageName", packageName)
+                }
+            )
+            "lenovo" -> listOf(
+                Intent().setComponent(ComponentName("com.lenovo.security", "com.lenovo.security.purebackground.PureBackgroundActivity"))
+            )
+            "nokia" -> listOf(
+                Intent().setComponent(ComponentName("com.evenwell.powersaving.g3", "com.evenwell.powersaving.g3.exception.PowerSaverExceptionActivity"))
+            )
+            else -> emptyList()
+        }
+    }
+
+    private fun openAppDetailsSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.parse("package:$packageName")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            startActivity(fallback)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openAppNotificationSettings(): Boolean {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(intent)
+                return true
+            }
+        } catch (_: Exception) {}
+        return openAppDetailsSettings()
+    }
+
+    private fun openBrandBatteryOptimizationSettings(): Boolean {
+        val family = detectOemFamily()
+
+        // 1. Xiaomi / MIUI / HyperOS: exact per-app Battery Saver screen ("No restrictions")
+        if (family == "xiaomi") {
+            val miuiBatteryIntents = listOf(
+                Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")).apply {
+                    putExtra("package_name", packageName)
+                    putExtra("package_label", applicationInfo.loadLabel(packageManager).toString())
+                }
+            )
+            if (tryLaunchIntents(miuiBatteryIntents)) return true
+        }
+
+        // 2. Direct 1-tap system dialog if not yet exempted from Doze
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
+                    val directReq = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:$packageName")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(directReq)
+                    return true
+                }
+            } catch (_: Exception) {}
+        }
+
+        // 3. Samsung / Stock Android: open App Details (where Battery -> Unrestricted is 1 tap)
+        //    or global Battery Optimization settings list
+        if (family == "samsung") {
+            if (openAppDetailsSettings()) return true
+        }
+
+        try {
+            val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
             return true
         } catch (_: Exception) {}
 
-        return false
+        return openAppDetailsSettings()
+    }
+
+    private fun openAutostartPermissionScreen(): Boolean {
+        val family = detectOemFamily()
+        val brandIntents = buildOemAutostartIntents(family)
+        if (brandIntents.isNotEmpty() && tryLaunchIntents(brandIntents)) {
+            return true
+        }
+
+        // Fallback: App Details Settings page (directly opens SignalAlert -> Battery -> Unrestricted)
+        return openAppDetailsSettings()
     }
 
     private fun openTelegramBotDeepLink(domain: String = "Profi_car_bot"): Boolean {

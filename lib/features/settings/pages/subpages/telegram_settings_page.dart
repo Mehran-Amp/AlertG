@@ -840,11 +840,11 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Icon(Icons.notifications_active_rounded, size: 15),
+                              : const Icon(Icons.send_rounded, size: 15),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              AppStrings.get('telegram_test_btn', lang),
+                              isFa ? 'تست ربات تلگرام' : AppStrings.get('telegram_test_btn', lang),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
