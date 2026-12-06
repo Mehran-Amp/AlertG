@@ -486,7 +486,14 @@ void main() {
       expect(repo.allRules.length, 2);
       expect(secondResult, isTrue);
       expect(find.byKey(const Key('sign_in_sheet')), findsNothing);
-      expect(tester.takeException(), isNull);
+      final guestErr = tester.takeException();
+      expect(
+        guestErr,
+        isNull,
+        reason: guestErr is FlutterError
+            ? guestErr.diagnostics.join('\n')
+            : '$guestErr',
+      );
     });
 
     testWidgets('signed-in user never sees SignInSheet when creating 1st alert', (tester) async {
@@ -528,7 +535,14 @@ void main() {
       expect(repo.allRules.length, 1);
       expect(createResult, isTrue);
       expect(find.byKey(const Key('sign_in_sheet')), findsNothing);
-      expect(tester.takeException(), isNull);
+      final signedErr = tester.takeException();
+      expect(
+        signedErr,
+        isNull,
+        reason: signedErr is FlutterError
+            ? signedErr.diagnostics.join('\n')
+            : '$signedErr',
+      );
     });
   });
 }
