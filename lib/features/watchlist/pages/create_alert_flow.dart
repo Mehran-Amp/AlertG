@@ -4165,9 +4165,13 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                     children: [
                       const Icon(Icons.arrow_upward_rounded, size: 16, color: AppTokens.positive),
                       const SizedBox(width: 6),
-                      Text(
-                        lang == 'fa' ? 'حد بالا (Upper Target / مقاومت):' : 'Upper Target (Resistance):',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTokens.positive),
+                      Expanded(
+                        child: Text(
+                          lang == 'fa' ? 'حد بالا (Upper Target / مقاومت):' : 'Upper Target (Resistance):',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTokens.positive),
+                        ),
                       ),
                     ],
                   ),
@@ -4209,9 +4213,13 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                     children: [
                       const Icon(Icons.arrow_downward_rounded, size: 16, color: AppTokens.negative),
                       const SizedBox(width: 6),
-                      Text(
-                        lang == 'fa' ? 'حد پایین (Lower Target / حمایت):' : 'Lower Target (Support):',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTokens.negative),
+                      Expanded(
+                        child: Text(
+                          lang == 'fa' ? 'حد پایین (Lower Target / حمایت):' : 'Lower Target (Support):',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppTokens.negative),
+                        ),
                       ),
                     ],
                   ),
