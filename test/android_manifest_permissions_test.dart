@@ -82,6 +82,7 @@ void main() {
         'build/app/intermediates/merged_manifests/debug/AndroidManifest.xml',
         'build/app/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml',
         'build/app/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml',
+        'build/app/intermediates/packaged_manifests/debug/processDebugManifestForPackage/AndroidManifest.xml',
       ];
       final existingFiles = candidatePaths
           .map(File.new)
