@@ -15,8 +15,9 @@ This file tracks all items requiring the project owner's confirmation, verificat
 ### Q2 — ممیزی `scripts/audit_user_ids.py` روی `server360` (**DONE**)
 خروجی واقعی روی `server360`: `Total alerts: 3, guest: 3, legacy non-guest IDs: 0`. هیچ شناسه‌ی قدیمی غیرمهمانی روی دیسک نیست.
 
-### Q3 — حالت لینک روش دوم روی `/api/auth/google` و `/api/auth/telegram/poll` (**APPROVED**)
-تأییدشده توسط مالک.
+### Q3 — حالت لینک روش دوم روی `/api/auth/google` و `/api/auth/telegram/poll` (**APPROVED & READY**)
+تأییدشده توسط مالک و در بخش A (`app/routes/auth.py`) پیاده‌سازی شده است: وقتی هدر `Authorization: Bearer <session_token>` ارسال شود، روش جدید به حساب جاری لینک می‌شود (`200 {"status": "linked", ...}`) یا در صورت تعلق به حساب دیگر `409 {"status": "already_linked"}` برمی‌گرداند.
+- **یادداشت `AC6b` (حذف روش ورود دوم):** در `AC6b` حذف آخرین روش ورود هم در UI و هم در `AuthService.unlinkProvider` غیرفعال است. در سرور، تابع `accounts.unlink_identity` از `AC1` وجود دارد اما مسیر HTTP `DELETE /api/account/providers/{provider}` در `AC2b` تعریف نشده بود؛ برای رعایت مرز فازها، در `AC6b` به فایل‌های سرور دست زده نشد و اگر مالک بخواهد جداکردن روش دوم از طریق سرور هم فعال شود، با اجازه‌ی مالک در یک کامیت کوچک سرور به `app/routes/auth.py` اضافه خواهد شد.
 
 ### یادآوری‌های پیش از AC5c / بخش C
 - برای بخش A روی شاخه‌های جداگانه (PR-gated): `requirements.txt`، `server.py`، `app/security.py`، `app/notifier/telegram.py`، `app/routes/alerts.py`.

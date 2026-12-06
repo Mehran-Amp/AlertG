@@ -1059,6 +1059,241 @@ class AuthService {
     }
   }
 
+  /// Refreshes connected providers, masked email, and Telegram username via `GET /api/account`.
+  Future<AuthResult> refreshAccount() async {
+    final token = _sessionToken?.trim();
+    if (token == null || token.isEmpty) {
+      return const AuthResult(status: AuthResultStatus.invalidToken);
+    }
+
+    final base = _resolveBaseUrl();
+    final url = Uri.parse('$base/api/account');
+    final apiKey = _apiKeyProvider().trim();
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+      if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+    };
+
+    try {
+      final response = await _getWithHeaders(url, headers: headers);
+      if (response.statusCode == 401) {
+        if (token == _sessionToken) {
+          await clear();
+        }
+        return const AuthResult(status: AuthResultStatus.invalidToken);
+      }
+      if (response.statusCode != 200) {
+        return const AuthResult(status: AuthResultStatus.serverError);
+      }
+
+      final decoded = _tryDecodeMap(response.bodyBytes);
+      if (decoded == null) {
+        return const AuthResult(status: AuthResultStatus.serverError);
+      }
+      final acct = (decoded['acct_id'] as String?)?.trim() ?? acctId ?? '';
+      if (acct.isEmpty) {
+        return const AuthResult(status: AuthResultStatus.serverError);
+      }
+
+      final providersRaw = decoded['providers'];
+      final providerNames = <String>[];
+      String? emailMasked;
+      String? tgUsername;
+
+      if (providersRaw is List) {
+        for (final item in providersRaw) {
+          if (item is Map) {
+            final name = (item['provider'] as String?)?.trim() ?? '';
+            if (name.isNotEmpty && !providerNames.contains(name)) {
+              providerNames.add(name);
+            }
+            final em = (item['email_masked'] as String?)?.trim();
+            if (em != null && em.isNotEmpty) emailMasked = em;
+            final un = (item['username'] as String?)?.trim();
+            if (un != null && un.isNotEmpty) tgUsername = un;
+          }
+        }
+      }
+
+      final effectiveProviders =
+          providerNames.isNotEmpty ? providerNames : state.value.providers;
+      if (token == _sessionToken) {
+        await setSession(
+          token,
+          acct,
+          effectiveProviders,
+          emailMasked: emailMasked ?? state.value.emailMasked,
+          telegramUsername: tgUsername ?? state.value.telegramUsername,
+        );
+      }
+      return AuthResult(
+        status: AuthResultStatus.ok,
+        acctId: acct,
+        providers: effectiveProviders,
+      );
+    } on SocketException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } on TimeoutException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } on http.ClientException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } catch (_) {
+      return const AuthResult(status: AuthResultStatus.serverError);
+    }
+  }
+
+  /// Signs out of the active session via `POST /api/auth/logout` and always clears local session.
+  ///
+  /// Returns `true` if the server acknowledged logout (`200` or `401`), or `false` if offline
+  /// (local session is still cleared so the user reliably returns to guest mode).
+  Future<bool> logout() async {
+    cancelTelegramSignIn();
+    final token = _sessionToken?.trim();
+    var serverAck = true;
+
+    if (token != null && token.isNotEmpty) {
+      final base = _resolveBaseUrl();
+      final url = Uri.parse('$base/api/auth/logout');
+      final apiKey = _apiKeyProvider().trim();
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+      };
+      try {
+        final response = await _postJson(
+          url,
+          headers: headers,
+          body: const <String, dynamic>{},
+        );
+        serverAck = response.statusCode == 200 || response.statusCode == 401;
+      } catch (e) {
+        debugPrint('⚠️ [AuthService] POST /api/auth/logout failed (clearing locally): $e');
+        serverAck = false;
+      }
+    }
+
+    await clear();
+    return serverAck;
+  }
+
+  /// Permanently deletes the signed-in account on the server (`DELETE /api/account`).
+  ///
+  /// Clears the local session ONLY after the server confirms deletion (`200`).
+  /// If offline or on server error, local state is preserved so the caller can retry safely.
+  Future<AuthResult> deleteAccount() async {
+    cancelTelegramSignIn();
+    final token = _sessionToken?.trim();
+    if (token == null || token.isEmpty) {
+      return const AuthResult(status: AuthResultStatus.invalidToken);
+    }
+
+    final base = _resolveBaseUrl();
+    final url = Uri.parse('$base/api/account');
+    final apiKey = _apiKeyProvider().trim();
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+      if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+    };
+
+    try {
+      final response = await _deleteWithHeaders(url, headers: headers);
+      if (response.statusCode == 200) {
+        await clear();
+        return const AuthResult(status: AuthResultStatus.ok);
+      }
+      if (response.statusCode == 401) {
+        return const AuthResult(status: AuthResultStatus.invalidToken);
+      }
+      if (response.statusCode == 429) {
+        return const AuthResult(status: AuthResultStatus.rateLimited);
+      }
+      return const AuthResult(status: AuthResultStatus.serverError);
+    } on SocketException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } on TimeoutException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } on http.ClientException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } catch (e) {
+      debugPrint('⚠️ [AuthService] DELETE /api/account failed: $e');
+      return const AuthResult(status: AuthResultStatus.serverError);
+    }
+  }
+
+  /// Attempts to unlink a secondary login provider.
+  ///
+  /// Always refuses locally when only one provider remains (last login method cannot be removed).
+  Future<AuthResult> unlinkProvider(String provider) async {
+    final cleanProvider = provider.trim().toLowerCase();
+    final token = _sessionToken?.trim();
+    if (token == null || token.isEmpty) {
+      return const AuthResult(status: AuthResultStatus.invalidToken);
+    }
+    if (state.value.providers.length <= 1) {
+      return const AuthResult(status: AuthResultStatus.serverError);
+    }
+
+    final base = _resolveBaseUrl();
+    final url = Uri.parse('$base/api/account/providers/$cleanProvider');
+    final apiKey = _apiKeyProvider().trim();
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+      if (apiKey.isNotEmpty) 'X-API-Key': apiKey,
+    };
+
+    try {
+      final response = await _deleteWithHeaders(url, headers: headers);
+      if (response.statusCode == 200) {
+        final decoded = _tryDecodeMap(response.bodyBytes);
+        final updatedProviders = _decodeDynamicStringList(decoded?['providers']);
+        final nextProviders = updatedProviders.isNotEmpty
+            ? updatedProviders
+            : state.value.providers
+                .where((p) => p.toLowerCase() != cleanProvider)
+                .toList(growable: false);
+        final acct = acctId ?? '';
+        if (acct.isNotEmpty && token == _sessionToken) {
+          await setSession(
+            token,
+            acct,
+            nextProviders,
+            emailMasked:
+                cleanProvider == 'google' ? null : state.value.emailMasked,
+            telegramUsername:
+                cleanProvider == 'telegram' ? null : state.value.telegramUsername,
+          );
+        }
+        return AuthResult(
+          status: AuthResultStatus.ok,
+          acctId: acct,
+          providers: nextProviders,
+        );
+      }
+      if (response.statusCode == 401) {
+        return const AuthResult(status: AuthResultStatus.invalidToken);
+      }
+      if (response.statusCode == 404 ||
+          response.statusCode == 405 ||
+          response.statusCode == 501) {
+        return const AuthResult(status: AuthResultStatus.notConfigured);
+      }
+      return const AuthResult(status: AuthResultStatus.serverError);
+    } on SocketException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } on TimeoutException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } on http.ClientException {
+      return const AuthResult(status: AuthResultStatus.networkError);
+    } catch (e) {
+      debugPrint('⚠️ [AuthService] DELETE /api/account/providers/$cleanProvider failed: $e');
+      return const AuthResult(status: AuthResultStatus.serverError);
+    }
+  }
+
   Future<void> _refreshAccountMetadataBestEffort(String token) async {
     try {
       final base = _resolveBaseUrl();
@@ -1147,6 +1382,22 @@ class AuthService {
     final owned = http.Client();
     try {
       return await owned.get(url, headers: headers).timeout(const Duration(seconds: 10));
+    } finally {
+      owned.close();
+    }
+  }
+
+  Future<http.Response> _deleteWithHeaders(
+    Uri url, {
+    required Map<String, String> headers,
+  }) async {
+    final injected = _httpClient ?? httpClientForTesting;
+    if (injected != null) {
+      return injected.delete(url, headers: headers).timeout(const Duration(seconds: 15));
+    }
+    final owned = http.Client();
+    try {
+      return await owned.delete(url, headers: headers).timeout(const Duration(seconds: 15));
     } finally {
       owned.close();
     }

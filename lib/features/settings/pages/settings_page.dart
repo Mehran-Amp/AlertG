@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../../core/config.dart';
 import '../../../core/localization/app_strings.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/google_auth_service.dart';
 import '../../../core/services/server_alert_service.dart';
@@ -31,6 +32,7 @@ import 'subpages/reliability_settings_page.dart';
 import '../../subscription/models/subscription_tier.dart';
 import '../../subscription/pages/subscription_plans_page.dart';
 import '../../subscription/services/subscription_policy.dart';
+import 'subpages/account_page.dart';
 import 'subpages/device_transfer_page.dart';
 import 'subpages/telegram_settings_page.dart';
 
@@ -948,6 +950,52 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           // Compact Profile & VIP Header
           _buildCompactAccountHeader(context, settingsService, settings, theme, lang, isFa),
+          const SizedBox(height: 12),
+
+          // Account Hub entry (AC6b)
+          ValueListenableBuilder<AuthState>(
+            valueListenable: AccountPage.resolveAuthService(context).state,
+            builder: (context, authState, _) {
+              final accountSubtitle = authState.isSignedIn
+                  ? (authState.emailMasked ??
+                      (authState.telegramUsername != null &&
+                              authState.telegramUsername!.trim().isNotEmpty
+                          ? (authState.telegramUsername!.trim().startsWith('@')
+                              ? authState.telegramUsername!.trim()
+                              : '@${authState.telegramUsername!.trim()}')
+                          : AppStrings.get('auth_account_signed_in_badge', lang)))
+                  : AppStrings.get('auth_account_row_guest_subtitle', lang);
+              return SettingsCardGroup(
+                children: [
+                  SettingsNavRow(
+                    key: const Key('settings_nav_account'),
+                    icon: authState.isSignedIn
+                        ? Icons.verified_user_rounded
+                        : Icons.account_circle_outlined,
+                    iconColor: authState.isSignedIn
+                        ? AppTokens.positive
+                        : theme.colorScheme.primary,
+                    title: AppStrings.get('auth_account_title', lang),
+                    subtitle: accountSubtitle,
+                    trailing: SettingsStatusChip(
+                      label: authState.isSignedIn
+                          ? AppStrings.get('auth_account_signed_in_badge', lang)
+                          : AppStrings.get('auth_account_guest_badge', lang),
+                      color: authState.isSignedIn
+                          ? AppTokens.positive
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                      showDot: authState.isSignedIn,
+                    ),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AccountPage()),
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 12),
 
           // Subscription & Plans quick entry (hidden unless ENFORCE_SUBSCRIPTION=true)
