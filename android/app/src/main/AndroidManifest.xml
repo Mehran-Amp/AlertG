@@ -94,7 +94,7 @@
                 android:resource="@xml/alarmer_widget_info" />
         </receiver>
 
-        <!-- Modern 4x2 Bento Grid (2x2 Tiles) Home Screen AppWidget -->
+        <!-- Modern 4x2 Scrollable Bento Grid Home Screen AppWidget -->
         <receiver
             android:name=".AlarmerBentoWidgetProvider"
             android:exported="true"
@@ -102,8 +102,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_BENTO_REFRESH" />
-                <action android:name="com.example.bitcoin_checker.ACTION_BENTO_NEXT_PAGE" />
-                <action android:name="com.example.bitcoin_checker.ACTION_BENTO_PREV_PAGE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
             </intent-filter>
             <meta-data
@@ -119,8 +117,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_CRYPTO_REFRESH" />
-                <action android:name="com.example.bitcoin_checker.ACTION_CRYPTO_NEXT_PAGE" />
-                <action android:name="com.example.bitcoin_checker.ACTION_CRYPTO_PREV_PAGE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
             </intent-filter>
             <meta-data
@@ -136,8 +132,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_STOCKS_REFRESH" />
-                <action android:name="com.example.bitcoin_checker.ACTION_STOCKS_NEXT_PAGE" />
-                <action android:name="com.example.bitcoin_checker.ACTION_STOCKS_PREV_PAGE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
             </intent-filter>
             <meta-data
@@ -153,8 +147,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_BOURSE_REFRESH" />
-                <action android:name="com.example.bitcoin_checker.ACTION_BOURSE_NEXT_PAGE" />
-                <action android:name="com.example.bitcoin_checker.ACTION_BOURSE_PREV_PAGE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
             </intent-filter>
             <meta-data
@@ -170,8 +162,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_GOLDFX_REFRESH" />
-                <action android:name="com.example.bitcoin_checker.ACTION_GOLDFX_NEXT_PAGE" />
-                <action android:name="com.example.bitcoin_checker.ACTION_GOLDFX_PREV_PAGE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
             </intent-filter>
             <meta-data
@@ -190,8 +180,6 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="com.example.bitcoin_checker.ACTION_DATE_TICKER_REFRESH" />
-                <action android:name="com.example.bitcoin_checker.ACTION_DATE_TICKER_NEXT_PAGE" />
-                <action android:name="com.example.bitcoin_checker.ACTION_DATE_TICKER_PREV_PAGE" />
                 <action android:name="com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED" />
             </intent-filter>
             <meta-data

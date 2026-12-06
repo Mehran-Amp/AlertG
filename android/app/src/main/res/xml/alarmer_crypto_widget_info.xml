@@ -10,7 +10,7 @@
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/alarmer_market_widget_layout"
     android:previewImage="@drawable/widget_preview_bento"
-    android:previewLayout="@layout/alarmer_market_widget_layout"
+    android:previewLayout="@layout/alarmer_market_widget_preview"
     android:updatePeriodMillis="1800000"
     android:description="@string/widget_crypto_desc">
 </appwidget-provider>
