@@ -78,34 +78,43 @@ void main() {
     });
 
     test('if debug merged manifest exists on disk, removed permissions and USE_FULL_SCREEN_INTENT are absent', () {
-      final mergedFile = File(
+      const candidatePaths = <String>[
         'build/app/intermediates/merged_manifests/debug/AndroidManifest.xml',
-      );
-      if (!mergedFile.existsSync()) {
-        // Merged manifest is only present after `flutter build apk --debug`.
+        'build/app/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml',
+        'build/app/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml',
+      ];
+      final existingFiles = candidatePaths
+          .map(File.new)
+          .where((f) => f.existsSync())
+          .toList();
+      if (existingFiles.isEmpty) {
+        // Merged manifest is only present after Gradle processDebugManifest / assembleDebug.
         return;
       }
-      final mergedXml = mergedFile
-          .readAsStringSync()
-          .replaceAll(RegExp(r'<!--[\s\S]*?-->'), '');
+
       final permRegex = RegExp(
         r'<uses-permission\b[^>]*\bandroid:name\s*=\s*"([^"]+)"',
       );
-      final mergedPermissions =
-          permRegex.allMatches(mergedXml).map((m) => m.group(1)!).toList();
+      for (final mergedFile in existingFiles) {
+        final mergedXml = mergedFile
+            .readAsStringSync()
+            .replaceAll(RegExp(r'<!--[\s\S]*?-->'), '');
+        final mergedPermissions =
+            permRegex.allMatches(mergedXml).map((m) => m.group(1)!).toList();
 
-      for (final forbidden in const [
-        'android.permission.USE_EXACT_ALARM',
-        'android.permission.SCHEDULE_EXACT_ALARM',
-        'android.permission.CAMERA',
-        'android.permission.USE_FULL_SCREEN_INTENT',
-      ]) {
-        expect(
-          mergedPermissions,
-          isNot(contains(forbidden)),
-          reason:
-              'Merged debug AndroidManifest.xml must not contain $forbidden (check plugin injections)',
-        );
+        for (final forbidden in const [
+          'android.permission.USE_EXACT_ALARM',
+          'android.permission.SCHEDULE_EXACT_ALARM',
+          'android.permission.CAMERA',
+          'android.permission.USE_FULL_SCREEN_INTENT',
+        ]) {
+          expect(
+            mergedPermissions,
+            isNot(contains(forbidden)),
+            reason:
+                'Merged debug manifest (${mergedFile.path}) must not contain $forbidden (check plugin injections)',
+          );
+        }
       }
     });
   });
