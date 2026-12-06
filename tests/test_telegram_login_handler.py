@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import importlib
 import sys
 import tempfile
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
-# Offline mock setup when executing without full web dependencies
+# Offline mock setup ONLY when a real dependency cannot be imported.
 for mod in [
     "fastapi",
     "fastapi.middleware.cors",
@@ -23,15 +24,18 @@ for mod in [
     "firebase_admin.exceptions",
 ]:
     if mod not in sys.modules:
-        m = MagicMock()
-        if mod == "fastapi":
-            class HTTPException(Exception):
-                def __init__(self, status_code=400, detail=""):
-                    super().__init__(detail)
-                    self.status_code = status_code
-                    self.detail = detail
-            m.HTTPException = HTTPException
-        sys.modules[mod] = m
+        try:
+            importlib.import_module(mod)
+        except ImportError:
+            m = MagicMock()
+            if mod == "fastapi":
+                class HTTPException(Exception):
+                    def __init__(self, status_code=400, detail=""):
+                        super().__init__(detail)
+                        self.status_code = status_code
+                        self.detail = detail
+                m.HTTPException = HTTPException
+            sys.modules[mod] = m
 
 import app.auth_telegram_state as tg_state
 import app.config as config
