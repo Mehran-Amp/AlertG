@@ -489,33 +489,26 @@ void main() {
           expect(find.byKey(const Key('diag_check_server')), findsOneWidget);
           expect(find.byKey(const Key('diag_check_fcm')), findsOneWidget);
 
+          // Open relocated NotificationHealthPage from Diagnostics while card is at rest
+          await tester.tap(find.byKey(const Key('diag_open_notif_health_btn')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(find.byType(NotificationHealthPage), findsOneWidget);
+
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+
           final verticalScrollable = find.byWidgetPredicate(
             (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
           );
 
           await tester.scrollUntilVisible(
             find.byKey(const Key('diag_check_permissions')),
-            250,
+            200,
             scrollable: verticalScrollable,
           );
           expect(find.byKey(const Key('diag_check_sync')), findsOneWidget);
           expect(find.byKey(const Key('diag_check_permissions')), findsOneWidget);
-
-          await tester.scrollUntilVisible(
-            find.byKey(const Key('diag_open_notif_health_btn')),
-            -250,
-            scrollable: verticalScrollable,
-          );
-
-          // Open relocated NotificationHealthPage from Diagnostics
-          await tester.tap(find.byKey(const Key('diag_open_notif_health_btn')));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 350));
-          expect(find.byType(NotificationHealthPage), findsOneWidget);
-
-          await tester.pageBack();
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 350));
 
           // Tab 2: Live Delivery & Hardware Tests (includes relocated Heartbeat button)
           await tester.tap(find.byKey(const Key('diag_tab_tests')));
@@ -526,7 +519,7 @@ void main() {
 
           await tester.scrollUntilVisible(
             find.byKey(const Key('diag_test_flash_btn')),
-            250,
+            200,
             scrollable: verticalScrollable,
           );
           expect(find.byKey(const Key('diag_test_alarm_btn')), findsOneWidget);

@@ -197,8 +197,9 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
   Future<void> _probeServer(bool isFa) async {
     final sw = Stopwatch()..start();
     try {
-      final res = await http
-          .get(Uri.parse(ServerAlertService.baseUrl))
+      final client = ServerAlertService.httpClientForTesting;
+      final uri = Uri.parse(ServerAlertService.baseUrl);
+      final res = await (client != null ? client.get(uri) : http.get(uri))
           .timeout(const Duration(seconds: 6));
       sw.stop();
       final ms = sw.elapsedMilliseconds;
@@ -1005,18 +1006,28 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
                           minimumSize: const Size(0, 44),
                         ),
                         icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                        label: Text(isFa ? 'اجرای عیب‌یابی' : 'Run Checks'),
+                        label: Text(
+                          isFa ? 'اجرای عیب‌یابی' : 'Run Checks',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
-                    OutlinedButton.icon(
-                      key: const Key('diag_copy_report_btn'),
-                      onPressed: () => _copyDiagnosticReport(settings),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 44),
+                    Flexible(
+                      child: OutlinedButton.icon(
+                        key: const Key('diag_copy_report_btn'),
+                        onPressed: () => _copyDiagnosticReport(settings),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                        icon: const Icon(Icons.copy_rounded, size: 17),
+                        label: Text(
+                          isFa ? 'کپی گزارش' : 'Copy Report',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      icon: const Icon(Icons.copy_rounded, size: 17),
-                      label: Text(isFa ? 'کپی گزارش' : 'Copy Report'),
                     ),
                   ],
                 ),
@@ -1469,7 +1480,11 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
                       onPressed: _isSpeakingTts ? null : () => _runTestTts(lang, isFa),
                       style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                       icon: const Icon(Icons.record_voice_over_rounded, size: 18),
-                      label: Text(isFa ? 'تست خوانش صوتی' : 'Test TTS'),
+                      label: Text(
+                        isFa ? 'تست خوانش صوتی' : 'Test TTS',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1479,7 +1494,11 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
                       onPressed: () => _runTestVibrate(isFa),
                       style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                       icon: const Icon(Icons.vibration_rounded, size: 18),
-                      label: Text(isFa ? 'تست ویبره' : 'Vibrate'),
+                      label: Text(
+                        isFa ? 'تست ویبره' : 'Vibrate',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
