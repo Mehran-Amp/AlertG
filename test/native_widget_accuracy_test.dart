@@ -171,8 +171,7 @@ void main() {
       for (final path in const [
         'android/app/src/main/res/layout/alarmer_date_ticker_row_item.xml',
         'android/app/src/main/res/layout/alarmer_widget_row_item.xml',
-        'android/app/src/main/res/layout/alarmer_bento_widget_layout.xml',
-        'android/app/src/main/res/layout/alarmer_market_widget_layout.xml',
+        'android/app/src/main/res/layout/alarmer_bento_row_item.xml',
       ]) {
         final xml = File(path).readAsStringSync();
         expect(xml, contains('android:layoutDirection="ltr"'));

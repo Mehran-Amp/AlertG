@@ -225,7 +225,7 @@ void main() {
     );
 
     testWidgets(
-      'paginates smoothly across >4 rules with wrap-around navigation',
+      'scrolls vertically across >4 rules with fixed standard row height and zero pagination buttons',
       (tester) async {
         final rules = [
           ..._mixedMarketRules(),
@@ -270,31 +270,36 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        expect(find.text('1/2'), findsOneWidget);
-        expect(find.byKey(const Key('bento_tile_3')), findsOneWidget);
-        expect(find.byKey(const Key('bento_empty_tile_2')), findsNothing);
+        // Zero pagination controls
+        expect(find.byKey(const Key('bento_page_indicator')), findsNothing);
+        expect(find.byKey(const Key('bento_next_page_btn')), findsNothing);
+        expect(find.byKey(const Key('bento_prev_page_btn')), findsNothing);
+        expect(find.text('1/2'), findsNothing);
+        expect(find.byKey(const Key('bento_scroll_list')), findsOneWidget);
 
-        // Advance to page 2 -> 2 populated tiles (SOL, XRP) + 2 empty add tiles
-        await tester.tap(find.byKey(const Key('bento_next_page_btn')));
-        await tester.pump();
-
-        expect(find.text('2/2'), findsOneWidget);
+        // Initial viewport shows first 4 tiles with fixed 82px height
         expect(find.byKey(const Key('bento_tile_0')), findsOneWidget);
-        expect(find.byKey(const Key('bento_tile_1')), findsOneWidget);
-        expect(find.byKey(const Key('bento_empty_tile_2')), findsOneWidget);
-        expect(find.byKey(const Key('bento_empty_tile_3')), findsOneWidget);
+        expect(find.byKey(const Key('bento_tile_3')), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(const Key('bento_tile_0'))).height,
+          AlertBentoHomeWidgetView.tileRowHeight,
+        );
+
+        // Scroll down to reveal row 3 (SOL & XRP at slots 4 and 5)
+        await tester.drag(
+          find.byKey(const Key('bento_scroll_list')),
+          const Offset(0, -100),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('bento_tile_4')), findsOneWidget);
+        expect(find.byKey(const Key('bento_tile_5')), findsOneWidget);
         expect(find.textContaining('SOL'), findsOneWidget);
         expect(find.textContaining('XRP'), findsOneWidget);
-
-        // Next wraps back to page 1
-        await tester.tap(find.byKey(const Key('bento_next_page_btn')));
-        await tester.pump();
-        expect(find.text('1/2'), findsOneWidget);
-
-        // Prev from page 1 wraps to page 2
-        await tester.tap(find.byKey(const Key('bento_prev_page_btn')));
-        await tester.pump();
-        expect(find.text('2/2'), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(const Key('bento_tile_4'))).height,
+          AlertBentoHomeWidgetView.tileRowHeight,
+        );
       },
     );
 
@@ -368,23 +373,33 @@ void main() {
       final bentoProvider = File(
         'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerBentoWidgetProvider.kt',
       ).readAsStringSync();
+      final widgetService = File(
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt',
+      ).readAsStringSync();
       final listLayout = File(
         'android/app/src/main/res/layout/alarmer_appwidget_layout.xml',
+      ).readAsStringSync();
+      final listRowItem = File(
+        'android/app/src/main/res/layout/alarmer_widget_row_item.xml',
       ).readAsStringSync();
       final bentoLayout = File(
         'android/app/src/main/res/layout/alarmer_bento_widget_layout.xml',
       ).readAsStringSync();
+      final bentoRowItem = File(
+        'android/app/src/main/res/layout/alarmer_bento_row_item.xml',
+      ).readAsStringSync();
 
       expect(manifest, contains('android:name=".AlarmerBentoWidgetProvider"'));
       expect(manifest, contains('ACTION_BENTO_REFRESH'));
-      expect(manifest, contains('ACTION_BENTO_NEXT_PAGE'));
-      expect(manifest, contains('ACTION_BENTO_PREV_PAGE'));
+      expect(manifest, isNot(contains('ACTION_BENTO_NEXT_PAGE')));
+      expect(manifest, isNot(contains('ACTION_BENTO_PREV_PAGE')));
       expect(manifest, contains('@xml/alarmer_bento_widget_info'));
 
       expect(strings, contains('name="widget_bento_name"'));
       expect(strings, contains('name="widget_bento_desc"'));
 
       expect(providerInfo, contains('@layout/alarmer_bento_widget_layout'));
+      expect(providerInfo, contains('@layout/alarmer_bento_widget_preview'));
       expect(providerInfo, contains('@string/widget_bento_desc'));
 
       expect(listProvider, contains('internal fun shouldAutoRefresh'));
@@ -399,17 +414,28 @@ void main() {
       expect(bentoProvider, contains('class AlarmerBentoWidgetProvider'));
       expect(bentoProvider, contains('isWidgetLocked(context)'));
       expect(bentoProvider, contains('remainingManualCooldownSec(context)'));
+      expect(bentoProvider, contains('R.id.bento_listview'));
+      expect(bentoProvider, isNot(contains('ACTION_BENTO_NEXT_PAGE')));
+
+      expect(widgetService, contains('MODE_BENTO'));
+      expect(widgetService, contains('MODE_MARKET'));
+      expect(widgetService, contains('BentoPairRemoteViewsFactory'));
 
       expect(listLayout, contains('@+id/widget_locked_container'));
+      expect(listRowItem, contains('android:layout_height="60dp"'));
       expect(bentoLayout, contains('@+id/bento_grid_container'));
+      expect(bentoLayout, contains('@+id/bento_listview'));
+      expect(bentoLayout, contains('@+id/bento_empty_container'));
       expect(bentoLayout, contains('@+id/bento_locked_container'));
+      expect(bentoLayout, isNot(contains('bento_pager_group')));
 
-      for (int i = 0; i < 4; i++) {
-        expect(bentoLayout, contains('@+id/bento_tile_$i'));
-        expect(bentoLayout, contains('@+id/bento_symbol_$i'));
-        expect(bentoLayout, contains('@+id/bento_price_$i'));
-        expect(bentoLayout, contains('@+id/bento_target_$i'));
-        expect(bentoLayout, contains('@+id/bento_empty_$i'));
+      expect(bentoRowItem, contains('android:layout_height="76dp"'));
+      for (int i = 0; i < 2; i++) {
+        expect(bentoRowItem, contains('@+id/bento_row_tile_$i'));
+        expect(bentoRowItem, contains('@+id/bento_row_symbol_$i'));
+        expect(bentoRowItem, contains('@+id/bento_row_price_$i'));
+        expect(bentoRowItem, contains('@+id/bento_row_target_$i'));
+        expect(bentoRowItem, contains('@+id/bento_row_empty_$i'));
       }
     });
   });

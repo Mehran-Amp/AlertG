@@ -12,8 +12,6 @@ class AlarmerCryptoWidgetProvider : BaseMarketWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "com.example.bitcoin_checker.ACTION_CRYPTO_REFRESH"
-        const val ACTION_NEXT_PAGE = "com.example.bitcoin_checker.ACTION_CRYPTO_NEXT_PAGE"
-        const val ACTION_PREV_PAGE = "com.example.bitcoin_checker.ACTION_CRYPTO_PREV_PAGE"
 
         val SPEC = MarketWidgetSupport.MarketSpec(
             group = MarketWidgetSupport.MARKET_CRYPTO,
@@ -22,8 +20,6 @@ class AlarmerCryptoWidgetProvider : BaseMarketWidgetProvider() {
             accentDark = 0xFF10B981.toInt(),
             accentLight = 0xFF059669.toInt(),
             actionRefresh = ACTION_REFRESH,
-            actionNext = ACTION_NEXT_PAGE,
-            actionPrev = ACTION_PREV_PAGE,
             requestCodeBase = 100000
         )
 

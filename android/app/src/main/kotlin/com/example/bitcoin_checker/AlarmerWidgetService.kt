@@ -13,13 +13,26 @@ class AlarmerWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
         return when (intent.getStringExtra(EXTRA_WIDGET_MODE)) {
             MODE_DATE_TICKER -> DateTickerRemoteViewsFactory(this.applicationContext)
+            MODE_BENTO -> BentoPairRemoteViewsFactory(
+                context = this.applicationContext,
+                mode = MODE_BENTO,
+                marketGroup = null
+            )
+            MODE_MARKET -> BentoPairRemoteViewsFactory(
+                context = this.applicationContext,
+                mode = MODE_MARKET,
+                marketGroup = intent.getStringExtra(EXTRA_MARKET_GROUP)
+            )
             else -> AlarmerListRemoteViewsFactory(this.applicationContext, intent)
         }
     }
 
     companion object {
         const val EXTRA_WIDGET_MODE = "com.example.bitcoin_checker.EXTRA_WIDGET_MODE"
+        const val EXTRA_MARKET_GROUP = "com.example.bitcoin_checker.EXTRA_MARKET_GROUP"
         const val MODE_DATE_TICKER = "date_ticker"
+        const val MODE_BENTO = "bento"
+        const val MODE_MARKET = "market"
     }
 }
 
@@ -414,4 +427,322 @@ class AlarmerListRemoteViewsFactory(
     override fun getViewTypeCount(): Int = 1
     override fun getItemId(position: Int): Long = position.toLong()
     override fun hasStableIds(): Boolean = true
+}
+
+class BentoPairRemoteViewsFactory(
+    private val context: Context,
+    private val mode: String,
+    private val marketGroup: String?
+) : RemoteViewsService.RemoteViewsFactory {
+
+    private data class RowTileSlots(
+        val tileId: Int,
+        val contentId: Int,
+        val emptyId: Int,
+        val emptyPlusId: Int,
+        val emptyLabelId: Int,
+        val symbolId: Int,
+        val badgeId: Int,
+        val priceId: Int,
+        val targetId: Int,
+        val barGreenDark: Int,
+        val barRedDark: Int,
+        val barGoldDark: Int,
+        val barGreenLight: Int,
+        val barRedLight: Int,
+        val barGoldLight: Int
+    )
+
+    private var items: List<JSONObject> = emptyList()
+    private var isDark: Boolean = true
+
+    override fun onCreate() {
+        loadData()
+    }
+
+    override fun onDataSetChanged() {
+        loadData()
+    }
+
+    private fun loadData() {
+        try {
+            if (mode == AlarmerWidgetService.MODE_MARKET) {
+                val (dark, _, activeItems) = MarketWidgetSupport.readThemeAndPayload(context)
+                isDark = dark
+                val targetGroup = marketGroup.orEmpty()
+                items = if (targetGroup.isNotEmpty()) {
+                    activeItems.filter { MarketWidgetSupport.resolveMarketGroup(it) == targetGroup }
+                } else {
+                    activeItems
+                }
+            } else {
+                val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                val hasAuthoritativeTheme = prefs.contains("flutter.widget_is_dark")
+                val authoritativeIsDark = prefs.getBoolean("flutter.widget_is_dark", true)
+                val jsonStr = prefs.getString("flutter.widget_alerts_json", null)
+                if (!jsonStr.isNullOrEmpty()) {
+                    val root = JSONObject(jsonStr)
+                    if (hasAuthoritativeTheme) {
+                        isDark = authoritativeIsDark
+                    } else {
+                        val themeObj = root.optJSONObject("theme")
+                        isDark = when {
+                            themeObj != null && themeObj.has("isDark") -> themeObj.optInt("isDark", 1) != 0
+                            root.has("isDark") -> root.optBoolean("isDark", true)
+                            else -> true
+                        }
+                    }
+                    val arr = root.optJSONArray("items")
+                    val list = ArrayList<JSONObject>(arr?.length() ?: 0)
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            list.add(obj)
+                        }
+                    }
+                    items = list
+                } else {
+                    isDark = if (hasAuthoritativeTheme) authoritativeIsDark else true
+                    items = emptyList()
+                }
+            }
+        } catch (_: Exception) {
+            isDark = true
+            items = emptyList()
+        }
+    }
+
+    override fun onDestroy() {}
+
+    override fun getCount(): Int {
+        if (items.isEmpty()) return 0
+        return (items.size + 1) / 2
+    }
+
+    override fun getViewAt(position: Int): RemoteViews {
+        val rowView = RemoteViews(context.packageName, R.layout.alarmer_bento_row_item)
+        val leftIdx = position * 2
+        if (position < 0 || leftIdx >= items.size) {
+            return rowView
+        }
+
+        try {
+            bindPopulatedSlot(rowView, LEFT_SLOT, items[leftIdx])
+            val rightIdx = leftIdx + 1
+            if (rightIdx < items.size) {
+                bindPopulatedSlot(rowView, RIGHT_SLOT, items[rightIdx])
+            } else {
+                bindEmptySlot(rowView, RIGHT_SLOT)
+            }
+        } catch (_: Exception) {}
+
+        return rowView
+    }
+
+    private fun bindPopulatedSlot(
+        views: RemoteViews,
+        slot: RowTileSlots,
+        item: JSONObject
+    ) {
+        val symbol = item.optString("symbol", "—")
+        val price = item.optString("price", "—")
+        val targetText = item.optString("targetText", "").ifBlank {
+            item.optString("subtitle", "آلارم فعال")
+        }
+        val badge = item.optString("badge", "• 0.00%")
+        val isDone = item.optBoolean("isDone", false)
+        val isNeutral = item.optBoolean("isNeutral", false)
+        val isNearTarget = item.optBoolean("isNearTarget", false)
+        val isPositive = item.optBoolean("isPositive", false)
+        val proximity = item.optInt("proximity", if (isDone && !isNeutral) 100 else 0).coerceIn(0, 100)
+
+        val isTriggered = isDone && !isNeutral
+        val isGoldState = isTriggered || isNearTarget || proximity >= 85
+
+        val tileBgRes = when {
+            isGoldState -> if (isDark) R.drawable.bento_tile_gold_dark else R.drawable.bento_tile_gold_light
+            isNeutral -> if (isDark) R.drawable.bento_tile_neutral_dark else R.drawable.bento_tile_neutral_light
+            isPositive -> if (isDark) R.drawable.bento_tile_green_dark else R.drawable.bento_tile_green_light
+            else -> if (isDark) R.drawable.bento_tile_red_dark else R.drawable.bento_tile_red_light
+        }
+        views.setInt(slot.tileId, "setBackgroundResource", tileBgRes)
+        views.setViewVisibility(slot.contentId, View.VISIBLE)
+        views.setViewVisibility(slot.emptyId, View.GONE)
+
+        val symbolColor = when {
+            isTriggered -> if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+            isDark -> 0xFFF8FAFC.toInt()
+            else -> 0xFF0F172A.toInt()
+        }
+        val priceColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
+        val targetColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
+
+        val priceSp = when {
+            price.length <= 8 -> 18f
+            price.length <= 11 -> 16.5f
+            price.length <= 14 -> 14.5f
+            else -> 13f
+        }
+
+        views.setTextViewText(slot.symbolId, symbol)
+        views.setTextColor(slot.symbolId, symbolColor)
+        views.setTextViewText(slot.priceId, price)
+        views.setTextColor(slot.priceId, priceColor)
+        views.setTextViewTextSize(slot.priceId, TypedValue.COMPLEX_UNIT_SP, priceSp)
+        views.setTextViewText(slot.targetId, targetText)
+        views.setTextColor(slot.targetId, targetColor)
+
+        views.setTextViewText(slot.badgeId, badge)
+        when {
+            isGoldState -> {
+                views.setInt(
+                    slot.badgeId,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.badge_done_dark else R.drawable.badge_done_light
+                )
+                views.setTextColor(
+                    slot.badgeId,
+                    if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+                )
+            }
+            isNeutral -> {
+                views.setInt(
+                    slot.badgeId,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.badge_neutral_dark else R.drawable.badge_neutral_light
+                )
+                views.setTextColor(
+                    slot.badgeId,
+                    if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
+                )
+            }
+            isPositive -> {
+                views.setInt(
+                    slot.badgeId,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.badge_green_dark else R.drawable.badge_green_light
+                )
+                views.setTextColor(
+                    slot.badgeId,
+                    if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                )
+            }
+            else -> {
+                views.setInt(
+                    slot.badgeId,
+                    "setBackgroundResource",
+                    if (isDark) R.drawable.badge_red_dark else R.drawable.badge_red_light
+                )
+                views.setTextColor(
+                    slot.badgeId,
+                    if (isDark) 0xFFF43F5E.toInt() else 0xFFDC2626.toInt()
+                )
+            }
+        }
+
+        val allBars = intArrayOf(
+            slot.barGreenDark,
+            slot.barRedDark,
+            slot.barGoldDark,
+            slot.barGreenLight,
+            slot.barRedLight,
+            slot.barGoldLight
+        )
+        val activeBarId = when {
+            isGoldState -> if (isDark) slot.barGoldDark else slot.barGoldLight
+            isNeutral || isPositive -> if (isDark) slot.barGreenDark else slot.barGreenLight
+            else -> if (isDark) slot.barRedDark else slot.barRedLight
+        }
+        for (barId in allBars) {
+            views.setViewVisibility(barId, if (barId == activeBarId) View.VISIBLE else View.GONE)
+        }
+        views.setProgressBar(activeBarId, 100, proximity, false)
+
+        val openAppFillIn = Intent().apply {
+            putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, false)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        views.setOnClickFillInIntent(slot.tileId, openAppFillIn)
+    }
+
+    private fun bindEmptySlot(
+        views: RemoteViews,
+        slot: RowTileSlots
+    ) {
+        views.setInt(
+            slot.tileId,
+            "setBackgroundResource",
+            if (isDark) R.drawable.bento_tile_empty_dark else R.drawable.bento_tile_empty_light
+        )
+        views.setViewVisibility(slot.contentId, View.GONE)
+        views.setViewVisibility(slot.emptyId, View.VISIBLE)
+        val mutedColor = if (isDark) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
+        views.setTextColor(slot.emptyPlusId, mutedColor)
+        views.setTextColor(slot.emptyLabelId, mutedColor)
+
+        val addFillIn = Intent().apply {
+            action = AlarmerAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
+            putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        views.setOnClickFillInIntent(slot.tileId, addFillIn)
+    }
+
+    override fun getLoadingView(): RemoteViews {
+        val loadingView = RemoteViews(context.packageName, R.layout.alarmer_bento_row_item)
+        val bgRes = if (isDark) R.drawable.bento_tile_neutral_dark else R.drawable.bento_tile_neutral_light
+        loadingView.setInt(R.id.bento_row_tile_0, "setBackgroundResource", bgRes)
+        loadingView.setInt(R.id.bento_row_tile_1, "setBackgroundResource", bgRes)
+        loadingView.setTextViewText(R.id.bento_row_symbol_0, "")
+        loadingView.setTextViewText(R.id.bento_row_price_0, "")
+        loadingView.setTextViewText(R.id.bento_row_target_0, "")
+        loadingView.setTextViewText(R.id.bento_row_badge_0, "")
+        loadingView.setTextViewText(R.id.bento_row_symbol_1, "")
+        loadingView.setTextViewText(R.id.bento_row_price_1, "")
+        loadingView.setTextViewText(R.id.bento_row_target_1, "")
+        loadingView.setTextViewText(R.id.bento_row_badge_1, "")
+        return loadingView
+    }
+
+    override fun getViewTypeCount(): Int = 1
+    override fun getItemId(position: Int): Long = position.toLong()
+    override fun hasStableIds(): Boolean = true
+
+    companion object {
+        private val LEFT_SLOT = RowTileSlots(
+            tileId = R.id.bento_row_tile_0,
+            contentId = R.id.bento_row_content_0,
+            emptyId = R.id.bento_row_empty_0,
+            emptyPlusId = R.id.bento_row_empty_plus_0,
+            emptyLabelId = R.id.bento_row_empty_label_0,
+            symbolId = R.id.bento_row_symbol_0,
+            badgeId = R.id.bento_row_badge_0,
+            priceId = R.id.bento_row_price_0,
+            targetId = R.id.bento_row_target_0,
+            barGreenDark = R.id.bento_row_bar_green_0,
+            barRedDark = R.id.bento_row_bar_red_0,
+            barGoldDark = R.id.bento_row_bar_gold_0,
+            barGreenLight = R.id.bento_row_bar_green_light_0,
+            barRedLight = R.id.bento_row_bar_red_light_0,
+            barGoldLight = R.id.bento_row_bar_gold_light_0
+        )
+
+        private val RIGHT_SLOT = RowTileSlots(
+            tileId = R.id.bento_row_tile_1,
+            contentId = R.id.bento_row_content_1,
+            emptyId = R.id.bento_row_empty_1,
+            emptyPlusId = R.id.bento_row_empty_plus_1,
+            emptyLabelId = R.id.bento_row_empty_label_1,
+            symbolId = R.id.bento_row_symbol_1,
+            badgeId = R.id.bento_row_badge_1,
+            priceId = R.id.bento_row_price_1,
+            targetId = R.id.bento_row_target_1,
+            barGreenDark = R.id.bento_row_bar_green_1,
+            barRedDark = R.id.bento_row_bar_red_1,
+            barGoldDark = R.id.bento_row_bar_gold_1,
+            barGreenLight = R.id.bento_row_bar_green_light_1,
+            barRedLight = R.id.bento_row_bar_red_light_1,
+            barGoldLight = R.id.bento_row_bar_gold_light_1
+        )
+    }
 }

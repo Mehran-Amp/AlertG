@@ -5,17 +5,22 @@ import '../../core/services/native_widget_sync_service.dart';
 import '../alert_engine/models/alert_rule.dart';
 import '../alert_engine/repositories/json_alert_rule_repository.dart';
 
-/// Modern 4×2 Bento Grid (2×2 Tiles) Home Screen Widget preview for AlertG.
+/// Modern 4×2 Scrollable Bento Grid Home Screen Widget preview for AlertG.
 ///
 /// Matches the native Android `AlarmerBentoWidgetProvider` 1:1:
 /// - Automatically adapts to Obsidian Dark / Crisp Light 2-theme widget styling
-/// - Ultra-slim live header with status dot, compact pager (`‹ 1/2 ›` when >4 rules),
-///   Quick Add (`+`), and Silent Refresh (`⟳`)
-/// - 4 independent state-tinted Bento cards (Emerald / Rose / Gold / Neutral)
+/// - Ultra-slim live header with status dot, Quick Add (`+`), and Silent Refresh (`⟳`)
+/// - Zero pagination buttons or tabs — vertically scrollable 2-column Bento rows
+///   with fixed standard row height (`tileRowHeight = 82.0`)
+/// - Independent state-tinted Bento cards (Emerald / Rose / Gold / Neutral)
 /// - Bold hero live price, concise target condition, and sleek colored progress bar
 ///   with zero confusing `%` labels
-/// - Dashed-style Empty Add slots whenever fewer than 4 tiles are filled on the current page
-class AlertBentoHomeWidgetView extends StatefulWidget {
+/// - Dashed-style Empty Add slots whenever fewer than 4 tiles are filled (or on an odd final row)
+class AlertBentoHomeWidgetView extends StatelessWidget {
+  static const double tileRowHeight = 82.0;
+  static const double rowVerticalSpacing = 7.0;
+  static const double viewportHeight = tileRowHeight * 2 + rowVerticalSpacing;
+
   final JsonAlertRuleRepository repository;
   final String lang;
   final VoidCallback? onRefresh;
@@ -37,28 +42,11 @@ class AlertBentoHomeWidgetView extends StatefulWidget {
     this.onUpgradeTap,
   });
 
-  @override
-  State<AlertBentoHomeWidgetView> createState() =>
-      _AlertBentoHomeWidgetViewState();
-}
-
-class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
-  static const int _tilesPerPage = 4;
-  int _page = 0;
-
-  bool get _isRtlLang => widget.lang == 'fa' || widget.lang == 'ar';
-
-  void _stepPage(int delta, int pageCount) {
-    if (pageCount <= 1) return;
-    setState(() {
-      _page = (_page + delta) % pageCount;
-      if (_page < 0) _page += pageCount;
-    });
-  }
+  bool get _isRtlLang => lang == 'fa' || lang == 'ar';
 
   @override
   Widget build(BuildContext context) {
-    final isDark = widget.isDarkOverride ??
+    final isDark = isDarkOverride ??
         (Theme.of(context).brightness == Brightness.dark);
 
     final bgColor = isDark ? const Color(0xFF070C17) : const Color(0xFFF8FAFC);
@@ -75,15 +63,9 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
         isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     final refreshBg =
         isDark ? const Color(0xFF0F2922) : const Color(0xFFECFDF5);
-    final pagerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
-    final pagerBorder =
-        isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
 
-    final allRules = widget.repository.allRules;
-    final pageCount = math.max(1, (allRules.length + _tilesPerPage - 1) ~/ _tilesPerPage);
-    final safePage = _page.clamp(0, pageCount - 1);
-    final startIdx = safePage * _tilesPerPage;
-    final pageRules = allRules.skip(startIdx).take(_tilesPerPage).toList();
+    final allRules = repository.allRules;
+    final rowCount = math.max(2, (allRules.length + 1) ~/ 2);
 
     final activeCount =
         allRules.where((r) => r.isActive && !r.isTriggered).length;
@@ -118,7 +100,7 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Ultra-Slim Live Bento Header
+          // Ultra-Slim Live Bento Header (no tabs or pagination)
           Row(
             children: [
               Container(
@@ -151,77 +133,14 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
                   ),
                 ),
               ),
-              if (!widget.isLocked && pageCount > 1) ...[
-                const SizedBox(width: 5),
-                Container(
-                  decoration: BoxDecoration(
-                    color: pagerBg,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: pagerBorder, width: 0.9),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      InkWell(
-                        key: const Key('bento_prev_page_btn'),
-                        onTap: () => _stepPage(-1, pageCount),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          child: Text(
-                            '‹',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: metaColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${safePage + 1}/$pageCount',
-                        key: const Key('bento_page_indicator'),
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          color: brandColor,
-                        ),
-                      ),
-                      InkWell(
-                        key: const Key('bento_next_page_btn'),
-                        onTap: () => _stepPage(1, pageCount),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          child: Text(
-                            '›',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: metaColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (!widget.isLocked && widget.onAddNew != null) ...[
+              if (!isLocked && onAddNew != null) ...[
                 const SizedBox(width: 5),
                 Material(
                   color: addBg,
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
                     key: const Key('bento_add_btn'),
-                    onTap: widget.onAddNew,
+                    onTap: onAddNew,
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.all(4.5),
@@ -238,14 +157,14 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
                   ),
                 ),
               ],
-              if (!widget.isLocked) ...[
+              if (!isLocked) ...[
                 const SizedBox(width: 5),
                 Material(
                   color: refreshBg,
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
                     key: const Key('bento_refresh_btn'),
-                    onTap: widget.onRefresh,
+                    onTap: onRefresh,
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.all(4.5),
@@ -267,57 +186,54 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
 
           const SizedBox(height: 8),
 
-          if (widget.isLocked)
+          if (isLocked)
             _buildLockedState(
               isDark: isDark,
               titleColor: brandColor,
               subtitleColor: metaColor,
             )
-          else ...[
-            // Row 1: Slots 0 & 1
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSlot(
-                    slotIndex: 0,
-                    rule: pageRules.isNotEmpty ? pageRules[0] : null,
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: _buildSlot(
-                    slotIndex: 1,
-                    rule: pageRules.length > 1 ? pageRules[1] : null,
-                    isDark: isDark,
-                  ),
-                ),
-              ],
+          else
+            SizedBox(
+              height: viewportHeight,
+              child: ListView.separated(
+                key: const Key('bento_scroll_list'),
+                padding: EdgeInsets.zero,
+                physics: const BouncingScrollPhysics(),
+                itemCount: rowCount,
+                separatorBuilder: (_, __) =>
+                    const SizedBox(height: rowVerticalSpacing),
+                itemBuilder: (context, rowIdx) {
+                  final leftIndex = rowIdx * 2;
+                  final rightIndex = leftIndex + 1;
+                  return SizedBox(
+                    height: tileRowHeight,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _buildSlot(
+                            slotIndex: leftIndex,
+                            rule: leftIndex < allRules.length
+                                ? allRules[leftIndex]
+                                : null,
+                            isDark: isDark,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: _buildSlot(
+                            slotIndex: rightIndex,
+                            rule: rightIndex < allRules.length
+                                ? allRules[rightIndex]
+                                : null,
+                            isDark: isDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
-
-            const SizedBox(height: 7),
-
-            // Row 2: Slots 2 & 3
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSlot(
-                    slotIndex: 2,
-                    rule: pageRules.length > 2 ? pageRules[2] : null,
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: _buildSlot(
-                    slotIndex: 3,
-                    rule: pageRules.length > 3 ? pageRules[3] : null,
-                    isDark: isDark,
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -334,7 +250,7 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
     final goldText = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
     return Container(
       key: const Key('bento_widget_locked'),
-      height: 171,
+      height: viewportHeight,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
@@ -369,7 +285,7 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
             borderRadius: BorderRadius.circular(8),
             child: InkWell(
               key: const Key('bento_widget_upgrade_btn'),
-              onTap: widget.onUpgradeTap,
+              onTap: onUpgradeTap,
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 padding:
@@ -409,8 +325,7 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
     final bgColor = isDark ? const Color(0xFF0C1322) : const Color(0xFFF1F5F9);
     final borderColor =
         isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1);
-    final accentColor =
-        isDark ? const Color(0xFF64748B) : const Color(0xFF64748B);
+    const accentColor = Color(0xFF64748B);
     final addLabel = _isRtlLang ? 'افزودن آلارم' : 'Add Alert';
 
     return Material(
@@ -418,10 +333,10 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: Key('bento_empty_tile_$slotIndex'),
-        onTap: widget.onAddNew,
+        onTap: onAddNew,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          height: 82,
+          height: tileRowHeight,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
@@ -430,13 +345,13 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.add_rounded, size: 18, color: accentColor),
+              const Icon(Icons.add_rounded, size: 18, color: accentColor),
               const SizedBox(height: 2),
               Text(
                 addLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w600,
                   color: accentColor,
@@ -522,10 +437,10 @@ class _AlertBentoHomeWidgetViewState extends State<AlertBentoHomeWidgetView> {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           key: Key('bento_tile_$slotIndex'),
-          onTap: widget.onTapRule == null ? null : () => widget.onTapRule!(rule),
+          onTap: onTapRule == null ? null : () => onTapRule!(rule),
           borderRadius: BorderRadius.circular(14),
           child: Container(
-            height: 82,
+            height: tileRowHeight,
             padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),

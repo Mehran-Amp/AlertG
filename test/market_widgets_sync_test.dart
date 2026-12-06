@@ -414,8 +414,10 @@ void main() {
       expect(dateTickerProvider, isNot(contains('HttpURLConnection')));
 
       expect(marketLayout, contains('@+id/mkt_grid_container'));
+      expect(marketLayout, contains('@+id/mkt_listview'));
       expect(marketLayout, contains('@+id/mkt_empty_container'));
       expect(marketLayout, contains('@+id/mkt_locked_container'));
+      expect(marketLayout, isNot(contains('mkt_pager_group')));
 
       final dateTickerRowItem = File(
         'android/app/src/main/res/layout/alarmer_date_ticker_row_item.xml',

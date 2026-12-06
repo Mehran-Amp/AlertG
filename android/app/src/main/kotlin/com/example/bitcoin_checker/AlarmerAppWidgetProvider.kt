@@ -727,6 +727,8 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         fun invalidateBoundState() {
             lastBoundStructuralState.clear()
             lastNotifiedListSignature.clear()
+            AlarmerBentoWidgetProvider.invalidateBoundState()
+            MarketWidgetSupport.invalidateBoundState()
             AlarmerDateTickerWidgetProvider.invalidateBoundState()
         }
 

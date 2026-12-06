@@ -6,16 +6,17 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Shared client-side market filtering, active-alert filtering, and rendering engine
+ * Shared client-side market filtering, active-alert filtering, and scrollable rendering engine
  * for the 4 specialized Home Screen Market Widgets:
  *   1. Crypto (`crypto`)
  *   2. US & Global Stocks (`us_stocks`)
@@ -26,6 +27,8 @@ import java.util.Locale
  * - Reads exclusively from the single shared `FlutterSharedPreferences["flutter.widget_alerts_json"]` cache
  * - All manual refresh taps go through `AlarmerAppWidgetProvider.refreshPricesInBackground(isManual = true)`
  *   using the exact same global 60s cooldown (`KEY_LAST_NETWORK_REFRESH_MS`).
+ * - Scrollable `ListView` (`mkt_listview`) of fixed-height `76dp` 2-column Bento pair rows (`alarmer_bento_row_item.xml`)
+ *   with zero pagination buttons or tabs.
  */
 object MarketWidgetSupport {
 
@@ -34,8 +37,13 @@ object MarketWidgetSupport {
     const val MARKET_TEHRAN_BOURSE = "tehran_bourse"
     const val MARKET_GOLD_FX = "gold_fx"
 
-    private const val PREFS_MARKET = "AlarmerMarketWidgetsPrefs"
-    private const val TILES_PER_PAGE = 4
+    private val lastBoundStructuralState = ConcurrentHashMap<Int, String>()
+    private val lastNotifiedListSignature = ConcurrentHashMap<Int, String>()
+
+    fun invalidateBoundState() {
+        lastBoundStructuralState.clear()
+        lastNotifiedListSignature.clear()
+    }
 
     data class MarketSpec(
         val group: String,
@@ -44,98 +52,7 @@ object MarketWidgetSupport {
         val accentDark: Int,
         val accentLight: Int,
         val actionRefresh: String,
-        val actionNext: String,
-        val actionPrev: String,
         val requestCodeBase: Int
-    )
-
-    private data class TileSlots(
-        val tileId: Int,
-        val contentId: Int,
-        val emptyId: Int,
-        val emptyPlusId: Int,
-        val emptyLabelId: Int,
-        val symbolId: Int,
-        val badgeId: Int,
-        val priceId: Int,
-        val targetId: Int,
-        val barGreenDark: Int,
-        val barRedDark: Int,
-        val barGoldDark: Int,
-        val barGreenLight: Int,
-        val barRedLight: Int,
-        val barGoldLight: Int
-    )
-
-    private val SLOTS = arrayOf(
-        TileSlots(
-            tileId = R.id.mkt_tile_0,
-            contentId = R.id.mkt_content_0,
-            emptyId = R.id.mkt_empty_0,
-            emptyPlusId = R.id.mkt_empty_plus_0,
-            emptyLabelId = R.id.mkt_empty_label_0,
-            symbolId = R.id.mkt_symbol_0,
-            badgeId = R.id.mkt_badge_0,
-            priceId = R.id.mkt_price_0,
-            targetId = R.id.mkt_target_0,
-            barGreenDark = R.id.mkt_bar_green_0,
-            barRedDark = R.id.mkt_bar_red_0,
-            barGoldDark = R.id.mkt_bar_gold_0,
-            barGreenLight = R.id.mkt_bar_green_light_0,
-            barRedLight = R.id.mkt_bar_red_light_0,
-            barGoldLight = R.id.mkt_bar_gold_light_0
-        ),
-        TileSlots(
-            tileId = R.id.mkt_tile_1,
-            contentId = R.id.mkt_content_1,
-            emptyId = R.id.mkt_empty_1,
-            emptyPlusId = R.id.mkt_empty_plus_1,
-            emptyLabelId = R.id.mkt_empty_label_1,
-            symbolId = R.id.mkt_symbol_1,
-            badgeId = R.id.mkt_badge_1,
-            priceId = R.id.mkt_price_1,
-            targetId = R.id.mkt_target_1,
-            barGreenDark = R.id.mkt_bar_green_1,
-            barRedDark = R.id.mkt_bar_red_1,
-            barGoldDark = R.id.mkt_bar_gold_1,
-            barGreenLight = R.id.mkt_bar_green_light_1,
-            barRedLight = R.id.mkt_bar_red_light_1,
-            barGoldLight = R.id.mkt_bar_gold_light_1
-        ),
-        TileSlots(
-            tileId = R.id.mkt_tile_2,
-            contentId = R.id.mkt_content_2,
-            emptyId = R.id.mkt_empty_2,
-            emptyPlusId = R.id.mkt_empty_plus_2,
-            emptyLabelId = R.id.mkt_empty_label_2,
-            symbolId = R.id.mkt_symbol_2,
-            badgeId = R.id.mkt_badge_2,
-            priceId = R.id.mkt_price_2,
-            targetId = R.id.mkt_target_2,
-            barGreenDark = R.id.mkt_bar_green_2,
-            barRedDark = R.id.mkt_bar_red_2,
-            barGoldDark = R.id.mkt_bar_gold_2,
-            barGreenLight = R.id.mkt_bar_green_light_2,
-            barRedLight = R.id.mkt_bar_red_light_2,
-            barGoldLight = R.id.mkt_bar_gold_light_2
-        ),
-        TileSlots(
-            tileId = R.id.mkt_tile_3,
-            contentId = R.id.mkt_content_3,
-            emptyId = R.id.mkt_empty_3,
-            emptyPlusId = R.id.mkt_empty_plus_3,
-            emptyLabelId = R.id.mkt_empty_label_3,
-            symbolId = R.id.mkt_symbol_3,
-            badgeId = R.id.mkt_badge_3,
-            priceId = R.id.mkt_price_3,
-            targetId = R.id.mkt_target_3,
-            barGreenDark = R.id.mkt_bar_green_3,
-            barRedDark = R.id.mkt_bar_red_3,
-            barGoldDark = R.id.mkt_bar_gold_3,
-            barGreenLight = R.id.mkt_bar_green_light_3,
-            barRedLight = R.id.mkt_bar_red_light_3,
-            barGoldLight = R.id.mkt_bar_gold_light_3
-        )
     )
 
     private val CRYPTO_MACRO_SYMBOLS = setOf(
@@ -248,64 +165,6 @@ object MarketWidgetSupport {
         return Triple(isDark, root, activeItems)
     }
 
-    fun handleReceive(
-        context: Context,
-        intent: Intent,
-        providerClass: Class<out AppWidgetProvider>,
-        spec: MarketSpec
-    ) {
-        when (intent.action) {
-            spec.actionRefresh -> {
-                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
-                    AlarmerAppWidgetProvider.updateAllWidgets(context)
-                    return
-                }
-                val cooldownSec = AlarmerAppWidgetProvider.remainingManualCooldownSec(context)
-                if (cooldownSec > 0) {
-                    showCooldownHint(context, providerClass)
-                    return
-                }
-                MarketWidgetSupport.setRefreshingState(context, providerClass, true)
-                Thread {
-                    try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
-                    } catch (_: Exception) {
-                    } finally {
-                        AlarmerAppWidgetProvider.updateAllWidgets(context)
-                    }
-                }.start()
-            }
-            spec.actionNext, spec.actionPrev -> {
-                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) return
-                val appWidgetId = intent.getIntExtra(
-                    AppWidgetManager.EXTRA_APPWIDGET_ID,
-                    AppWidgetManager.INVALID_APPWIDGET_ID
-                )
-                if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    val delta = if (intent.action == spec.actionNext) 1 else -1
-                    stepPage(context, appWidgetId, spec.group, delta)
-                    updateAppWidget(context, AppWidgetManager.getInstance(context), appWidgetId, providerClass, spec)
-                }
-            }
-            AlarmerAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
-                updateAllWidgets(context, providerClass, spec)
-            }
-        }
-    }
-
-    fun stepPage(context: Context, appWidgetId: Int, marketGroup: String, delta: Int) {
-        try {
-            val (_, _, activeItems) = readThemeAndPayload(context)
-            val filteredCount = activeItems.count { resolveMarketGroup(it) == marketGroup }
-            val totalPages = ((filteredCount + TILES_PER_PAGE - 1) / TILES_PER_PAGE).coerceAtLeast(1)
-            val mktPrefs = context.getSharedPreferences(PREFS_MARKET, Context.MODE_PRIVATE)
-            val key = "${marketGroup}_page_$appWidgetId"
-            val current = mktPrefs.getInt(key, 0)
-            val next = ((current + delta) % totalPages + totalPages) % totalPages
-            mktPrefs.edit().putInt(key, next).apply()
-        } catch (_: Exception) {}
-    }
-
     fun setRefreshingState(
         context: Context,
         providerClass: Class<out AppWidgetProvider>,
@@ -360,15 +219,8 @@ object MarketWidgetSupport {
         } catch (_: Exception) {}
     }
 
-    fun onDeleted(context: Context, appWidgetIds: IntArray, marketGroup: String) {
-        try {
-            val prefs = context.getSharedPreferences(PREFS_MARKET, Context.MODE_PRIVATE)
-            val editor = prefs.edit()
-            for (id in appWidgetIds) {
-                editor.remove("${marketGroup}_page_$id")
-            }
-            editor.apply()
-        } catch (_: Exception) {}
+    fun clearBoundStateForWidget(appWidgetId: Int) {
+        lastBoundStructuralState.remove(appWidgetId)
     }
 
     fun updateAppWidget(
@@ -376,9 +228,59 @@ object MarketWidgetSupport {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         providerClass: Class<out AppWidgetProvider>,
-        spec: MarketSpec
+        spec: MarketSpec,
+        forceFullRebind: Boolean = false
     ) {
         try {
+            val (isDark, root, allActiveItems) = readThemeAndPayload(context)
+            val marketItems = allActiveItems.filter { resolveMarketGroup(it) == spec.group }
+            val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
+            val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val usePersianDigits = if (prefs.contains("flutter.widget_persian_digits")) {
+                prefs.getBoolean("flutter.widget_persian_digits", false)
+            } else {
+                root?.optBoolean("persianDigits", false) ?: false
+            }
+
+            val rawCount = marketItems.size.toString()
+            val countStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
+            val timeStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
+            val metaText = if (timeStr.isNotEmpty()) {
+                "• $countStr فعال • $timeStr"
+            } else {
+                "• $countStr فعال"
+            }
+
+            val isLocked = AlarmerAppWidgetProvider.isWidgetLocked(context)
+            val isEmpty = marketItems.isEmpty()
+            val structuralState = "${spec.group}|$isDark|$isLocked|$isEmpty"
+            val listSig = buildString(marketItems.size * 48 + 16) {
+                append(spec.group).append('|').append(isDark).append('|')
+                for (item in marketItems) {
+                    append(item.optString("symbol", "")).append(':')
+                        .append(item.optString("price", "")).append(':')
+                        .append(item.optString("targetText", "")).append(':')
+                        .append(item.optString("badge", "")).append(':')
+                        .append(item.optBoolean("isNeutral", false)).append(':')
+                        .append(item.optBoolean("isNearTarget", false)).append(':')
+                        .append(item.optBoolean("isPositive", false)).append(':')
+                        .append(item.optInt("proximity", 0)).append(';')
+                }
+            }
+
+            if (!forceFullRebind && !isLocked && !isEmpty && lastBoundStructuralState[appWidgetId] == structuralState) {
+                val partialViews = RemoteViews(context.packageName, R.layout.alarmer_market_widget_layout)
+                partialViews.setTextViewText(R.id.mkt_header_title, spec.titleFa)
+                partialViews.setTextViewText(R.id.mkt_time_text, metaText)
+                partialViews.setTextViewText(R.id.mkt_refresh_btn, "⟳")
+                appWidgetManager.partiallyUpdateAppWidget(appWidgetId, partialViews)
+                if (lastNotifiedListSignature[appWidgetId] != listSig) {
+                    lastNotifiedListSignature[appWidgetId] = listSig
+                    appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.mkt_listview)
+                }
+                return
+            }
+
             val views = RemoteViews(context.packageName, R.layout.alarmer_market_widget_layout)
 
             val refreshIntent = Intent(context, providerClass).apply {
@@ -407,6 +309,7 @@ object MarketWidgetSupport {
             )
             views.setOnClickPendingIntent(R.id.mkt_add_btn, addPending)
             views.setOnClickPendingIntent(R.id.mkt_empty_cta, addPending)
+            views.setOnClickPendingIntent(R.id.mkt_empty_container, addPending)
 
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -420,40 +323,6 @@ object MarketWidgetSupport {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.mkt_header_brand, openAppPending)
-
-            val prevIntent = Intent(context, providerClass).apply {
-                action = spec.actionPrev
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            }
-            val prevPending = PendingIntent.getBroadcast(
-                context,
-                spec.requestCodeBase + 100 + appWidgetId * 2,
-                prevIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.mkt_prev_btn, prevPending)
-
-            val nextIntent = Intent(context, providerClass).apply {
-                action = spec.actionNext
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            }
-            val nextPending = PendingIntent.getBroadcast(
-                context,
-                spec.requestCodeBase + 101 + appWidgetId * 2,
-                nextIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.mkt_next_btn, nextPending)
-
-            val (isDark, root, allActiveItems) = readThemeAndPayload(context)
-            val marketItems = allActiveItems.filter { resolveMarketGroup(it) == spec.group }
-            val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
-            val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            val usePersianDigits = if (prefs.contains("flutter.widget_persian_digits")) {
-                prefs.getBoolean("flutter.widget_persian_digits", false)
-            } else {
-                root?.optBoolean("persianDigits", false) ?: false
-            }
 
             // Theme styling
             views.setInt(
@@ -471,16 +340,6 @@ object MarketWidgetSupport {
                 "setBackgroundResource",
                 if (isDark) R.drawable.widget_live_pill_dark else R.drawable.widget_live_pill_light
             )
-            views.setInt(
-                R.id.mkt_prev_btn,
-                "setBackgroundResource",
-                if (isDark) R.drawable.widget_add_pill_dark else R.drawable.widget_add_pill_light
-            )
-            views.setInt(
-                R.id.mkt_next_btn,
-                "setBackgroundResource",
-                if (isDark) R.drawable.widget_add_pill_dark else R.drawable.widget_add_pill_light
-            )
 
             val primaryTextColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
             val secondaryTextColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
@@ -491,16 +350,13 @@ object MarketWidgetSupport {
             views.setTextColor(R.id.mkt_live_dot, accentColor)
             views.setTextColor(R.id.mkt_header_title, primaryTextColor)
             views.setTextColor(R.id.mkt_time_text, secondaryTextColor)
-            views.setTextColor(R.id.mkt_prev_btn, secondaryTextColor)
-            views.setTextColor(R.id.mkt_next_btn, secondaryTextColor)
-            views.setTextColor(R.id.mkt_page_label, secondaryTextColor)
             views.setTextColor(R.id.mkt_add_btn, addColor)
             views.setTextColor(R.id.mkt_refresh_btn, refreshColor)
 
             views.setTextViewText(R.id.mkt_header_title, spec.titleFa)
             views.setTextViewText(R.id.mkt_refresh_btn, "⟳")
 
-            if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
+            if (isLocked) {
                 val openPlansIntent = Intent(context, MainActivity::class.java).apply {
                     action = AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
                     putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
@@ -516,7 +372,6 @@ object MarketWidgetSupport {
                 )
                 views.setViewVisibility(R.id.mkt_grid_container, View.GONE)
                 views.setViewVisibility(R.id.mkt_empty_container, View.GONE)
-                views.setViewVisibility(R.id.mkt_pager_group, View.GONE)
                 views.setViewVisibility(R.id.mkt_add_btn, View.GONE)
                 views.setViewVisibility(R.id.mkt_refresh_btn, View.GONE)
                 views.setViewVisibility(R.id.mkt_locked_container, View.VISIBLE)
@@ -538,6 +393,7 @@ object MarketWidgetSupport {
                 )
                 views.setOnClickPendingIntent(R.id.mkt_locked_container, openPlansPending)
                 views.setOnClickPendingIntent(R.id.mkt_locked_cta, openPlansPending)
+                lastBoundStructuralState[appWidgetId] = structuralState
                 appWidgetManager.updateAppWidget(appWidgetId, views)
                 return
             }
@@ -545,20 +401,10 @@ object MarketWidgetSupport {
             views.setViewVisibility(R.id.mkt_locked_container, View.GONE)
             views.setViewVisibility(R.id.mkt_add_btn, View.VISIBLE)
             views.setViewVisibility(R.id.mkt_refresh_btn, View.VISIBLE)
-
-            val rawCount = marketItems.size.toString()
-            val countStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
-            val timeStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
-            val metaText = if (timeStr.isNotEmpty()) {
-                "• $countStr فعال • $timeStr"
-            } else {
-                "• $countStr فعال"
-            }
             views.setTextViewText(R.id.mkt_time_text, metaText)
 
-            if (marketItems.isEmpty()) {
+            if (isEmpty) {
                 views.setViewVisibility(R.id.mkt_grid_container, View.GONE)
-                views.setViewVisibility(R.id.mkt_pager_group, View.GONE)
                 views.setViewVisibility(R.id.mkt_empty_container, View.VISIBLE)
                 views.setTextViewText(R.id.mkt_empty_title, spec.emptyMsgFa)
                 views.setTextColor(R.id.mkt_empty_title, primaryTextColor)
@@ -569,6 +415,7 @@ object MarketWidgetSupport {
                     if (isDark) R.drawable.widget_add_pill_dark else R.drawable.widget_add_pill_light
                 )
                 views.setTextColor(R.id.mkt_empty_cta, addColor)
+                lastBoundStructuralState[appWidgetId] = structuralState
                 appWidgetManager.updateAppWidget(appWidgetId, views)
                 return
             }
@@ -576,176 +423,33 @@ object MarketWidgetSupport {
             views.setViewVisibility(R.id.mkt_empty_container, View.GONE)
             views.setViewVisibility(R.id.mkt_grid_container, View.VISIBLE)
 
-            val totalItems = marketItems.size
-            val totalPages = ((totalItems + TILES_PER_PAGE - 1) / TILES_PER_PAGE).coerceAtLeast(1)
-            val mktPrefs = context.getSharedPreferences(PREFS_MARKET, Context.MODE_PRIVATE)
-            val safePage = mktPrefs.getInt("${spec.group}_page_$appWidgetId", 0).coerceIn(0, totalPages - 1)
-
-            if (totalPages > 1) {
-                views.setViewVisibility(R.id.mkt_pager_group, View.VISIBLE)
-                views.setTextViewText(R.id.mkt_page_label, "${safePage + 1}/$totalPages")
-            } else {
-                views.setViewVisibility(R.id.mkt_pager_group, View.GONE)
+            val serviceIntent = Intent(context, AlarmerWidgetService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                putExtra(AlarmerWidgetService.EXTRA_WIDGET_MODE, AlarmerWidgetService.MODE_MARKET)
+                putExtra(AlarmerWidgetService.EXTRA_MARKET_GROUP, spec.group)
+                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
+            views.setRemoteAdapter(R.id.mkt_listview, serviceIntent)
 
-            val startIndex = safePage * TILES_PER_PAGE
-            for (slotIndex in 0 until TILES_PER_PAGE) {
-                val slot = SLOTS[slotIndex]
-                val itemIndex = startIndex + slotIndex
-                if (itemIndex < totalItems) {
-                    bindAlertTile(
-                        views = views,
-                        slot = slot,
-                        item = marketItems[itemIndex],
-                        isDark = isDark,
-                        openAppPending = openAppPending
-                    )
-                } else {
-                    bindEmptyTile(
-                        views = views,
-                        slot = slot,
-                        isDark = isDark,
-                        addPending = addPending
-                    )
-                }
+            val rowClickTemplateIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
+            val rowClickPending = PendingIntent.getActivity(
+                context,
+                spec.requestCodeBase + 500 + appWidgetId,
+                rowClickTemplateIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            )
+            views.setPendingIntentTemplate(R.id.mkt_listview, rowClickPending)
+
+            lastBoundStructuralState[appWidgetId] = structuralState
+            lastNotifiedListSignature[appWidgetId] = listSig
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
+            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.mkt_listview)
         } catch (_: Exception) {}
-    }
-
-    private fun bindAlertTile(
-        views: RemoteViews,
-        slot: TileSlots,
-        item: JSONObject,
-        isDark: Boolean,
-        openAppPending: PendingIntent
-    ) {
-        val symbol = item.optString("symbol", "—")
-        val price = item.optString("price", "—")
-        val targetText = item.optString("targetText", "").ifBlank {
-            item.optString("subtitle", "آلارم فعال")
-        }
-        val badge = item.optString("badge", "• 0.00%")
-        val isNeutral = item.optBoolean("isNeutral", false)
-        val isNearTarget = item.optBoolean("isNearTarget", false)
-        val isPositive = item.optBoolean("isPositive", false)
-        val proximity = item.optInt("proximity", 0).coerceIn(0, 100)
-        val isGoldState = isNearTarget || proximity >= 85
-
-        val tileBgRes = when {
-            isGoldState -> if (isDark) R.drawable.bento_tile_gold_dark else R.drawable.bento_tile_gold_light
-            isNeutral -> if (isDark) R.drawable.bento_tile_neutral_dark else R.drawable.bento_tile_neutral_light
-            isPositive -> if (isDark) R.drawable.bento_tile_green_dark else R.drawable.bento_tile_green_light
-            else -> if (isDark) R.drawable.bento_tile_red_dark else R.drawable.bento_tile_red_light
-        }
-        views.setInt(slot.tileId, "setBackgroundResource", tileBgRes)
-        views.setViewVisibility(slot.contentId, View.VISIBLE)
-        views.setViewVisibility(slot.emptyId, View.GONE)
-        views.setOnClickPendingIntent(slot.tileId, openAppPending)
-
-        val primaryColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
-        val secondaryColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
-
-        val priceSp = when {
-            price.length <= 8 -> 20f
-            price.length <= 11 -> 17.5f
-            price.length <= 14 -> 15.5f
-            else -> 13.5f
-        }
-
-        views.setTextViewText(slot.symbolId, symbol)
-        views.setTextColor(slot.symbolId, primaryColor)
-        views.setTextViewText(slot.priceId, price)
-        views.setTextColor(slot.priceId, primaryColor)
-        views.setTextViewTextSize(slot.priceId, TypedValue.COMPLEX_UNIT_SP, priceSp)
-        views.setTextViewText(slot.targetId, targetText)
-        views.setTextColor(slot.targetId, secondaryColor)
-
-        views.setTextViewText(slot.badgeId, badge)
-        when {
-            isGoldState -> {
-                views.setInt(
-                    slot.badgeId,
-                    "setBackgroundResource",
-                    if (isDark) R.drawable.badge_done_dark else R.drawable.badge_done_light
-                )
-                views.setTextColor(
-                    slot.badgeId,
-                    if (isDark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
-                )
-            }
-            isNeutral -> {
-                views.setInt(
-                    slot.badgeId,
-                    "setBackgroundResource",
-                    if (isDark) R.drawable.badge_neutral_dark else R.drawable.badge_neutral_light
-                )
-                views.setTextColor(
-                    slot.badgeId,
-                    if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
-                )
-            }
-            isPositive -> {
-                views.setInt(
-                    slot.badgeId,
-                    "setBackgroundResource",
-                    if (isDark) R.drawable.badge_green_dark else R.drawable.badge_green_light
-                )
-                views.setTextColor(
-                    slot.badgeId,
-                    if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
-                )
-            }
-            else -> {
-                views.setInt(
-                    slot.badgeId,
-                    "setBackgroundResource",
-                    if (isDark) R.drawable.badge_red_dark else R.drawable.badge_red_light
-                )
-                views.setTextColor(
-                    slot.badgeId,
-                    if (isDark) 0xFFF43F5E.toInt() else 0xFFDC2626.toInt()
-                )
-            }
-        }
-
-        val allBars = intArrayOf(
-            slot.barGreenDark,
-            slot.barRedDark,
-            slot.barGoldDark,
-            slot.barGreenLight,
-            slot.barRedLight,
-            slot.barGoldLight
-        )
-        val activeBarId = when {
-            isGoldState -> if (isDark) slot.barGoldDark else slot.barGoldLight
-            isNeutral || isPositive -> if (isDark) slot.barGreenDark else slot.barGreenLight
-            else -> if (isDark) slot.barRedDark else slot.barRedLight
-        }
-        for (barId in allBars) {
-            views.setViewVisibility(barId, if (barId == activeBarId) View.VISIBLE else View.GONE)
-        }
-        views.setProgressBar(activeBarId, 100, proximity, false)
-    }
-
-    private fun bindEmptyTile(
-        views: RemoteViews,
-        slot: TileSlots,
-        isDark: Boolean,
-        addPending: PendingIntent
-    ) {
-        views.setInt(
-            slot.tileId,
-            "setBackgroundResource",
-            if (isDark) R.drawable.bento_tile_empty_dark else R.drawable.bento_tile_empty_light
-        )
-        views.setViewVisibility(slot.contentId, View.GONE)
-        views.setViewVisibility(slot.emptyId, View.VISIBLE)
-        val mutedColor = if (isDark) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
-        views.setTextColor(slot.emptyPlusId, mutedColor)
-        views.setTextColor(slot.emptyLabelId, mutedColor)
-        views.setOnClickPendingIntent(slot.tileId, addPending)
     }
 }
 
@@ -780,9 +484,6 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
                     }
                 }.start()
             }
-            marketSpec.actionNext, marketSpec.actionPrev -> {
-                MarketWidgetSupport.handleReceive(context, intent, this::class.java, marketSpec)
-            }
             AlarmerAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
                 MarketWidgetSupport.updateAllWidgets(context, this::class.java, marketSpec)
             }
@@ -795,12 +496,14 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         for (appWidgetId in appWidgetIds) {
+            MarketWidgetSupport.clearBoundStateForWidget(appWidgetId)
             MarketWidgetSupport.updateAppWidget(
                 context,
                 appWidgetManager,
                 appWidgetId,
                 this::class.java,
-                marketSpec
+                marketSpec,
+                forceFullRebind = true
             )
         }
         if (AlarmerAppWidgetProvider.shouldAutoRefresh(context)) {
@@ -826,10 +529,5 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
                 }.start()
             }
         }
-    }
-
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        MarketWidgetSupport.onDeleted(context, appWidgetIds, marketSpec.group)
     }
 }
