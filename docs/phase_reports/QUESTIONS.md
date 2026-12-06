@@ -4,22 +4,13 @@ This file tracks all items requiring the project owner's confirmation, verificat
 
 ---
 
-## Account System (Section A: AC1–AC3b تکمیل و سبز — توقف پیش از AC4a مطابق قانون ۱۰)
+## Account System (Section A: AC1–AC4c پیاده‌سازی‌شده — توقف در CHECKPOINT-S)
 
-- **نتیجه‌ی اجرای کامل `server360`:** `IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests` ← **`1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s`** (**GREEN**).
+- **نتیجه‌ی قبلی `server360` (AC1–AC3b):** `IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests` ← **`1103 passed, 1 skipped, 8 warnings, 48 subtests passed in 73.65s`** (**GREEN**).
 - **نتیجه‌ی PC فلاتر (`e55dbe3`):** `check.ps1 -SkipPull` ← **`analyze: No issues found`, `+725 passed, 0 skipped, 0 failed`** (**GREEN**).
-- *(اصلاح جانبی انجام‌شده در `tests/test_telegram_login_handler.py`: ایمپورت mock فقط داخل `except ImportError` منتقل شد تا اجرای مجزای ۵ فایل هم دچار `MagicMock` شدن `CORSMiddleware` نشود.)*
 
-### Q1 (BLOCKER برای AC4a و AC4c) — تست‌های موجود با `user_id` غیرمهمان بدون session
-با `grep` در `tests/` مشخص شد چند فایل تست قدیمی‌تر بدون ارسال توکن `Authorization: Bearer` از `user_id`های غیرمهمان (مثل `u1`, `vip`, `user_alpha`, `user_beta`, `trader_active`, `merge_user`, `merge_user2`, `owner@example.com`, `p25_route@example.com`) روی مسیرها و توابع `alerts.py`، `user.py` و `devices.py` استفاده می‌کنند — از جمله:
-- از طریق HTTP `TestClient`: `tests/test_iran_bourse_api.py`، `tests/test_iran_bourse_validation_guard.py`، `tests/test_device_heartbeat.py`
-- از طریق فراخوانی مستقیم توابع route: `tests/test_user_telegram_isolation.py`، `tests/test_sync_mode.py`، `tests/test_duplicate_uuid_sync.py`، `tests/test_phase25_volume_progress.py` (و تست‌های همسان دیگری در `tests/`)
-
-وقتی `AUTH_ENFORCE=1` در AC4a و AC4c پیش‌فرض شود، اجرای کل `pytest` با این تست‌های قدیمی شکست می‌خورد مگر فایلی **خارج از لیست AC4a/AC4c** تغییر کند:
-- **گزینه‌ی ۱ (پیشنهادی — حداقل تغییر):** پیش‌فرض اجرای سرور و تنظیمات همچنان `AUTH_ENFORCE=1` بماند، و در `tests/conftest.py` (موقتی یا برای تست‌های غیرحساب) `AUTH_ENFORCE="0"` ست شود و هم‌زمان در `test_alerts_session_guard.py`، `test_account_claim_rebind.py` و `test_user_device_session_guard.py` صریحاً `AUTH_ENFORCE="1"` تست شود.
-- **گزینه‌ی ۲ (بازنویسی تست‌های قدیمی):** مجوز تغییر آن فایل‌های تست قدیمی داده شود تا برای `user_id` غیرمهمان، نشست بسازند/بفرستند یا از `user_default` استفاده کنند.
-
-**لطفاً انتخاب کنید: گزینه‌ی ۱ یا گزینه‌ی ۲؟**
+### Q1 — تست‌های موجود با `user_id` غیرمهمان بدون session (**RESOLVED — Option 1 accepted**)
+مالک گزینه‌ی ۱ را تأیید کرد: `AUTH_ENFORCE=1` در سرور پیش‌فرض است و `tests/conftest.py` برای تست‌های قدیمی غیرحساب `AUTH_ENFORCE=False` تنظیم می‌کند، در حالی که `test_alerts_session_guard.py`، `test_account_claim_rebind.py` و `test_user_device_session_guard.py` با `AUTH_ENFORCE=True` اجرا می‌شوند.
 
 ### Q2 — ممیزی `scripts/audit_user_ids.py` روی `server360` (**DONE**)
 خروجی واقعی روی `server360`:
@@ -33,14 +24,18 @@ Total alerts: 3
 ```
 هیچ شناسه‌ی غیرمهمان قدیمی در `alerts_data.json` وجود ندارد و نیازی به پاک‌سازی نیست.
 
-### Q3 (تأیید طراحی لینک روش دوم — بند ۳.۳ و AC6b)
-برای اتصال روش ورود دوم روی همان endpointهای `/api/auth/google` و `/api/auth/telegram/poll`، هدر اختیاری `Authorization: Bearer <session>` پشتیبانی شده است (اگر ارسال شود هویت به حساب جاری وصل می‌شود و در تعارض `409 {"status": "already_linked"}` برمی‌گرداند؛ اگر ارسال نشود ورود عادی انجام می‌شود). لطفاً تأیید کنید این طراحی مورد تأیید است.
+### Q3 — حالت لینک روش دوم روی `/api/auth/google` و `/api/auth/telegram/poll` (**APPROVED**)
+تأییدشده توسط مالک (پیاده‌سازی‌شده در AC2a/AC3a با هدر اختیاری `Authorization: Bearer <session>` و پاسخ `linked` / `409 already_linked`).
 
-### یادآوری PRهای لازم برای AC1–AC3b
-فایل‌های PR-gated تغییریافته تا اینجا (نیازمند برنچ/PR جداگانه، نه push مستقیم روی `main`):
-- AC2a: `requirements.txt`، `server.py`
-- AC2b: `app/security.py`
-- AC3b: `app/notifier/telegram.py`
+### وضعیت فعلی — `CHECKPOINT-S` (پیش از شروع بخش B / AC5a)
+- اجرای کامل `pytest` روی `server360` و تست `curl` برای اطمینان از `403` روی درخواست‌های غیرمهمان بدون session (دستورها در `docs/phase_reports/CHECKPOINT_S.md`).
+- **یادآوری PRهای لازم (فایل‌های PR-gated تغییریافته در Section A):**
+  - `requirements.txt`، `server.py` (AC2a)
+  - `app/security.py` (AC2b، AC4a)
+  - `app/notifier/telegram.py` (AC3b)
+  - `app/routes/alerts.py` (AC4a، AC4b)
+- تا تأیید صریح مالک روی `CHECKPOINT-S`، هیچ تغییری در `lib/` (فازهای AC5a–AC6d) انجام نمی‌شود.
+- همچنین پیش از رسیدن به **AC5c**، مقادیر واقعی `GOOGLE_CLIENT_IDS` / `GOOGLE_SERVER_CLIENT_ID`، `TELEGRAM_BOT_USERNAME` و نام نهایی `applicationId` / کیستور release لازم خواهد بود.
 
 ---
 

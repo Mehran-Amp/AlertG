@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.config import CHAT_ID_RE
-from app.security import API_DEP, mask_identifier
+from app.security import API_DEP, mask_identifier, optional_session, resolve_owner
 from app.models import UserTelegramUpdateRequest
 from app.state import _db_lock
 from app.storage import ALERTS_DB, USER_PROFILES_DB, save_alerts_to_disk_async, save_user_profiles_to_disk_async
@@ -12,8 +13,12 @@ router = APIRouter()
 
 @router.get("/api/user/{user_id}/telegram", dependencies=API_DEP)
 @router.get("/user/{user_id}/telegram", dependencies=API_DEP)
-async def get_user_telegram_status(user_id: str):
-    clean_uid = (user_id or "").strip().lower()
+async def get_user_telegram_status(
+    user_id: str,
+    session_acct: Optional[str] = Depends(optional_session),
+):
+    effective_owner = resolve_owner(user_id, session_acct)
+    clean_uid = effective_owner.strip().lower()
     async with _db_lock:
         profile = storage.USER_PROFILES_DB.get(clean_uid)
 
@@ -56,10 +61,16 @@ async def get_user_telegram_status(user_id: str):
 
 @router.post("/api/user/{user_id}/telegram", dependencies=API_DEP)
 @router.post("/user/{user_id}/telegram", dependencies=API_DEP)
-async def update_user_telegram_status(user_id: str, req: UserTelegramUpdateRequest):
-    clean_uid = (user_id or "").strip().lower()
-    if not clean_uid:
+async def update_user_telegram_status(
+    user_id: str,
+    req: UserTelegramUpdateRequest,
+    session_acct: Optional[str] = Depends(optional_session),
+):
+    raw_uid = (user_id or "").strip()
+    if not raw_uid:
         raise HTTPException(status_code=400, detail="Invalid user_id.")
+    effective_owner = resolve_owner(raw_uid, session_acct)
+    clean_uid = effective_owner.strip().lower()
 
     clean_chat = req.chat_id.strip() if req.chat_id is not None and req.chat_id != "" else None
     if clean_chat and not CHAT_ID_RE.match(clean_chat):

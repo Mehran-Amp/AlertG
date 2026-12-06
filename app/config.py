@@ -79,6 +79,8 @@ SERVICE_ACCOUNT_FILE = os.path.join(DATA_DIR, "serviceAccountKey.json") if DATA_
 
 GOOGLE_CLIENT_IDS = [c.strip() for c in os.getenv("GOOGLE_CLIENT_IDS", "").split(",") if c.strip()]
 TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
+# AC4a: Mandatory session enforcement for non-guest user_id (set 0 only for emergency rollback)
+AUTH_ENFORCE = os.getenv("AUTH_ENFORCE", "1").strip().lower() not in ("0", "false", "no", "off")
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_BOT_METADATA: Dict[str, Any] = {

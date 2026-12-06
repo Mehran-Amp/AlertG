@@ -107,6 +107,18 @@ def isolate_test_environment(tmp_path, monkeypatch, request):
     # explicitly via monkeypatch, which overrides this.
     if "test_ws_disabled" not in request.node.nodeid:
         monkeypatch.setattr(config, "WS_ENABLED", True)
+    # AC4a: AUTH_ENFORCE is enabled in production (default True). Keep existing
+    # pre-account legacy tests running without session fixtures unless the test
+    # explicitly exercises the new AC4a/AC4b/AC4c session guards.
+    if not any(
+        name in request.node.nodeid
+        for name in (
+            "test_alerts_session_guard",
+            "test_account_claim_rebind",
+            "test_user_device_session_guard",
+        )
+    ):
+        monkeypatch.setattr(config, "AUTH_ENFORCE", False)
     # Monkeypatch module-level overrides
     monkeypatch.setattr(sync_module, "CATALOG_FILE", test_cat)
     monkeypatch.setattr(sync_module, "CATALOG_SNAPSHOTS_DIR", test_snaps)

@@ -68,6 +68,44 @@ async def optional_session(authorization: Optional[str] = Header(None)) -> Optio
         raise HTTPException(status_code=401, detail={"status": "session_invalid"})
     return acct_id
 
+_warned_auth_enforce_disabled = False
+
+def resolve_owner(
+    user_id_param: Optional[str],
+    session_acct: Optional[str],
+    fcm_token: Optional[str] = None,
+) -> str:
+    """
+    Unified AC4a/AC4c ownership check for alerts, telegram profile, and device health routes.
+    - When AUTH_ENFORCE is disabled (emergency rollback 0), logs a warning once and allows legacy user_id.
+    - Guest (`user_id` empty or 'user_default') stays guest without session.
+    - Non-guest `user_id` without a valid session raises 403 {"status": "auth_required"}.
+    - Valid session always fixes effective owner to `acct_id` and rejects mismatched `user_id` with 403.
+    """
+    global _warned_auth_enforce_disabled
+    raw_uid = str(user_id_param).strip() if user_id_param is not None else ""
+    clean_session = (
+        session_acct.strip()
+        if isinstance(session_acct, str) and session_acct.strip()
+        else None
+    )
+
+    if not bool(getattr(config, "AUTH_ENFORCE", True)):
+        if not _warned_auth_enforce_disabled:
+            _warned_auth_enforce_disabled = True
+            logger.warning("⚠️ [AuthEnforce] AUTH_ENFORCE=0 active; allowing legacy non-guest requests without session")
+        return raw_uid or "user_default"
+
+    if clean_session is not None:
+        if raw_uid and raw_uid.lower() != clean_session.lower():
+            raise HTTPException(status_code=403, detail={"status": "auth_required"})
+        return clean_session
+
+    if not raw_uid or raw_uid.lower() == "user_default":
+        return "user_default"
+
+    raise HTTPException(status_code=403, detail={"status": "auth_required"})
+
 API_DEP = [Depends(require_api_key)]
 ADMIN_DEP = [Depends(require_admin)]
 

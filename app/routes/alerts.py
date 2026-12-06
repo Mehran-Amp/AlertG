@@ -7,7 +7,7 @@ import uuid
 import math
 from datetime import datetime, timezone
 from typing import Optional, List
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 from app.markets.common import normalize_symbol
 from app.config import (
@@ -15,12 +15,13 @@ from app.config import (
     MAX_ALERTS_PER_USER, MAX_NOTE_LEN
 )
 from app.security import (
-    API_DEP, _clamp_interval, _normalize_sync_item, mask_identifier
+    API_DEP, _clamp_interval, _normalize_sync_item, mask_identifier,
+    optional_session, resolve_owner,
 )
 from app.models import AlertCreate, Alert, AlertPublic
 from app.state import _db_lock
 from app.storage import ALERTS_DB, USER_PROFILES_DB, save_alerts_to_disk_async, save_user_profiles_to_disk_async
-from app.storage_transfer import is_token_transferred
+from app.storage_transfer import is_token_transferred, record_transfer
 from app.notifier.safety import is_safe_webhook_url_async
 from app.notifier.telegram import format_alert_registered_telegram_msg, send_telegram_alert
 from app.notifier.outbox import _spawn
@@ -155,7 +156,11 @@ def _to_alert_public(alert: Alert, now_dt: Optional[datetime] = None) -> AlertPu
 
 @router.post("/api/alerts", response_model=AlertPublic, dependencies=API_DEP)
 @router.post("/alerts", response_model=AlertPublic, dependencies=API_DEP)
-async def create_alert(alert_in: AlertCreate, response: Response = None):
+async def create_alert(
+    alert_in: AlertCreate,
+    response: Response = None,
+    session_acct: Optional[str] = Depends(optional_session),
+):
     alert_in.condition = (alert_in.condition or 'ABOVE').strip().upper()
     alert_in.exchange = (alert_in.exchange or '').strip().lower()
     alert_in.symbol = normalize_symbol(alert_in.symbol or '')
@@ -172,6 +177,8 @@ async def create_alert(alert_in: AlertCreate, response: Response = None):
             raise HTTPException(status_code=400, detail="delta_absolute must be a positive number.")
     if not alert_in.user_id.strip() or len(alert_in.user_id) > 128 or len(alert_in.fcm_token or "") > 512:
         raise HTTPException(status_code=400, detail="Invalid user_id or fcm_token.")
+    effective_owner = resolve_owner(alert_in.user_id, session_acct, alert_in.fcm_token)
+    alert_in.user_id = effective_owner
     if alert_in.fcm_token and is_token_transferred(alert_in.fcm_token):
         return JSONResponse(status_code=409, content={"status": "transferred"})
     if alert_in.telegram_chat_id:
@@ -213,9 +220,14 @@ async def create_alert(alert_in: AlertCreate, response: Response = None):
     if alert_in.note:
         alert_in.note = alert_in.note[:MAX_NOTE_LEN]
     rule_id = (alert_in.id or str(uuid.uuid4()))[:128]
+    auth_enforced = bool(getattr(config, "AUTH_ENFORCE", True))
     async with _db_lock:
         existing = next((a for a in storage.ALERTS_DB if a.id == rule_id), None)
         if existing:
+            if auth_enforced:
+                existing_owner = (existing.user_id or "user_default").strip().lower()
+                if existing_owner != "user_default" and existing_owner != effective_owner.lower():
+                    raise HTTPException(status_code=403, detail={"status": "auth_required"})
             sig_before = _trigger_signature(existing)
             sig_new = _trigger_signature(alert_in)
             if sig_before != sig_new:
@@ -352,9 +364,13 @@ async def create_alert(alert_in: AlertCreate, response: Response = None):
 
 @router.post("/api/alerts/sync", dependencies=API_DEP)
 @router.post("/alerts/sync", dependencies=API_DEP)
-async def sync_user_alerts(payload: dict):
-    user_id = str(payload.get('user_id') or 'user_default').strip()
+async def sync_user_alerts(
+    payload: dict,
+    session_acct: Optional[str] = Depends(optional_session),
+):
+    raw_user_id = str(payload.get('user_id') or 'user_default').strip()
     fcm_token = str(payload.get('fcm_token') or '').strip()
+    user_id = resolve_owner(raw_user_id, session_acct, fcm_token)
     alerts_data = payload.get('alerts', [])
     ack_supported_flag = bool(payload.get('ack_supported', False))
     sync_mode = str(payload.get('sync_mode') or 'mirror').strip().lower()
@@ -391,19 +407,39 @@ async def sync_user_alerts(payload: dict):
     backup_snapshot = None
     should_backup = sync_mode == 'mirror'  # SYNC-1b: only mirror can shrink
 
+    auth_enforced = bool(getattr(config, "AUTH_ENFORCE", True))
     async with _db_lock:
         uid_lower = user_id.lower()
         incoming_raw_ids = {item.get('id') for item in alerts_data if item.get('id')}
+        if auth_enforced and incoming_raw_ids:
+            for a in storage.ALERTS_DB:
+                if a.id in incoming_raw_ids:
+                    a_owner = (a.user_id or "user_default").strip().lower()
+                    if a_owner != "user_default" and a_owner != uid_lower:
+                        raise HTTPException(status_code=403, detail={"status": "auth_required"})
         existing_map = {}
         for a in storage.ALERTS_DB:
-            if (
-                (a.user_id or "").lower() == uid_lower
-                or (fcm_token and a.fcm_token == fcm_token)
-                or a.id in incoming_raw_ids
-            ):
-                prev = existing_map.get(a.id)
-                if prev is None or (a.last_checked_at or 0.0) >= (prev.last_checked_at or 0.0):
-                    existing_map[a.id] = a
+            a_uid_lower = (a.user_id or "").strip().lower()
+            if auth_enforced:
+                if uid_lower != "user_default":
+                    belongs = (a_uid_lower == uid_lower)
+                else:
+                    belongs = (
+                        a_uid_lower == "user_default"
+                        and ((fcm_token and a.fcm_token == fcm_token) or a.id in incoming_raw_ids)
+                    )
+                if not belongs:
+                    continue
+            else:
+                if not (
+                    a_uid_lower == uid_lower
+                    or (fcm_token and a.fcm_token == fcm_token)
+                    or a.id in incoming_raw_ids
+                ):
+                    continue
+            prev = existing_map.get(a.id)
+            if prev is None or (a.last_checked_at or 0.0) >= (prev.last_checked_at or 0.0):
+                existing_map[a.id] = a
 
         new_alerts_by_id = {}
         sync_warnings = []
@@ -566,32 +602,56 @@ async def sync_user_alerts(payload: dict):
         # UUID can never exist twice in ALERTS_DB (e.g. user_default FCM token rotation,
         # user_id casing differences, or guest-to-account handover).
         if sync_mode == 'mirror':
-            if uid_lower == 'user_default':
+            if auth_enforced:
+                if uid_lower == 'user_default':
+                    storage.ALERTS_DB[:] = [
+                        a for a in storage.ALERTS_DB
+                        if (
+                            (a.user_id or "user_default").strip().lower() != 'user_default'
+                            or (a.fcm_token != fcm_token and a.id not in incoming_ids)
+                        )
+                    ]
+                else:
+                    storage.ALERTS_DB[:] = [
+                        a for a in storage.ALERTS_DB
+                        if (a.user_id or "").strip().lower() != uid_lower
+                    ]
+            else:
+                if uid_lower == 'user_default':
+                    storage.ALERTS_DB[:] = [
+                        a for a in storage.ALERTS_DB
+                        if a.fcm_token != fcm_token and a.id not in incoming_ids
+                    ]
+                elif len(fcm_token) > 10:
+                    storage.ALERTS_DB[:] = [
+                        a for a in storage.ALERTS_DB
+                        if (
+                            (a.user_id or "").lower() != uid_lower
+                            and a.fcm_token != fcm_token
+                            and a.id not in incoming_ids
+                        )
+                    ]
+                else:
+                    storage.ALERTS_DB[:] = [
+                        a for a in storage.ALERTS_DB
+                        if (a.user_id or "").lower() != uid_lower and a.id not in incoming_ids
+                    ]
+
+        # For merge: replace any existing record with a matching id, keep all others, add new
+        if sync_mode == 'merge':
+            if auth_enforced:
                 storage.ALERTS_DB[:] = [
                     a for a in storage.ALERTS_DB
-                    if a.fcm_token != fcm_token and a.id not in incoming_ids
-                ]
-            elif len(fcm_token) > 10:
-                storage.ALERTS_DB[:] = [
-                    a for a in storage.ALERTS_DB
-                    if (
-                        (a.user_id or "").lower() != uid_lower
-                        and a.fcm_token != fcm_token
-                        and a.id not in incoming_ids
+                    if not (
+                        a.id in incoming_ids
+                        and (a.user_id or "user_default").strip().lower() == uid_lower
                     )
                 ]
             else:
                 storage.ALERTS_DB[:] = [
                     a for a in storage.ALERTS_DB
-                    if (a.user_id or "").lower() != uid_lower and a.id not in incoming_ids
+                    if a.id not in incoming_ids
                 ]
-
-        # For merge: replace any existing record with a matching id, keep all others, add new
-        if sync_mode == 'merge':
-            storage.ALERTS_DB[:] = [
-                a for a in storage.ALERTS_DB
-                if a.id not in incoming_ids
-            ]
         storage.ALERTS_DB.extend(new_alerts)
 
         if user_id.lower() != 'user_default':
@@ -662,22 +722,59 @@ async def sync_user_alerts(payload: dict):
 
 @router.delete("/api/alerts", dependencies=API_DEP)
 @router.delete("/alerts", dependencies=API_DEP)
-async def clear_all_alerts(user_id: Optional[str] = None, fcm_token: Optional[str] = None):
-    async with _db_lock:
-        if fcm_token:
-            storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.fcm_token != fcm_token]
-        elif user_id:
-            storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.user_id != user_id]
-        else:
+async def clear_all_alerts(
+    user_id: Optional[str] = None,
+    fcm_token: Optional[str] = None,
+    session_acct: Optional[str] = Depends(optional_session),
+):
+    auth_enforced = bool(getattr(config, "AUTH_ENFORCE", True))
+    clean_fcm = (fcm_token or "").strip() or None
+    if auth_enforced:
+        effective_owner = resolve_owner(user_id, session_acct, clean_fcm)
+        eff_lower = effective_owner.lower()
+        if eff_lower == "user_default" and not clean_fcm:
             raise HTTPException(status_code=400, detail="user_id or fcm_token is required.")
+        async with _db_lock:
+            if eff_lower != "user_default":
+                if clean_fcm:
+                    storage.ALERTS_DB[:] = [
+                        a for a in storage.ALERTS_DB
+                        if not ((a.user_id or "").strip().lower() == eff_lower and a.fcm_token == clean_fcm)
+                    ]
+                else:
+                    storage.ALERTS_DB[:] = [
+                        a for a in storage.ALERTS_DB
+                        if (a.user_id or "").strip().lower() != eff_lower
+                    ]
+            else:
+                storage.ALERTS_DB[:] = [
+                    a for a in storage.ALERTS_DB
+                    if not (
+                        (a.user_id or "user_default").strip().lower() == "user_default"
+                        and a.fcm_token == clean_fcm
+                    )
+                ]
+    else:
+        async with _db_lock:
+            if fcm_token:
+                storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.fcm_token != fcm_token]
+            elif user_id:
+                storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.user_id != user_id]
+            else:
+                raise HTTPException(status_code=400, detail="user_id or fcm_token is required.")
     await save_alerts_to_disk_async(storage.ALERTS_DB)
     print("🧹 [API] Alerts purged from server.")
     return {"status": "cleared", "total_alerts": len(storage.ALERTS_DB)}
 
 @router.get("/api/alerts/{user_id}", response_model=List[AlertPublic], dependencies=API_DEP)
 @router.get("/alerts/{user_id}", response_model=List[AlertPublic], dependencies=API_DEP)
-async def get_user_alerts(user_id: str, fcm_token: Optional[str] = None):
-    clean_uid = (user_id or "").strip().lower()
+async def get_user_alerts(
+    user_id: str,
+    fcm_token: Optional[str] = None,
+    session_acct: Optional[str] = Depends(optional_session),
+):
+    effective_owner = resolve_owner(user_id, session_acct, fcm_token)
+    clean_uid = effective_owner.strip().lower()
     clean_fcm = (fcm_token or "").strip()
 
     async with _db_lock:
@@ -720,15 +817,80 @@ async def get_user_alerts(user_id: str, fcm_token: Optional[str] = None):
 
     return [_to_alert_public(a) for a in results]
  
+async def rebind_account_alerts(acct_id: str, new_fcm_token: str) -> int:
+    """
+    AC4b: Rebinds all alerts owned by `acct_id` to `new_fcm_token` when the user signs in
+    on a device supplying `new_fcm_token`. Records each distinct previous token as
+    transferred via `storage_transfer.record_transfer` (which preserves anti-ping-pong
+    reverse unblocking) and notifies the delivery outbox once per rebound alert.
+    Idempotent: returns 0 without disk/ledger writes when nothing changed.
+    """
+    clean_acct = (acct_id or "").strip()
+    clean_new = (new_fcm_token or "").strip()
+    if not clean_acct or clean_acct.lower() == "user_default" or len(clean_new) < 5:
+        return 0
+
+    acct_lower = clean_acct.lower()
+    rebound_ids: List[str] = []
+    old_tokens: List[str] = []
+    seen_old = set()
+
+    async with _db_lock:
+        for a in storage.ALERTS_DB:
+            if (a.user_id or "").strip().lower() != acct_lower:
+                continue
+            curr_tok = (a.fcm_token or "").strip()
+            if curr_tok == clean_new:
+                continue
+            if curr_tok and curr_tok not in seen_old:
+                seen_old.add(curr_tok)
+                old_tokens.append(curr_tok)
+            a.fcm_token = clean_new
+            if getattr(a, "id", None):
+                rebound_ids.append(a.id)
+
+    if not rebound_ids:
+        return 0
+
+    await save_alerts_to_disk_async(storage.ALERTS_DB)
+
+    for old_tok in old_tokens:
+        record_transfer(old_tok, clean_new)
+
+    for aid in rebound_ids:
+        try:
+            from app.notifier.outbox import on_alert_token_updated
+            on_alert_token_updated(aid, clean_new)
+        except Exception:
+            pass
+
+    return len(rebound_ids)
+
+
 @router.post("/api/alerts/claim", dependencies=API_DEP)
 @router.post("/alerts/claim", dependencies=API_DEP)
-async def claim_guest_alerts(payload: dict):
+async def claim_guest_alerts(
+    payload: dict,
+    session_acct: Optional[str] = Depends(optional_session),
+):
     """
-    Explicitly claims guest alerts belonging to 'user_default' for the caller's user_id,
-    requiring strict, exact match of the device FCM token.
+    Explicitly claims guest alerts belonging to 'user_default' for the authenticated account
+    (session_acct when AUTH_ENFORCE=1), requiring strict, exact match of the device FCM token.
     Alerts without an FCM token or with mismatched tokens are NEVER transferred.
     """
-    target_uid = str(payload.get("user_id") or "").strip().lower()
+    auth_enforced = bool(getattr(config, "AUTH_ENFORCE", True))
+    clean_sess = (
+        session_acct.strip()
+        if isinstance(session_acct, str) and session_acct.strip()
+        else None
+    )
+    if auth_enforced:
+        if clean_sess is None:
+            raise HTTPException(status_code=403, detail={"status": "auth_required"})
+        target_uid = clean_sess.lower()
+    else:
+        target_uid = str(payload.get("user_id") or "").strip().lower()
+
     clean_fcm = str(payload.get("fcm_token") or "").strip()
 
     if not target_uid or target_uid == "user_default" or not clean_fcm or len(clean_fcm) < 5:
@@ -764,9 +926,33 @@ async def claim_guest_alerts(payload: dict):
 
 @router.delete("/api/alerts/{alert_id}", dependencies=API_DEP)
 @router.delete("/alerts/{alert_id}", dependencies=API_DEP)
-async def delete_alert(alert_id: str):
+async def delete_alert(
+    alert_id: str,
+    fcm_token: Optional[str] = None,
+    session_acct: Optional[str] = Depends(optional_session),
+):
     clean_id = (alert_id or "").strip()
+    clean_fcm = (fcm_token or "").strip() or None
+    clean_sess = (
+        session_acct.strip()
+        if isinstance(session_acct, str) and session_acct.strip()
+        else None
+    )
+    auth_enforced = bool(getattr(config, "AUTH_ENFORCE", True))
     async with _db_lock:
-        storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.id != clean_id]
+        if not auth_enforced:
+            storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.id != clean_id]
+        else:
+            target = next((a for a in storage.ALERTS_DB if a.id == clean_id), None)
+            if target is None:
+                raise HTTPException(status_code=404, detail="Alert not found.")
+            owner_uid = (target.user_id or "user_default").strip().lower()
+            if owner_uid != "user_default":
+                if clean_sess is None or clean_sess.lower() != owner_uid:
+                    raise HTTPException(status_code=403, detail={"status": "auth_required"})
+            else:
+                if clean_fcm and (target.fcm_token or "").strip() != clean_fcm:
+                    raise HTTPException(status_code=403, detail={"status": "auth_required"})
+            storage.ALERTS_DB[:] = [a for a in storage.ALERTS_DB if a.id != clean_id]
     await save_alerts_to_disk_async(storage.ALERTS_DB)
     return {"status": "deleted", "id": clean_id}

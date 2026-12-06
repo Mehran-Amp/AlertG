@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 
 from app.config import DATA_DIR
-from app.security import API_DEP
+from app.security import API_DEP, optional_session, resolve_owner
 
 router = APIRouter()
 
@@ -67,14 +67,18 @@ class DeviceHeartbeatPayload(BaseModel):
 
 @router.post("/api/device/heartbeat", dependencies=API_DEP)
 @router.post("/device/heartbeat", dependencies=API_DEP)
-def record_device_heartbeat(payload: DeviceHeartbeatPayload):
+def record_device_heartbeat(
+    payload: DeviceHeartbeatPayload,
+    session_acct: Optional[str] = Depends(optional_session),
+):
     """
     Records periodic heartbeat from device service isolate (Phase 3A-1).
     Stores latest health indicators atomically on disk.
     """
-    clean_uid = payload.user_id.strip().lower()
-    if not clean_uid:
+    raw_uid = payload.user_id.strip()
+    if not raw_uid:
         raise HTTPException(status_code=400, detail="user_id is required")
+    clean_uid = resolve_owner(raw_uid, session_acct).strip().lower()
 
     tail = (payload.fcm_token_tail or "").strip()
     if len(tail) > 6:
@@ -107,11 +111,14 @@ def record_device_heartbeat(payload: DeviceHeartbeatPayload):
 
 @router.get("/api/device/health/{user_id}", dependencies=API_DEP)
 @router.get("/device/health/{user_id}", dependencies=API_DEP)
-def get_device_health(user_id: str):
+def get_device_health(
+    user_id: str,
+    session_acct: Optional[str] = Depends(optional_session),
+):
     """
     Retrieves the latest device health record for a user (Phase 3A-1).
     """
-    clean_uid = str(user_id).strip().lower()
+    clean_uid = resolve_owner(user_id, session_acct).strip().lower()
     record = DEVICE_HEALTH.get(clean_uid)
     if not record:
         raise HTTPException(status_code=404, detail=f"No device health records found for user '{user_id}'")

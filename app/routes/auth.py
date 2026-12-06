@@ -17,6 +17,7 @@ import app.config as config
 import app.storage as storage
 from app.notifier import journal, outbox
 from app.routes import devices as devices_mod
+from app.routes.alerts import rebind_account_alerts
 from app.security import API_DEP, extract_bearer_token, optional_session, require_session
 from app.state import _db_lock, _prof_lock
 from app.storage import save_alerts_to_disk_async, save_user_profiles_to_disk_async
@@ -53,6 +54,7 @@ class GoogleAuthRequest(BaseModel):
 class TelegramPollRequest(BaseModel):
     nonce: str
     poll_secret: str
+    fcm_token: Optional[str] = None
 
 
 def _now() -> float:
@@ -206,7 +208,10 @@ async def auth_google(
         subject,
         email=email,
     )
-    session_token = await accounts.create_session(acct_id, fcm_token=req.fcm_token)
+    clean_fcm = str(req.fcm_token or "").strip() or None
+    session_token = await accounts.create_session(acct_id, fcm_token=clean_fcm)
+    if clean_fcm:
+        await rebind_account_alerts(acct_id, clean_fcm)
     providers = await _provider_names(acct_id)
     return _no_store_json({
         "session_token": session_token,
@@ -379,7 +384,10 @@ async def auth_telegram_poll(
         tg_uid,
         username=tg_username,
     )
-    session_token = await accounts.create_session(acct_id)
+    clean_fcm = str(req.fcm_token or "").strip() or None
+    session_token = await accounts.create_session(acct_id, fcm_token=clean_fcm)
+    if clean_fcm:
+        await rebind_account_alerts(acct_id, clean_fcm)
     providers = await _provider_names(acct_id)
     return _no_store_json({
         "status": "ok",
