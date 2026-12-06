@@ -1,7 +1,7 @@
 # Phase AC5a — `AuthService` و ذخیره‌ی امن `session_token`
 
-- **وضعیت:** PENDING_PC_VERIFY (کد و تست‌ها در کانتینر نوشته شدند؛ به‌علت نبودن Flutter SDK در کانتینر، اجرای `flutter pub get`، `flutter analyze` و `flutter test` روی PC مالک لازم است. فایل PR-gated: `pubspec.yaml`)
-- **کامیت(ها) / شاخه:** در محیط کانتینر `.git` وجود ندارد. **PR لازم است** (`pubspec.yaml`). نام شاخه‌ی پیشنهادی: `feat/ac5a-auth-service-storage` و پیام کامیت: `feat(AC5a): add AuthService and secure session token storage`
+- **وضعیت:** DONE (تأییدشده روی PC مالک — فایل PR-gated: `pubspec.yaml`)
+- **کامیت(ها) / شاخه:** `3c6b82e` روی برنچ/PR شامل `pubspec.yaml` (**PR لازم** برای `pubspec.yaml`)
 - **فایل‌های تغییریافته / اضافه‌شده:**
   - `pubspec.yaml` (افزودن `flutter_secure_storage: ^9.2.2` — PR لازم)
   - `lib/core/services/auth_service.dart` (جدید — `AuthStatus`، `AuthState`، `AuthSecureStorage`، `FlutterAuthSecureStorage` و `AuthService`)
@@ -19,21 +19,31 @@
 - هنوز هیچ UI یا تماس شبکه‌ای در این فاز اضافه نشده است.
 
 ## تست‌های اجراشده (خروجی واقعی)
-- در محیط کانتینر Flutter SDK نصب نیست (`which flutter dart` خالی است).
-- دستورات مورد نیاز روی PC مالک:
-```powershell
-flutter pub get
-flutter analyze --no-pub lib test
-flutter test --no-pub test/auth_service_test.dart
+- روی PC مالک (`3c6b82e`):
+```text
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> flutter test --no-pub test/auth_service_test.dart
+Flutter assets will be downloaded from https://storage.flutter-io.cn. Make sure you trust this source!
+00:12 +4: All tests passed!
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+Running flutter analyze ...
+Running flutter test ... (this can take a minute or two)
+
+================= SUMMARY =================
+commit : 3c6b82e (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +729 passed, 0 skipped, 0 failed
+time   : 0m 46s
+
+logs   : C:\Users\0XFARI~1\AppData\Local\Temp\alertg_check_analyze.log
+         C:\Users\0XFARI~1\AppData\Local\Temp\alertg_check_test.log
+RESULT : GREEN
 ```
-*(و پس از آن `check.ps1 -SkipPull` برای اطمینان از سبز بودن همه‌ی تست‌های ۷۲۵+ اپ).*
 
 ## تصمیم‌های فنی
 - تعریف رابط `AuthSecureStorage` با پیاده‌سازی پیش‌فرض `FlutterAuthSecureStorage` و سازنده‌ی تزریق‌پذیر در `AuthService` اجازه می‌دهد هم تک‌نمونه‌ی `AuthService.instance` در اپ کار کند و هم تست‌های واحد کاملاً بدون کانال پلتفرم با fake storage اجرا شوند.
 
 ## ریسک‌ها
-- بعد از افزودن `flutter_secure_storage` در `pubspec.yaml` باید حتماً پیش از `flutter analyze --no-pub` یک بار `flutter pub get` اجرا شود؛ در اندروید `minSdk = 24` قبلاً از حداقل نیاز پکیج (`18`) بالاتر است.
+- بعد از افزودن `flutter_secure_storage` در `pubspec.yaml`، `flutter pub get` با منبع `storage.flutter-io.cn` روی PC مالک با موفقیت انجام شد. فایل `pubspec.yaml` همچنان نیازمند PR جداگانه است.
 
 ## نیاز به تست دستی مالک
-1. باز کردن PR جداگانه برای `pubspec.yaml`.
-2. اجرای `flutter pub get` و `check.ps1 -SkipPull` روی سیستم ویندوز و ارسال خروجی.
+1. اطمینان از ماندن `pubspec.yaml` روی PR جداگانه پیش از merge به `main`.

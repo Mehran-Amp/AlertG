@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../features/alert_engine/models/alert_rule.dart';
 import '../../features/alert_engine/repositories/json_alert_rule_repository.dart';
 import '../../features/watchlist/pages/create_alert_flow.dart' show CheckUnit;
+import 'auth_service.dart';
 import 'fcm_notification_service.dart';
 import 'service_logger.dart';
 
@@ -210,6 +211,22 @@ class ServerAlertService {
     transferredNoticePending.value = false;
   }
 
+  /// Phase AC5b: fires (`true`) when the server returns `401 session_invalid`
+  /// and the device reverts from signed-in to guest without deleting local alerts.
+  static final ValueNotifier<bool> sessionExpiredNoticePending = ValueNotifier<bool>(false);
+
+  /// Marks the session-expired notice as consumed.
+  static void markSessionExpiredNoticeConsumed() {
+    sessionExpiredNoticePending.value = false;
+  }
+
+  /// Test-only hook: inject an [AuthService] instance (e.g. with fake storage).
+  @visibleForTesting
+  static AuthService? authServiceForTesting;
+
+  static AuthService get _activeAuthService =>
+      authServiceForTesting ?? AuthService.instance;
+
   /// Phase D2 fix: cancels any armed sync retry timer, invalidates in-flight syncs,
   /// and deletes pending-sync / baseline markers when the user erases all device data.
   static Future<void> clearPendingSyncStateForReset() async {
@@ -228,6 +245,7 @@ class ServerAlertService {
     _transferHandlingInFlight = null;
     _lastRotatedFromToken = null;
     transferredNoticePending.value = false;
+    sessionExpiredNoticePending.value = false;
     await _clearSyncFlag();
     await deleteBaseline();
   }
@@ -265,7 +283,9 @@ class ServerAlertService {
     }
   }
 
-  /// Centralized headers builder for internal Python server endpoints
+  /// Centralized headers builder for internal Python server endpoints.
+  /// AC5b: attaches `Authorization: Bearer <sessionToken>` when signed in;
+  /// leaves guest requests without any `Authorization` header.
   static Map<String, String> _buildHeaders({Map<String, String>? extra}) {
     final map = <String, String>{
       'Content-Type': 'application/json',
@@ -273,10 +293,70 @@ class ServerAlertService {
     if (_apiKey.isNotEmpty) {
       map['X-API-Key'] = _apiKey;
     }
+    final sessionToken = _activeAuthService.sessionToken?.trim();
+    if (sessionToken != null && sessionToken.isNotEmpty) {
+      map['Authorization'] = 'Bearer $sessionToken';
+    }
     if (extra != null) {
       map.addAll(extra);
     }
     return map;
+  }
+
+  static String? _extractResponseStatus(http.Response response) {
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map) {
+        final topStatus = decoded['status'];
+        if (topStatus is String && topStatus.trim().isNotEmpty) {
+          return topStatus.trim();
+        }
+        final detail = decoded['detail'];
+        if (detail is Map) {
+          final detailStatus = detail['status'];
+          if (detailStatus is String && detailStatus.trim().isNotEmpty) {
+            return detailStatus.trim();
+          }
+        } else if (detail is String && detail.trim().isNotEmpty) {
+          return detail.trim();
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// AC5b: handles `401 session_invalid` (reverts to guest without deleting
+  /// local alerts and triggers [sessionExpiredNoticePending]) and logs unexpected
+  /// `403 auth_required` without disrupting guest mode or 409/X1 handling.
+  static Future<void> _handleAuthResponse(http.Response response) async {
+    if (response.statusCode == 401) {
+      final status = _extractResponseStatus(response);
+      if (status == 'session_invalid') {
+        final hadSession = _activeAuthService.isSignedIn ||
+            (_activeAuthService.sessionToken?.isNotEmpty ?? false);
+        await _activeAuthService.clear();
+        sessionExpiredNoticePending.value = true;
+        debugPrint(
+          '⚠️ [Auth] Session expired/invalid (401 session_invalid); reverted to guest.',
+        );
+        ServiceLogger.log(
+          'auth.session',
+          '401 session_invalid (hadSession=$hadSession) -> cleared to guest',
+        ).ignore();
+      }
+    } else if (response.statusCode == 403) {
+      final status = _extractResponseStatus(response);
+      if (status == 'auth_required') {
+        final isGuest = !_activeAuthService.isSignedIn;
+        debugPrint(
+          '⚠️ [Auth] Unexpected 403 auth_required (isGuest=$isGuest); keeping guest behavior.',
+        );
+        ServiceLogger.log(
+          'auth.guard',
+          'unexpected 403 auth_required (isGuest=$isGuest)',
+        ).ignore();
+      }
+    }
   }
 
   /// Resolves the actual effective base URL (supports web origin, local server, or configured URL)
@@ -327,6 +407,8 @@ class ServerAlertService {
     _transferHandlingInFlight = null;
     _lastRotatedFromToken = null;
     transferredNoticePending.value = false;
+    sessionExpiredNoticePending.value = false;
+    authServiceForTesting = null;
     httpClientForTesting = null;
     clockForTesting = null;
     _lastServerStatusRefreshAt = null;
@@ -535,6 +617,7 @@ class ServerAlertService {
           errorCode: TransferErrorCode.rateLimited,
         );
       }
+      await _handleAuthResponse(response);
       return const TransferCreateResult(
         ok: false,
         errorCode: TransferErrorCode.serverError,
@@ -635,6 +718,7 @@ class ServerAlertService {
           errorCode: TransferErrorCode.rateLimited,
         );
       }
+      await _handleAuthResponse(response);
       return const TransferRedeemResult(
         ok: false,
         errorCode: TransferErrorCode.serverError,
@@ -716,6 +800,7 @@ class ServerAlertService {
           statusCode: response.statusCode,
         );
       }
+      await _handleAuthResponse(response);
       return DeviceEraseResult(
         ok: false,
         statusCode: response.statusCode,
@@ -896,23 +981,42 @@ class ServerAlertService {
   static Future<http.Response> get(String endpoint, {Map<String, String>? headers}) async {
     final base = effectiveBaseUrl;
     final url = Uri.parse('$base${endpoint.startsWith('/') ? endpoint : '/$endpoint'}');
-    return await http.get(url, headers: _buildHeaders(extra: headers)).timeout(const Duration(seconds: 10));
+    final client = httpClientForTesting;
+    final response = await (client != null
+            ? client.get(url, headers: _buildHeaders(extra: headers))
+            : http.get(url, headers: _buildHeaders(extra: headers)))
+        .timeout(const Duration(seconds: 10));
+    await _handleAuthResponse(response);
+    return response;
   }
 
   /// Generic HTTP POST helper
   static Future<http.Response> post(String endpoint, {Map<String, dynamic>? body, Map<String, String>? headers}) async {
     final base = effectiveBaseUrl;
     final url = Uri.parse('$base${endpoint.startsWith('/') ? endpoint : '/$endpoint'}');
-    return await http.post(
-      url,
-      headers: _buildHeaders(extra: headers),
-      body: body != null ? jsonEncode(body) : null,
-    ).timeout(const Duration(seconds: 10));
+    final client = httpClientForTesting;
+    final response = await (client != null
+            ? client.post(
+                url,
+                headers: _buildHeaders(extra: headers),
+                body: body != null ? jsonEncode(body) : null,
+              )
+            : http.post(
+                url,
+                headers: _buildHeaders(extra: headers),
+                body: body != null ? jsonEncode(body) : null,
+              ))
+        .timeout(const Duration(seconds: 10));
+    await _handleAuthResponse(response);
+    return response;
   }
 
   /// Helper to handle response status codes with friendly Iranian error messages
   static String _parseErrorMessage(http.Response response) {
     if (response.statusCode == 401) {
+      if (_extractResponseStatus(response) == 'session_invalid') {
+        return 'نشست شما منقضی شد (401)';
+      }
       return 'کلید دسترسی API نامعتبر است (401)';
     } else if (response.statusCode == 503) {
       return 'سرویس سرور آلارم تنظیم نشده است (503)';
@@ -922,8 +1026,15 @@ class ServerAlertService {
     return 'خطای پاسخ سرور (کد ${response.statusCode})';
   }
 
-  /// Returns the effective user identifier (e.g. userEmail from settings or Google auth)
+  /// Returns the effective user identifier (`acct_id` when signed in, else guest settings/`user_default`).
   static Future<String> getEffectiveUserId() async {
+    final auth = _activeAuthService;
+    if (auth.isSignedIn) {
+      final acct = auth.acctId?.trim();
+      if (acct != null && acct.isNotEmpty) {
+        return acct;
+      }
+    }
     try {
       final dir = await getApplicationDocumentsDirectory();
       final sFile = File('${dir.path}/settings.json');
@@ -1099,8 +1210,12 @@ class ServerAlertService {
               r.exchangeId.toLowerCase() != 'coinex')
           .toList();
 
-      // Retrieve userEmail & telegram_chat_id from settings.json
-      String effectiveUserId = userId ?? 'user_default';
+      // Retrieve acctId (when signed in) or guest settings & telegram_chat_id
+      final auth = _activeAuthService;
+      final signedInAcct = auth.isSignedIn ? auth.acctId?.trim() : null;
+      String effectiveUserId = (signedInAcct != null && signedInAcct.isNotEmpty)
+          ? signedInAcct
+          : (userId ?? 'user_default');
       String? telegramChatId;
       try {
         final dir = await getApplicationDocumentsDirectory();
@@ -1108,9 +1223,11 @@ class ServerAlertService {
         if (sFile.existsSync()) {
           final sData = jsonDecode(sFile.readAsStringSync());
           telegramChatId = sData['telegramChatId'] as String?;
-          final savedEmail = sData['userEmail'] as String?;
-          if (savedEmail != null && savedEmail.trim().isNotEmpty) {
-            effectiveUserId = savedEmail.trim().toLowerCase();
+          if (signedInAcct == null || signedInAcct.isEmpty) {
+            final savedEmail = sData['userEmail'] as String?;
+            if (savedEmail != null && savedEmail.trim().isNotEmpty) {
+              effectiveUserId = savedEmail.trim().toLowerCase();
+            }
           }
         }
       } catch (_) {}
@@ -1207,7 +1324,16 @@ class ServerAlertService {
         await _handleDeviceTransferred(failedToken: fcmToken);
         return false;
       } else {
+        await _handleAuthResponse(response);
         debugPrint('❌ Sync error: ${_parseErrorMessage(response)}');
+        if (response.statusCode == 401 &&
+            _extractResponseStatus(response) == 'session_invalid') {
+          return false;
+        }
+        if (response.statusCode == 403 &&
+            _extractResponseStatus(response) == 'auth_required') {
+          return false;
+        }
         _scheduleRetry();
       }
     } catch (e) {
@@ -1276,7 +1402,8 @@ class ServerAlertService {
         'fcm_token': token,
       });
 
-      final effectiveClient = client ?? http.Client();
+      final injectedClient = client ?? httpClientForTesting;
+      final effectiveClient = injectedClient ?? http.Client();
       try {
         final headers = _buildHeaders(extra: {
           if (apiKey != null && apiKey.isNotEmpty) 'X-API-Key': apiKey,
@@ -1295,10 +1422,11 @@ class ServerAlertService {
           debugPrint('🎉 [ClaimAlerts] Claimed $claimedCount guest alert(s) for $cleanUid');
           return claimedCount;
         } else {
+          await _handleAuthResponse(response);
           debugPrint('⚠️ [ClaimAlerts] Claim failed HTTP ${response.statusCode}: ${response.body}');
         }
       } finally {
-        if (client == null) {
+        if (injectedClient == null) {
           effectiveClient.close();
         }
       }
@@ -1562,6 +1690,7 @@ class ServerAlertService {
           return imported;
         }
       } else {
+        await _handleAuthResponse(response);
         debugPrint('⚠️ Restore alerts error: ${_parseErrorMessage(response)}');
       }
     } catch (e) {
@@ -1574,7 +1703,14 @@ class ServerAlertService {
   static Future<bool> purgeAllServerAlerts() async {
     try {
       final url = Uri.parse('$effectiveBaseUrl/api/alerts');
-      final response = await http.delete(url, headers: _buildHeaders()).timeout(const Duration(seconds: 5));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.delete(url, headers: _buildHeaders())
+              : http.delete(url, headers: _buildHeaders()))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) {
+        await _handleAuthResponse(response);
+      }
       return response.statusCode == 200;
     } catch (_) {
       return false;
@@ -1650,10 +1786,16 @@ class ServerAlertService {
         }
       } catch (_) {}
 
+      final auth = _activeAuthService;
+      final signedInAcct = auth.isSignedIn ? auth.acctId?.trim() : null;
+      final effectiveUserId = (signedInAcct != null && signedInAcct.isNotEmpty)
+          ? signedInAcct
+          : userId;
+
       final url = Uri.parse('$effectiveBaseUrl/api/alerts');
       final payload = {
         if (ruleId != null && ruleId.isNotEmpty) 'id': ruleId,
-        'user_id': userId,
+        'user_id': effectiveUserId,
         'exchange': exchange.toLowerCase(),
         'symbol': symbol.toUpperCase(),
         'target_price': targetPrice,
@@ -1709,6 +1851,7 @@ class ServerAlertService {
         await _handleDeviceTransferred(failedToken: fcmToken);
         return false;
       } else {
+        await _handleAuthResponse(response);
         debugPrint('❌ Failed to create alert on server: ${_parseErrorMessage(response)}');
       }
     } catch (e) {
@@ -1721,12 +1864,17 @@ class ServerAlertService {
   static Future<List<Map<String, dynamic>>> fetchUserAlerts(String userId) async {
     try {
       final url = Uri.parse('$effectiveBaseUrl/api/alerts/$userId');
-      final response = await http.get(url, headers: _buildHeaders()).timeout(const Duration(seconds: 10));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.get(url, headers: _buildHeaders())
+              : http.get(url, headers: _buildHeaders()))
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
         return data.cast<Map<String, dynamic>>();
       } else {
+        await _handleAuthResponse(response);
         debugPrint('❌ Fetch user alerts failed: ${_parseErrorMessage(response)}');
       }
     } catch (e) {
@@ -1836,7 +1984,10 @@ class ServerAlertService {
               ? client.get(url, headers: _buildHeaders())
               : http.get(url, headers: _buildHeaders()))
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return 0;
+      if (response.statusCode != 200) {
+        await _handleAuthResponse(response);
+        return 0;
+      }
       final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! List) return 0;
 
@@ -1969,12 +2120,17 @@ class ServerAlertService {
   static Future<bool> deleteAlertFromServer(String alertId) async {
     try {
       final url = Uri.parse('$effectiveBaseUrl/api/alerts/$alertId');
-      final response = await http.delete(url, headers: _buildHeaders()).timeout(const Duration(seconds: 10));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.delete(url, headers: _buildHeaders())
+              : http.delete(url, headers: _buildHeaders()))
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         debugPrint('✅ Alert $alertId deleted from Python server.');
         return true;
       } else {
+        await _handleAuthResponse(response);
         debugPrint('❌ Delete alert failed: ${_parseErrorMessage(response)}');
       }
     } catch (e) {
@@ -2006,6 +2162,8 @@ class ServerAlertService {
           final p = (data['price'] as num).toDouble();
           if (p > 0) return p;
         }
+      } else {
+        await _handleAuthResponse(response);
       }
     } catch (e) {
       if (rethrowNetworkErrors && (e is SocketException || e is TimeoutException)) {
@@ -2363,11 +2521,14 @@ class ServerAlertService {
       if (iranMarketsEnabled != null) {
         payload['iran_markets_enabled'] = iranMarketsEnabled;
       }
-      final response = await http.post(
-        url,
-        headers: _buildHeaders(),
-        body: jsonEncode(payload),
-      ).timeout(const Duration(seconds: 6));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.post(url, headers: _buildHeaders(), body: jsonEncode(payload))
+              : http.post(url, headers: _buildHeaders(), body: jsonEncode(payload)))
+          .timeout(const Duration(seconds: 6));
+      if (response.statusCode != 200) {
+        await _handleAuthResponse(response);
+      }
       return response.statusCode == 200;
     } catch (e) {
       debugPrint('⚠️ Error saving user Telegram status: $e');
@@ -2381,12 +2542,18 @@ class ServerAlertService {
     try {
       final cleanUser = userId.trim().toLowerCase();
       final url = Uri.parse('$effectiveBaseUrl/api/user/$cleanUser/telegram');
-      final response = await http.get(url, headers: _buildHeaders()).timeout(const Duration(seconds: 6));
+      final client = httpClientForTesting;
+      final response = await (client != null
+              ? client.get(url, headers: _buildHeaders())
+              : http.get(url, headers: _buildHeaders()))
+          .timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         if (data is Map<String, dynamic>) {
           return data;
         }
+      } else {
+        await _handleAuthResponse(response);
       }
     } catch (e) {
       debugPrint('⚠️ Error fetching user Telegram status: $e');

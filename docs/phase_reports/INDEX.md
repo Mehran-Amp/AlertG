@@ -51,7 +51,8 @@
 | AC4b | DONE | کانتینر بدون `.git` (**PR لازم**: `app/routes/alerts.py` + `app/routes/auth.py`, `tests/test_account_claim_rebind.py`) | `server360`: سبز (تأییدشده توسط مالک) | NOT RUN (فقط سرور) | یادآوری: PR جداگانه برای `alerts.py` |
 | AC4c | DONE | کانتینر بدون `.git` (`app/routes/user.py`, `app/routes/devices.py`, `tests/test_user_device_session_guard.py`) | `server360`: سبز (تأییدشده توسط مالک) | NOT RUN (فقط سرور) | No |
 | CHECKPOINT-S | DONE | گزارش `docs/phase_reports/CHECKPOINT_S.md` — بخش A سرور سبز و تأییدشده | `server360`: سبز + `curl` `403`/`200` تأییدشده | `check.ps1`: `+725/0/0` (`e55dbe3`, پیش از بخش B) | گذشت از گیت CHECKPOINT-S به بخش B (`AC5a`) |
-| AC5a | PENDING_PC_VERIFY | کانتینر بدون `.git` (**PR لازم**: `pubspec.yaml` + `lib/core/services/auth_service.dart`, `lib/core/services/google_auth_service.dart`, `test/auth_service_test.dart`) | NOT RUN (فقط اپ) | در انتظار `flutter pub get` و `check.ps1 -SkipPull` روی PC مالک | اجرای `flutter pub get` + `check.ps1` + PR جداگانه برای `pubspec.yaml` |
+| AC5a | DONE | `3c6b82e` (**PR لازم**: `pubspec.yaml` + `lib/core/services/auth_service.dart`, `lib/core/services/google_auth_service.dart`, `test/auth_service_test.dart`) | NOT RUN (فقط اپ) | `check.ps1 -SkipPull` (`3c6b82e`): analyze 0 issues; **+729/0/0 (GREEN, 46s)** | یادآوری: `pubspec.yaml` روی PR جداگانه بماند |
+| AC5b | PENDING_PC_VERIFY | کانتینر بدون `.git` (`lib/core/services/server_alert_service.dart`, `test/server_alert_auth_header_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | در انتظار `flutter test test/server_alert_auth_header_test.dart` و `check.ps1 -SkipPull` روی PC مالک | اجرای `check.ps1 -SkipPull` و ارسال خروجی |
 
 ---
 
