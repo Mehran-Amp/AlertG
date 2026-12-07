@@ -249,6 +249,163 @@ void main() {
     );
 
     testWidgets(
+      'SettingsPage signed-in hero card renders masked email, Telegram handle, Connected badge, provider chips in 360px RTL Dark & opens AccountPage',
+      (tester) async {
+        tester.view.physicalSize = const Size(720, 1600);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final settings = await createSettings(lang: 'fa');
+        final auth = AuthService(
+          storage: _MemoryAuthStorage(),
+          httpClient: MockClient((req) async {
+            if (req.url.path == '/api/account' && req.method == 'GET') {
+              return http.Response(
+                jsonEncode({
+                  'acct_id': 'acct_hero_1',
+                  'providers': ['google', 'telegram'],
+                  'email_masked': 'f***@gmail.com',
+                  'telegram_username': 'farid_trader',
+                }),
+                200,
+              );
+            }
+            return http.Response(jsonEncode({'status': 'ok'}), 200);
+          }),
+          baseUrlProvider: () => 'https://test.aisocialfeed.com',
+          apiKeyProvider: () => 'api_key_ac6b',
+          googleServerClientId: _kGoogleClientId,
+        );
+        await auth.init();
+        await auth.setSession(
+          'sess_tok_hero_1',
+          'acct_hero_1',
+          const ['google', 'telegram'],
+          emailMasked: 'f***@gmail.com',
+          telegramUsername: 'farid_trader',
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<SettingsService>.value(value: settings),
+              Provider<AuthService>.value(value: auth),
+            ],
+            child: MaterialApp(
+              theme: ThemeData.dark(useMaterial3: true),
+              home: const Directionality(
+                textDirection: TextDirection.rtl,
+                child: SettingsPage(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final heroFinder = find.byKey(const Key('settings_nav_account'));
+        expect(heroFinder, findsOneWidget);
+        expect(find.text('f***@gmail.com'), findsOneWidget);
+        expect(find.text('@farid_trader'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: heroFinder,
+            matching: find.text(
+              AppStrings.get('auth_account_signed_in_badge', 'fa'),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(AppStrings.get('auth_account_guest_title', 'fa')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('settings_account_provider_chip_google')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('settings_account_provider_chip_telegram')),
+          findsOneWidget,
+        );
+
+        await tester.tap(heroFinder);
+        await tester.pumpAndSettle();
+        expect(find.byType(AccountPage), findsOneWidget);
+        expect(find.byKey(const Key('account_signed_in_card')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'SettingsPage hero card renders cleanly in 360px EN LTR Light with subscriptionUiOverride enabled without overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(720, 1600);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final settings = await createSettings(lang: 'en');
+        final auth = AuthService(
+          storage: _MemoryAuthStorage(),
+          baseUrlProvider: () => 'https://test.aisocialfeed.com',
+          apiKeyProvider: () => 'api_key_ac6b',
+          googleServerClientId: _kGoogleClientId,
+        );
+        await auth.init();
+        await auth.setSession(
+          'sess_tok_hero_en',
+          'acct_hero_en',
+          const ['google'],
+          emailMasked: 'm***@gmail.com',
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<SettingsService>.value(value: settings),
+              Provider<AuthService>.value(value: auth),
+            ],
+            child: MaterialApp(
+              theme: ThemeData.light(useMaterial3: true),
+              home: const SettingsPage(subscriptionUiOverride: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final heroFinder = find.byKey(const Key('settings_nav_account'));
+        expect(tester.takeException(), isNull);
+        expect(heroFinder, findsOneWidget);
+        expect(find.text('m***@gmail.com'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: heroFinder,
+            matching: find.text(
+              AppStrings.get('auth_account_signed_in_badge', 'en'),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: heroFinder,
+            matching: find.text(AppStrings.get('sub_tier_free', 'en')),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('settings_account_provider_chip_google')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
       'Guest UI on 360px RTL hides unconfigured Google, shows Telegram + transfer code, and opens DeviceTransferPage without overflow',
       (tester) async {
         tester.view.physicalSize = const Size(720, 1600);

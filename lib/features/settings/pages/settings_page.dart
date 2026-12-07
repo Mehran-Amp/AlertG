@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +8,6 @@ import '../../../core/config.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
-import '../../../core/services/google_auth_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/app_lifecycle_helper.dart';
@@ -703,185 +701,452 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Widget _buildCompactAccountHeader(
+  Widget _buildAccountHeroCard(
     BuildContext context,
-    SettingsService settingsService,
     AppSettings settings,
     ThemeData theme,
     String lang,
-    bool isFa,
+    AuthState authState,
   ) {
-    final isSignedIn = settings.isSignedInWithGoogle;
+    final isDark = theme.brightness == Brightness.dark;
+    final isRtl = AppStrings.isRtl(lang);
+    final isSignedIn = authState.isSignedIn;
+    final primary = theme.colorScheme.primary;
+    final surface = theme.colorScheme.surface;
+    final chevronIcon =
+        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+
+    final normalizedProviders = authState.providers
+        .map((p) => p.trim().toLowerCase())
+        .where((p) => p.isNotEmpty)
+        .toList(growable: false);
+
+    final rawEmail = authState.emailMasked?.trim();
+    final hasEmail = rawEmail != null && rawEmail.isNotEmpty;
+    final rawTg = authState.telegramUsername?.trim();
+    final formattedTg = (rawTg != null && rawTg.isNotEmpty)
+        ? (rawTg.startsWith('@') ? rawTg : '@$rawTg')
+        : null;
+
+    final String primaryTitle;
+    final bool primaryIsLtr;
+    if (isSignedIn) {
+      if (hasEmail) {
+        primaryTitle = rawEmail;
+        primaryIsLtr = true;
+      } else if (formattedTg != null) {
+        primaryTitle = formattedTg;
+        primaryIsLtr = true;
+      } else {
+        primaryTitle = AppStrings.get('auth_account_title', lang);
+        primaryIsLtr = false;
+      }
+    } else {
+      primaryTitle = AppStrings.get('auth_account_guest_title', lang);
+      primaryIsLtr = false;
+    }
+
+    final String secondaryText;
+    final bool secondaryIsLtr;
+    if (isSignedIn) {
+      if (hasEmail && formattedTg != null) {
+        secondaryText = formattedTg;
+        secondaryIsLtr = true;
+      } else {
+        secondaryText = AppStrings.get('auth_account_title', lang);
+        secondaryIsLtr = false;
+      }
+    } else {
+      secondaryText = AppStrings.get('auth_account_row_guest_subtitle', lang);
+      secondaryIsLtr = false;
+    }
+
+    final showSubUi = SubscriptionPolicy.isSubscriptionUiEnabled(
+      enforceOverride: widget.subscriptionUiOverride,
+    );
     final activeTier = settings.effectiveSubscriptionTier;
-    final isPremium = activeTier != SubscriptionTier.free || isSignedIn;
     final tierBadgeLabel = activeTier == SubscriptionTier.premium
         ? AppStrings.get('sub_tier_premium', lang)
         : activeTier == SubscriptionTier.plus
             ? AppStrings.get('sub_tier_plus', lang)
-            : (isSignedIn ? 'VIP' : AppStrings.get('settings_free_badge', lang));
-    final tierBadgeColor = activeTier == SubscriptionTier.premium || isSignedIn
+            : AppStrings.get('sub_tier_free', lang);
+    final tierBadgeColor = activeTier == SubscriptionTier.premium
         ? AppTokens.warning
         : activeTier == SubscriptionTier.plus
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurface.withValues(alpha: 0.55);
+            ? primary
+            : theme.colorScheme.onSurface.withValues(alpha: 0.58);
+
+    final Color borderColor = isSignedIn
+        ? AppTokens.positive.withValues(alpha: isDark ? 0.42 : 0.32)
+        : theme.dividerColor.withValues(alpha: isDark ? 0.90 : 0.85);
+
+    final List<Color> gradientColors = isSignedIn
+        ? <Color>[
+            Color.lerp(surface, AppTokens.positive, isDark ? 0.15 : 0.08) ??
+                surface,
+            surface,
+            Color.lerp(
+                  surface,
+                  const Color(0xFF06B6D4),
+                  isDark ? 0.07 : 0.04,
+                ) ??
+                surface,
+          ]
+        : <Color>[
+            Color.lerp(surface, primary, isDark ? 0.12 : 0.06) ?? surface,
+            surface,
+          ];
 
     return Container(
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: gradientColors,
+        ),
+        border: Border.all(color: borderColor, width: isSignedIn ? 1.2 : 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: isSignedIn
+                ? AppTokens.positive.withValues(alpha: isDark ? 0.10 : 0.07)
+                : Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
+            blurRadius: isSignedIn ? 18 : 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const Key('settings_nav_account'),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AccountPage()),
+            );
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Luxury Avatar Medallion
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: isSignedIn
+                                ? const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      AppTokens.positive,
+                                      Color(0xFF059669),
+                                    ],
+                                  )
+                                : LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      primary.withValues(
+                                        alpha: isDark ? 0.24 : 0.14,
+                                      ),
+                                      primary.withValues(
+                                        alpha: isDark ? 0.10 : 0.06,
+                                      ),
+                                    ],
+                                  ),
+                            border: Border.all(
+                              color: isSignedIn
+                                  ? AppTokens.positive.withValues(alpha: 0.75)
+                                  : primary.withValues(
+                                      alpha: isDark ? 0.42 : 0.28,
+                                    ),
+                              width: 1.3,
+                            ),
+                            boxShadow: isSignedIn
+                                ? [
+                                    BoxShadow(
+                                      color: AppTokens.positive
+                                          .withValues(alpha: 0.28),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            isSignedIn
+                                ? Icons.verified_user_rounded
+                                : Icons.person_outline_rounded,
+                            color: isSignedIn ? Colors.white : primary,
+                            size: 24,
+                          ),
+                        ),
+                        if (isSignedIn)
+                          PositionedDirectional(
+                            bottom: -1,
+                            end: -1,
+                            child: Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: AppTokens.positive,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: surface, width: 2.2),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            primaryTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textDirection:
+                                primaryIsLtr ? TextDirection.ltr : null,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: primaryIsLtr ? -0.2 : 0,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            secondaryText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textDirection:
+                                secondaryIsLtr ? TextDirection.ltr : null,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.35,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.62),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SettingsStatusChip(
+                          label: isSignedIn
+                              ? AppStrings.get(
+                                  'auth_account_signed_in_badge',
+                                  lang,
+                                )
+                              : AppStrings.get('auth_account_guest_badge', lang),
+                          color: isSignedIn
+                              ? AppTokens.positive
+                              : theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.60),
+                          showDot: isSignedIn,
+                        ),
+                        if (showSubUi) ...[
+                          const SizedBox(height: 5),
+                          SettingsStatusChip(
+                            label: tierBadgeLabel,
+                            color: tierBadgeColor,
+                            showDot: false,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: isSignedIn
+                    ? AppTokens.positive.withValues(alpha: isDark ? 0.22 : 0.16)
+                    : theme.dividerColor.withValues(alpha: 0.55),
+              ),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10.5),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: isSignedIn
+                          ? Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: normalizedProviders.isNotEmpty
+                                  ? [
+                                      for (final provider
+                                          in normalizedProviders)
+                                        _buildProviderMiniChip(
+                                          theme: theme,
+                                          lang: lang,
+                                          provider: provider,
+                                        ),
+                                    ]
+                                  : [
+                                      Text(
+                                        AppStrings.get(
+                                          'auth_account_connected_label',
+                                          lang,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppTokens.positive,
+                                        ),
+                                      ),
+                                    ],
+                            )
+                          : Row(
+                              children: [
+                                Icon(
+                                  Icons.cloud_done_outlined,
+                                  size: 16,
+                                  color: primary,
+                                ),
+                                const SizedBox(width: 7),
+                                Flexible(
+                                  child: Text(
+                                    AppStrings.get('settings_sign_in', lang),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: primary,
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  child: Text(
+                                    '·',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.40),
+                                    ),
+                                  ),
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    AppStrings.get('auth_account_title', lang),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.62),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: (isSignedIn ? AppTokens.positive : primary)
+                            .withValues(alpha: isDark ? 0.16 : 0.10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        chevronIcon,
+                        size: 18,
+                        color: isSignedIn ? AppTokens.positive : primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProviderMiniChip({
+    required ThemeData theme,
+    required String lang,
+    required String provider,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    final IconData icon;
+    final Color color;
+    final String label;
+
+    if (provider == 'google') {
+      icon = Icons.g_mobiledata_rounded;
+      color = const Color(0xFF4285F4);
+      label = AppStrings.get('auth_account_provider_google', lang);
+    } else if (provider == 'telegram') {
+      icon = Icons.send_rounded;
+      color = const Color(0xFF229ED9);
+      label = AppStrings.get('auth_account_provider_telegram', lang);
+    } else {
+      icon = Icons.vpn_key_rounded;
+      color = theme.colorScheme.primary;
+      label = provider;
+    }
+
+    return Container(
+      key: Key('settings_account_provider_chip_$provider'),
+      padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.16 : 0.10),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isPremium ? tierBadgeColor.withValues(alpha: 0.5) : theme.dividerColor.withValues(alpha: 0.85),
-          width: isPremium ? 1.2 : 1.0,
+          color: color.withValues(alpha: isDark ? 0.34 : 0.24),
+          width: 0.8,
         ),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isPremium
-                  ? tierBadgeColor.withValues(alpha: 0.14)
-                  : theme.colorScheme.primary.withValues(alpha: 0.12),
-              border: Border.all(
-                color: isPremium ? tierBadgeColor : theme.colorScheme.primary.withValues(alpha: 0.35),
-                width: 1.3,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              isPremium ? Icons.workspace_premium_rounded : Icons.person_outline_rounded,
-              color: isPremium ? tierBadgeColor : theme.colorScheme.primary,
-              size: 22,
+          Icon(
+            icon,
+            size: provider == 'google' ? 16 : 12.5,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.88),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        isSignedIn
-                            ? (settings.userDisplayName ?? 'Google User')
-                            : AppStrings.get('settings_guest_account', lang),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    if (SubscriptionPolicy.isSubscriptionUiEnabled(
-                      enforceOverride: widget.subscriptionUiOverride,
-                    )) ...[
-                      const SizedBox(width: 6),
-                      SettingsStatusChip(
-                        label: tierBadgeLabel,
-                        color: tierBadgeColor,
-                        showDot: false,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  isSignedIn
-                      ? (settings.userEmail ?? AppStrings.get('settings_cloud_sync_active', lang))
-                      : AppStrings.get('settings_sign_in_desc', lang),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (isSignedIn)
-            TextButton(
-              onPressed: () async {
-                final currentEmail = settingsService.settings.userEmail;
-                final currentChatId = settingsService.settings.telegramChatId;
-                if (currentEmail != null && currentEmail.trim().isNotEmpty) {
-                  try {
-                    final dir = await getApplicationDocumentsDirectory();
-                    final profFile = File('${dir.path}/account_profile_${currentEmail.trim().toLowerCase()}.json');
-                    await profFile.writeAsString(jsonEncode({
-                      'email': currentEmail,
-                      'telegram_chat_id': currentChatId ?? '@Profi_car_bot',
-                      'is_connected': currentChatId != null && currentChatId.isNotEmpty,
-                      'last_updated': DateTime.now().toIso8601String(),
-                    }));
-                    if (currentChatId != null && currentChatId.isNotEmpty) {
-                      final lastTgFile = File('${dir.path}/last_telegram_chat.txt');
-                      await lastTgFile.writeAsString(currentChatId);
-                    }
-                  } catch (_) {}
-                }
-
-                await settingsService.signOut();
-                if (context.mounted) {
-                  try {
-                    final repo = context.read<JsonAlertRuleRepository>();
-                    await repo.clearLocalOnly();
-                    if (context.mounted) {
-                      context.read<AlertRulesBloc>().add(const LoadAlertRules());
-                    }
-                  } catch (_) {}
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(isFa ? 'از حساب گوگل خارج شدید.' : 'Signed out of Google account.'),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  }
-                }
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: AppTokens.negative,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                visualDensity: VisualDensity.compact,
-              ),
-              child: Text(
-                AppStrings.get('settings_sign_out', lang),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-            )
-          else if (AppConfig.kCloudAccountEnabled)
-            FilledButton.tonal(
-              onPressed: () async {
-                final signedIn = await GoogleAuthService.promptGoogleSignIn(context, settingsService, lang);
-                if (signedIn && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        isFa ? 'با موفقیت به حساب گوگل متصل شدید (VIP فعال شد).' : 'Connected to Google account (VIP active).',
-                      ),
-                      backgroundColor: AppTokens.positive,
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                }
-              },
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              child: Text(
-                AppStrings.get('settings_sign_in', lang),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-            ),
         ],
       ),
     );
@@ -892,7 +1157,6 @@ class _SettingsPageState extends State<SettingsPage> {
     final settingsService = context.watch<SettingsService>();
     final settings = settingsService.settings;
     final lang = settings.language;
-    final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
     final theme = Theme.of(context);
 
     final currentLangObj = _supportedLanguages.firstWhere(
@@ -950,51 +1214,16 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          // Compact Profile & VIP Header
-          _buildCompactAccountHeader(context, settingsService, settings, theme, lang, isFa),
-          const SizedBox(height: 12),
-
-          // Account Hub entry (AC6b)
+          // Unified Interactive Account Hero Card (AC6b)
           ValueListenableBuilder<AuthState>(
             valueListenable: AccountPage.resolveAuthService(context).state,
             builder: (context, authState, _) {
-              final accountSubtitle = authState.isSignedIn
-                  ? (authState.emailMasked ??
-                      (authState.telegramUsername != null &&
-                              authState.telegramUsername!.trim().isNotEmpty
-                          ? (authState.telegramUsername!.trim().startsWith('@')
-                              ? authState.telegramUsername!.trim()
-                              : '@${authState.telegramUsername!.trim()}')
-                          : AppStrings.get('auth_account_signed_in_badge', lang)))
-                  : AppStrings.get('auth_account_row_guest_subtitle', lang);
-              return SettingsCardGroup(
-                children: [
-                  SettingsNavRow(
-                    key: const Key('settings_nav_account'),
-                    icon: authState.isSignedIn
-                        ? Icons.verified_user_rounded
-                        : Icons.account_circle_outlined,
-                    iconColor: authState.isSignedIn
-                        ? AppTokens.positive
-                        : theme.colorScheme.primary,
-                    title: AppStrings.get('auth_account_title', lang),
-                    subtitle: accountSubtitle,
-                    trailing: SettingsStatusChip(
-                      label: authState.isSignedIn
-                          ? AppStrings.get('auth_account_signed_in_badge', lang)
-                          : AppStrings.get('auth_account_guest_badge', lang),
-                      color: authState.isSignedIn
-                          ? AppTokens.positive
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                      showDot: authState.isSignedIn,
-                    ),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const AccountPage()),
-                      );
-                    },
-                  ),
-                ],
+              return _buildAccountHeroCard(
+                context,
+                settings,
+                theme,
+                lang,
+                authState,
               );
             },
           ),
