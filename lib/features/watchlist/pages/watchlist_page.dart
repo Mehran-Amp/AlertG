@@ -243,6 +243,7 @@ class _WatchlistPageState extends State<WatchlistPage>
   AlertRule? _recentlyDeletedRule;
   Timer? _undoToastTimer;
   Timer? _countdownTimer;
+  Timer? _serverRefreshTimer;
   bool _isRefreshingAll = false;
 
   @override
@@ -251,6 +252,14 @@ class _WatchlistPageState extends State<WatchlistPage>
     WidgetsBinding.instance.addObserver(this);
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
+    });
+    _serverRefreshTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (lifecycle == AppLifecycleState.paused ||
+          lifecycle == AppLifecycleState.detached) {
+        return;
+      }
+      unawaited(_refreshServerStatusesIfActive());
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -282,6 +291,7 @@ class _WatchlistPageState extends State<WatchlistPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
+    _serverRefreshTimer?.cancel();
     _undoToastTimer?.cancel();
     super.dispose();
   }

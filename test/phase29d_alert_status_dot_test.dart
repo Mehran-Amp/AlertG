@@ -18,6 +18,7 @@ AlertRule _makeRule({
   bool? serverNeedsAttention,
   String? serverNeedsAttentionReason,
   DateTime? serverLastCheckedAt,
+  DateTime? lastCheckedAt,
   bool? serverMarketOpen,
 }) {
   return AlertRule(
@@ -38,6 +39,7 @@ AlertRule _makeRule({
     serverNeedsAttention: serverNeedsAttention,
     serverNeedsAttentionReason: serverNeedsAttentionReason,
     serverLastCheckedAt: serverLastCheckedAt,
+    lastCheckedAt: lastCheckedAt,
     serverMarketOpen: serverMarketOpen,
     createdAt: DateTime.utc(2026, 11, 29, 8, 0, 0),
   );
@@ -211,6 +213,27 @@ void main() {
         );
       });
     }
+
+    test('crypto with stale serverLastCheckedAt (>10m) but fresh local lastCheckedAt (1m) is live; Bourse stays stale', () {
+      final cryptoRule = _makeRule(
+        exchangeId: 'binance',
+        baseCurrency: 'BTC',
+        counterCurrency: 'USDT',
+        marketSymbol: 'BTCUSDT',
+        serverMarketOpen: true,
+        serverLastCheckedAt: now.subtract(const Duration(minutes: 13)),
+        lastCheckedAt: now.subtract(const Duration(minutes: 1)),
+      );
+      expect(statusFor(cryptoRule, now), AlertCardStatus.live);
+
+      final bourseRule = _makeRule(
+        exchangeId: bourseExchangeId,
+        serverMarketOpen: true,
+        serverLastCheckedAt: now.subtract(const Duration(minutes: 13)),
+        lastCheckedAt: now.subtract(const Duration(minutes: 1)),
+      );
+      expect(statusFor(bourseRule, now), AlertCardStatus.stale);
+    });
   });
 
   group('Phase 29d / 31c — AlertStatusDot widget tests', () {

@@ -7,20 +7,23 @@ import '../models/alert_rule.dart';
 /// Selects the authoritative timestamp to display on an alert card (Phase 29e).
 ///
 /// Rules:
-/// - Prefer `rule.serverLastCheckedAt` whenever available.
-/// - For Iranian Bourse (`tsetmc`) alerts, **never** fall back to local
-///   `rule.lastCheckedAt` (since IB-17b, Bourse alerts are never evaluated locally).
-/// - For non-Bourse alerts without a server timestamp, fall back to local
-///   `rule.lastCheckedAt`.
+/// - For Iranian Bourse (`tsetmc`) alerts, **always** return
+///   `rule.serverLastCheckedAt` exclusively (never fall back to local
+///   `rule.lastCheckedAt`, since IB-17b Bourse alerts are never evaluated locally).
+/// - For non-Bourse alerts (crypto, global stocks, forex, etc.), return the
+///   fresher (most recent) of `rule.serverLastCheckedAt` and
+///   `rule.lastCheckedAt` so local scheduler / manual `Check now` updates are
+///   never shadowed by an older cached server timestamp.
 /// - Returns `null` when neither valid timestamp is available (hides the line).
 DateTime? effectiveLastCheckedAt(AlertRule rule) {
-  if (rule.serverLastCheckedAt != null) {
-    return rule.serverLastCheckedAt;
-  }
+  final serverTs = rule.serverLastCheckedAt;
   if (rule.exchangeId.trim().toLowerCase() == bourseExchangeId) {
-    return null;
+    return serverTs;
   }
-  return rule.lastCheckedAt;
+  final localTs = rule.lastCheckedAt;
+  if (serverTs == null) return localTs;
+  if (localTs == null) return serverTs;
+  return localTs.isAfter(serverTs) ? localTs : serverTs;
 }
 
 /// Formats a relative "last checked" string (seconds, minutes, hours, days)

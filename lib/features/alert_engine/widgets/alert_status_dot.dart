@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/theme/tokens.dart';
 import '../models/alert_rule.dart';
+import 'alert_last_checked_helper.dart';
 
 /// Trust status states for an alert card (Phase 29d / Phase 31c).
 enum AlertCardStatus {
@@ -46,9 +47,9 @@ AlertCardStatus statusFor(
     return AlertCardStatus.closed;
   }
   if (effectiveMarketOpen == true) {
-    final lastServerCheck = rule.serverLastCheckedAt;
-    if (lastServerCheck != null &&
-        now.difference(lastServerCheck) > kAlertStaleThreshold) {
+    final lastCheck = effectiveLastCheckedAt(rule);
+    if (lastCheck != null &&
+        now.difference(lastCheck) > kAlertStaleThreshold) {
       return AlertCardStatus.stale;
     }
     return AlertCardStatus.live;

@@ -194,5 +194,45 @@ void main() {
         isNull,
       );
     });
+
+    test('non-Bourse rule picks whichever of serverLastCheckedAt or lastCheckedAt is fresher', () {
+      // Stale cached server timestamp (13 min ago) + fresh local check (2 min ago) -> 2 min ago
+      final localFresherCrypto = _makeRule(
+        uuid: 'crypto-local-fresher',
+        exchangeId: 'binance',
+        baseCurrency: 'BTC',
+        counterCurrency: 'USDT',
+        marketSymbol: 'BTCUSDT',
+        serverLastCheckedAt: now.subtract(const Duration(minutes: 13)),
+        lastCheckedAt: now.subtract(const Duration(minutes: 2)),
+      );
+      expect(
+        formatAlertLastCheckedLine(localFresherCrypto, lang: 'fa', now: now),
+        'آخرین بررسی ۲ دقیقه پیش',
+      );
+      expect(
+        formatAlertLastCheckedLine(localFresherCrypto, lang: 'en', now: now),
+        'Checked 2 min ago',
+      );
+
+      // Fresh server timestamp (1 min ago) + older local check (15 min ago) -> 1 min ago
+      final serverFresherCrypto = _makeRule(
+        uuid: 'crypto-server-fresher',
+        exchangeId: 'binance',
+        baseCurrency: 'BTC',
+        counterCurrency: 'USDT',
+        marketSymbol: 'BTCUSDT',
+        serverLastCheckedAt: now.subtract(const Duration(minutes: 1)),
+        lastCheckedAt: now.subtract(const Duration(minutes: 15)),
+      );
+      expect(
+        formatAlertLastCheckedLine(serverFresherCrypto, lang: 'fa', now: now),
+        'آخرین بررسی ۱ دقیقه پیش',
+      );
+      expect(
+        formatAlertLastCheckedLine(serverFresherCrypto, lang: 'en', now: now),
+        'Checked 1 min ago',
+      );
+    });
   });
 }
