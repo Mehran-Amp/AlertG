@@ -1,8 +1,17 @@
 buildscript {
     repositories {
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        def mirrorRequested =
+                (project.findProperty('useMirror')?.toString()?.trim()?.equalsIgnoreCase('true') ?: false) ||
+                (System.getenv('USE_MIRROR')?.trim() == '1')
+        def isReleaseBuild = gradle.startParameter.taskNames.any { taskName ->
+            def lower = taskName.toLowerCase(java.util.Locale.ROOT)
+            lower.contains('release') || lower.contains('bundle')
+        }
+        if (mirrorRequested && !isReleaseBuild) {
+            maven { url 'https://maven.aliyun.com/repository/google' }
+            maven { url 'https://maven.aliyun.com/repository/public' }
+            maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        }
         google()
         mavenCentral()
     }
@@ -11,26 +20,35 @@ buildscript {
     }
 }
 
-allprojects {
-    repositories {
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-        google()
-        mavenCentral()
-    }
+def mirrorRequested =
+        (project.findProperty('useMirror')?.toString()?.trim()?.equalsIgnoreCase('true') ?: false) ||
+        (System.getenv('USE_MIRROR')?.trim() == '1')
+def isReleaseBuild = gradle.startParameter.taskNames.any { taskName ->
+    def lower = taskName.toLowerCase(java.util.Locale.ROOT)
+    lower.contains('release') || lower.contains('bundle')
+}
+def enableMirror = mirrorRequested && !isReleaseBuild
+
+if (mirrorRequested && isReleaseBuild) {
+    logger.warn("WARNING: Aliyun mirror requested (-PuseMirror=true / USE_MIRROR=1), but disabled because release/bundle builds must never use mirrors.")
 }
 
-subprojects {
-    buildscript {
-        repositories {
-            maven { url 'https://maven.aliyun.com/repository/google' }
-            maven { url 'https://maven.aliyun.com/repository/public' }
-            maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-            google()
-            mavenCentral()
-        }
+def applyRepositories = { repos ->
+    if (enableMirror) {
+        repos.maven { url 'https://maven.aliyun.com/repository/google' }
+        repos.maven { url 'https://maven.aliyun.com/repository/public' }
+        repos.maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
     }
+    repos.google()
+    repos.mavenCentral()
+}
+
+allprojects { p ->
+    applyRepositories(p.repositories)
+}
+
+subprojects { sub ->
+    applyRepositories(sub.buildscript.repositories)
 }
 
 

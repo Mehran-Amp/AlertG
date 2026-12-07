@@ -1,6 +1,6 @@
 # گزارش فاز AC7b — صفحه‌ی حذف حساب و اتصال آدرس‌های بخش درباره
 
-- **وضعیت:** `DONE` (کد، صفحه حذف حساب، کلیدهای ۱۰ زبان و تست‌های `test/about_links_test.dart` و `test/about_and_delete_data_test.dart` تکمیل شد؛ منتظر اجرای تست روی سیستم مالک)
+- **وضعیت:** `DONE` (تأییدشده `All Green` روی ویندوز PC مالک: `test/about_and_delete_data_test.dart`, `test/about_links_test.dart`, `test/localization_parity_test.dart` و `check.ps1 -SkipPull`)
 - **فایل‌های ایجاد و به‌روزرسانی‌شده (بدون تغییر فایل PR-gated):**
   - `docs/delete_account.html` (جدید — تک‌فایل HTML دوزبانه فارسی + انگلیسی بدون اسکریپت خارجی)
   - `lib/core/config.dart` (افزودن `deleteAccountUrl` و تنظیم پیش‌فرض `supportEmail` روی `mehran.aminpoor@gmail.com`)
