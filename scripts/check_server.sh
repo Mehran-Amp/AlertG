@@ -7,14 +7,14 @@
 #     bash scripts/check_server.sh
 #
 # Options:
-#     --skip-pull                  do not run git checkout/pull; check the tree exactly as it is
+#     --skip-pull                  do not run git pull; check the tree exactly as it is
 #     --only <step>                run exactly one step:
 #                                  test | secrets | single_process (also accepts analyze | identity as server-skipped)
 #     --list                       print the server step names and exit 0
 #     -h, --help                   print this help and exit 0
 #
 # Steps (in order):
-#     0. git checkout main + git pull --ff-only origin main        (unless --skip-pull)
+#     0. verify current branch is main + git pull --ff-only origin main (unless --skip-pull)
 #     1. test           : IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
 #                         (if only test FAILED/ERROR lines occurred, retries once with --lf;
 #                          if the --lf rerun passes, prints [WARN] flaky: <test> and stays GREEN)
@@ -42,7 +42,7 @@ usage() {
 Usage: scripts/check_server.sh [--skip-pull] [--only <step>] [--list] [-h|--help]
 
 Options:
-  --skip-pull                  Do not run git checkout/pull; inspect the tree as-is
+  --skip-pull                  Do not run git pull; inspect the tree as-is
   --only <step>                Run one step: test | secrets | single_process (or analyze | identity)
   --list                       Print step names and exit 0
   -h, --help                   Show this help and exit 0
@@ -148,6 +148,12 @@ if [ "$SKIP_PULL" -eq 0 ]; then
         exit 2
     fi
 
+    CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+    if [ "$CURRENT_BRANCH" != "main" ]; then
+        echo "[FAIL] Current branch is '${CURRENT_BRANCH:-unknown}', expected 'main'. Switch to main yourself or run with --skip-pull (branch was NOT changed)."
+        exit 2
+    fi
+
     DIRTY_TRACKED=$(git status --porcelain --untracked-files=no 2>/dev/null)
     if [ -n "$DIRTY_TRACKED" ]; then
         echo "[STOP] Local changes to tracked files found (not touched):"
@@ -159,10 +165,6 @@ if [ "$SKIP_PULL" -eq 0 ]; then
     fi
 
     BEFORE_HASH=$(git rev-parse --short HEAD 2>/dev/null || echo "")
-    if ! git checkout main >/dev/null 2>&1; then
-        echo "[FAIL] git checkout main failed."
-        exit 2
-    fi
     if ! git pull --ff-only origin main >/dev/null 2>&1; then
         echo "[FAIL] git pull --ff-only origin main failed (local main has diverged?). Nothing was changed."
         exit 2
