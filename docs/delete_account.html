@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>حذف حساب و داده‌ها | AlertG Account Deletion</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #182028;
+      --border: #2a3642;
+      --text: #eef2f6;
+      --muted: #a8b5c2;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fa;
+        --surface: #ffffff;
+        --border: #d8dee4;
+        --text: #1c2430;
+        --muted: #526071;
+        --accent: #0284c7;
+        --danger: #dc2626;
+        --danger-soft: rgba(220, 38, 38, 0.08);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, Arial, sans-serif;
+      line-height: 1.75;
+    }
+    main { max-width: 860px; margin: 0 auto; }
+    .lang-nav {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .lang-nav a {
+      display: inline-block;
+      padding: 8px 18px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 24px;
+      margin-bottom: 28px;
+    }
+    h1 { margin-top: 0; font-size: 1.65rem; line-height: 1.35; }
+    h2 {
+      margin-top: 26px;
+      margin-bottom: 10px;
+      font-size: 1.15rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    p, li { color: var(--text); font-size: 0.98rem; }
+    ol, ul { padding-inline-start: 22px; }
+    .danger-box {
+      background: var(--danger-soft);
+      border-inline-start: 4px solid var(--danger);
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.88em;
+      background: rgba(127, 140, 155, 0.16);
+      padding: 2px 6px;
+      border-radius: 4px;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="lang-nav" aria-label="Language switch">
+      <a href="#fa">متن فارسی (Persian)</a>
+      <a href="#en">English Version</a>
+    </nav>
+
+    <section id="fa" lang="fa" dir="rtl" class="card">
+      <h1>راهنمای حذف دائمی حساب کاربری و داده‌ها در AlertG</h1>
+      <p>کاربران اپلیکیشن <strong>AlertG</strong> می‌توانند در هر زمان حساب کاربری و تمامی داده‌های ذخیره‌شده در سرور و گوشی را به‌طور کامل و دائمی حذف کنند.</p>
+
+      <h2>روش ۱: حذف فوری از داخل اپلیکیشن (پیشنهادی)</h2>
+      <p><strong>برای کاربران واردشده به حساب (Google یا Telegram):</strong></p>
+      <ol>
+        <li>اپلیکیشن AlertG را باز کنید و به بخش <strong>تنظیمات (Settings)</strong> بروید.</li>
+        <li>گزینه‌ی <strong>حساب کاربری (Account)</strong> را انتخاب کنید.</li>
+        <li>در پایین صفحه روی دکمه‌ی <strong>«حذف حساب» (Delete Account)</strong> بزنید.</li>
+        <li>تأیید دو مرحله‌ای را تایید کنید (درخواست <code>DELETE /api/account</code> به سرور ارسال می‌شود).</li>
+      </ol>
+      <p><strong>برای کاربران مهمان (Guest):</strong></p>
+      <ol>
+        <li>به بخش <strong>تنظیمات ← داده و پشتیبان</strong> بروید.</li>
+        <li>گزینه‌ی <strong>«حذف همه‌ی داده‌های من»</strong> را بزنید و دو مرحله تأیید را کامل کنید (درخواست <code>POST /api/device/erase</code> ارسال می‌شود).</li>
+      </ol>
+
+      <div class="danger-box">
+        <strong>داده‌هایی که بلافاصله حذف می‌شوند:</strong> اطلاعات حساب (<code>acct_id</code>)، پیوندهای Google و Telegram، تمامی نشست‌های فعال، تمام آلارم‌های ذخیره‌شده روی سرور و گوشی، شناسه‌ی ربات تلگرام، صف و گزارش تحویل اعلان، تاریخچه اعلان‌ها و تنظیمات محلی. همچنین توکن FCM دستگاه بازنشانی می‌شود. هیچ داده‌ای پس از حذف حساب نگه داشته نمی‌شود.
+      </div>
+
+      <h2>روش ۲: درخواست حذف حساب بدون دسترسی به گوشی (از طریق ایمیل)</h2>
+      <p>اگر اپلیکیشن را پاک کرده‌اید یا به گوشی خود دسترسی ندارید، یک ایمیل به نشانی زیر ارسال کنید:</p>
+      <ul>
+        <li><strong>ایمیل پشتیبانی:</strong> <a href="mailto:mehran.aminpoor@gmail.com?subject=AlertG%20Account%20Deletion%20Request">mehran.aminpoor@gmail.com</a></li>
+        <li><strong>موضوع ایمیل:</strong> <code>AlertG Account Deletion Request</code></li>
+        <li><strong>اطلاعات لازم برای احراز مالکیت:</strong> ایمیل ثبت‌شده در Google (پیام از همان ایمیل ارسال شود) یا نام کاربری / شناسه‌ی عددی تلگرام شما.</li>
+      </ul>
+      <p>درخواست‌های ایمیلی حداکثر ظرف <strong>۷ روز کاری</strong> بررسی و به‌طور کامل اجرا می‌شوند.</p>
+    </section>
+
+    <section id="en" lang="en" dir="ltr" class="card">
+      <h1>AlertG Account &amp; Data Deletion Guide</h1>
+      <p>You can permanently delete your <strong>AlertG</strong> account and all associated server and on-device data at any time.</p>
+
+      <h2>Method 1: Instant In-App Deletion (Recommended)</h2>
+      <p><strong>For signed-in users (Google or Telegram):</strong></p>
+      <ol>
+        <li>Open the AlertG app and go to <strong>Settings</strong>.</li>
+        <li>Tap <strong>Account</strong>.</li>
+        <li>Scroll down and tap <strong>Delete Account</strong>.</li>
+        <li>Complete the two-step confirmation dialog (sends <code>DELETE /api/account</code>).</li>
+      </ol>
+      <p><strong>For guest-mode devices:</strong></p>
+      <ol>
+        <li>Open <strong>Settings &rarr; Data &amp; Backup</strong>.</li>
+        <li>Tap <strong>Delete all my data</strong> and complete the two-step confirmation (sends <code>POST /api/device/erase</code>).</li>
+      </ol>
+
+      <div class="danger-box">
+        <strong>What is permanently deleted:</strong> Account record (<code>acct_id</code>), linked Google and Telegram identities, all active session tokens, all server and local alert rules, linked Telegram bot chat ID, pending push outbox and delivery journal entries, notification history, and app preferences. The device FCM token is rotated. Zero personal data is retained after deletion.
+      </div>
+
+      <h2>Method 2: Request Deletion via Email (When App Access Is Unavailable)</h2>
+      <p>If you uninstalled the app or lost access to your device, send a deletion request by email:</p>
+      <ul>
+        <li><strong>Support Email:</strong> <a href="mailto:mehran.aminpoor@gmail.com?subject=AlertG%20Account%20Deletion%20Request">mehran.aminpoor@gmail.com</a></li>
+        <li><strong>Subject:</strong> <code>AlertG Account Deletion Request</code></li>
+        <li><strong>Verification Details:</strong> Send from your registered Google email address, or include the Telegram username / numeric user ID linked to your account.</li>
+      </ul>
+      <p>Verified email deletion requests are completed permanently within <strong>7 business days</strong>.</p>
+    </section>
+  </main>
+</body>
+</html>

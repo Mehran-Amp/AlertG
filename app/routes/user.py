@@ -92,6 +92,7 @@ async def update_user_telegram_status(
             "user_id": clean_uid,
             "telegram_chat_id": clean_chat if effective_connected else (None if is_explicit_unlink else existing_prof.get("telegram_chat_id")),
             "is_connected": effective_connected,
+            "telegram_alerts_opted_out": (not effective_connected) if (req.is_connected is False) else (False if effective_connected else bool(existing_prof.get("telegram_alerts_opted_out", False))),
             "updated_at": datetime.now(timezone.utc).isoformat()
         }
         if req.language is not None and str(req.language).strip():

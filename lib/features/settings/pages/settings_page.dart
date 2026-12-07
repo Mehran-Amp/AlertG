@@ -44,9 +44,10 @@ class SettingsPage extends StatefulWidget {
   final bool? subscriptionUiOverride;
 
   /// Optional test overrides for [AppConfig.privacyPolicyUrl], [AppConfig.termsUrl],
-  /// and [AppConfig.supportEmail] (Phase D1).
+  /// [AppConfig.deleteAccountUrl], and [AppConfig.supportEmail] (D1 / AC7b).
   final String? privacyPolicyUrlOverride;
   final String? termsUrlOverride;
+  final String? deleteAccountUrlOverride;
   final String? supportEmailOverride;
 
   const SettingsPage({
@@ -54,6 +55,7 @@ class SettingsPage extends StatefulWidget {
     this.subscriptionUiOverride,
     this.privacyPolicyUrlOverride,
     this.termsUrlOverride,
+    this.deleteAccountUrlOverride,
     this.supportEmailOverride,
   });
 
@@ -1229,6 +1231,8 @@ class _SettingsPageState extends State<SettingsPage> {
             builder: (context) {
               final privacyUrl = (widget.privacyPolicyUrlOverride ?? AppConfig.privacyPolicyUrl).trim();
               final termsUrl = (widget.termsUrlOverride ?? AppConfig.termsUrl).trim();
+              final deleteAccountUrl =
+                  (widget.deleteAccountUrlOverride ?? AppConfig.deleteAccountUrl).trim();
               final supportEmail = (widget.supportEmailOverride ?? AppConfig.supportEmail).trim();
 
               return SettingsCardGroup(
@@ -1272,6 +1276,15 @@ class _SettingsPageState extends State<SettingsPage> {
                       title: AppStrings.get('about_terms_title', lang),
                       subtitle: termsUrl,
                       onTap: () => AppLifecycleHelper.openExternalUrl(termsUrl),
+                    ),
+                  if (deleteAccountUrl.isNotEmpty)
+                    SettingsNavRow(
+                      key: const Key('settings_about_delete_account'),
+                      icon: Icons.manage_accounts_rounded,
+                      iconColor: AppTokens.negative,
+                      title: AppStrings.get('about_delete_account_title', lang),
+                      subtitle: deleteAccountUrl,
+                      onTap: () => AppLifecycleHelper.openExternalUrl(deleteAccountUrl),
                     ),
                   if (supportEmail.isNotEmpty)
                     SettingsNavRow(

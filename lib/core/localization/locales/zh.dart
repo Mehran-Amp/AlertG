@@ -565,6 +565,7 @@ const Map<String, String> stringsZh = {
   'about_privacy_policy_title': '隐私政策',
   'about_terms_title': '使用条款',
   'about_support_email_title': '客服邮箱',
+  'about_delete_account_title': '账户删除指南',
   'about_app_version_title': '应用版本',
   'delete_all_data_title': '删除我的全部数据',
   'delete_all_data_subtitle': '永久清除服务器预警、Telegram 绑定与本机数据',

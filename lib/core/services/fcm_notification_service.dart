@@ -26,6 +26,26 @@ int _notificationIdFor(RemoteMessage m, String alertId) {
   return id == 777 ? 778 : id;
 }
 
+bool _parseFcmBool(dynamic raw, {required bool defaultValue}) {
+  if (raw == null) return defaultValue;
+  if (raw is bool) return raw;
+  final normalized = raw.toString().trim().toLowerCase();
+  if (normalized.isEmpty) return defaultValue;
+  if (normalized == 'false' ||
+      normalized == '0' ||
+      normalized == 'no' ||
+      normalized == 'off') {
+    return false;
+  }
+  if (normalized == 'true' ||
+      normalized == '1' ||
+      normalized == 'yes' ||
+      normalized == 'on') {
+    return true;
+  }
+  return defaultValue;
+}
+
 /// Builds clear Persian TTS speech for Iranian Bourse (`tsetmc`) pushes so queue,
 /// volume, and price alerts speak the Persian symbol name and Rial/share unit instead
 /// of spelling out the 17-digit instrument ID in dollars.
@@ -158,10 +178,10 @@ Future<void> handleAlertDataMap(
     payload: alertId.isNotEmpty ? alertId : null,
     dedupeKey: deliveryId.isNotEmpty ? deliveryId : null,
     soundName: d['sound'] as String?,
-    soundEnabled: d['sound_enabled'] != 'false',
-    vibrationEnabled: d['vibration_enabled'] != 'false',
-    flashEnabled: d['flash_enabled'] == 'true',
-    ttsEnabled: d['tts_enabled'] != 'false',
+    soundEnabled: _parseFcmBool(d['sound_enabled'], defaultValue: true),
+    vibrationEnabled: _parseFcmBool(d['vibration_enabled'], defaultValue: true),
+    flashEnabled: _parseFcmBool(d['flash_enabled'], defaultValue: false),
+    ttsEnabled: _parseFcmBool(d['tts_enabled'], defaultValue: true),
     speechText: speechText,
     inAppFeedback: inApp,
     waitForSpeech: !inApp, // keep the background isolate alive while speaking

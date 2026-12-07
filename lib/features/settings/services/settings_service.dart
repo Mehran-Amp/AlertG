@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../core/services/native_widget_sync_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/utils/format_utils.dart';
@@ -9,6 +10,7 @@ import '../../notifications/background/background_service_manager.dart';
 import '../models/app_settings.dart';
 import '../utils/quiet_hours.dart';
 import '../../subscription/models/subscription_tier.dart';
+import '../../subscription/services/subscription_policy.dart';
 
 /// Local-First Persistent Settings Service.
 /// Stores user preferences in `<storageDirectoryPath>/settings.json`.
@@ -257,10 +259,17 @@ class SettingsService extends ChangeNotifier {
     );
   }
 
+  String get _resolvedCloudUserId {
+    final acct = AuthService.instance.acctId?.trim();
+    if (acct != null && acct.isNotEmpty) return acct;
+    final email = _settings.userEmail?.trim();
+    if (email != null && email.isNotEmpty) return email;
+    return 'user_default';
+  }
+
   /// Syncs current market event radar & Iran markets visibility flags to the backend profile.
   void syncMarketEventsPreferencesToServer() {
-    final email = _settings.userEmail;
-    final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+    final targetUid = _resolvedCloudUserId;
     ServerAlertService.saveUserTelegramStatus(
       userId: targetUid,
       chatId: _settings.telegramChatId,
@@ -313,8 +322,7 @@ class SettingsService extends ChangeNotifier {
     ));
 
     // Automatically sync Telegram connection state to cloud
-    final email = _settings.userEmail;
-    final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+    final targetUid = _resolvedCloudUserId;
     ServerAlertService.saveUserTelegramStatus(
       userId: targetUid,
       chatId: cleanId,
@@ -332,8 +340,7 @@ class SettingsService extends ChangeNotifier {
   Future<void> toggleTelegramAlerts(bool enabled) async {
     await update(_settings.copyWith(telegramAlertsEnabled: enabled));
     final cleanId = _settings.telegramChatId;
-    final email = _settings.userEmail;
-    final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+    final targetUid = _resolvedCloudUserId;
     if (cleanId != null && cleanId.trim().isNotEmpty) {
       ServerAlertService.saveUserTelegramStatus(
         userId: targetUid,
@@ -350,12 +357,71 @@ class SettingsService extends ChangeNotifier {
     }
   }
 
+  /// Returns true when the current plan allows Telegram bot alert delivery.
+  bool isTelegramAlertsEntitled({
+    AuthState? authState,
+    bool? enforceOverride,
+  }) {
+    return SubscriptionPolicy.checkTelegram(
+      tier: _settings.effectiveSubscriptionTier,
+      authState: authState,
+      enforceOverride: enforceOverride,
+    ).allowed;
+  }
+
+  /// Syncs Telegram bot alert delivery right after Telegram sign-in / link,
+  /// gating activation strictly behind the user's subscription entitlements.
+  Future<void> syncTelegramAlertsFromAuth({
+    String? chatId,
+    required bool alertsEnabled,
+    AuthState? authState,
+    SubscriptionTier? tierOverride,
+    bool? enforceOverride,
+  }) async {
+    final resolvedTier = tierOverride ?? _settings.effectiveSubscriptionTier;
+    final allowed = SubscriptionPolicy.checkTelegram(
+      tier: resolvedTier,
+      authState: authState,
+      enforceOverride: enforceOverride,
+    ).allowed;
+
+    if (!allowed) {
+      if (_settings.telegramAlertsEnabled || (_settings.telegramChatId?.isNotEmpty ?? false)) {
+        await update(_settings.copyWith(
+          telegramChatId: null,
+          telegramAlertsEnabled: false,
+        ));
+      }
+      return;
+    }
+
+    final cleanId = chatId?.trim();
+    if (cleanId != null && cleanId.isNotEmpty) {
+      await update(_settings.copyWith(
+        telegramChatId: cleanId,
+        telegramAlertsEnabled: alertsEnabled,
+      ));
+    }
+  }
+
   Future<void> setPremium(bool isPremium) async {
-    await update(_settings.copyWith(
+    final nextTier = isPremium ? SubscriptionTier.premium : SubscriptionTier.free;
+    final allowsTelegram = SubscriptionPolicy.checkTelegram(tier: nextTier).allowed;
+    final nextSettings = _settings.copyWith(
       isPremium: isPremium,
-      subscriptionTier: isPremium ? SubscriptionTier.premium : SubscriptionTier.free,
+      subscriptionTier: nextTier,
       subscriptionExpiresAtUtc: isPremium ? _settings.subscriptionExpiresAtUtc : null,
-    ));
+      telegramChatId: allowsTelegram ? _settings.telegramChatId : null,
+      telegramAlertsEnabled: allowsTelegram ? _settings.telegramAlertsEnabled : false,
+    );
+    await update(nextSettings);
+    if (!allowsTelegram) {
+      ServerAlertService.saveUserTelegramStatus(
+        userId: _resolvedCloudUserId,
+        chatId: '',
+        isConnected: false,
+      );
+    }
   }
 
   /// Persists the user's subscription tier, expiry timestamp, and store channel.
@@ -364,13 +430,31 @@ class SettingsService extends ChangeNotifier {
     DateTime? expiresAtUtc,
     StoreChannel? storeChannel,
   }) async {
-    await update(_settings.copyWith(
+    final nextSettings = _settings.copyWith(
       subscriptionTier: tier,
       isPremium: tier != SubscriptionTier.free,
       subscriptionExpiresAtUtc:
           tier == SubscriptionTier.free ? null : expiresAtUtc?.toUtc(),
       subscriptionStoreChannel: storeChannel ?? _settings.subscriptionStoreChannel,
-    ));
+    );
+    final allowsTelegram = SubscriptionPolicy.checkTelegram(
+      tier: nextSettings.effectiveSubscriptionTier,
+    ).allowed;
+    await update(
+      allowsTelegram
+          ? nextSettings
+          : nextSettings.copyWith(
+              telegramChatId: null,
+              telegramAlertsEnabled: false,
+            ),
+    );
+    if (!allowsTelegram) {
+      ServerAlertService.saveUserTelegramStatus(
+        userId: _resolvedCloudUserId,
+        chatId: '',
+        isConnected: false,
+      );
+    }
   }
 
   Future<void> signInWithGoogle({

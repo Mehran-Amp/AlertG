@@ -24,7 +24,8 @@ object AlarmerAlertPlayer {
         context: Context,
         soundName: String = "alarm_siren",
         vibrate: Boolean = true,
-        volume: Float = 1.0f
+        volume: Float = 1.0f,
+        soundEnabled: Boolean = true
     ) {
         acquireWakeLock(context)
 
@@ -33,10 +34,18 @@ object AlarmerAlertPlayer {
             triggerVibration(context)
         }
 
-        // 2. Play audible alarm on STREAM_ALARM
-        try {
-            stopSoundOnly()
+        // 2. Always stop any lingering audio first; only start MediaPlayer when soundEnabled is true.
+        stopSoundOnly()
+        if (!soundEnabled) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                { releaseWakeLock() },
+                if (vibrate) 2000L else 50L
+            )
+            return
+        }
 
+        // 3. Play audible alarm on STREAM_ALARM
+        try {
             val cleanSound = soundName.replace(".wav", "").replace(".mp3", "").lowercase().trim()
             val resId = context.resources.getIdentifier(cleanSound, "raw", context.packageName).let {
                 if (it != 0) it else context.resources.getIdentifier("alarm_siren", "raw", context.packageName)
@@ -87,8 +96,11 @@ object AlarmerAlertPlayer {
 
                 player.prepare()
                 player.start()
+            } else {
+                releaseWakeLock()
             }
         } catch (e: Exception) {
+            releaseWakeLock()
             android.util.Log.e("AlarmerAlertPlayer", "Error playing alarm sound: $e")
         }
     }

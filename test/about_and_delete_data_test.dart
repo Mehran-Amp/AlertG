@@ -174,10 +174,11 @@ void main() {
   }
 
   group('Phase D1 — About section in SettingsPage', () {
-    test('AppConfig defaults have empty URLs/email and non-empty appVersionBuild', () {
+    test('AppConfig defaults have empty legal URLs, owner supportEmail, and appVersionBuild', () {
       expect(AppConfig.privacyPolicyUrl, isEmpty);
       expect(AppConfig.termsUrl, isEmpty);
-      expect(AppConfig.supportEmail, isEmpty);
+      expect(AppConfig.deleteAccountUrl, isEmpty);
+      expect(AppConfig.supportEmail, equals('mehran.aminpoor@gmail.com'));
       expect(AppConfig.appVersionBuild, equals('3.7.0+35'));
     });
 
@@ -209,6 +210,7 @@ void main() {
             settingsService: settingsService,
             ruleRepo: ruleRepo,
             notifRepo: notifRepo,
+            supportEmailOverride: '',
           ),
         );
         await tester.pumpAndSettle();
@@ -225,6 +227,7 @@ void main() {
         expect(find.text(AppConfig.appVersionBuild), findsOneWidget);
         expect(find.byKey(const Key('settings_about_privacy_policy')), findsNothing);
         expect(find.byKey(const Key('settings_about_terms')), findsNothing);
+        expect(find.byKey(const Key('settings_about_delete_account')), findsNothing);
         expect(find.byKey(const Key('settings_about_support_email')), findsNothing);
       },
     );

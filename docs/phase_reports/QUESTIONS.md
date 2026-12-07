@@ -19,6 +19,14 @@ This file tracks all items requiring the project owner's confirmation, verificat
 تأییدشده توسط مالک و در بخش A (`app/routes/auth.py`) پیاده‌سازی شده است: وقتی هدر `Authorization: Bearer <session_token>` ارسال شود، روش جدید به حساب جاری لینک می‌شود (`200 {"status": "linked", ...}`) یا در صورت تعلق به حساب دیگر `409 {"status": "already_linked"}` برمی‌گرداند.
 - **یادداشت `AC6b` (حذف روش ورود دوم):** در `AC6b` حذف آخرین روش ورود هم در UI و هم در `AuthService.unlinkProvider` غیرفعال است. در سرور، تابع `accounts.unlink_identity` از `AC1` وجود دارد اما مسیر HTTP `DELETE /api/account/providers/{provider}` در `AC2b` تعریف نشده بود؛ برای رعایت مرز فازها، در `AC6b` به فایل‌های سرور دست زده نشد و اگر مالک بخواهد جداکردن روش دوم از طریق سرور هم فعال شود، با اجازه‌ی مالک در یک کامیت کوچک سرور به `app/routes/auth.py` اضافه خواهد شد.
 
+### Q4 — ارسال‌نشدن پیام آلارم در ربات تلگرام پس از ورود با Telegram (مشاهده‌ی واقعی در `CHECKPOINT-P`) — **RESOLVED**
+- **تصمیم مالک:** ورود با تلگرام برای همه‌ی کاربران (از جمله مهمان/رایگان) آزاد می‌ماند، اما ارسال هشدارهای قیمتی از طریق ربات تلگرام فقط در صورتی هنگام ورود با تلگرام خودکار فعال می‌شود که پلن اشتراک کاربر اجازه‌ی اعلان تلگرام داشته باشد (`SubscriptionPolicy.checkTelegram` / در بتای فعلی برای تمام کاربران واردشده مجاز و پس از فعال‌شدن paywall برای پلن `Free` مسدود).
+- **پیاده‌سازی انجام‌شده:** در `app/routes/auth.py`، `app/routes/user.py`، `AuthService`، `SettingsService`، `TelegramSettingsPage`، `ServerAlertService` و `lib/main.dart` بدون تغییر فایل‌های PR-gated پیاده‌سازی و با `test/telegram_auth_alerts_policy_test.dart` و `tests/test_auth_telegram.py` پوشش داده شد.
+
+### Q5 — توقف طبق قانون ۱۰ برای بخش C (`AC7a` و `AC7b`) — **RESOLVED**
+- **تصمیم مالک:** تأیید اجرای کامل بخش C (`AC7a` و `AC7b`).
+- **پیاده‌سازی انجام‌شده:** فایل‌های دوزبانه‌ی مستقل `docs/privacy_policy.html`، `docs/terms.html` و `docs/delete_account.html` ایجاد و `docs/STORE_DATA_SAFETY.md` به‌روزرسانی شدند؛ همچنین `AppConfig.supportEmail = 'mehran.aminpoor@gmail.com'` و `AppConfig.deleteAccountUrl` (خالی تا دریافت آدرس `aegkala.com`) به بخش «درباره» و `test/about_links_test.dart` متصل شدند.
+
 ### یادآوری‌های پیش از AC5c / بخش C
 - برای بخش A روی شاخه‌های جداگانه (PR-gated): `requirements.txt`، `server.py`، `app/security.py`، `app/notifier/telegram.py`، `app/routes/alerts.py`.
 - برای بخش B روی شاخه‌های جداگانه (PR-gated): `pubspec.yaml` (`flutter_secure_storage` در AC5a، `google_sign_in` در AC5c، و در صورت نیاز `url_launcher` در AC5d).

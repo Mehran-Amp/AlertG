@@ -565,6 +565,7 @@ const Map<String, String> stringsCkb = {
   'about_privacy_policy_title': 'سیاسەتی تایبەتمەندی',
   'about_terms_title': 'مەرجەکانی بەکارهێنان',
   'about_support_email_title': 'ئیمەیڵی پشتیوانی',
+  'about_delete_account_title': 'ڕێنمایی سڕینەوەی هەژمار',
   'about_app_version_title': 'وەشانی بەرنامە',
   'delete_all_data_title': 'سڕینەوەی هەموو داتاکانم',
   'delete_all_data_subtitle': 'سڕینەوەی هەمیشەیی ئاگادارییەکانی سێرڤەر، پەیوەندی تێلێگرام و داتای ناوخۆیی',

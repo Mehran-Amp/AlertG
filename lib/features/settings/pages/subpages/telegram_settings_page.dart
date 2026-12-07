@@ -9,8 +9,11 @@ import '../../../../core/services/server_alert_service.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/app_lifecycle_helper.dart';
 import '../../../alert_engine/repositories/json_alert_rule_repository.dart';
+import '../../../subscription/pages/subscription_plans_page.dart';
+import '../../../subscription/services/subscription_policy.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/settings_group_widgets.dart';
+import 'account_page.dart';
 
 /// Re-implemented Telegram Bot Alert settings sub-page for `@Profi_car_bot`.
 ///
@@ -20,7 +23,12 @@ import '../../widgets/settings_group_widgets.dart';
 /// - Direct inline Chat ID input with clipboard paste, validation, and cloud sync
 /// - Connected Chat ID card, test message verification, alert toggles, and disconnect control
 class TelegramSettingsPage extends StatefulWidget {
-  const TelegramSettingsPage({super.key});
+  const TelegramSettingsPage({
+    super.key,
+    this.subscriptionEnforceOverride,
+  });
+
+  final bool? subscriptionEnforceOverride;
 
   static const String botUsername = '@Profi_car_bot';
   static const String botDomain = 'Profi_car_bot';
@@ -180,8 +188,12 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
       _lastSyncedChatId = entered;
 
       final email = settingsService.settings.userEmail;
-      final targetUid =
-          (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+      final acctId = AccountPage.resolveAuthService(context).acctId;
+      final targetUid = (acctId != null && acctId.trim().isNotEmpty)
+          ? acctId.trim()
+          : ((email != null && email.trim().isNotEmpty)
+              ? email.trim()
+              : 'user_default');
 
       try {
         final dir = await getApplicationDocumentsDirectory();
@@ -416,6 +428,13 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
 
     final isConnected = settings.isTelegramConnected;
     final activeChatId = settings.telegramChatId?.trim() ?? '';
+    final authState = AccountPage.resolveAuthService(context).state.value;
+    final telegramDecision = SubscriptionPolicy.checkTelegram(
+      tier: settings.effectiveSubscriptionTier,
+      authState: authState,
+      enforceOverride: widget.subscriptionEnforceOverride,
+    );
+    final telegramAllowed = telegramDecision.allowed;
 
     return SettingsSubPageScaffold(
       title: AppStrings.get('telegram_page_title', lang),
@@ -574,6 +593,73 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
 
           const SizedBox(height: 16),
 
+          if (!telegramAllowed) ...[
+            Container(
+              key: const Key('telegram_subscription_gate_card'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.42),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.32),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          AppStrings.get('sub_feat_telegram', lang),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isFa
+                        ? 'ارسال هشدارهای قیمتی از طریق ربات تلگرام مخصوص اشتراک پلاس و بالاتر است. ورود به حساب کاربری با تلگرام همچنان برای همه کاربران رایگان است.'
+                        : 'Telegram bot alert notifications require Plus or higher. Signing in with Telegram remains available on all plans.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FilledButton.tonalIcon(
+                      key: const Key('telegram_upgrade_plus_button'),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SubscriptionPlansPage(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.workspace_premium_rounded, size: 17),
+                      label: Text(AppStrings.get('sub_plan_cta_upgrade', lang)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
           // 2. Direct Inline Chat ID Configuration & Connection Card
           Container(
             padding: const EdgeInsets.all(16),
@@ -685,9 +771,12 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                 TextField(
                   key: const Key('telegram_chat_id_input'),
                   controller: _chatIdController,
+                  enabled: telegramAllowed,
                   keyboardType: TextInputType.text,
                   textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _saveAndConnect(context, settingsService, lang, isFa),
+                  onSubmitted: telegramAllowed
+                      ? (_) => _saveAndConnect(context, settingsService, lang, isFa)
+                      : null,
                   style: const TextStyle(
                     fontSize: 14,
                     fontFamily: 'monospace',
@@ -770,7 +859,7 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     key: const Key('telegram_save_connect_button'),
-                    onPressed: _isSaving
+                    onPressed: (!telegramAllowed || _isSaving)
                         ? null
                         : () => _saveAndConnect(context, settingsService, lang, isFa),
                     icon: _isSaving
@@ -828,7 +917,7 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                       Expanded(
                         child: ElevatedButton.icon(
                           key: const Key('telegram_test_alert_button'),
-                          onPressed: _isSendingTest
+                          onPressed: (!telegramAllowed || _isSendingTest)
                               ? null
                               : () => _sendTestMessage(context, activeChatId, isFa),
                           icon: _isSendingTest
@@ -865,8 +954,8 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
             ),
           ),
 
-          // 3. Telegram Delivery Preferences (when connected)
-          if (isConnected) ...[
+          // 3. Telegram Delivery Preferences (when connected and entitled)
+          if (isConnected && telegramAllowed) ...[
             const SizedBox(height: 16),
             SettingsCardGroup(
               children: [

@@ -62,9 +62,10 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "playAlarm" -> {
                 val soundName = call.argument<String>("sound") ?: "alarm_siren"
                 val vibrate = call.argument<Boolean>("vibrate") ?: true
+                val soundEnabled = call.argument<Boolean>("soundEnabled") ?: true
                 val volume = (call.argument<Double>("volume") ?: 1.0).toFloat()
                 context?.let { ctx ->
-                    AlarmerAlertPlayer.playAlarm(ctx, soundName, vibrate, volume)
+                    AlarmerAlertPlayer.playAlarm(ctx, soundName, vibrate, volume, soundEnabled)
                 }
                 result.success(true)
             }
@@ -303,12 +304,24 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     return
                 }
                 val botArg = call.argument<String>("bot")?.trim()?.removePrefix("@")
+                val startArg = call.argument<String>("start")?.trim()
                 val cleanDomain = if (!botArg.isNullOrEmpty()) botArg else "Profi_car_bot"
+                val encodedStart = if (!startArg.isNullOrEmpty()) android.net.Uri.encode(startArg) else null
+                val tgUrl = if (encodedStart != null) {
+                    "tg://resolve?domain=$cleanDomain&start=$encodedStart"
+                } else {
+                    "tg://resolve?domain=$cleanDomain"
+                }
+                val httpsUrl = if (encodedStart != null) {
+                    "https://t.me/$cleanDomain?start=$encodedStart"
+                } else {
+                    "https://t.me/$cleanDomain"
+                }
                 var opened = false
                 try {
                     val tgIntent = android.content.Intent(
                         android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("tg://resolve?domain=$cleanDomain")
+                        android.net.Uri.parse(tgUrl)
                     ).apply {
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
@@ -318,8 +331,9 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     try {
                         val webIntent = android.content.Intent(
                             android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://t.me/$cleanDomain")
+                            android.net.Uri.parse(httpsUrl)
                         ).apply {
+                            addCategory(android.content.Intent.CATEGORY_BROWSABLE)
                             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         ctx.startActivity(webIntent)

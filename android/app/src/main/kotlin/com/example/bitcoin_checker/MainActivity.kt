@@ -116,8 +116,9 @@ class MainActivity : FlutterActivity() {
                 }
                 "openTelegramBot" -> {
                     val botArg = call.argument<String>("bot")?.trim()?.removePrefix("@")
+                    val startArg = call.argument<String>("start")?.trim()
                     val domain = if (!botArg.isNullOrEmpty()) botArg else "Profi_car_bot"
-                    val opened = openTelegramBotDeepLink(domain)
+                    val opened = openTelegramBotDeepLink(domain, startArg)
                     result.success(opened)
                 }
                 "getDeviceOemInfo" -> {
@@ -583,25 +584,38 @@ class MainActivity : FlutterActivity() {
         return openAppDetailsSettings()
     }
 
-    private fun openTelegramBotDeepLink(domain: String = "Profi_car_bot"): Boolean {
+    private fun openTelegramBotDeepLink(
+        domain: String = "Profi_car_bot",
+        startParam: String? = null
+    ): Boolean {
         val cleanDomain = domain.trim().removePrefix("@").ifEmpty { "Profi_car_bot" }
-        // 1. Prioritize native Telegram protocol deep link (tg://resolve?domain=Profi_car_bot)
+        val cleanStart = startParam?.trim()
+        val encodedStart = if (!cleanStart.isNullOrEmpty()) Uri.encode(cleanStart) else null
+        val tgUrl = if (encodedStart != null) {
+            "tg://resolve?domain=$cleanDomain&start=$encodedStart"
+        } else {
+            "tg://resolve?domain=$cleanDomain"
+        }
+        val httpsUrl = if (encodedStart != null) {
+            "https://t.me/$cleanDomain?start=$encodedStart"
+        } else {
+            "https://t.me/$cleanDomain"
+        }
+        // 1. Prioritize native Telegram protocol deep link so Telegram opens directly.
         try {
-            val tgIntent = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=$cleanDomain")).apply {
+            val tgIntent = Intent(Intent.ACTION_VIEW, Uri.parse(tgUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(tgIntent)
             return true
         } catch (_: Exception) {
-            // 2. Fallback: Standard Telegram Web Link with app chooser / browser
+            // 2. Fallback: open system default browser without forcing Google Chrome or chooser.
             try {
-                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$cleanDomain")).apply {
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(httpsUrl)).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                val chooser = Intent.createChooser(webIntent, "Open Telegram").apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                startActivity(chooser)
+                startActivity(webIntent)
                 return true
             } catch (_: Exception) {
                 return false

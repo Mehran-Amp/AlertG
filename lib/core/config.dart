@@ -25,9 +25,13 @@ class AppConfig {
     'TERMS_URL',
     defaultValue: '',
   );
+  static const String deleteAccountUrl = String.fromEnvironment(
+    'DELETE_ACCOUNT_URL',
+    defaultValue: '',
+  );
   static const String supportEmail = String.fromEnvironment(
     'SUPPORT_EMAIL',
-    defaultValue: '',
+    defaultValue: 'mehran.aminpoor@gmail.com',
   );
 
   /// Phase AC5c: OAuth Web Server Client ID for Google Sign-In.

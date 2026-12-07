@@ -31,11 +31,13 @@ class AlarmerNative {
     String sound = 'alarm_siren',
     bool vibrate = true,
     double volume = 1.0,
+    bool soundEnabled = true,
   }) async {
     await _channel.invokeMethod('playAlarm', {
       'sound': sound,
       'vibrate': vibrate,
       'volume': volume,
+      'soundEnabled': soundEnabled,
     });
   }
 

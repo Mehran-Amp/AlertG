@@ -565,6 +565,7 @@ const Map<String, String> stringsEn = {
   'about_privacy_policy_title': 'Privacy Policy',
   'about_terms_title': 'Terms of Use',
   'about_support_email_title': 'Support Email',
+  'about_delete_account_title': 'Delete Account Guide',
   'about_app_version_title': 'App Version',
   'delete_all_data_title': 'Delete all my data',
   'delete_all_data_subtitle': 'Permanently erase server alerts, Telegram link, and local data',

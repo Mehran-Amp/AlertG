@@ -565,6 +565,7 @@ const Map<String, String> stringsRu = {
   'about_privacy_policy_title': 'Политика конфиденциальности',
   'about_terms_title': 'Условия использования',
   'about_support_email_title': 'Почта поддержки',
+  'about_delete_account_title': 'Инструкция по удалению аккаунта',
   'about_app_version_title': 'Версия приложения',
   'delete_all_data_title': 'Удалить все мои данные',
   'delete_all_data_subtitle': 'Безвозвратно удалить оповещения с сервера, привязку Telegram и локальные данные',

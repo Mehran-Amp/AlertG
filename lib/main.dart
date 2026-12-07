@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'app/navigation/app_shell.dart';
 import 'core/localization/app_strings.dart';
+import 'core/services/auth_service.dart';
 import 'core/services/catalog_sync_service.dart';
 import 'core/services/fcm_notification_service.dart';
 import 'core/services/native_widget_sync_service.dart';
@@ -40,17 +41,24 @@ void main() async {
 
   final settingsService = SettingsService(dir.path);
   await settingsService.load();
-  // FIX-RESTORE: if the user is already logged in (email persisted in settings),
+  AuthService.instance.bindSettingsService(settingsService);
+  await AuthService.instance.init();
+  // FIX-RESTORE: if the user is already logged in (Account session or legacy email),
   // restore their alerts from the server BEFORE syncing — otherwise an empty
   // local list would wipe the server-side alerts (sync_user_alerts removes
   // absent alerts).
+  final _signedInAcct = AuthService.instance.isSignedIn
+      ? (AuthService.instance.acctId ?? '').trim()
+      : '';
   final _savedEmail = settingsService.settings.userEmail ?? '';
-  debugPrint('🔍 [Main] _savedEmail = "$_savedEmail"');
-  if (_savedEmail.isNotEmpty) {
+  final _startupUserId =
+      _signedInAcct.isNotEmpty ? _signedInAcct : _savedEmail;
+  debugPrint('🔍 [Main] _startupUserId = "$_startupUserId"');
+  if (_startupUserId.isNotEmpty) {
     try {
       final _restored = await ServerAlertService.restoreUserAlertsFromCloud(
         repository: alertRuleRepository,
-        userEmail: _savedEmail,
+        userEmail: _startupUserId,
       );
       if (_restored > 0) {
         await alertRuleRepository.load();
@@ -61,9 +69,9 @@ void main() async {
     }
   }
 
-  // SYNC-4: for guests (no email), restore guest alerts from server
+  // SYNC-4: for guests (no account/email), restore guest alerts from server
   // under the `user_default` bucket (keyed by device fcm_token on the server).
-  if (_savedEmail.isEmpty) {
+  if (_startupUserId.isEmpty) {
     try {
       final _restoredGuest = await ServerAlertService.restoreUserAlertsFromCloud(
         repository: alertRuleRepository,
@@ -90,9 +98,12 @@ void main() async {
     );
     // FIX-EMPTY-SYNC: never push an empty list (would delete server-side alerts).
     if (alertRuleRepository.allRules.isNotEmpty) {
+      final curAcct = AuthService.instance.isSignedIn
+          ? AuthService.instance.acctId
+          : settingsService.settings.userEmail;
       ServerAlertService.syncAllRulesToServer(
         alertRuleRepository.allRules,
-        userId: settingsService.settings.userEmail,
+        userId: curAcct,
       );
     }
   };
@@ -115,9 +126,12 @@ void main() async {
 
   // FIX-EMPTY-SYNC: never push an empty list.
   if (alertRuleRepository.allRules.isNotEmpty) {
+    final curAcct = AuthService.instance.isSignedIn
+        ? AuthService.instance.acctId
+        : settingsService.settings.userEmail;
     ServerAlertService.syncAllRulesToServer(
       alertRuleRepository.allRules,
-      userId: settingsService.settings.userEmail,
+      userId: curAcct,
     );
   }
 

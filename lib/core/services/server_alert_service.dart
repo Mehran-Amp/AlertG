@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../../features/alert_engine/models/alert_rule.dart';
 import '../../features/alert_engine/repositories/json_alert_rule_repository.dart';
+import '../../features/settings/models/app_settings.dart';
+import '../../features/subscription/services/subscription_policy.dart';
 import '../../features/watchlist/pages/create_alert_flow.dart' show CheckUnit;
 import 'auth_service.dart';
 import 'fcm_notification_service.dart';
@@ -1248,12 +1250,25 @@ class ServerAlertService {
         final dir = await getApplicationDocumentsDirectory();
         final sFile = File('${dir.path}/settings.json');
         if (sFile.existsSync()) {
-          final sData = jsonDecode(sFile.readAsStringSync());
-          telegramChatId = sData['telegramChatId'] as String?;
-          if (signedInAcct == null || signedInAcct.isEmpty) {
-            final savedEmail = sData['userEmail'] as String?;
-            if (savedEmail != null && savedEmail.trim().isNotEmpty) {
-              effectiveUserId = savedEmail.trim().toLowerCase();
+          final rawDecoded = jsonDecode(sFile.readAsStringSync());
+          if (rawDecoded is Map<String, dynamic>) {
+            final parsedSettings = AppSettings.fromJson(rawDecoded);
+            final rawChat = parsedSettings.telegramChatId?.trim();
+            final alertsOn = rawDecoded.containsKey('telegramAlertsEnabled')
+                ? parsedSettings.telegramAlertsEnabled
+                : true;
+            final entitled = SubscriptionPolicy.checkTelegram(
+              tier: parsedSettings.effectiveSubscriptionTier,
+              authState: auth.state.value,
+            ).allowed;
+            if (rawChat != null && rawChat.isNotEmpty && alertsOn && entitled) {
+              telegramChatId = rawChat;
+            }
+            if (signedInAcct == null || signedInAcct.isEmpty) {
+              final savedEmail = parsedSettings.userEmail;
+              if (savedEmail != null && savedEmail.trim().isNotEmpty) {
+                effectiveUserId = savedEmail.trim().toLowerCase();
+              }
             }
           }
         }
@@ -1878,22 +1893,35 @@ class ServerAlertService {
         debugPrint('⚠️ FCM Token not available yet. Using fallback token for registration.');
       }
 
-      // Retrieve telegram_chat_id if saved in settings.json
-      String? telegramChatId;
-      try {
-        final dir = await getApplicationDocumentsDirectory();
-        final sFile = File('${dir.path}/settings.json');
-        if (sFile.existsSync()) {
-          final sData = jsonDecode(sFile.readAsStringSync());
-          telegramChatId = sData['telegramChatId'] as String?;
-        }
-      } catch (_) {}
-
       final auth = _activeAuthService;
       final signedInAcct = auth.isSignedIn ? auth.acctId?.trim() : null;
       final effectiveUserId = (signedInAcct != null && signedInAcct.isNotEmpty)
           ? signedInAcct
           : userId;
+
+      // Retrieve telegram_chat_id only when enabled and permitted by subscription tier
+      String? telegramChatId;
+      try {
+        final dir = await getApplicationDocumentsDirectory();
+        final sFile = File('${dir.path}/settings.json');
+        if (sFile.existsSync()) {
+          final rawDecoded = jsonDecode(sFile.readAsStringSync());
+          if (rawDecoded is Map<String, dynamic>) {
+            final parsedSettings = AppSettings.fromJson(rawDecoded);
+            final rawChat = parsedSettings.telegramChatId?.trim();
+            final alertsOn = rawDecoded.containsKey('telegramAlertsEnabled')
+                ? parsedSettings.telegramAlertsEnabled
+                : true;
+            final entitled = SubscriptionPolicy.checkTelegram(
+              tier: parsedSettings.effectiveSubscriptionTier,
+              authState: auth.state.value,
+            ).allowed;
+            if (rawChat != null && rawChat.isNotEmpty && alertsOn && entitled) {
+              telegramChatId = rawChat;
+            }
+          }
+        }
+      } catch (_) {}
 
       final url = Uri.parse('$effectiveBaseUrl/api/alerts');
       final payload = {

@@ -72,11 +72,16 @@ class AppLifecycleHelper {
   static const String telegramBotDomain = 'Profi_car_bot';
   static const String telegramBotUrl = 'https://t.me/Profi_car_bot';
 
-  /// Opens the Telegram bot directly using native deep link (tg://resolve?domain=Profi_car_bot) or browser fallback
-  static Future<bool> openTelegramBot({String bot = telegramBotDomain}) async {
+  /// Opens the Telegram bot directly using native deep link (`tg://resolve?domain=...&start=...`) or default browser fallback
+  static Future<bool> openTelegramBot({
+    String bot = telegramBotDomain,
+    String? startParam,
+  }) async {
     final cleanDomain = bot.trim().replaceFirst(RegExp(r'^@+'), '');
+    final cleanStart = startParam?.trim();
     return _invokeBool('openTelegramBot', {
       'bot': cleanDomain.isEmpty ? telegramBotDomain : cleanDomain,
+      if (cleanStart != null && cleanStart.isNotEmpty) 'start': cleanStart,
     });
   }
 

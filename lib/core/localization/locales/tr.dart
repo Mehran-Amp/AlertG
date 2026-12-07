@@ -565,6 +565,7 @@ const Map<String, String> stringsTr = {
   'about_privacy_policy_title': 'Gizlilik Politikası',
   'about_terms_title': 'Kullanım Koşulları',
   'about_support_email_title': 'Destek E-postası',
+  'about_delete_account_title': 'Hesap Silme Rehberi',
   'about_app_version_title': 'Uygulama Sürümü',
   'delete_all_data_title': 'Tüm verilerimi sil',
   'delete_all_data_subtitle': 'Sunucu alarmlarını, Telegram bağlantısını ve yerel verileri kalıcı olarak sil',

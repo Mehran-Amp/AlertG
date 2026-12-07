@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import logging
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -55,6 +56,7 @@ class TelegramPollRequest(BaseModel):
     nonce: str
     poll_secret: str
     fcm_token: Optional[str] = None
+    telegram_alerts_allowed: Optional[bool] = None
 
 
 def _now() -> float:
@@ -162,6 +164,81 @@ def _no_store_json(content: Dict[str, Any], status_code: int = 200) -> JSONRespo
         content=content,
         headers={"Cache-Control": "no-store"},
     )
+
+
+async def _apply_telegram_alert_binding_on_auth(
+    acct_id: str,
+    tg_uid: str,
+    *,
+    alerts_allowed: bool,
+) -> tuple[Optional[str], bool]:
+    """Binds/clears Telegram bot alert delivery for [acct_id] based on subscription policy."""
+    acct_lower = acct_id.strip().lower()
+    clean_tg = str(tg_uid or "").strip()
+    if not acct_lower or not clean_tg:
+        return None, False
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    prof_changed = False
+    alerts_enabled = False
+    resolved_chat: Optional[str] = None
+
+    async with _prof_lock:
+        existing_prof = dict(storage.USER_PROFILES_DB.get(acct_lower) or {})
+        if not alerts_allowed:
+            if existing_prof and (
+                existing_prof.get("is_connected")
+                or existing_prof.get("telegram_chat_id")
+            ):
+                existing_prof["user_id"] = acct_lower
+                existing_prof["telegram_chat_id"] = None
+                existing_prof["is_connected"] = False
+                existing_prof["updated_at"] = now_iso
+                storage.USER_PROFILES_DB[acct_lower] = existing_prof
+                prof_changed = True
+            resolved_chat = None
+            alerts_enabled = False
+        elif existing_prof.get("telegram_alerts_opted_out") is True:
+            resolved_chat = clean_tg
+            alerts_enabled = False
+        else:
+            if (
+                existing_prof.get("telegram_chat_id") != clean_tg
+                or existing_prof.get("is_connected") is not True
+                or existing_prof.get("user_id") != acct_lower
+            ):
+                existing_prof["user_id"] = acct_lower
+                existing_prof["telegram_chat_id"] = clean_tg
+                existing_prof["is_connected"] = True
+                existing_prof["telegram_alerts_opted_out"] = False
+                existing_prof["updated_at"] = now_iso
+                storage.USER_PROFILES_DB[acct_lower] = existing_prof
+                prof_changed = True
+            resolved_chat = clean_tg
+            alerts_enabled = True
+
+    if prof_changed:
+        await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
+
+    alerts_changed = False
+    async with _db_lock:
+        for alert in storage.ALERTS_DB:
+            a_uid = (getattr(alert, "user_id", None) or "").strip().lower()
+            if a_uid != acct_lower:
+                continue
+            cur_chat = (getattr(alert, "telegram_chat_id", None) or "").strip()
+            if not alerts_allowed:
+                if cur_chat:
+                    alert.telegram_chat_id = None
+                    alerts_changed = True
+            elif alerts_enabled and not cur_chat:
+                alert.telegram_chat_id = clean_tg
+                alerts_changed = True
+
+    if alerts_changed:
+        await save_alerts_to_disk_async(storage.ALERTS_DB)
+
+    return resolved_chat, alerts_enabled
 
 
 @router.post("/api/auth/google", dependencies=API_DEP)
@@ -360,6 +437,8 @@ async def auth_telegram_poll(
     if status_tag != "confirmed" or not tg_uid:
         raise HTTPException(status_code=401, detail="invalid")
 
+    alerts_allowed = req.telegram_alerts_allowed is not False
+
     active_session_acct = session_acct if isinstance(session_acct, str) and session_acct.strip() else None
     if active_session_acct:
         try:
@@ -371,12 +450,19 @@ async def auth_telegram_poll(
             )
         except accounts.IdentityAlreadyLinked:
             return _no_store_json({"status": "already_linked"}, status_code=409)
+        bound_chat, tg_alerts_on = await _apply_telegram_alert_binding_on_auth(
+            active_session_acct,
+            tg_uid,
+            alerts_allowed=alerts_allowed,
+        )
         providers = await _provider_names(active_session_acct)
         return _no_store_json({
             "status": "linked",
             "acct_id": active_session_acct,
             "providers": providers,
             "created": False,
+            "telegram_chat_id": bound_chat,
+            "telegram_alerts_enabled": tg_alerts_on,
         })
 
     acct_id, created = await accounts.get_or_create_account_for_identity(
@@ -388,6 +474,11 @@ async def auth_telegram_poll(
     session_token = await accounts.create_session(acct_id, fcm_token=clean_fcm)
     if clean_fcm:
         await rebind_account_alerts(acct_id, clean_fcm)
+    bound_chat, tg_alerts_on = await _apply_telegram_alert_binding_on_auth(
+        acct_id,
+        tg_uid,
+        alerts_allowed=alerts_allowed,
+    )
     providers = await _provider_names(acct_id)
     return _no_store_json({
         "status": "ok",
@@ -395,4 +486,6 @@ async def auth_telegram_poll(
         "acct_id": acct_id,
         "providers": providers,
         "created": created,
+        "telegram_chat_id": bound_chat,
+        "telegram_alerts_enabled": tg_alerts_on,
     })

@@ -565,6 +565,7 @@ const Map<String, String> stringsFr = {
   'about_privacy_policy_title': 'Politique de confidentialité',
   'about_terms_title': 'Conditions d’utilisation',
   'about_support_email_title': 'E-mail d’assistance',
+  'about_delete_account_title': 'Guide de suppression de compte',
   'about_app_version_title': 'Version de l’application',
   'delete_all_data_title': 'Supprimer toutes mes données',
   'delete_all_data_subtitle': 'Effacer définitivement les alertes serveur, le lien Telegram et les données locales',

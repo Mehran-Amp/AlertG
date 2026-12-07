@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from unittest.mock import AsyncMock
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -13,6 +15,8 @@ import app.auth_telegram_state as tg_state
 import app.config as config
 import app.routes.auth as auth_mod
 import app.security as security
+import app.storage as storage
+from app.models import Alert
 
 TEST_API_KEY = "test_ac3a_api_key_0000"
 
@@ -29,6 +33,10 @@ def _isolate_ac3a(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "API_KEY", TEST_API_KEY)
     monkeypatch.setattr(security, "API_KEY", TEST_API_KEY)
     monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "AlertGBot")
+    monkeypatch.setattr(storage, "ALERTS_DB", [])
+    monkeypatch.setattr(storage, "USER_PROFILES_DB", {})
+    monkeypatch.setattr(auth_mod, "save_alerts_to_disk_async", AsyncMock())
+    monkeypatch.setattr(auth_mod, "save_user_profiles_to_disk_async", AsyncMock())
     accounts.reset_cache_for_testing()
     tg_state.reset_cache_for_testing()
     auth_mod.reset_auth_rate_limits_for_testing()
@@ -199,3 +207,88 @@ class TestTelegramAuthAC3a:
         )
         assert r_conflict.status_code == 409
         assert r_conflict.json()["status"] == "already_linked"
+
+    @pytest.mark.asyncio
+    async def test_telegram_poll_binds_bot_alerts_and_backfills_account_alerts(self):
+        client = _build_client()
+        acct_existing, _ = await accounts.get_or_create_account_for_identity(
+            "telegram", "44556677", username="trader_backfill"
+        )
+        alert_no_chat = Alert(
+            id="alert_tg_bf_1",
+            user_id=acct_existing,
+            fcm_token="fcm_bf_1",
+            symbol="BTCUSDT",
+            exchange="binance",
+            target_price=90000.0,
+            condition="ABOVE",
+            is_active=True,
+            telegram_chat_id=None,
+        )
+        storage.ALERTS_DB.append(alert_no_chat)
+
+        r_start = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        nonce, secret = r_start.json()["nonce"], r_start.json()["poll_secret"]
+        assert await tg_state.confirm_nonce(nonce, 44556677, "trader_backfill") is True
+
+        r_ok = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": secret, "telegram_alerts_allowed": True},
+        )
+        assert r_ok.status_code == 200
+        body = r_ok.json()
+        assert body["telegram_chat_id"] == "44556677"
+        assert body["telegram_alerts_enabled"] is True
+        prof = storage.USER_PROFILES_DB[acct_existing.lower()]
+        assert prof["telegram_chat_id"] == "44556677"
+        assert prof["is_connected"] is True
+        assert alert_no_chat.telegram_chat_id == "44556677"
+
+    @pytest.mark.asyncio
+    async def test_telegram_poll_suppresses_bot_alerts_when_disallowed_by_plan(self):
+        client = _build_client()
+        r_start = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        nonce, secret = r_start.json()["nonce"], r_start.json()["poll_secret"]
+        assert await tg_state.confirm_nonce(nonce, 77889900, "free_tg_user") is True
+
+        r_ok = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": secret, "telegram_alerts_allowed": False},
+        )
+        assert r_ok.status_code == 200
+        body = r_ok.json()
+        assert body["status"] == "ok"
+        assert body["acct_id"].startswith("acct_")
+        assert body["telegram_chat_id"] is None
+        assert body["telegram_alerts_enabled"] is False
+        assert body["acct_id"].lower() not in storage.USER_PROFILES_DB
+
+    @pytest.mark.asyncio
+    async def test_telegram_poll_respects_user_opt_out(self):
+        client = _build_client()
+        acct_opt, _ = await accounts.get_or_create_account_for_identity(
+            "telegram", "66778899", username="optout_user"
+        )
+        storage.USER_PROFILES_DB[acct_opt.lower()] = {
+            "user_id": acct_opt.lower(),
+            "telegram_chat_id": None,
+            "is_connected": False,
+            "telegram_alerts_opted_out": True,
+        }
+
+        r_start = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        nonce, secret = r_start.json()["nonce"], r_start.json()["poll_secret"]
+        assert await tg_state.confirm_nonce(nonce, 66778899, "optout_user") is True
+
+        r_ok = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": nonce, "poll_secret": secret, "telegram_alerts_allowed": True},
+        )
+        assert r_ok.status_code == 200
+        body = r_ok.json()
+        assert body["telegram_alerts_enabled"] is False
+        assert storage.USER_PROFILES_DB[acct_opt.lower()]["is_connected"] is False
+

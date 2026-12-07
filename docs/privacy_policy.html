@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سیاست حریم خصوصی | AlertG Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #182028;
+      --border: #2a3642;
+      --text: #eef2f6;
+      --muted: #a8b5c2;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fa;
+        --surface: #ffffff;
+        --border: #d8dee4;
+        --text: #1c2430;
+        --muted: #526071;
+        --accent: #0284c7;
+        --accent-soft: rgba(2, 132, 199, 0.08);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, Arial, sans-serif;
+      line-height: 1.75;
+    }
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .lang-nav {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .lang-nav a {
+      display: inline-block;
+      padding: 8px 18px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 24px;
+      margin-bottom: 28px;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.65rem;
+      line-height: 1.35;
+    }
+    h2 {
+      margin-top: 26px;
+      margin-bottom: 10px;
+      font-size: 1.15rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    p, li { color: var(--text); font-size: 0.98rem; }
+    ul { padding-inline-start: 22px; }
+    .meta {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+    }
+    .notice {
+      background: var(--accent-soft);
+      border-inline-start: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.88em;
+      background: rgba(127, 140, 155, 0.16);
+      padding: 2px 6px;
+      border-radius: 4px;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="lang-nav" aria-label="Language switch">
+      <a href="#fa">متن فارسی (Persian)</a>
+      <a href="#en">English Version</a>
+    </nav>
+
+    <section id="fa" lang="fa" dir="rtl" class="card">
+      <h1>سیاست حریم خصوصی اپلیکیشن AlertG</h1>
+      <p class="meta">آخرین به‌روزرسانی: دسامبر ۲۰۲۶ &bull; توسعه‌دهنده: تیم AlertG &bull; تماس: <a href="mailto:mehran.aminpoor@gmail.com">mehran.aminpoor@gmail.com</a></p>
+
+      <div class="notice">
+        اپلیکیشن <strong>AlertG</strong> بدون نیاز به ثبت‌نام اجباری کار می‌کند (حالت مهمان). ورود با حساب Google یا Telegram کاملاً اختیاری است و صرفاً برای همگام‌سازی و بازیابی هشدارها هنگام تغییر گوشی ارائه می‌شود. در این اپلیکیشن <strong>هیچ‌گونه ابزار تبلیغاتی یا ردیابی تحلیلی (Analytics/Ads SDK)</strong> وجود ندارد.
+      </div>
+
+      <h2>۱. اطلاعاتی که جمع‌آوری یا پردازش می‌شوند</h2>
+      <ul>
+        <li><strong>توکن اعلان دستگاه (FCM Token):</strong> شناسه‌ی اعلان Firebase دستگاه برای ارسال پوش‌نوتیفیکیشن هشدارهای قیمتی و رویدادهای بازار در سرور و حافظه‌ی محلی دستگاه (<code>device_token.txt</code>) ذخیره می‌شود. هنگام انتقال به گوشی جدید، تنها هش یک‌طرفه‌ی SHA-256 این توکن برای جلوگیری از اعلان تکراری نگهداری می‌شود.</li>
+        <li><strong>اطلاعات حساب کاربری (در صورت ورود اختیاری):</strong>
+          <ul>
+            <li><strong>ورود با Google:</strong> شناسه‌ی یکتای تأییدشده‌ی گوگل (<code>sub</code>) و نشانی ایمیل شما برای ساخت شناسه‌ی داخلی حساب (<code>acct_id</code>) ذخیره می‌شوند (در رابط کاربری اپ ایمیل به‌صورت ماسک‌شده نمایش داده می‌شود).</li>
+            <li><strong>ورود با Telegram:</strong> شناسه‌ی عددی تلگرام و در صورت وجود نام کاربری تلگرام (<code>@username</code>) پس از تأیید ربات <code>@Profi_car_bot</code> در حساب شما ثبت می‌شود. کد موقت ورود (<code>poll_secret</code>) حداکثر ۱۰ دقیقه و صرفاً با هش SHA-256 نگهداری و پس از استفاده باطل می‌شود.</li>
+            <li><strong>توکن نشست (Session Token):</strong> سرور فقط هش SHA-256 توکن نشست را (با اعتبار ۱۸۰ روز) ذخیره می‌کند و توکن در گوشی داخل حافظه‌ی رمزگذاری‌شده‌ی سیستم‌عامل نگهداری می‌شود.</li>
+          </ul>
+        </li>
+        <li><strong>قوانین هشدار و تنظیمات اعلان:</strong> نمادهای معاملاتی، صرافی/منبع، قیمت هدف، نوع شرط، یادداشت دلخواه و تنظیمات زنگ/لرزش/فلش/گفتار هر هشدار برای پایش شبانه‌روزی در سرور و روی گوشی ذخیره می‌شوند.</li>
+        <li><strong>شناسه چت تلگرام (<code>telegram_chat_id</code>):</strong> در صورت مجاز بودن در پلن اشتراک یا اتصال دستی بخش «اعلان تلگرام»، شناسه‌ی عددی چت تلگرام برای ارسال هشدارها از طریق ربات <code>@Profi_car_bot</code> ذخیره می‌شود.</li>
+        <li><strong>تاریخچه اعلان و گزارش سلامت دستگاه:</strong> تا ۲۰۰ مورد از تاریخچه‌ی هشدارها در گوشی نگهداری می‌شود و سرور فقط گزارش تحویل حداکثر ۲۴ ساعته (<code>delivery_journal</code>) و وضعیت کلی سرویس (۶ کاراکتر انتهایی توکن، نسخه‌ی اپ و وضعیت باتری/سرویس) را دریافت می‌کند. فایل گزارش عیب‌یابی محلی (<code>service_log.txt</code>، حداکثر ۲۰۰ کیلوبایت) هرگز به‌صورت خودکار به سرور ارسال نمی‌شود.</li>
+      </ul>
+
+      <h2>۲. هدف استفاده و اشتراک‌گذاری با اشخاص ثالث</h2>
+      <p>اطلاعات شما <strong>هرگز فروخته نمی‌شود</strong> و برای تبلیغات یا بازاریابی در اختیار هیچ شخص ثالثی قرار نمی‌گیرد. انتقال داده فقط برای اجرای عملکرد اصلی اپ با سرویس‌های زیر انجام می‌شود:</p>
+      <ul>
+        <li><strong>Firebase Cloud Messaging (Google):</strong> فقط توکن FCM و متن هشدار قیمتی برای تحویل اعلان به گوشی.</li>
+        <li><strong>Telegram Bot API:</strong> فقط در صورت فعال بودن اعلان تلگرام، شناسه‌ی عددی چت و متن هشدار به بات ارسال می‌شود.</li>
+        <li><strong>تأیید هویت Google OAuth:</strong> صرفاً در صورت انتخاب «ادامه با Google» برای بررسی اعتبار توکن هویت.</li>
+        <li><strong>تأمین‌کنندگان نرخ بازار:</strong> برای دریافت قیمت‌های لحظه‌ای فقط نمادهای عمومی بازار ارسال می‌شوند و <strong>هیچ‌گونه داده‌ی کاربر</strong> (توکن، ایمیل یا شناسه) به این منابع فرستاده نمی‌شود.</li>
+      </ul>
+
+      <h2>۳. امنیت و سیاست تک‌دستگاهی</h2>
+      <p>تمامی ارتباطات اپلیکیشن با سرور از طریق رمزنگاری انتقال (HTTPS و WSS) و کلید احراز هویت انجام می‌شود. هر حساب کاربری در یک لحظه فقط روی یک گوشی فعال است؛ با ورود در گوشی دوم، نشست قبلی باطل و هشدارهای روی گوشی اول به‌صورت خودکار پاک‌سازی می‌شوند تا اعلان تکراری ارسال نشود.</p>
+
+      <h2>۴. حقوق شما و حذف کامل حساب و داده‌ها</h2>
+      <p>شما در هر زمان می‌توانید تمامی داده‌های خود را به یکی از دو روش زیر به‌طور دائمی حذف کنید:</p>
+      <ul>
+        <li><strong>روش ۱ — حذف فوری از داخل اپلیکیشن:</strong>
+          اگر وارد حساب شده‌اید از مسیر <strong>تنظیمات ← حساب کاربری ← حذف حساب</strong> و در حالت مهمان از مسیر <strong>تنظیمات ← داده و پشتیبان ← حذف همه‌ی داده‌های من</strong> اقدام کنید. با تأیید دومرحله‌ای، تمام هشدارها، اطلاعات حساب، پیوندهای Google/Telegram، توکن‌های نشست، پیوند ربات تلگرام و داده‌های محلی دستگاه بلافاصله و غیرقابل بازگشت حذف می‌شوند.</li>
+        <li><strong>روش ۲ — درخواست ایمیلی:</strong>
+          اگر به گوشی دسترسی ندارید، به نشانی <a href="mailto:mehran.aminpoor@gmail.com">mehran.aminpoor@gmail.com</a> با عنوان <code>Delete Account Request</code> از ایمیل ثبت‌شده (یا با ذکر نام کاربری/شناسه‌ی تلگرام خود) پیام بفرستید تا حداکثر ظرف ۷ روز کاری حساب و تمامی داده‌های مرتبط حذف شوند.</li>
+      </ul>
+    </section>
+
+    <section id="en" lang="en" dir="ltr" class="card">
+      <h1>AlertG Privacy Policy</h1>
+      <p class="meta">Last updated: December 2026 &bull; Developer: AlertG Team &bull; Contact: <a href="mailto:mehran.aminpoor@gmail.com">mehran.aminpoor@gmail.com</a></p>
+
+      <div class="notice">
+        <strong>AlertG</strong> works out of the box in guest mode without mandatory registration. Signing in with Google or Telegram is completely optional and is used to back up, claim, and move your price alerts across phones. AlertG includes <strong>zero advertising SDKs and zero third-party analytics or crash-tracking SDKs</strong>.
+      </div>
+
+      <h2>1. Data We Collect &amp; Process</h2>
+      <ul>
+        <li><strong>Device Push Token (FCM Token):</strong> Your Firebase Cloud Messaging token is stored locally (<code>device_token.txt</code>) and on our server strictly to deliver real-time price and market-event notifications. When transferring to a new device, only an irreversible SHA-256 hash of the token is kept to prevent duplicate alerts.</li>
+        <li><strong>Optional Account Credentials:</strong>
+          <ul>
+            <li><strong>Google Sign-In:</strong> Verified Google subject ID (<code>sub</code>) and email address are stored on the server linked to your internal account ID (<code>acct_id</code>). Only a masked email is displayed in the UI.</li>
+            <li><strong>Telegram Login:</strong> Verified numeric Telegram user ID and optional <code>@username</code> confirmed via <code>@Profi_car_bot</code>. Temporary login secrets (<code>poll_secret</code>) expire within 10 minutes and are stored hashed with SHA-256.</li>
+            <li><strong>Session Tokens:</strong> Stored strictly as SHA-256 hashes on the server (180-day TTL) and inside encrypted platform storage on your device.</li>
+          </ul>
+        </li>
+        <li><strong>User Alert Rules &amp; Preferences:</strong> Market symbols, exchange/feed IDs, target prices, conditions, optional alert notes, and alert notification flags needed for 24/7 monitoring.</li>
+        <li><strong>Telegram Bot Chat ID (<code>telegram_chat_id</code>):</strong> Stored when enabled in Telegram settings or auto-linked during Telegram sign-in (subject to your subscription tier) to deliver triggered alerts via <code>@Profi_car_bot</code>.</li>
+        <li><strong>Notification History &amp; Health Heartbeat:</strong> Up to 200 recent notification logs are stored locally on your device. The server keeps a 24-hour delivery deduplication journal and a minimal device heartbeat record (account/device ID, last 6 characters of FCM token, app version, service flags). Local diagnostic logs (<code>service_log.txt</code>, capped at 200 KB) are never uploaded automatically.</li>
+      </ul>
+
+      <h2>2. How Data Is Used &amp; Third-Party Services</h2>
+      <p>We <strong>never sell, rent, or share your data</strong> for advertising or marketing. Data is transmitted solely to operate app features:</p>
+      <ul>
+        <li><strong>Firebase Cloud Messaging (Google):</strong> FCM device token and alert message text solely for push delivery.</li>
+        <li><strong>Telegram Bot API:</strong> Numeric <code>telegram_chat_id</code> and formatted alert text solely when Telegram delivery is enabled.</li>
+        <li><strong>Google OAuth Verification:</strong> ID token verification only when you choose "Continue with Google".</li>
+        <li><strong>Market Data Providers:</strong> Only public market ticker symbols are queried; <strong>no user data</strong> (no tokens, emails, or account IDs) is ever sent to market feeds.</li>
+      </ul>
+
+      <h2>3. Security &amp; Single-Device Session Model</h2>
+      <p>All traffic uses TLS encryption (<code>HTTPS</code> and <code>WSS</code>). Signed-in accounts allow one active device at a time: signing in on a second device revokes prior device tokens and clears alerts on the old phone to avoid duplicate push notifications.</p>
+
+      <h2>4. Your Rights &amp; Data / Account Deletion</h2>
+      <p>You may permanently delete all of your data at any time using either method below:</p>
+      <ul>
+        <li><strong>Method 1 — In-App Instant Deletion:</strong>
+          For signed-in accounts, open <strong>Settings &rarr; Account &rarr; Delete Account</strong> and complete the two-step confirmation. For guest mode, open <strong>Settings &rarr; Data &amp; Backup &rarr; Delete all my data</strong>. Server account identities, active sessions, alerts, Telegram links, outbox/journal entries, and local files are wiped immediately, and your device FCM token is rotated.</li>
+        <li><strong>Method 2 — Email Request:</strong>
+          If you no longer have access to the app, email <a href="mailto:mehran.aminpoor@gmail.com">mehran.aminpoor@gmail.com</a> with subject <code>Delete Account Request</code> from your registered Google email or include your Telegram username / numeric ID. Requests are processed within 7 business days.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

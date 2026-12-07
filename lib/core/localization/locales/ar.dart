@@ -565,6 +565,7 @@ const Map<String, String> stringsAr = {
   'about_privacy_policy_title': 'سياسة الخصوصية',
   'about_terms_title': 'شروط الاستخدام',
   'about_support_email_title': 'بريد الدعم',
+  'about_delete_account_title': 'دليل حذف الحساب',
   'about_app_version_title': 'إصدار التطبيق',
   'delete_all_data_title': 'حذف جميع بياناتي',
   'delete_all_data_subtitle': 'مسح تنبيهات الخادم وربط تيليجرام والبيانات المحلية نهائياً',

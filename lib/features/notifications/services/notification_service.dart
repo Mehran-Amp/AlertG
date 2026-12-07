@@ -505,13 +505,19 @@ class NotificationService implements NotificationServiceInterface {
         isQuietNow(settings, now.isUtc ? now.toLocal() : now)) {
       isExemptFromQuiet = await loadRuleBreakThroughQuietFromDisk(payload);
     }
+    final ruleJson = await loadRuleMapFromDisk(payload);
+    final ruleSoundEnabled = ruleJson?['soundEnabled'] as bool? ?? true;
+    final ruleVibrationEnabled = ruleJson?['vibrationEnabled'] as bool? ?? true;
     final isSilentMode = respectSilentMode &&
         isSilentNow(settings, now, breakThroughQuiet: isExemptFromQuiet);
-    final effSound =
-        !isSilentMode && (master['soundEnabled'] as bool? ?? true) && soundEnabled;
+    final effSound = !isSilentMode &&
+        (master['soundEnabled'] as bool? ?? true) &&
+        soundEnabled &&
+        ruleSoundEnabled;
     final effVibration = !isSilentMode &&
         (master['vibrationEnabled'] as bool? ?? true) &&
-        vibrationEnabled;
+        vibrationEnabled &&
+        ruleVibrationEnabled;
     final effTts =
         !isSilentMode && (master['ttsEnabled'] as bool? ?? true) && ttsEnabled;
     final effFlash = !isSilentMode && flashEnabled;
@@ -594,13 +600,19 @@ class NotificationService implements NotificationServiceInterface {
         isQuietNow(settings, now.isUtc ? now.toLocal() : now)) {
       isExemptFromQuiet = await loadRuleBreakThroughQuietFromDisk(payload);
     }
+    final ruleJson = await loadRuleMapFromDisk(payload);
+    final ruleSoundEnabled = ruleJson?['soundEnabled'] as bool? ?? true;
+    final ruleVibrationEnabled = ruleJson?['vibrationEnabled'] as bool? ?? true;
     final isSilentMode = respectSilentMode &&
         isSilentNow(settings, now, breakThroughQuiet: isExemptFromQuiet);
-    final effSound =
-        !isSilentMode && (m['soundEnabled'] as bool? ?? true) && soundEnabled;
+    final effSound = !isSilentMode &&
+        (m['soundEnabled'] as bool? ?? true) &&
+        soundEnabled &&
+        ruleSoundEnabled;
     final effVibration = !isSilentMode &&
         (m['vibrationEnabled'] as bool? ?? true) &&
-        vibrationEnabled;
+        vibrationEnabled &&
+        ruleVibrationEnabled;
     final effFlash = !isSilentMode && flashEnabled;
 
     // 3C-2: always use the silent channel. playAlarm handles sound + vibration.
@@ -613,7 +625,6 @@ class NotificationService implements NotificationServiceInterface {
         .toLowerCase()
         .trim();
 
-    final ruleJson = await loadRuleMapFromDisk(payload);
     final banner = NotificationBannerPresenter.present(
       title: title,
       body: body,
@@ -669,12 +680,21 @@ class NotificationService implements NotificationServiceInterface {
         NotificationDetails(android: androidDetails, iOS: darwinDetails);
 
     // 1. Banner first, one retry on transient plugin failure.
-    try {
-      await _plugin.show(id, banner.cleanTitle, banner.collapsedBody, details, payload: payload);
-    } catch (e) {
-      debugPrint('⚠️ [NotificationService] show() failed, retrying: $e');
-      await Future.delayed(const Duration(milliseconds: 300));
-      await _plugin.show(id, banner.cleanTitle, banner.collapsedBody, details, payload: payload);
+    if (showBannerOverride != null) {
+      await showBannerOverride!(
+        id: id,
+        title: banner.cleanTitle,
+        body: banner.collapsedBody,
+        payload: payload,
+      );
+    } else {
+      try {
+        await _plugin.show(id, banner.cleanTitle, banner.collapsedBody, details, payload: payload);
+      } catch (e) {
+        debugPrint('⚠️ [NotificationService] show() failed, retrying: $e');
+        await Future.delayed(const Duration(milliseconds: 300));
+        await _plugin.show(id, banner.cleanTitle, banner.collapsedBody, details, payload: payload);
+      }
     }
 
     // 1b. Unified Smart Stack Summary (ID 776):

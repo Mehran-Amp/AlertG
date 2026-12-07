@@ -565,6 +565,7 @@ const Map<String, String> stringsFa = {
   'about_privacy_policy_title': 'سیاست حریم خصوصی',
   'about_terms_title': 'شرایط استفاده',
   'about_support_email_title': 'ایمیل پشتیبانی',
+  'about_delete_account_title': 'راهنمای حذف حساب',
   'about_app_version_title': 'نسخه برنامه',
   'delete_all_data_title': 'حذف همه‌ی داده‌های من',
   'delete_all_data_subtitle': 'پاک‌سازی دائمی هشدارهای سرور، اتصال تلگرام و داده‌های گوشی',

@@ -10,6 +10,8 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/settings/services/settings_service.dart';
+import '../../features/subscription/models/subscription_tier.dart';
+import '../../features/subscription/services/subscription_policy.dart';
 import '../config.dart';
 import '../utils/app_lifecycle_helper.dart';
 import 'fcm_notification_service.dart';
@@ -136,12 +138,71 @@ enum TelegramLoginPhase {
 /// Callback used to open external `https://t.me/...` deep links (AC5d).
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
 
-Future<bool> _defaultExternalUrlLauncher(Uri uri) async {
+Future<bool> _defaultExternalUrlLauncher(Uri uri) =>
+    launchTelegramExternalUri(uri);
+
+/// Opens Telegram login links directly via the native Telegram protocol
+/// (`tg://resolve?domain=...&start=...`) before falling back to the OS default
+/// browser (`ACTION_VIEW` on `https://t.me/...`).
+@visibleForTesting
+Future<bool> launchTelegramExternalUri(
+  Uri uri, {
+  Future<bool> Function(Uri uri, {LaunchMode mode})? urlLauncherOverride,
+}) async {
+  final launcher = urlLauncherOverride ?? launchUrl;
+  final scheme = uri.scheme.toLowerCase();
+  final host = uri.host.toLowerCase();
+
+  String? botDomain;
+  String? startParam;
+
+  if (scheme == 'tg') {
+    botDomain = uri.queryParameters['domain']?.trim().replaceFirst(RegExp(r'^@+'), '');
+    startParam = uri.queryParameters['start']?.trim();
+  } else if (host == 't.me' || host == 'www.t.me' || host == 'telegram.me') {
+    final segments = uri.pathSegments.where((s) => s.trim().isNotEmpty).toList();
+    if (segments.isNotEmpty) {
+      botDomain = segments.first.trim().replaceFirst(RegExp(r'^@+'), '');
+    }
+    startParam = uri.queryParameters['start']?.trim();
+  }
+
+  if (botDomain != null && botDomain.isNotEmpty) {
+    final nativeOpened = await AppLifecycleHelper.openTelegramBot(
+      bot: botDomain,
+      startParam: startParam,
+    );
+    if (nativeOpened) return true;
+
+    final tgUri = Uri(
+      scheme: 'tg',
+      host: 'resolve',
+      queryParameters: <String, String>{
+        'domain': botDomain,
+        if (startParam != null && startParam.isNotEmpty) 'start': startParam,
+      },
+    );
+    try {
+      if (await launcher(tgUri, mode: LaunchMode.externalApplication)) {
+        return true;
+      }
+    } catch (_) {}
+  }
+
+  if (await AppLifecycleHelper.openExternalUrl(uri.toString())) {
+    return true;
+  }
+
   try {
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final launched = await launcher(uri, mode: LaunchMode.externalApplication);
     if (launched) return true;
   } catch (_) {}
-  return AppLifecycleHelper.openExternalUrl(uri.toString());
+
+  try {
+    return await launcher(uri, mode: LaunchMode.platformDefault);
+  } catch (_) {
+    return false;
+  }
 }
 
 class _ActiveTelegramAttempt {
@@ -172,6 +233,8 @@ class AuthResult {
   final List<String> providers;
   final bool created;
   final String? message;
+  final String? telegramChatId;
+  final bool telegramAlertsEnabled;
 
   const AuthResult({
     required this.status,
@@ -179,6 +242,8 @@ class AuthResult {
     this.providers = const <String>[],
     this.created = false,
     this.message,
+    this.telegramChatId,
+    this.telegramAlertsEnabled = false,
   });
 
   bool get isOk =>
@@ -266,6 +331,7 @@ class AuthService {
   final DateTime Function() _nowProvider;
   final Duration _telegramPollInterval;
   final Duration? _telegramTimeoutOverride;
+  final bool Function()? _telegramAlertsAllowedProvider;
   SettingsService? _settingsService;
   String? _sessionToken;
   _ActiveTelegramAttempt? _activeTelegram;
@@ -293,6 +359,7 @@ class AuthService {
     DateTime Function()? nowProvider,
     Duration telegramPollInterval = defaultTelegramPollInterval,
     Duration? telegramTimeoutOverride,
+    bool Function()? telegramAlertsAllowedProvider,
   })  : _storage = storage ?? const FlutterAuthSecureStorage(),
         _settingsService = settingsService,
         _googleClient = googleClient ?? const FlutterGoogleSignInClient(),
@@ -306,7 +373,8 @@ class AuthService {
         _googleServerClientIdOverride = googleServerClientId,
         _nowProvider = nowProvider ?? DateTime.now,
         _telegramPollInterval = telegramPollInterval,
-        _telegramTimeoutOverride = telegramTimeoutOverride;
+        _telegramTimeoutOverride = telegramTimeoutOverride,
+        _telegramAlertsAllowedProvider = telegramAlertsAllowedProvider;
 
   /// Deep link of the currently active Telegram login attempt, if any.
   String? get activeTelegramDeepLink => _activeTelegram?.deepLink;
@@ -902,6 +970,8 @@ class AuthService {
           'Authorization': 'Bearer $linkToken',
       };
 
+      final alertsAllowed = _resolveTelegramAlertsAllowed();
+
       final response = await _postJson(
         pollUrl,
         headers: headers,
@@ -909,6 +979,7 @@ class AuthService {
           'nonce': attempt.nonce,
           'poll_secret': attempt.pollSecret,
           'fcm_token': fcmToken,
+          'telegram_alerts_allowed': alertsAllowed,
         },
       );
 
@@ -937,6 +1008,9 @@ class AuthService {
         final providers = _decodeDynamicStringList(decoded['providers']);
         final created = decoded['created'] == true;
         final isLinked = statusTag == 'linked';
+        final tgChatId = (decoded['telegram_chat_id'] as String?)?.trim();
+        final tgAlertsEnabled =
+            alertsAllowed && decoded['telegram_alerts_enabled'] == true;
 
         if (isLinked &&
             acct.isNotEmpty &&
@@ -950,11 +1024,18 @@ class AuthService {
             telegramUsername: state.value.telegramUsername,
           );
           await _refreshAccountMetadataBestEffort(linkToken);
+          await _settingsService?.syncTelegramAlertsFromAuth(
+            chatId: tgChatId,
+            alertsEnabled: tgAlertsEnabled,
+            authState: state.value,
+          );
           final linkedResult = AuthResult(
             status: AuthResultStatus.linked,
             acctId: acct,
             providers: providers,
             created: false,
+            telegramChatId: tgChatId,
+            telegramAlertsEnabled: tgAlertsEnabled,
           );
           _finishTelegramAttempt(attempt, linkedResult);
           return linkedResult;
@@ -964,6 +1045,11 @@ class AuthService {
         if (newToken.isNotEmpty && acct.isNotEmpty) {
           await setSession(newToken, acct, providers);
           await _refreshAccountMetadataBestEffort(newToken);
+          await _settingsService?.syncTelegramAlertsFromAuth(
+            chatId: tgChatId,
+            alertsEnabled: tgAlertsEnabled,
+            authState: state.value,
+          );
           await _runPostLoginClaimAndRestore(
             acctId: acct,
             fcmToken: fcmToken,
@@ -974,6 +1060,8 @@ class AuthService {
             acctId: acct,
             providers: providers,
             created: created,
+            telegramChatId: tgChatId,
+            telegramAlertsEnabled: tgAlertsEnabled,
           );
           _finishTelegramAttempt(attempt, okResult);
           return okResult;
@@ -1067,6 +1155,17 @@ class AuthService {
     if (!attempt.completer.isCompleted) {
       attempt.completer.complete(result);
     }
+  }
+
+  bool _resolveTelegramAlertsAllowed() {
+    final provider = _telegramAlertsAllowedProvider;
+    if (provider != null) {
+      return provider();
+    }
+    final tier =
+        _settingsService?.settings.effectiveSubscriptionTier ??
+            SubscriptionTier.free;
+    return SubscriptionPolicy.checkTelegram(tier: tier).allowed;
   }
 
   /// Refreshes connected providers, masked email, and Telegram username via `GET /api/account`.
