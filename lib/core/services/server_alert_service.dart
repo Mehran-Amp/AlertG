@@ -519,9 +519,11 @@ class ServerAlertService {
     // Phase AC6d + X1: When this phone's alerts were transferred to a new device
     // (including via account login on Phone B), revert any local signed-in session
     // to guest so this phone cleanly operates as a fresh guest device.
-    try {
-      await _activeAuthService.clear();
-    } catch (_) {}
+    if (repositoryForSync != null) {
+      try {
+        await _activeAuthService.clear();
+      } catch (_) {}
+    }
 
     if (!_transferredNoticeShown) {
       transferredNoticePending.value = true;
@@ -1484,7 +1486,11 @@ class ServerAlertService {
     String? apiKey,
     JsonAlertRuleRepository? repository,
     http.Client? client,
+    bool skipIfNoTestClient = false,
   }) async {
+    if (skipIfNoTestClient && client == null && httpClientForTesting == null) {
+      return 0;
+    }
     final cleanAcct = acctId.trim().toLowerCase();
     if (cleanAcct.isEmpty || cleanAcct == 'user_default') return 0;
 

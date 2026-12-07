@@ -1364,9 +1364,6 @@ class AuthService {
     required String? fcmToken,
     required String sessionToken,
   }) async {
-    if (_httpClient != null && ServerAlertService.httpClientForTesting == null) {
-      return;
-    }
     try {
       await ServerAlertService.claimAndRestoreOnLogin(
         acctId: acctId,
@@ -1374,6 +1371,7 @@ class AuthService {
         sessionToken: sessionToken,
         baseUrl: _resolveBaseUrl(),
         apiKey: _apiKeyProvider().trim(),
+        skipIfNoTestClient: _httpClient != null,
       );
     } catch (e) {
       debugPrint('⚠️ [AuthService] Post-login claim/restore error: $e');
