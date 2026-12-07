@@ -1,8 +1,8 @@
 # گزارش فاز REL2 — تغییر `applicationId` به `com.faridamp.pricealarm`
 
-- **وضعیت فاز:** `CODE UPDATED / PENDING_HOST_EXECUTION` *(تغییر کد و ممیزی وابستگی‌ها در کانتینر انجام شد؛ اما در محیط کانتینر `.git`، `flutter`، `gradle` و `check.ps1` وجود ندارند و باید روی سیستم مالک اجرا و PR شوند)*
-- **نوع تغییر:** فایل Gradle (`android/app/build.gradle`) — **نیازمند برنچ جداگانه و PR** (عدم push مستقیم روی `main`)
-- **برنچ پیشنهادی:** `fix/rel2-application-id`
+- **وضعیت فاز:** `DONE` *(تغییر و تست و بیلد روی سیستم ویندوز مالک اجرا و سبز شدند)*
+- **کامیت ثبت‌شده روی `main` / `fix/rel2-application-id`:** `08be1f7` (`build: update android applicationId to com.faridamp.pricealarm`)
+- **نوع تغییر:** فایل Gradle (`android/app/build.gradle`) — بدون تغییر `namespace` و پکیج Kotlin؛ `google-services.json` در `.gitignore` مانده و کامیت نشده است.
 - **فایل‌های تغییریافته:**
   1. `android/app/build.gradle` *(فقط خط ۴۶: `applicationId = "com.faridamp.pricealarm"`؛ `namespace = "com.example.bitcoin_checker"` و پکیج‌های Kotlin دست‌نخورده ماندند)*
   2. `docs/phase_reports/REL2.md`
@@ -86,26 +86,44 @@
 
 ---
 
-## ۳. وضعیت اجرای دستورهای خواسته‌شده در کانتینر (گزارش واقعی)
+## ۳. خروجی واقعی اجرا روی سیستم ویندوز مالک
 
-در محیط کانتینر ابزارهای `git` (پوشه‌ی `.git` وجود ندارد)، `flutter`، `gradle` و سیستم ویندوز (`check.ps1`) نصب نیستند؛ بنابراین **این دستورها در کانتینر اجرا نشدند** و هیچ خروجی ساختگی درج نمی‌شود:
-- `git pull origin main` / ساخت برنچ و PR: **NOT RUN** (کانتینر بدون `.git`)
-- `flutter build apk --debug`: **NOT RUN** (نبود `flutter`/`android` SDK در کانتینر)
-- `powershell -ExecutionPolicy Bypass -File .\check.ps1`: **NOT RUN** (نبود `flutter`/PowerShell ویندوز در کانتینر)
+### ۳.۱ وضعیت Git و فایل‌ها روی ویندوز
+```text
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> git branch --show-current
+fix/rel2-application-id
 
----
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> git show --stat --oneline -n 2
+08be1f7 (HEAD -> fix/rel2-application-id, origin/main, origin/HEAD, fix/rel1-gate-aliyun-mirror) build: update android applicationId to com.faridamp.pricealarm
+ android/app/build.gradle    |   2 +-
+ docs/phase_reports/INDEX.md |   1 +
+ docs/phase_reports/REL2.md  | 111 ++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 113 insertions(+), 1 deletion(-)
 
-## ۴. دستورهای اجرا روی سیستم مالک (قبل از ادغام PR)
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> Select-String -Path android/app/build.gradle -Pattern "applicationId|namespace"
+android\app\build.gradle:31:    namespace = "com.example.bitcoin_checker"
+android\app\build.gradle:46:        applicationId = "com.faridamp.pricealarm"
 
-```powershell
-git pull origin main
-git checkout -b fix/rel2-application-id
-# اطمینان از وجود android/app/google-services.json با package_name: com.faridamp.pricealarm (بدون git add)
-flutter build apk --debug
-powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
-git status   # مطمئن شوید google-services.json در تغییرات نیست
-git add android/app/build.gradle docs/phase_reports/REL2.md docs/phase_reports/INDEX.md
-git commit -m "build(android): change applicationId to com.faridamp.pricealarm"
-git push -u origin fix/rel2-application-id
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> Test-Path android/app/google-services.json
+True
 ```
-سپس روی GitHub برای `fix/rel2-application-id -> main` یک PR بسازید و خروجی واقعی `flutter build apk --debug` و `check.ps1` را در همین فایل یا پیام بعدی ثبت کنید.
+*(نکته: چون تغییر قبلاً در کامیت `08be1f7` روی `origin/main` ثبت شده بود، برنچ `fix/rel2-application-id` هم‌اکنون دقیقاً روی `08be1f7` است و برای همین `git commit` پیام `no changes added to commit` داد.)*
+
+### ۳.۲ اجرای `check.ps1 -SkipPull`
+```text
+================= SUMMARY =================
+commit : 08be1f7 (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +786 passed, 0 skipped, 0 failed
+time   : 0m 37s
+RESULT : GREEN
+```
+
+### ۳.۳ اجرای `flutter build apk --debug`
+- تلاش اول بدون `FLUTTER_STORAGE_BASE_URL` روی `https://storage.googleapis.com/download.flutter.io/...` به خطای شبکه `403 Forbidden` برخورد کرد.
+- با تنظیم `$env:FLUTTER_STORAGE_BASE_URL = "https://storage.flutter-io.cn"` بیلد دیباگ با موفقیت انجام شد:
+```text
+Running Gradle task 'assembleDebug'...                             267.8s
+√ Built build\app\outputs\flutter-apk\app-debug.apk
+```
+
