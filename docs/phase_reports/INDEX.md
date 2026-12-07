@@ -58,7 +58,8 @@
 | AC6a | DONE | `b5d2dc7` (`sign_in_sheet.dart`, `create_alert_flow.dart`, `app_settings.dart`, `settings_service.dart`, ۱۰ زبان, `test/sign_in_sheet_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | `check.ps1 -SkipPull` (`b5d2dc7`): analyze 0 issues; **+750/0/0 (GREEN, 38s)** | No |
 | AC6b | DONE | `af7fec3` (`account_page.dart`, `settings_page.dart`, `auth_service.dart`, ۱۰ زبان, `test/account_page_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | `test/account_page_test.dart`: **+8/0/0**؛ `check.ps1 -SkipPull`: **RESULT : GREEN** | No |
 | AC6c | DONE | `8c1c198` (`subscription_policy.dart`, `test/subscription_policy_account_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | `check.ps1 -SkipPull` (`8c1c198`): analyze 0 issues; **+764/0/0 (GREEN, 37s)** | No |
-| AC6d | PENDING_OWNER_PC_TEST | کانتینر بدون `.git` (`auth_service.dart`, `server_alert_service.dart`, `app_shell.dart`, ۱۰ زبان, `test/auth_login_claim_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | PENDING (`test/auth_login_claim_test.dart` + `check.ps1 -SkipPull` روی PC مالک) | بله — اجرای تست‌های فلاتر روی PC مالک و سپس CHECKPOINT-P |
+| AC6d | DONE | `14e6536` + fix (`auth_service.dart`, `server_alert_service.dart`, `app_shell.dart`, ۱۰ زبان, `test/auth_login_claim_test.dart`؛ بدون فایل PR-gated) | NOT RUN (فقط اپ) | `test/auth_login_claim_test.dart` + `localization_parity_test.dart`: **+11/0/0**؛ `check.ps1 -SkipPull`: **all GREEN (+769/0/0, analyze 0 issues)** | No |
+| CHECKPOINT-P | WAITING_OWNER_PHONE_TEST | گزارش `docs/phase_reports/CHECKPOINT_P.md` — تمام فازهای بخش B (`AC5a`–`AC6d`) سبز | بخش A سبز روی `server360` | بخش B سبز روی PC (`+769/0/0 GREEN`) | بله — اجرای تست دستی دو گوشی (گام‌های ۱ تا ۶ `CHECKPOINT_P.md`) توسط مالک |
 
 ---
 

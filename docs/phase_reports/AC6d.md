@@ -1,7 +1,7 @@
 # گزارش فاز AC6d — پیام‌ها و ادعای آلارم مهمان هنگام ورود
 
-- **وضعیت:** `PENDING_OWNER_PC_TEST`
-- **کامیت(ها):** کانتینر فاقد `.git` و فاقد SDK دارت/فلاتر است؛ پس از اجرای تست‌ها روی PC مالک ثبت می‌شود.
+- **وضعیت:** `DONE` (تأییدشده روی ویندوز PC مالک: `all GREEN` — `+769 passed, 0 skipped, 0 failed` و `0` خطای آنالایزر)
+- **کامیت(ها):** بر پایه‌ی `14e6536` + رفع هشدار `@visibleForTesting` و هماهنگی گارد ۴۰۹ (تأییدشده سبز روی PC مالک).
 - **فایل‌های تغییریافته (بدون هیچ فایل PR-gated):**
   - `lib/core/services/server_alert_service.dart`
   - `lib/core/services/auth_service.dart`
@@ -45,10 +45,14 @@
   lib/core/localization/locales/zh.dart 629
   ALL 10 LOCALES PARITY OK
   ```
-- **روی ویندوز PC مالک (در انتظار اجرا):**
-  ```powershell
+- **روی ویندوز PC مالک (اجراشده و تأییدشده توسط مالک):**
+  ```text
   flutter test --no-pub test/auth_login_claim_test.dart test/localization_parity_test.dart
+  00:02 +11: All tests passed!
+
+  flutter test --no-pub test/auth_login_claim_test.dart test/server_alert_auth_header_test.dart
   powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+  all GREEN (+769 passed, 0 skipped, 0 failed; analyze: 0 issues)
   ```
 
 ---
