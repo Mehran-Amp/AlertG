@@ -1,0 +1,111 @@
+# گزارش فاز REL2 — تغییر `applicationId` به `com.faridamp.pricealarm`
+
+- **وضعیت فاز:** `CODE UPDATED / PENDING_HOST_EXECUTION` *(تغییر کد و ممیزی وابستگی‌ها در کانتینر انجام شد؛ اما در محیط کانتینر `.git`، `flutter`، `gradle` و `check.ps1` وجود ندارند و باید روی سیستم مالک اجرا و PR شوند)*
+- **نوع تغییر:** فایل Gradle (`android/app/build.gradle`) — **نیازمند برنچ جداگانه و PR** (عدم push مستقیم روی `main`)
+- **برنچ پیشنهادی:** `fix/rel2-application-id`
+- **فایل‌های تغییریافته:**
+  1. `android/app/build.gradle` *(فقط خط ۴۶: `applicationId = "com.faridamp.pricealarm"`؛ `namespace = "com.example.bitcoin_checker"` و پکیج‌های Kotlin دست‌نخورده ماندند)*
+  2. `docs/phase_reports/REL2.md`
+  3. `docs/phase_reports/INDEX.md`
+- **`google-services.json`:** در `.gitignore` (خط ۲۱: `android/app/google-services.json`) قرار دارد و در مخزن وجود ندارد/کامیت نمی‌شود.
+
+---
+
+## ۱. تغییر اعمال‌شده در `android/app/build.gradle`
+
+```diff
+     defaultConfig {
+-        applicationId = "com.example.bitcoin_checker"
++        applicationId = "com.faridamp.pricealarm"
+```
+
+- `namespace = "com.example.bitcoin_checker"` (خط ۳۱) و پکیج Kotlin در `android/app/src/main/kotlin/com/example/bitcoin_checker/*.kt` تغییر داده **نشدند**.
+
+---
+
+## ۲. فهرست کامل موارد وابسته به `com.example.bitcoin_checker` در پروژه (فقط گزارش، بدون تغییر)
+
+### الف) موارد حساس به `applicationId` (وابسته به شناسه‌ی نصب/فایربیس، نیازمند توجه مالک پیش از بیلد)
+1. **`android/app/google-services.json` (git-ignored، خارج از مخزن):**
+   - پلاگین `com.google.gms.google-services` (`android/app/build.gradle:14-15`) کلاینت داخل `google-services.json` را با **`applicationId`** (`com.faridamp.pricealarm`) تطبیق می‌دهد. اگر در `google-services.json` فعلیِ سیستم شما فقط `com.example.bitcoin_checker` ثبت شده باشد، تسک `processDebugGoogleServices` هنگام `flutter build apk --debug` خطای `No matching client found for package name 'com.faridamp.pricealarm'` خواهد داد تا زمانی که در Firebase Console اپ اندروید با package name جدید `com.faridamp.pricealarm` ساخته و `google-services.json` جدید جایگزین شود (و کامیت نشود).
+2. **نقاطی که از `${applicationId}` / `context.packageName` به‌صورت پویا پیروی می‌کنند (بدون نیاز به تغییر کد):**
+   - `android/app/src/main/AndroidManifest.xml:203`: `android:authorities="${applicationId}.fileprovider"`
+   - `android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt:97`: `"${applicationContext.packageName}.fileprovider"`
+   - `plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt:280`: `"${ctx.packageName}.fileprovider"`
+   - `plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt:254-257`: `ComponentName(ctx.packageName, "com.example.bitcoin_checker.AlarmerAppWidgetProvider")` (زیرا `ctx.packageName` برابر `applicationId` جدید و نام کلاس Kotlin همچنان `com.example.bitcoin_checker.AlarmerAppWidgetProvider` است)
+   - `android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAlertPlayer.kt:50, 70` و `plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerAlertPlayer.kt:50, 70`: از `context.packageName` استفاده می‌کنند.
+
+### ب) فایل‌های Gradle و Manifest (ثابت مانده برای `namespace` / نام رشته‌ی Intent Action)
+- `android/app/build.gradle:31`: `namespace = "com.example.bitcoin_checker"`
+- `android/app/src/main/AndroidManifest.xml:2`: `package="com.example.bitcoin_checker"`
+- `android/app/src/main/AndroidManifest.xml:85, 86, 100, 101, 115, 116, 130, 131, 145, 146, 160, 161, 178, 179`: رشته‌های اکشن ویجت (`com.example.bitcoin_checker.ACTION_REFRESH_WIDGET`, `ACTION_WIDGET_DATA_UPDATED`, `ACTION_BENTO_REFRESH`, `ACTION_CRYPTO_REFRESH`, `ACTION_STOCKS_REFRESH`, `ACTION_BOURSE_REFRESH`, `ACTION_GOLDFX_REFRESH`, `ACTION_DATE_TICKER_REFRESH`).
+
+### پ) فایل‌های Kotlin اندروید (۱۳ فایل — پکیج، اکشن‌ها و کانال ویجت، دست‌نخورده)
+- مسیر `android/app/src/main/kotlin/com/example/bitcoin_checker/`:
+  - `MainActivity.kt` (خط ۱ پکیج، خط ۲۷ `WIDGET_CHANNEL = "com.example.bitcoin_checker/widget"`)
+  - `AlarmerAlertPlayer.kt` (خط ۱ پکیج)
+  - `AlarmerAppWidgetProvider.kt` (خط ۱ پکیج، خطوط ۱۲۱–۱۲۵ ثابت‌های `ACTION_*`)
+  - `AlarmerBentoWidgetProvider.kt` (خط ۱ پکیج، خط ۹۹ `ACTION_BENTO_REFRESH`)
+  - `AlarmerBourseWidgetProvider.kt` (خط ۱ پکیج، خط ۱۴ `ACTION_REFRESH`)
+  - `AlarmerCalendarHelper.kt` (خط ۱ پکیج)
+  - `AlarmerCryptoWidgetProvider.kt` (خط ۱ پکیج، خط ۱۴ `ACTION_REFRESH`)
+  - `AlarmerDateTickerWidgetProvider.kt` (خط ۱ پکیج، خط ۱۰۳ `ACTION_DATE_TICKER_REFRESH`)
+  - `AlarmerGoldFxWidgetProvider.kt` (خط ۱ پکیج، خط ۱۴ `ACTION_REFRESH` — در `grep` به دلیل هم‌خطی‌نداشتن با فیلتر بررسی شد و تایید شده خط ۱ آن `package com.example.bitcoin_checker` است)
+  - `AlarmerStocksWidgetProvider.kt` (خط ۱ پکیج، خط ۱۴ `ACTION_REFRESH`)
+  - `AlarmerTtsEngine.kt` (خط ۱ پکیج)
+  - `AlarmerWidgetService.kt` (خط ۱ پکیج، خطوط ۳۱–۳۲ `EXTRA_WIDGET_MODE`, `EXTRA_MARKET_GROUP`)
+  - `MarketWidgetSupport.kt` (خط ۱ پکیج)
+- `plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt`: خطوط ۹، ۲۸ (`com.example.bitcoin_checker/app_lifecycle`)، ۲۵۳ (`ACTION_WIDGET_DATA_UPDATED`)، ۲۵۶ (`com.example.bitcoin_checker.AlarmerAppWidgetProvider`).
+
+### ت) فایل‌های Dart و پلاگین (نام `MethodChannel`، دست‌نخورده)
+- `plugins/alarmer_native/lib/alarmer_native.dart:5, 10`
+- `lib/core/utils/app_lifecycle_helper.dart:5, 6, 9, 11`
+- `lib/core/services/tts_service.dart:17`
+- `lib/core/services/native_widget_sync_service.dart:61, 63`
+- `lib/features/settings/pages/notification_health_page.dart:227`
+- `lib/features/settings/pages/debug_diagnostics_page.dart:52`
+- `lib/features/notifications/services/notification_service.dart:753, 773, 797`
+- `lib/app/navigation/app_shell.dart:83`
+
+### ث) فایل‌های تست Dart (Mock برای `MethodChannel`، دست‌نخورده)
+- `test/settings_reliability_diagnostics_test.dart:22, 24`
+- `test/history_and_share_redesign_test.dart:394`
+- `test/market_widgets_sync_test.dart:154, 155`
+- `test/native_widget_accuracy_test.dart:245, 246`
+- `test/settings_hub_navigation_test.dart:180`
+- `test/auth_login_claim_test.dart:77`
+- `test/persian_price_digits_test.dart:76, 81, 279`
+- `test/about_and_delete_data_test.dart:73, 74`
+- `test/native_widget_theme_test.dart:47, 48`
+- `test/notification_sound_mute_test.dart:42`
+- `test/telegram_deep_link_test.dart:11, 12`
+- `test/telegram_auth_alerts_policy_test.dart:59`
+- `test/about_links_test.dart:26, 27`
+
+*(توضیح: جست‌وجو در `ios`، `macos`، `windows`، `linux`، `web`، `pubspec.yaml` و `metadata.json` موردی نیافت.)*
+
+---
+
+## ۳. وضعیت اجرای دستورهای خواسته‌شده در کانتینر (گزارش واقعی)
+
+در محیط کانتینر ابزارهای `git` (پوشه‌ی `.git` وجود ندارد)، `flutter`، `gradle` و سیستم ویندوز (`check.ps1`) نصب نیستند؛ بنابراین **این دستورها در کانتینر اجرا نشدند** و هیچ خروجی ساختگی درج نمی‌شود:
+- `git pull origin main` / ساخت برنچ و PR: **NOT RUN** (کانتینر بدون `.git`)
+- `flutter build apk --debug`: **NOT RUN** (نبود `flutter`/`android` SDK در کانتینر)
+- `powershell -ExecutionPolicy Bypass -File .\check.ps1`: **NOT RUN** (نبود `flutter`/PowerShell ویندوز در کانتینر)
+
+---
+
+## ۴. دستورهای اجرا روی سیستم مالک (قبل از ادغام PR)
+
+```powershell
+git pull origin main
+git checkout -b fix/rel2-application-id
+# اطمینان از وجود android/app/google-services.json با package_name: com.faridamp.pricealarm (بدون git add)
+flutter build apk --debug
+powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+git status   # مطمئن شوید google-services.json در تغییرات نیست
+git add android/app/build.gradle docs/phase_reports/REL2.md docs/phase_reports/INDEX.md
+git commit -m "build(android): change applicationId to com.faridamp.pricealarm"
+git push -u origin fix/rel2-application-id
+```
+سپس روی GitHub برای `fix/rel2-application-id -> main` یک PR بسازید و خروجی واقعی `flutter build apk --debug` و `check.ps1` را در همین فایل یا پیام بعدی ثبت کنید.
