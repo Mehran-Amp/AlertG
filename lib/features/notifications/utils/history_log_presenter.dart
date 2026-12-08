@@ -21,16 +21,19 @@ class HistoryLogViewModel {
   final String currency;
   final bool isBourse;
   final bool isIranDomestic;
+  final bool isMacro;
   final bool isSuppressed;
   final bool isUpward;
   final bool isDownward;
-  final String conditionKind; // canonical: priceThreshold | percentChange | absolutePriceChange | volumeChange | volumeAbove | queueBuy | queueSell
+  final String conditionKind; // canonical: priceThreshold | percentChange | absolutePriceChange | volumeChange | volumeAbove | queueBuy | queueSell | newRelease
   final String conditionBadge;
   final String conditionHeadline;
+  final String shortNotificationName;
   final String formattedTriggeredValue;
   final String? formattedPreviousPrice;
   final String? formattedTargetText;
   final String? formattedVolumeText;
+  final String? formattedPriceDelta;
   final double? movePercent;
   final String? formattedMovePercent;
   final String? cleanedNote;
@@ -44,16 +47,19 @@ class HistoryLogViewModel {
     required this.currency,
     required this.isBourse,
     required this.isIranDomestic,
+    this.isMacro = false,
     required this.isSuppressed,
     required this.isUpward,
     required this.isDownward,
     required this.conditionKind,
     required this.conditionBadge,
     required this.conditionHeadline,
+    this.shortNotificationName = '',
     required this.formattedTriggeredValue,
     this.formattedPreviousPrice,
     this.formattedTargetText,
     this.formattedVolumeText,
+    this.formattedPriceDelta,
     this.movePercent,
     this.formattedMovePercent,
     this.cleanedNote,
@@ -84,8 +90,12 @@ class HistoryLogPresenter {
 
     final isBourse = exLower == 'tsetmc' || _looksLikeTsetmcId(log.marketSymbol);
     final conditionKind = _normalizeConditionKind(log.conditionType, log);
+    final isMacro = exLower == 'macro' ||
+        exLower == 'bonds' ||
+        conditionKind == 'newRelease';
     final currency = _resolveCurrency(log, isBourse: isBourse, exLower: exLower);
     final isIranDomestic = !isBourse &&
+        !isMacro &&
         (exLower == 'iran_market' ||
             exLower == 'tabdeal' ||
             exLower == 'kifpool' ||
@@ -98,6 +108,17 @@ class HistoryLogPresenter {
       lang: lang,
       isBourse: isBourse,
       isIranDomestic: isIranDomestic,
+    );
+
+    final shortNotificationName = shortenAssetName(
+      rawName: (isIranDomestic && secondaryName.isNotEmpty)
+          ? secondaryName
+          : primarySymbol,
+      fallbackSymbol: primarySymbol,
+      marketSymbol: log.marketSymbol,
+      isBourse: isBourse,
+      isIranDomestic: isIranDomestic,
+      lang: lang,
     );
 
     final exchangeLabel = _resolveExchangeLabel(exLower, log.exchangeId, lang: lang);
@@ -155,6 +176,33 @@ class HistoryLogPresenter {
           )
         : null;
 
+    final bool isVolumeOnlyKind = conditionKind == 'volumeAbove' ||
+        conditionKind == 'volumeChange' ||
+        conditionKind == 'queueBuy' ||
+        conditionKind == 'queueSell';
+
+    String? formattedPriceDelta;
+    if (!isVolumeOnlyKind) {
+      double? deltaDiff;
+      if (hasDistinctPrev) {
+        deltaDiff = log.triggeredPrice - refPrev;
+      } else if (conditionKind == 'absolutePriceChange' &&
+          log.targetValue != null &&
+          log.targetValue! > 0) {
+        deltaDiff = isDownward ? -log.targetValue! : log.targetValue!;
+      }
+      if (deltaDiff != null && deltaDiff.abs() > 1e-8) {
+        formattedPriceDelta = formatSignedCurrencyDelta(
+          deltaDiff,
+          currency: currency,
+          isBourse: isBourse,
+          isIranDomestic: isIranDomestic,
+          lang: lang,
+          persianDigits: useFaDigits,
+        );
+      }
+    }
+
     final formattedTargetText = _formatTargetText(
       log,
       conditionKind: conditionKind,
@@ -195,16 +243,19 @@ class HistoryLogPresenter {
       currency: currency,
       isBourse: isBourse,
       isIranDomestic: isIranDomestic,
+      isMacro: isMacro,
       isSuppressed: isSuppressed,
       isUpward: isUpward,
       isDownward: isDownward,
       conditionKind: conditionKind,
       conditionBadge: conditionBadge,
       conditionHeadline: conditionHeadline,
+      shortNotificationName: shortNotificationName,
       formattedTriggeredValue: formattedTriggeredValue,
       formattedPreviousPrice: formattedPreviousPrice,
       formattedTargetText: formattedTargetText,
       formattedVolumeText: formattedVolumeText,
+      formattedPriceDelta: formattedPriceDelta,
       movePercent: movePct,
       formattedMovePercent: formattedMovePercent,
       cleanedNote: cleanedNote,
@@ -244,6 +295,85 @@ class HistoryLogPresenter {
       lang: lang,
       persianDigits: useFaDigits,
     );
+  }
+
+  /// Formats a signed price difference (e.g. `+$500`, `-۱,۵۰۰ تومان`, `+200 ریال`)
+  /// preserving LTR isolation around currency prefixes so RTL banners render cleanly.
+  static String formatSignedCurrencyDelta(
+    double diff, {
+    required String currency,
+    required bool isBourse,
+    required bool isIranDomestic,
+    required String lang,
+    bool? persianDigits,
+  }) {
+    final sign = diff >= 0 ? '+' : '-';
+    final absFormatted = formatCurrencyAmount(
+      diff.abs(),
+      currency: currency,
+      isBourse: isBourse,
+      isIranDomestic: isIranDomestic,
+      lang: lang,
+      persianDigits: persianDigits,
+    );
+    if (absFormatted.startsWith('\u202A') && absFormatted.endsWith('\u202C')) {
+      final inner = absFormatted.substring(1, absFormatted.length - 1);
+      return '\u202A$sign$inner\u202C';
+    }
+    return '$sign$absFormatted';
+  }
+
+  /// Returns a compact asset/symbol name safe for narrow OS notification banners so
+  /// price and deltas remain clearly visible.
+  static String shortenAssetName({
+    required String rawName,
+    String? fallbackSymbol,
+    String? marketSymbol,
+    bool isBourse = false,
+    bool isIranDomestic = false,
+    String lang = 'fa',
+  }) {
+    final trimmed = rawName.trim();
+    if (isBourse) {
+      if (fallbackSymbol != null &&
+          fallbackSymbol.trim().isNotEmpty &&
+          !_looksLikeTsetmcId(fallbackSymbol.trim())) {
+        return fallbackSymbol.trim();
+      }
+      final noParen = trimmed.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+      return noParen.isNotEmpty ? noParen : trimmed;
+    }
+
+    if (isIranDomestic && marketSymbol != null && marketSymbol.trim().isNotEmpty) {
+      final baseRaw = _baseSymbolRaw(marketSymbol);
+      final asset = _iranAssetBySymbol[baseRaw];
+      final cat = (asset?['cat'] as String?) ?? '';
+      if (cat == 'TopStocks' || cat == 'IndexFunds') {
+        if (lang == 'fa') {
+          final parenMatch = RegExp(r'\(([^()]{2,18})\)\s*$').firstMatch(trimmed);
+          final inner = parenMatch?.group(1)?.trim();
+          if (inner != null &&
+              inner.isNotEmpty &&
+              !RegExp(r'^[A-Za-z0-9\s]+$').hasMatch(inner)) {
+            return inner;
+          }
+        } else if (fallbackSymbol != null && fallbackSymbol.trim().isNotEmpty) {
+          return fallbackSymbol.trim();
+        }
+      }
+    }
+
+    var shortName = trimmed.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+    if (shortName.isEmpty) shortName = trimmed;
+
+    if (lang == 'fa') {
+      shortName = shortName
+          .replaceFirst('سکه تمام بهار آزادی', 'سکه بهار آزادی')
+          .replaceFirst('آبشده نقدی بنکداری', 'آبشده نقدی')
+          .replaceFirst('دلار آزاد تهران', 'دلار آمریکا')
+          .trim();
+    }
+    return shortName;
   }
 
   /// Formats trading or queue share/coin volume cleanly.
@@ -360,6 +490,10 @@ class HistoryLogPresenter {
       case 'queueSell':
       case 'queue_sell':
         return 'queueSell';
+      case 'newRelease':
+      case 'new_release':
+      case 'macroRelease':
+        return 'newRelease';
       default:
         final combined = '${log.title} ${log.message}';
         if (combined.contains('صف خرید') || combined.toLowerCase().contains('buy queue')) {
@@ -728,6 +862,8 @@ class HistoryLogPresenter {
         return isFa ? 'جهش حجم' : 'Vol Spike';
       case 'absolutePriceChange':
         return isFa ? 'تغییر قیمتی' : 'Price Delta';
+      case 'newRelease':
+        return isFa ? 'انتشار آمار' : 'Data Release';
       case 'priceThreshold':
       default:
         return isFa ? 'تارگت قیمت' : 'Price Target';
@@ -793,6 +929,8 @@ class HistoryLogPresenter {
               : 'Price moved by $formattedTargetText threshold';
         }
         return isFa ? 'شرط میزان تغییر قیمت فعال شد' : 'Absolute price move triggered';
+      case 'newRelease':
+        return isFa ? 'آمار جدید ماکرو منتشر شد' : 'New macro data published';
       case 'volumeChange':
         return isFa ? 'جهش غیرعادی حجم معاملات ۲۴ ساعته' : '24h trading volume spike detected';
       case 'priceThreshold':

@@ -744,17 +744,90 @@ class NotificationBannerPresenter {
     required bool useFaDigits,
     HistoryLogViewModel? vm,
   }) {
-    // If we have a full ViewModel from structured log/ruleJson, build a crisp
-    // localized terminal headline: "<Localized Asset> · <Localized Price> (<▲/▼ Move%>)"
-    if (vm != null && vm.log.triggeredPrice > 0) {
-      final String displayAsset = (vm.isIranDomestic && vm.secondaryName.isNotEmpty)
-          ? vm.secondaryName
-          : vm.primarySymbol;
-      final String moveTag = (vm.formattedMovePercent != null &&
-              vm.formattedMovePercent!.isNotEmpty)
-          ? ' (${vm.formattedMovePercent})'
-          : (isUpward ? ' ▲' : (isDownward ? ' ▼' : ''));
-      final built = '$displayAsset \u00b7 ${vm.formattedTriggeredValue}$moveTag';
+    if (vm != null &&
+        (vm.log.triggeredPrice > 0 ||
+            vm.conditionKind == 'volumeAbove' ||
+            vm.conditionKind == 'queueBuy' ||
+            vm.conditionKind == 'queueSell')) {
+      final String displayAsset = vm.shortNotificationName.isNotEmpty
+          ? vm.shortNotificationName
+          : ((vm.isIranDomestic && vm.secondaryName.isNotEmpty)
+              ? vm.secondaryName
+              : vm.primarySymbol);
+      final String arrow = isUpward ? '▲' : (isDownward ? '▼' : '');
+      final String built;
+
+      switch (vm.conditionKind) {
+        case 'queueBuy':
+          final tag = _buyQueueLabel(lang);
+          final pricePart = vm.log.triggeredPrice > 0
+              ? ' \u00b7 ${vm.formattedTriggeredValue}'
+              : '';
+          built = '🟢 $tag $displayAsset$pricePart';
+          break;
+        case 'queueSell':
+          final tag = _sellQueueLabel(lang);
+          final pricePart = vm.log.triggeredPrice > 0
+              ? ' \u00b7 ${vm.formattedTriggeredValue}'
+              : '';
+          built = '🔴 $tag $displayAsset$pricePart';
+          break;
+        case 'volumeAbove':
+          final volPart = vm.formattedVolumeText ?? vm.formattedTriggeredValue;
+          final priceSuffix = (vm.formattedVolumeText != null &&
+                  vm.log.triggeredPrice > 0)
+              ? ' \u00b7 ${vm.formattedTriggeredValue}'
+              : '';
+          built = '📊 $displayAsset \u00b7 $volPart$priceSuffix';
+          break;
+        case 'volumeChange':
+          final volPct = vm.formattedMovePercent ??
+              _extractPercentToken(rawTitle) ??
+              (vm.formattedTargetText != null
+                  ? '▲ +${vm.formattedTargetText}'
+                  : '');
+          final pctChip = volPct.isNotEmpty ? ' ($volPct)' : '';
+          final priceSuffix = vm.log.triggeredPrice > 0
+              ? ' \u00b7 ${vm.formattedTriggeredValue}'
+              : '';
+          built = '📊 ${_shortVolTag(lang)} $displayAsset$pctChip$priceSuffix';
+          break;
+        case 'absolutePriceChange':
+          final delta = vm.formattedPriceDelta;
+          final deltaTag = (delta != null && delta.isNotEmpty)
+              ? ' (${arrow.isNotEmpty ? '$arrow ' : ''}$delta)'
+              : (arrow.isNotEmpty ? ' $arrow' : '');
+          built = '$displayAsset \u00b7 ${vm.formattedTriggeredValue}$deltaTag';
+          break;
+        case 'percentChange':
+          final moveTag = (vm.formattedMovePercent != null &&
+                  vm.formattedMovePercent!.isNotEmpty)
+              ? ' (${vm.formattedMovePercent})'
+              : (arrow.isNotEmpty ? ' $arrow' : '');
+          built = '$displayAsset \u00b7 ${vm.formattedTriggeredValue}$moveTag';
+          break;
+        case 'newRelease':
+          final deltaTag = (vm.formattedPriceDelta != null &&
+                  vm.formattedPriceDelta!.isNotEmpty)
+              ? ' (${arrow.isNotEmpty ? '$arrow ' : ''}${vm.formattedPriceDelta})'
+              : (arrow.isNotEmpty ? ' $arrow' : '');
+          built = '📢 $displayAsset \u00b7 ${vm.formattedTriggeredValue}$deltaTag';
+          break;
+        case 'priceThreshold':
+        default:
+          if (vm.isMacro) {
+            final deltaTag = (vm.formattedPriceDelta != null &&
+                    vm.formattedPriceDelta!.isNotEmpty)
+                ? ' (${arrow.isNotEmpty ? '$arrow ' : ''}${vm.formattedPriceDelta})'
+                : (arrow.isNotEmpty ? ' $arrow' : '');
+            built = '📢 $displayAsset \u00b7 ${vm.formattedTriggeredValue}$deltaTag';
+          } else {
+            final arrowSuffix = arrow.isNotEmpty ? ' $arrow' : '';
+            built = '$displayAsset \u00b7 ${vm.formattedTriggeredValue}$arrowSuffix';
+          }
+          break;
+      }
+
       return useFaDigits
           ? FormatUtils.localizeNumericDisplay(built, persianDigits: true)
           : _toLatinDigits(built);
@@ -767,6 +840,7 @@ class NotificationBannerPresenter {
     if (s.isEmpty) s = rawTitle.trim();
 
     s = _translateAssetAndUnitsInText(s, lang: lang);
+    s = _shortenParentheticalDescriptors(s);
 
     if (isUpward && !s.contains('▲') && !s.contains('↗')) {
       s = '▲ $s';
@@ -779,6 +853,25 @@ class NotificationBannerPresenter {
         : _toLatinDigits(s);
   }
 
+  static String? _extractPercentToken(String text) {
+    final m = RegExp(r'([+-]?\d+(?:\.\d+)?\s*[%٪])').firstMatch(text);
+    return m?.group(1)?.trim();
+  }
+
+  static String _shortenParentheticalDescriptors(String input) {
+    return input
+        .replaceAll(
+          RegExp(
+            r'\s*\((?:اسکناس بازار آزاد|بازار آزاد تهران|بازار آزاد|اسکناس و حواله|هر گرم،?\s*محاسبه‌ای|هر گرم|مظنه بازار تهران|طرح جدید|طرح قدیم|تجاری|بازرگانی|هر ۱ دینار|هر ۱ ین|Free Market|Cash)\)',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceFirst('سکه تمام بهار آزادی', 'سکه بهار آزادی')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
   static (String, String) _formatBodies({
     required String title,
     required String body,
@@ -789,7 +882,6 @@ class NotificationBannerPresenter {
     required bool isDownward,
     HistoryLogViewModel? vm,
   }) {
-    final isFa = lang == 'fa';
     final rawLines = body
         .split('\n')
         .map((l) => l.trim())
@@ -798,6 +890,7 @@ class NotificationBannerPresenter {
 
     final contentLines = <String>[];
     String? noteLine;
+    String? releaseDateChip;
 
     for (final line in rawLines) {
       // Skip redundant exchange line since it is elevated to summarySubText
@@ -814,68 +907,175 @@ class NotificationBannerPresenter {
         }
         continue;
       }
+      if (line.startsWith('📅')) {
+        releaseDateChip = useFaDigits
+            ? FormatUtils.localizeNumericDisplay(line, persianDigits: true)
+            : _toLatinDigits(line);
+        continue;
+      }
       final translatedLine = _translateConditionLine(line, lang: lang);
       final localizedLine = useFaDigits
           ? FormatUtils.localizeNumericDisplay(translatedLine, persianDigits: true)
           : _toLatinDigits(translatedLine);
-      contentLines.add(localizedLine);
-    }
-
-    // If raw body only had `🏛️ Exchange` (like ConditionEvaluator._buildBodyText),
-    // enrich with localized condition headline + target/previous reference!
-    if (contentLines.isEmpty) {
-      if (vm != null) {
-        final headline = _localizeVmHeadline(vm, lang: lang);
-        contentLines.add('📌 $headline');
-        final refParts = <String>[];
-        if (vm.formattedTargetText != null && vm.formattedTargetText!.isNotEmpty) {
-          refParts.add('🎯 ${_targetPrefix(lang)}: ${vm.formattedTargetText}');
-        }
-        if (vm.formattedPreviousPrice != null && vm.formattedPreviousPrice!.isNotEmpty) {
-          refParts.add('📊 ${_prevPrefix(lang)}: ${vm.formattedPreviousPrice}');
-        }
-        if (refParts.isNotEmpty) {
-          contentLines.add(refParts.join('  \u00b7  '));
-        }
-        if (noteLine == null && vm.hasNote) {
-          noteLine = '📝 ${_notePrefix(lang)}: ${vm.cleanedNote}';
-        }
-      } else {
-        final fallbackHeadline = _buildFallbackHeadlineFromTitle(
-          title,
-          lang: lang,
-          isUpward: isUpward,
-          isDownward: isDownward,
-          useFaDigits: useFaDigits,
-        );
-        contentLines.add(fallbackHeadline);
+      if (localizedLine.isNotEmpty) {
+        contentLines.add(localizedLine);
       }
     }
 
-    String collapsed;
-    if (contentLines.isNotEmpty) {
-      final firstClean = contentLines.first.replaceFirst(RegExp(r'^📌\s*'), '');
-      collapsed = firstClean;
-      if (noteLine != null) {
-        collapsed = '$collapsed \u00b7 $noteLine';
-      } else if (contentLines.length > 1) {
-        collapsed = '$collapsed \u00b7 ${contentLines[1]}';
-      } else if (exchangeOrMarket.isNotEmpty && !collapsed.contains(exchangeOrMarket)) {
-        collapsed = '$collapsed \u00b7 $exchangeOrMarket';
+    // Structured path: build crisp, sentence-free, market/condition-specific specs
+    if (vm != null) {
+      if (noteLine == null && vm.hasNote) {
+        noteLine = '📝 ${_notePrefix(lang)}: ${vm.cleanedNote}';
       }
-    } else if (noteLine != null) {
-      collapsed = noteLine;
-    } else {
-      collapsed = isFa ? 'شرط هشدار قیمت فعال شد' : 'Price alert triggered';
+      final specs = _buildStructuredSpecChips(
+        vm,
+        lang: lang,
+        releaseDateChip: releaseDateChip,
+      );
+      if (specs.isEmpty && exchangeOrMarket.isNotEmpty) {
+        specs.add('${_localizeBadge(vm, lang: lang)} \u00b7 $exchangeOrMarket');
+      }
+
+      final collapsedParts = <String>[
+        if (noteLine != null) noteLine,
+        ...specs,
+      ];
+      final collapsed = collapsedParts.isNotEmpty
+          ? collapsedParts.join(' \u00b7 ')
+          : exchangeOrMarket;
+
+      final expandedParts = <String>[
+        if (noteLine != null) noteLine,
+        if (specs.isNotEmpty) specs.join('  \u00b7  '),
+      ];
+      final expanded =
+          expandedParts.isNotEmpty ? expandedParts.join('\n') : collapsed;
+      return (collapsed, expanded);
     }
+
+    // Raw text fallback: prioritize Note FIRST on line 2, zero filler sentences
+    if (contentLines.isEmpty && releaseDateChip != null) {
+      contentLines.add(releaseDateChip);
+    }
+
+    final collapsedParts = <String>[
+      if (noteLine != null) noteLine,
+      ...contentLines.take(2),
+    ];
+    if (collapsedParts.isEmpty && exchangeOrMarket.isNotEmpty) {
+      collapsedParts.add(
+        '${isUpward ? '▲' : (isDownward ? '▼' : '⚡')} $exchangeOrMarket',
+      );
+    }
+    final collapsed = collapsedParts.join(' \u00b7 ');
 
     final expandedParts = <String>[
-      ...contentLines,
       if (noteLine != null) noteLine,
+      ...contentLines,
     ];
-    final expanded = expandedParts.isNotEmpty ? expandedParts.join('\n') : collapsed;
+    final expanded =
+        expandedParts.isNotEmpty ? expandedParts.join('\n') : collapsed;
 
     return (collapsed, expanded);
+  }
+
+  static List<String> _buildStructuredSpecChips(
+    HistoryLogViewModel vm, {
+    required String lang,
+    String? releaseDateChip,
+  }) {
+    final specs = <String>[];
+    final hasTarget =
+        vm.formattedTargetText != null && vm.formattedTargetText!.isNotEmpty;
+    final hasPrev =
+        vm.formattedPreviousPrice != null && vm.formattedPreviousPrice!.isNotEmpty;
+    final hasVol =
+        vm.formattedVolumeText != null && vm.formattedVolumeText!.isNotEmpty;
+
+    switch (vm.conditionKind) {
+      case 'absolutePriceChange':
+        if (hasTarget) {
+          specs.add('📏 ${_stepPrefix(lang)}: ${vm.formattedTargetText}');
+        }
+        if (hasPrev) {
+          specs.add('📊 ${_prevPrefix(lang)}: ${vm.formattedPreviousPrice}');
+        }
+        break;
+      case 'percentChange':
+        if (hasTarget) {
+          specs.add('🎯 ${_targetPrefix(lang)}: ${vm.formattedTargetText}');
+        }
+        if (hasPrev) {
+          specs.add('📊 ${_prevPrefix(lang)}: ${vm.formattedPreviousPrice}');
+        }
+        break;
+      case 'volumeChange':
+        if (hasVol) {
+          specs.add('📦 ${_volPrefix(lang)}: ${vm.formattedVolumeText}');
+        }
+        if (hasTarget) {
+          specs.add('🎯 ${_targetPrefix(lang)}: +${vm.formattedTargetText}');
+        }
+        break;
+      case 'volumeAbove':
+        if (hasTarget) {
+          specs.add('🎯 ${_targetPrefix(lang)}: ${vm.formattedTargetText}');
+        }
+        if (hasVol) {
+          specs.add('📦 ${_volPrefix(lang)}: ${vm.formattedVolumeText}');
+        }
+        break;
+      case 'queueBuy':
+      case 'queueSell':
+        final qVol = hasVol
+            ? vm.formattedVolumeText
+            : (hasTarget ? vm.formattedTargetText : null);
+        if (qVol != null) {
+          specs.add('📦 ${_queuePrefix(lang)}: $qVol');
+        }
+        if (hasPrev) {
+          specs.add('📊 ${_prevPrefix(lang)}: ${vm.formattedPreviousPrice}');
+        }
+        break;
+      case 'newRelease':
+        if (hasPrev) {
+          specs.add('📊 ${_prevPrefix(lang)}: ${vm.formattedPreviousPrice}');
+        }
+        if (releaseDateChip != null) {
+          specs.add(releaseDateChip);
+        }
+        break;
+      case 'priceThreshold':
+      default:
+        if (hasTarget) {
+          specs.add('🎯 ${_targetPrefix(lang)}: ${vm.formattedTargetText}');
+        }
+        if (hasPrev) {
+          specs.add('📊 ${_prevPrefix(lang)}: ${vm.formattedPreviousPrice}');
+        }
+        if (releaseDateChip != null) {
+          specs.add(releaseDateChip);
+        }
+        break;
+    }
+    return specs;
+  }
+
+  static String _localizeBadge(HistoryLogViewModel vm, {required String lang}) {
+    if (lang == 'fa' || lang == 'en') {
+      return vm.conditionBadge;
+    }
+    switch (vm.conditionKind) {
+      case 'queueBuy':
+        return _buyQueueLabel(lang);
+      case 'queueSell':
+        return _sellQueueLabel(lang);
+      case 'volumeAbove':
+      case 'volumeChange':
+        return _volPrefix(lang);
+      default:
+        return _targetPrefix(lang);
+    }
   }
 
   /// Translates Persian/English asset names and currency units inside raw text
@@ -988,68 +1188,107 @@ class NotificationBannerPresenter {
     return out.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
-  static String _localizeVmHeadline(HistoryLogViewModel vm, {required String lang}) {
-    if (lang == 'fa' || lang == 'en') {
-      return vm.conditionHeadline;
-    }
-    // For ar, ckb, tr, de, fr, es, ru, zh: translate the English headline from HistoryLogPresenter
-    final enVm = HistoryLogPresenter.present(
-      vm.log,
-      lang: 'en',
-      persianDigits: false,
-    );
-    return _translateConditionLine(enVm.conditionHeadline, lang: lang);
-  }
-
-  static String _buildFallbackHeadlineFromTitle(
-    String rawTitle, {
-    required String lang,
-    required bool isUpward,
-    required bool isDownward,
-    required bool useFaDigits,
-  }) {
+  static String _shortVolTag(String lang) {
     switch (lang) {
       case 'fa':
-        if (isUpward) return '📌 عبور قیمت از محدوده هدف صعودی';
-        if (isDownward) return '📌 عبور قیمت از محدوده هدف نزولی';
-        return '📌 شرط هشدار قیمت فعال شد';
+        return 'حجم';
       case 'ar':
-        if (isUpward) return '📌 تجاوز السعر الهدف الصعودي';
-        if (isDownward) return '📌 هبط السعر دون الهدف المحدد';
-        return '📌 تم تفعيل تنبيه السعر';
+        return 'الحجم';
       case 'ckb':
-        if (isUpward) return '📌 نرخ لە ئامانجی دیاریکراو تێپەڕی';
-        if (isDownward) return '📌 نرخ هاتە خوار ئامانجی دیاریکراو';
-        return '📌 ئاگادارکردنەوەی نرخ چالاک بوو';
+        return 'قەبارە';
       case 'tr':
-        if (isUpward) return '📌 Fiyat yükseliş hedefini المرحلة/aştı'.replaceAll(' المرحلة/', '');
-        if (isDownward) return '📌 Fiyat düşüş hedefinin altına indi';
-        return '📌 Fiyat alarmı tetiklendi';
+        return 'Hacim';
       case 'de':
-        if (isUpward) return '📌 Preis hat das obere Kursziel erreicht';
-        if (isDownward) return '📌 Preis ist unter das Kursziel gefallen';
-        return '📌 Preisalarm ausgelöst';
+        return 'Vol';
       case 'fr':
-        if (isUpward) return '📌 Le prix a franchi la cible haussière';
-        if (isDownward) return '📌 Le prix est passé sous la cible';
-        return '📌 Alerte de prix déclenchée';
+        return 'Vol';
       case 'es':
-        if (isUpward) return '📌 El precio superó el objetivo alcista';
-        if (isDownward) return '📌 El precio cayó por debajo del objetivo';
-        return '📌 Alerta de precio activada';
+        return 'Vol';
       case 'ru':
-        if (isUpward) return '📌 Цена пробила верхнюю цель';
-        if (isDownward) return '📌 Цена опустилась ниже цели';
-        return '📌 Сработал ценовой алерт';
+        return 'Объём';
       case 'zh':
-        if (isUpward) return '📌 价格突破看涨目标位';
-        if (isDownward) return '📌 价格跌破目标位';
-        return '📌 价格提醒已触发';
+        return '成交量';
       case 'en':
       default:
-        if (isUpward) return '📌 Bullish price target reached';
-        if (isDownward) return '📌 Bearish price target reached';
-        return '📌 Price alert condition triggered';
+        return 'Vol';
+    }
+  }
+
+  static String _stepPrefix(String lang) {
+    switch (lang) {
+      case 'fa':
+        return 'پله';
+      case 'ar':
+        return 'الخطوة';
+      case 'ckb':
+        return 'هەنگاو';
+      case 'tr':
+        return 'Adım';
+      case 'de':
+        return 'Schritt';
+      case 'fr':
+        return 'Écart';
+      case 'es':
+        return 'Paso';
+      case 'ru':
+        return 'Шаг';
+      case 'zh':
+        return '步幅';
+      case 'en':
+      default:
+        return 'Step';
+    }
+  }
+
+  static String _volPrefix(String lang) {
+    switch (lang) {
+      case 'fa':
+        return 'حجم';
+      case 'ar':
+        return 'الحجم';
+      case 'ckb':
+        return 'قەبارە';
+      case 'tr':
+        return 'Hacim';
+      case 'de':
+        return 'Volumen';
+      case 'fr':
+        return 'Volume';
+      case 'es':
+        return 'Volumen';
+      case 'ru':
+        return 'Объём';
+      case 'zh':
+        return '成交量';
+      case 'en':
+      default:
+        return 'Volume';
+    }
+  }
+
+  static String _queuePrefix(String lang) {
+    switch (lang) {
+      case 'fa':
+        return 'صف';
+      case 'ar':
+        return 'الطابور';
+      case 'ckb':
+        return 'ڕیز';
+      case 'tr':
+        return 'Kuyruk';
+      case 'de':
+        return 'Orderbuch';
+      case 'fr':
+        return 'File';
+      case 'es':
+        return 'Cola';
+      case 'ru':
+        return 'Очередь';
+      case 'zh':
+        return '排队量';
+      case 'en':
+      default:
+        return 'Queue';
     }
   }
 
@@ -1179,6 +1418,8 @@ class NotificationBannerPresenter {
 
   static String _buyQueueLabel(String lang) {
     switch (lang) {
+      case 'fa':
+        return 'صف خرید';
       case 'ar':
         return 'طابور شراء';
       case 'ckb':
@@ -1202,6 +1443,8 @@ class NotificationBannerPresenter {
 
   static String _sellQueueLabel(String lang) {
     switch (lang) {
+      case 'fa':
+        return 'صف فروش';
       case 'ar':
         return 'طابور بيع';
       case 'ckb':

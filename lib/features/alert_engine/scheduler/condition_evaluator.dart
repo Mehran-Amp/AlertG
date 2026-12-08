@@ -60,6 +60,46 @@ abstract class ConditionEvaluator {
     return FormatUtils.formatPrice(val, currencySymbol: currencySymbol);
   }
 
+  static String _formatDeltaVal(double diff, {String? currencySymbol}) {
+    final sign = diff >= 0 ? '+' : '-';
+    final absFormatted = FormatUtils.formatPrice(
+      diff.abs(),
+      currencySymbol: currencySymbol,
+    );
+    if (absFormatted.startsWith('\u202A') && absFormatted.endsWith('\u202C')) {
+      final inner = absFormatted.substring(1, absFormatted.length - 1);
+      return '\u202A$sign$inner\u202C';
+    }
+    return '$sign$absFormatted';
+  }
+
+  static String _shortAssetName(AlertRule rule) {
+    final raw = rule.pair.displayName.trim();
+    if (raw.isEmpty) return rule.marketSymbol;
+    final exLower = rule.exchangeId.toLowerCase();
+    if (exLower == 'iran_market' || exLower == 'tabdeal' || exLower == 'kifpool') {
+      final parenMatch = RegExp(r'\(([^()]{2,18})\)\s*$').firstMatch(raw);
+      final inner = parenMatch?.group(1)?.trim();
+      final prefix = raw.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+      // Domestic stocks like "فولاد مبارکه اصفهان (فولاد)" put the short ticker inside parens
+      if (inner != null &&
+          inner.isNotEmpty &&
+          !RegExp(r'^[A-Za-z0-9\s]+$').hasMatch(inner) &&
+          prefix.split(RegExp(r'\s+')).length >= 3 &&
+          inner.split(RegExp(r'\s+')).length == 1) {
+        return inner;
+      }
+      var shortName = prefix.isNotEmpty ? prefix : raw;
+      shortName = shortName
+          .replaceFirst('سکه تمام بهار آزادی', 'سکه بهار آزادی')
+          .replaceFirst('آبشده نقدی بنکداری', 'آبشده نقدی')
+          .trim();
+      return shortName;
+    }
+    final noParen = raw.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+    return noParen.isNotEmpty ? noParen : raw;
+  }
+
   static String getFormattedExchangeName(String exchangeId) {
     final ex = exchangeId.toLowerCase();
     switch (ex) {
@@ -89,12 +129,18 @@ abstract class ConditionEvaluator {
     }
   }
 
-  static String _buildBodyText(AlertRule rule, double currentPrice) {
+  static String _buildBodyText(
+    AlertRule rule,
+    double currentPrice, {
+    String? overrideNote,
+  }) {
     final exName = getFormattedExchangeName(rule.exchangeId);
-    final customNote = rule.customNote?.trim();
-    if (customNote != null && customNote.isNotEmpty) {
-      final cleanNote = customNote.startsWith('📝') ? customNote : '📝 $customNote';
-      return '🏛️ $exName\n$cleanNote';
+    final rawNote = (overrideNote != null && overrideNote.trim().isNotEmpty)
+        ? overrideNote.trim()
+        : rule.customNote?.trim();
+    if (rawNote != null && rawNote.isNotEmpty) {
+      final cleanNote = rawNote.startsWith('📝') ? rawNote : '📝 $rawNote';
+      return '$cleanNote\n🏛️ $exName';
     }
     return '🏛️ $exName';
   }
@@ -104,6 +150,8 @@ abstract class ConditionEvaluator {
     AlertRule rule,
     double currentPrice,
   ) {
+    final assetName = _shortAssetName(rule);
+
     // A. Both Way Mode: Range / Channel Breakout
     if (rule.direction == AlertDirection.bothSides) {
       final upper = rule.upperTargetPrice;
@@ -117,24 +165,13 @@ abstract class ConditionEvaluator {
           : null;
 
       if (upper != null && upper > 0 && currentPrice >= upper) {
-        // Upper breakout hit (e.g. Resistance reached)
-        double percentDiff = 0.0;
-        if (rule.basePrice != null && rule.basePrice! > 0) {
-          percentDiff = ((currentPrice - rule.basePrice!) / rule.basePrice!) * 100.0;
-        } else {
-          percentDiff = ((currentPrice - upper) / upper) * 100.0;
-        }
-
-        final pctStr = '+${percentDiff.abs().toStringAsFixed(2)}%';
         final formattedPrice = _formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency);
-        final note = (rule.upperNote != null && rule.upperNote!.trim().isNotEmpty)
-            ? (rule.upperNote!.trim().startsWith('📝') ? rule.upperNote!.trim() : '📝 ${rule.upperNote!.trim()}')
-            : _buildBodyText(rule, currentPrice);
+        final body = _buildBodyText(rule, currentPrice, overrideNote: rule.upperNote);
 
         return EvaluationResult(
           isTriggered: true,
-          title: '🟢 ${rule.pair.displayName} $pctStr $formattedPrice ▲',
-          message: note,
+          title: '🟢 $assetName $formattedPrice ▲',
+          message: body,
           newIsActive: newActive,
           newIsTriggered: newTriggered,
           newBasePrice: currentPrice,
@@ -142,24 +179,13 @@ abstract class ConditionEvaluator {
           isUpward: true,
         );
       } else if (lower != null && lower > 0 && currentPrice <= lower) {
-        // Lower breakdown hit (e.g. Support broken)
-        double percentDiff = 0.0;
-        if (rule.basePrice != null && rule.basePrice! > 0) {
-          percentDiff = ((currentPrice - rule.basePrice!) / rule.basePrice!) * 100.0;
-        } else {
-          percentDiff = ((currentPrice - lower) / lower) * 100.0;
-        }
-
-        final pctStr = '-${percentDiff.abs().toStringAsFixed(2)}%';
         final formattedPrice = _formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency);
-        final note = (rule.lowerNote != null && rule.lowerNote!.trim().isNotEmpty)
-            ? (rule.lowerNote!.trim().startsWith('📝') ? rule.lowerNote!.trim() : '📝 ${rule.lowerNote!.trim()}')
-            : _buildBodyText(rule, currentPrice);
+        final body = _buildBodyText(rule, currentPrice, overrideNote: rule.lowerNote);
 
         return EvaluationResult(
           isTriggered: true,
-          title: '🔴 ${rule.pair.displayName} $pctStr $formattedPrice ▼',
-          message: note,
+          title: '🔴 $assetName $formattedPrice ▼',
+          message: body,
           newIsActive: newActive,
           newIsTriggered: newTriggered,
           newBasePrice: currentPrice,
@@ -184,23 +210,14 @@ abstract class ConditionEvaluator {
 
     if (!triggered) return EvaluationResult.notTriggered;
 
-    double percentDiff = 0.0;
-    if (rule.basePrice != null && rule.basePrice! > 0) {
-      percentDiff = ((currentPrice - rule.basePrice!) / rule.basePrice!) * 100.0;
-    } else if (target > 0) {
-      percentDiff = ((currentPrice - target) / target) * 100.0;
-    }
-
     final isUpward = rule.direction == AlertDirection.above;
     final emoji = isUpward ? '🟢' : '🔴';
     final arrow = isUpward ? '▲' : '▼';
-    final sign = isUpward ? '+' : '-';
-    final pctStr = '$sign${percentDiff.abs().toStringAsFixed(2)}%';
     final formattedPrice = _formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency);
 
     return EvaluationResult(
       isTriggered: true,
-      title: '$emoji ${rule.pair.displayName} $pctStr $formattedPrice $arrow',
+      title: '$emoji $assetName $formattedPrice $arrow',
       message: _buildBodyText(rule, currentPrice),
       newIsActive: false,     // One-shot: deactivates
       newIsTriggered: true,   // Marked as triggered in UI
@@ -238,6 +255,7 @@ abstract class ConditionEvaluator {
     final sign = isUpward ? '+' : '-';
     final pctStr = '$sign${actualPercent.abs().toStringAsFixed(2)}%';
     final formattedPrice = _formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency);
+    final assetName = _shortAssetName(rule);
 
     final isBothSides = rule.direction == AlertDirection.bothSides;
     final minCooldownSecs = rule.checkIntervalSeconds > 15 ? rule.checkIntervalSeconds : 30;
@@ -245,7 +263,7 @@ abstract class ConditionEvaluator {
 
     return EvaluationResult(
       isTriggered: true,
-      title: '$emoji ${rule.pair.displayName} $pctStr $formattedPrice $arrow',
+      title: '$emoji $assetName $pctStr $formattedPrice $arrow',
       message: _buildBodyText(rule, currentPrice),
       newBasePrice: currentPrice, // Update baseline for next cycle to latest price!
       newIsActive: isBothSides,   // Only Both Way stays active (🔄 Active); Above & Below close!
@@ -278,19 +296,18 @@ abstract class ConditionEvaluator {
     if (!triggered) return EvaluationResult.notTriggered;
 
     final isUpward = diff >= 0;
-    final actualPercent = base > 0 ? (diff / base) * 100.0 : 0.0;
     final emoji = isUpward ? '🟢' : '🔴';
     final arrow = isUpward ? '▲' : '▼';
-    final sign = isUpward ? '+' : '-';
-    final pctStr = '$sign${actualPercent.abs().toStringAsFixed(2)}%';
+    final diffStr = _formatDeltaVal(diff, currencySymbol: rule.pair.counterCurrency);
     final formattedPrice = _formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency);
+    final assetName = _shortAssetName(rule);
     final isOneShot = rule.triggerMode == TriggerMode.oneShot;
     final minCooldownSecs = rule.checkIntervalSeconds > 15 ? rule.checkIntervalSeconds : 30;
     final cooldown = isOneShot ? null : DateTime.now().add(Duration(seconds: minCooldownSecs));
 
     return EvaluationResult(
       isTriggered: true,
-      title: '$emoji ${rule.pair.displayName} $pctStr $formattedPrice $arrow',
+      title: '$emoji $assetName $diffStr $formattedPrice $arrow',
       message: _buildBodyText(rule, currentPrice),
       newBasePrice: currentPrice,
       newIsActive: !isOneShot,
@@ -316,18 +333,19 @@ abstract class ConditionEvaluator {
 
     if (actualPercent >= volumePercent) {
       final isUpward = actualPercent >= 0;
-      final emoji = isUpward ? '🟢' : '🔴';
-      final arrow = isUpward ? '▲' : '▼';
       final sign = isUpward ? '+' : '-';
       final pctStr = '$sign${actualPercent.abs().toStringAsFixed(2)}%';
       final currentPrice = rule.lastCheckedPrice ?? 0.0;
-      final formattedPrice = _formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency);
+      final assetName = _shortAssetName(rule);
+      final pricePart = currentPrice > 0
+          ? ' ${_formatVal(currentPrice, currencySymbol: rule.pair.counterCurrency)}'
+          : '';
       final minCooldownSecs = rule.checkIntervalSeconds > 15 ? rule.checkIntervalSeconds : 30;
       final cooldown = DateTime.now().add(Duration(seconds: minCooldownSecs));
 
       return EvaluationResult(
         isTriggered: true,
-        title: '$emoji ${rule.pair.displayName} $pctStr $formattedPrice $arrow',
+        title: '📊 $assetName Vol $pctStr$pricePart',
         message: _buildBodyText(rule, currentPrice),
         newBaseVolume: currentVolume,
         newIsActive: true,

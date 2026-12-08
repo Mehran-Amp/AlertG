@@ -122,7 +122,8 @@ class TestAbsolutePriceChange(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(alert.base_price, 60500.0)
             self.assertEqual(alert.target_price, 61000.0)
             first_title = mock_push.call_args_list[0].args[1]
-            self.assertIn("+0.83%", first_title)
+            self.assertIn("+$500.00", first_title)
+            self.assertNotIn("%", first_title)
             self.assertIn("▲", first_title)
 
             # 3. Slight move after cooldown -> must NOT spam trigger
@@ -148,6 +149,8 @@ class TestAbsolutePriceChange(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(mock_push.call_count, 3)
             self.assertEqual(alert.base_price, 60500.0)
             third_title = mock_push.call_args_list[2].args[1]
+            self.assertIn("-$500.00", third_title)
+            self.assertNotIn("%", third_title)
             self.assertIn("▼", third_title)
 
     async def test_above_only_ignores_drop_and_rolls_upward(self):

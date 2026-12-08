@@ -239,7 +239,9 @@ NotificationLog _buildIncomingAlertLog(
 
   final prevPrice = double.tryParse(((d['previous_price'] as String?) ?? '').trim());
   final basePrice = double.tryParse(((d['baseline_price'] as String?) ?? '').trim());
-  final targetVal = double.tryParse(((d['target_value'] as String?) ?? '').trim());
+  final targetVal = double.tryParse(((d['target_value'] as String?) ?? '').trim()) ??
+      double.tryParse(((d['delta_absolute'] as String?) ?? '').trim());
+  final triggerPct = double.tryParse(((d['percent'] as String?) ?? '').trim());
   final volVal = double.tryParse(((d['volume'] as String?) ?? '').trim());
 
   return NotificationLog(
@@ -261,6 +263,7 @@ NotificationLog _buildIncomingAlertLog(
     counterCurrency: (unit != null && unit.isNotEmpty) ? unit : null,
     targetValue: targetVal,
     baselinePrice: basePrice,
+    triggerPercent: triggerPct,
     triggeredVolume: volVal,
     isUpward: isUp,
     sourceChannel: source,

@@ -99,8 +99,9 @@ class TestTrigger(unittest.IsolatedAsyncioTestCase):
         a = mk(webhook_url="https://example.com/h")
         await self.fire(a, 701000.0, trace(701000.0))
         _alert, title, body, data = self.push.await_args.args[:4]
-        self.assertEqual(title, f"🟢 {NAME} +0.14% 701,000 ریال ▲")        # golden
-        self.assertEqual(body, "🏛️ بورس ایران")
+        self.assertEqual(title, f"🟢 {TICKER} 701,000 ریال ▲")
+        self.assertEqual(body, "🎯 هدف: 700,000 ریال\n🏛️ بورس ایران")
+        self.assertNotIn("%", title)
         self.assertNotIn("$", title + body)
         self.assertNotIn(AYAR, title + body)
         self.assertEqual((data["exchange"], data["symbol"], data["ticker"], data["name"], data["unit"]),
@@ -143,9 +144,19 @@ class TestTrigger(unittest.IsolatedAsyncioTestCase):
         tr = {"source": "binance", "success": True, "parsed_price": 51000.0, "asOf": 5, "state": "LIVE", "currency": "USDT"}
         await self.fire(b, 51000.0, tr)
         _a, title, body, data = self.push.await_args.args[:4]
-        self.assertEqual(title, "🟢 BTC/USDT +2.00% $51,000.00 ▲")
-        self.assertEqual(set(data), {"alert_id", "symbol", "price", "note", "sound_enabled", "vibration_enabled",
-                                     "flash_enabled", "tts_enabled", "sound"})             # no Bourse keys
+        self.assertEqual(title, "🟢 BTC/USDT $51,000.00 ▲")
+        self.assertNotIn("%", title)
+        self.assertIn("🎯 هدف: $50,000.00", body)
+        self.assertIn("🏛️ Binance", body)
+        self.assertEqual(
+            set(data),
+            {
+                "alert_id", "exchange", "symbol", "market_symbol",
+                "condition_type", "direction", "counter_currency",
+                "price", "target_value", "note",
+                "sound_enabled", "vibration_enabled", "flash_enabled", "tts_enabled", "sound",
+            },
+        )             # no Bourse-specific keys (ticker, name, unit, volume)
         self.assertEqual(data["symbol"], "BTC/USDT")
         self.assertEqual(set(self.hook.await_args.args[2]),
                          {"event", "alert_id", "symbol", "price", "target_price", "condition", "timestamp"})

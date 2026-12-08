@@ -492,10 +492,12 @@ void main() {
         payload: 'rule_btc_fa',
       );
       expect(structuredFaBanner.cleanTitle, contains('BTC/USDT'));
-      expect(structuredFaBanner.expandedBody, contains('قیمت از تارگت'));
+      expect(structuredFaBanner.cleanTitle, isNot(contains('%')));
+      expect(structuredFaBanner.collapsedBody, startsWith('📝 یادداشت: سیو سود پله اول'));
+      expect(structuredFaBanner.expandedBody, isNot(contains('قیمت از تارگت')));
+      expect(structuredFaBanner.expandedBody, startsWith('📝 یادداشت: سیو سود پله اول'));
       expect(structuredFaBanner.expandedBody, contains('🎯 هدف:'));
       expect(structuredFaBanner.expandedBody, contains('📊 قبلی:'));
-      expect(structuredFaBanner.expandedBody, contains('📝 یادداشت: سیو سود پله اول'));
 
       // Unified Smart Stack group summary: 1st alert stands alone, same rule updates in-place,
       // 2nd distinct rule creates localized InboxStyle group summary

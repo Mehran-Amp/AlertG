@@ -1,3 +1,4 @@
+import re
 import time
 import asyncio
 import html
@@ -6,6 +7,27 @@ import app.config as config
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List, Tuple
 import httpx
+
+_PAREN_SUFFIX_RE = re.compile(r"\s*\([^)]*\)\s*$")
+
+
+def _shorten_push_symbol(raw_name: str, ticker: str = "", category: str = "") -> str:
+    """Keeps notification symbol names concise so triggered prices never clip."""
+    if category == "iran_bourse" and ticker and ticker.strip():
+        return ticker.strip()
+    s = (raw_name or "").strip()
+    if not s:
+        return ticker.strip() if ticker else ""
+    stripped = _PAREN_SUFFIX_RE.sub("", s).strip()
+    if stripped:
+        s = stripped
+    s = (
+        s.replace("سکه تمام بهار آزادی", "سکه بهار آزادی")
+        .replace("آبشده نقدی بنکداری", "آبشده نقدی")
+        .replace("دلار آزاد تهران", "دلار آمریکا")
+        .strip()
+    )
+    return s
 
 # Force UTF-8 stdout on Windows consoles (cp1252 crashes on emoji prints)
 try:
@@ -245,6 +267,7 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
         delta_abs = getattr(alert, 'delta_absolute', None)
         base_p = getattr(alert, 'base_price', None)
         old_base_p = base_p
+        old_eval_price = getattr(alert, 'last_eval_price', None)
         upper_t = getattr(alert, 'upper_target_price', None)
         lower_t = getattr(alert, 'lower_target_price', None)
         eff_cond = (alert.condition or 'ABOVE').upper()
@@ -399,18 +422,27 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
             arrow = '▲' if is_above else '▼'
             sign = '+' if is_above else '-'
 
+            # Compute the effective Telegram chat id & language once before formatting push + Telegram.
+            user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
+            effective_chat_id = (alert.telegram_chat_id or "").strip()
+            if not effective_chat_id:
+                effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
+            from app.i18n import resolve_user_lang, t as i18n_t
+            user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
+
             display_symbol = alert.symbol
             bourse_display = None
             bourse_extra = {}
-            if cached_meta.get('category') == 'iran_bourse':
+            is_bourse = cached_meta.get('category') == 'iran_bourse'
+            if is_bourse:
                 # IB-10: Persian name + Rial text; payload carries id, ticker, name
-                from app.markets.iran_bourse.messages import trigger_display, trigger_payload
+                from app.markets.iran_bourse.messages import trigger_display, trigger_payload, format_rial, format_shares
                 bourse_display = trigger_display(alert, cached_meta, current_price)
                 bourse_extra = trigger_payload(alert, cached_meta)
                 display_symbol = bourse_display[0]
             pct_ref = (
-                old_base_p
-                if (cond_type == 'absolutePriceChange' and old_base_p and old_base_p > 0)
+                (base_p if (base_p and base_p > 0) else old_base_p)
+                if cond_type in ('absolutePriceChange', 'percentChange')
                 else triggered_target
             )
             if pct_ref and pct_ref > 0:
@@ -435,26 +467,96 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                         display_symbol = f"{base}/{quote}"
                         break
 
-            title = f"{emoji} {display_symbol} {pct_str} {price_formatted} {arrow}".replace('  ', ' ')
+            push_prev_price = (
+                (base_p if (base_p and base_p > 0) else old_base_p)
+                if cond_type in ('absolutePriceChange', 'percentChange')
+                else (old_eval_price if (old_eval_price and old_eval_price > 0) else old_base_p)
+            )
+
+            short_symbol = _shorten_push_symbol(
+                display_symbol,
+                ticker=bourse_extra.get("ticker", "") if is_bourse else "",
+                category="iran_bourse" if is_bourse else "",
+            )
+
+            if is_bourse and bourse_display is not None:
+                if cond_type in ('queueBuy', 'queueSell'):
+                    title = f"{emoji} {short_symbol} · {bourse_display[1]}"
+                elif cond_type == 'volumeAbove':
+                    title = f"📊 {short_symbol} · {bourse_display[1]}"
+                elif cond_type == 'absolutePriceChange':
+                    diff_val = (current_price - push_prev_price) if (push_prev_price and push_prev_price > 0) else ((delta_abs or 0.0) * (1.0 if is_above else -1.0))
+                    d_sign = '+' if diff_val >= 0 else '-'
+                    d_fmt = format_rial(abs(diff_val), lang="en" if user_lang == "en" else "fa")
+                    title = f"{emoji} {short_symbol} {d_sign}{d_fmt} {price_formatted} {arrow}"
+                elif cond_type == 'percentChange':
+                    title = f"{emoji} {short_symbol} {pct_str} {price_formatted} {arrow}".replace('  ', ' ')
+                else:
+                    title = f"{emoji} {short_symbol} {price_formatted} {arrow}"
+            elif cond_type == 'absolutePriceChange':
+                diff_val = (current_price - push_prev_price) if (push_prev_price and push_prev_price > 0) else ((delta_abs or 0.0) * (1.0 if is_above else -1.0))
+                d_sign = '+' if diff_val >= 0 else '-'
+                d_fmt = format_display_price(abs(diff_val), currency_prefix="$", is_tmn=is_tmn_market, tmn_label="تومان")
+                title = f"{emoji} {short_symbol} {d_sign}{d_fmt} {price_formatted} {arrow}"
+            elif cond_type == 'percentChange':
+                title = f"{emoji} {short_symbol} {pct_str} {price_formatted} {arrow}".replace('  ', ' ')
+            elif cond_type == 'volumeChange':
+                title = f"📊 {short_symbol} Vol {pct_str} {price_formatted}".replace('  ', ' ').strip()
+            else:
+                title = f"{emoji} {short_symbol} {price_formatted} {arrow}"
+
             exchange_name = get_exchange_display_name(alert.exchange)
             resolved_source = cached_meta.get('source')
             source_badge = f" [via {resolved_source}]" if (resolved_source and alert.exchange.lower() not in resolved_source.lower()) else ""
-            body_lines = [f"🏛️ {exchange_name}{source_badge}"]
+
+            body_lines: List[str] = []
+            # Priority #1 at the start of line 2: user's custom note
             if triggered_note and triggered_note.strip():
                 clean_note = triggered_note.strip()
                 if not clean_note.startswith('📝'):
                     clean_note = f"📝 {clean_note}"
                 body_lines.append(clean_note)
-            body = "\n".join(body_lines)
 
-            # Compute the effective Telegram chat id & language once, before both the
-            # FCM enqueue (for ack-failure fallback) and the Telegram send.
-            user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
-            effective_chat_id = (alert.telegram_chat_id or "").strip()
-            if not effective_chat_id:
-                effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
-            from app.i18n import resolve_user_lang
-            user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
+            # Concise, sentence-free condition specs
+            spec_parts: List[str] = []
+            t_lbl = i18n_t(user_lang, "push_target_label")
+            p_lbl = i18n_t(user_lang, "push_prev_label")
+            s_lbl = i18n_t(user_lang, "push_step_label")
+            q_lbl = i18n_t(user_lang, "push_queue_label")
+
+            def _fmt_price_chip(v: float) -> str:
+                if is_bourse:
+                    return format_rial(v, lang="en" if user_lang == "en" else "fa")
+                return format_display_price(v, currency_prefix="$", is_tmn=is_tmn_market, tmn_label="تومان")
+
+            if cond_type == 'absolutePriceChange':
+                if delta_abs and delta_abs > 0:
+                    spec_parts.append(f"📏 {s_lbl}: {_fmt_price_chip(delta_abs)}")
+                if push_prev_price and push_prev_price > 0 and abs(push_prev_price - current_price) > 1e-8:
+                    spec_parts.append(f"📊 {p_lbl}: {_fmt_price_chip(push_prev_price)}")
+            elif cond_type == 'percentChange':
+                if pct and pct > 0:
+                    spec_parts.append(f"🎯 {t_lbl}: {pct:g}%")
+                if push_prev_price and push_prev_price > 0 and abs(push_prev_price - current_price) > 1e-8:
+                    spec_parts.append(f"📊 {p_lbl}: {_fmt_price_chip(push_prev_price)}")
+            elif cond_type == 'volumeAbove' and is_bourse:
+                if getattr(alert, 'target_price', None) and alert.target_price > 0:
+                    spec_parts.append(f"🎯 {t_lbl}: {format_shares(alert.target_price, 'en' if user_lang == 'en' else 'fa')}")
+            elif cond_type in ('queueBuy', 'queueSell') and is_bourse:
+                q_key = 'best_bid' if cond_type == 'queueBuy' else 'best_ask'
+                q_obj = cached_meta.get(q_key)
+                if isinstance(q_obj, dict) and q_obj.get('volume'):
+                    spec_parts.append(f"📦 {q_lbl}: {format_shares(q_obj['volume'], 'en' if user_lang == 'en' else 'fa')}")
+            else:
+                if triggered_target and triggered_target > 0:
+                    spec_parts.append(f"🎯 {t_lbl}: {_fmt_price_chip(triggered_target)}")
+                if push_prev_price and push_prev_price > 0 and abs(push_prev_price - current_price) > 1e-8:
+                    spec_parts.append(f"📊 {p_lbl}: {_fmt_price_chip(push_prev_price)}")
+
+            if spec_parts:
+                body_lines.append(" · ".join(spec_parts))
+            body_lines.append(f"🏛️ {exchange_name}{source_badge}")
+            body = "\n".join(body_lines)
 
             # 1. Durable FCM push
             effective_sound = (
@@ -462,14 +564,14 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                 or alert.sound
                 or "alarm_siren"
             )
-            push_prev_price = (
-                old_base_p
-                if (cond_type == 'absolutePriceChange' and old_base_p and old_base_p > 0)
-                else (getattr(alert, 'last_eval_price', None) or getattr(alert, 'base_price', None))
-            )
             push_payload = {
                 "alert_id": alert.id,
+                "exchange": str(getattr(alert, "exchange", "") or ""),
                 "symbol": display_symbol,
+                "market_symbol": str(getattr(alert, "market_symbol", None) or getattr(alert, "symbol", "") or ""),
+                "condition_type": str(cond_type),
+                "direction": "above" if is_above else "below",
+                "counter_currency": "IRR" if is_bourse else ("TMN" if is_tmn_market else counter),
                 "price": format_exact_decimal(current_price),
                 "note": (triggered_note if triggered_note else alert.note) or "",
                 "sound_enabled": "true" if alert.sound_enabled else "false",
@@ -479,17 +581,21 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
                 "sound": effective_sound,
                 **bourse_extra,
             }
-            if cached_meta.get('category') == 'iran_bourse':
+            if triggered_target and triggered_target > 0:
+                push_payload.setdefault('target_value', format_exact_decimal(triggered_target))
+            if push_prev_price and push_prev_price > 0:
+                push_payload.setdefault('previous_price', format_exact_decimal(push_prev_price))
+            if old_base_p and old_base_p > 0:
+                push_payload.setdefault('baseline_price', format_exact_decimal(old_base_p))
+            if cond_type == 'absolutePriceChange' and delta_abs and delta_abs > 0:
+                push_payload.setdefault('delta_absolute', format_exact_decimal(delta_abs))
+            if cond_type == 'percentChange' and pct and pct > 0:
+                push_payload.setdefault('percent', format_exact_decimal(pct))
+            if is_bourse:
                 if cond_type == 'queueBuy' and isinstance(cached_meta.get('best_bid'), dict) and cached_meta['best_bid'].get('volume'):
                     push_payload.setdefault('volume', str(int(round(float(cached_meta['best_bid']['volume'])))))
                 elif cond_type == 'queueSell' and isinstance(cached_meta.get('best_ask'), dict) and cached_meta['best_ask'].get('volume'):
                     push_payload.setdefault('volume', str(int(round(float(cached_meta['best_ask']['volume'])))))
-                if triggered_target:
-                    push_payload.setdefault('target_value', format_exact_decimal(triggered_target))
-                if push_prev_price and push_prev_price > 0:
-                    push_payload.setdefault('previous_price', format_exact_decimal(push_prev_price))
-                if cond_type:
-                    push_payload.setdefault('condition_type', str(cond_type))
             await enqueue_alert_push(
                 alert,
                 title,
@@ -765,20 +871,56 @@ async def check_macro_alerts_job():
                     alert.is_active = False
                 updated = True
 
-            METRICS["total_macro_triggers"] = METRICS.get("total_macro_triggers", 0) + 1
-            print(f"🔔 [MACRO TRIGGER] {alert.symbol}: {trigger_reason}")
+            unit_str = str(currency or '').strip()
+            val_fmt = f"{price}{unit_str}" if unit_str == '%' else f"{price} {unit_str}".strip()
+            macro_arrow = '▲' if macro_is_upward else '▼'
 
             user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
             from app.i18n import resolve_user_lang, t as i18n_t
             user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
 
-            title = f"📊 [{i18n_t(user_lang, 'macro_push_tag')}] {alert.symbol} {price} {currency}"
-            body_lines = [f"🏛️ {source}", f"📢 {trigger_reason}"]
+            t_lbl = i18n_t(user_lang, "push_target_label")
+            p_lbl = i18n_t(user_lang, "push_prev_label")
+
+            if is_new_release:
+                prev_fmt = (
+                    f"{prev_macro_val}{unit_str}" if unit_str == '%' else f"{prev_macro_val} {unit_str}".strip()
+                ) if (prev_macro_val is not None) else ""
+                reason_parts = [val_fmt]
+                if prev_fmt:
+                    reason_parts.append(f"{p_lbl}: {prev_fmt}")
+                if release_date:
+                    reason_parts.append(str(release_date))
+                trigger_reason = " · ".join(reason_parts)
+            else:
+                tgt_fmt = f"{alert.target_price}{unit_str}" if unit_str == '%' else f"{alert.target_price} {unit_str}".strip()
+                trigger_reason = f"{macro_arrow} {val_fmt} · 🎯 {t_lbl}: {tgt_fmt}"
+
+            METRICS["total_macro_triggers"] = METRICS.get("total_macro_triggers", 0) + 1
+            print(f"🔔 [MACRO TRIGGER] {alert.symbol}: {trigger_reason}")
+
+            short_macro = _shorten_push_symbol(alert.symbol)
+            title = f"📊 {short_macro} · {val_fmt} {macro_arrow}".strip()
+            body_lines: List[str] = []
+            # Priority #1 at the start of line 2: user's custom note
             if alert.note and alert.note.strip():
                 clean_n = alert.note.strip()
                 if not clean_n.startswith('📝'):
                     clean_n = f"📝 {clean_n}"
                 body_lines.append(clean_n)
+
+            macro_specs: List[str] = []
+            if not is_new_release and alert.target_price is not None and alert.target_price > 0:
+                tgt_fmt = f"{alert.target_price}{unit_str}" if unit_str == '%' else f"{alert.target_price} {unit_str}".strip()
+                macro_specs.append(f"🎯 {t_lbl}: {tgt_fmt}")
+            if prev_macro_val is not None and abs(price - prev_macro_val) > 1e-8:
+                prev_fmt = f"{prev_macro_val}{unit_str}" if unit_str == '%' else f"{prev_macro_val} {unit_str}".strip()
+                macro_specs.append(f"📊 {p_lbl}: {prev_fmt}")
+            if release_date:
+                macro_specs.append(f"📅 {release_date}")
+            if macro_specs:
+                body_lines.append(" · ".join(macro_specs))
+            body_lines.append(f"🏛️ {source}")
             body = "\n".join(body_lines)
 
             # Compute the effective Telegram chat id once, before both the
@@ -788,27 +930,30 @@ async def check_macro_alerts_job():
                 effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
 
             # 1. FCM Push
+            macro_payload = {
+                "alert_id": alert.id,
+                "exchange": getattr(alert, "exchange", "macro") or "macro",
+                "symbol": alert.symbol,
+                "market_symbol": alert.symbol,
+                "counter_currency": str(currency or ""),
+                "condition_type": getattr(alert, "condition_type", "newRelease" if is_new_release else "priceThreshold") or "priceThreshold",
+                "direction": "above" if macro_is_upward else "below",
+                "price": format_exact_decimal(price),
+                "previous_price": format_exact_decimal(prev_macro_val) if (prev_macro_val is not None and prev_macro_val > 0) else "",
+                "note": alert.note or "",
+                "sound_enabled": "true" if alert.sound_enabled else "false",
+                "vibration_enabled": "true" if alert.vibration_enabled else "false",
+                "tts_enabled": "true" if alert.tts_enabled else "false",
+                "sound": effective_macro_sound,
+                "nature": "macro"
+            }
+            if not is_new_release and getattr(alert, "target_price", None) and alert.target_price > 0:
+                macro_payload["target_value"] = format_exact_decimal(alert.target_price)
             await enqueue_alert_push(
                 alert,
                 title,
                 body,
-                {
-                    "alert_id": alert.id,
-                    "exchange": getattr(alert, "exchange", "macro") or "macro",
-                    "symbol": alert.symbol,
-                    "market_symbol": alert.symbol,
-                    "counter_currency": str(currency or ""),
-                    "condition_type": getattr(alert, "condition_type", "priceThreshold") or "priceThreshold",
-                    "direction": "above" if macro_is_upward else "below",
-                    "price": format_exact_decimal(price),
-                    "previous_price": format_exact_decimal(prev_macro_val) if (prev_macro_val is not None and prev_macro_val > 0) else "",
-                    "note": alert.note or "",
-                    "sound_enabled": "true" if alert.sound_enabled else "false",
-                    "vibration_enabled": "true" if alert.vibration_enabled else "false",
-                    "tts_enabled": "true" if alert.tts_enabled else "false",
-                    "sound": effective_macro_sound,
-                    "nature": "macro"
-                },
+                macro_payload,
                 fallback_chat_id=effective_chat_id or None
             )
 
