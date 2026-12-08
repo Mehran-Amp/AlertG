@@ -114,6 +114,31 @@ class MainActivity : FlutterActivity() {
                         result.error("SHARE_FAILED", e.localizedMessage, null)
                     }
                 }
+                "shareText" -> {
+                    val text = call.argument<String>("text")?.trim() ?: ""
+                    val subject = call.argument<String>("subject")?.trim() ?: ""
+                    if (text.isEmpty()) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            if (subject.isNotEmpty()) {
+                                putExtra(Intent.EXTRA_SUBJECT, subject)
+                            }
+                        }
+                        val chooserTitle = if (subject.isNotEmpty()) subject else "Share"
+                        val chooser = Intent.createChooser(shareIntent, chooserTitle).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(chooser)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
                 "openTelegramBot" -> {
                     val botArg = call.argument<String>("bot")?.trim()?.removePrefix("@")
                     val startArg = call.argument<String>("start")?.trim()

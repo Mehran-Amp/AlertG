@@ -131,3 +131,21 @@ def get_device_health(
         "data": record,
         "age_seconds": age_seconds
     }
+
+
+@router.get("/api/app-version")
+@router.get("/app-version")
+def get_app_version_info():
+    """
+    Returns per-store release version metadata (Google Play, Cafe Bazaar, Myket, App Store)
+    and canonical share/store URLs so the mobile app only shows an update badge when a newer
+    build is actually published on the user's distribution store.
+    """
+    from app.config import get_store_release_metadata
+
+    meta = get_store_release_metadata()
+    return {
+        "status": "ok",
+        **meta,
+    }
+

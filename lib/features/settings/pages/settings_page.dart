@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../../core/config.dart';
 import '../../../core/localization/app_strings.dart';
+import '../../../core/services/app_update_service.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/server_alert_service.dart';
@@ -20,6 +21,7 @@ import '../../notifications/repositories/notification_repository.dart';
 import '../models/app_settings.dart';
 import '../services/settings_service.dart';
 import '../services/sound_manager.dart';
+import '../widgets/app_update_sheet.dart';
 import '../widgets/first_launch_onboarding_wizard.dart';
 import '../widgets/settings_group_widgets.dart';
 import 'debug_diagnostics_page.dart';
@@ -1210,6 +1212,27 @@ class _SettingsPageState extends State<SettingsPage> {
             color: theme.colorScheme.onSurface,
           ),
         ),
+        actions: [
+          AppUpdateHeaderBadge(lang: lang),
+          IconButton(
+            key: const Key('settings_appbar_share_btn'),
+            tooltip: AppStrings.get('share_app_title', lang),
+            onPressed: () => AppUpdateService.instance.shareApp(lang: lang),
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.share_rounded,
+                size: 19,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -1467,6 +1490,14 @@ class _SettingsPageState extends State<SettingsPage> {
               return SettingsCardGroup(
                 children: [
                   SettingsNavRow(
+                    key: const Key('settings_action_share_app'),
+                    icon: Icons.share_rounded,
+                    iconColor: AppTokens.positive,
+                    title: AppStrings.get('share_app_title', lang),
+                    subtitle: AppStrings.get('share_app_subtitle', lang),
+                    onTap: () => AppUpdateService.instance.shareApp(lang: lang),
+                  ),
+                  SettingsNavRow(
                     key: const Key('settings_nav_diagnostics'),
                     icon: Icons.health_and_safety_rounded,
                     iconColor: theme.colorScheme.primary,
@@ -1529,14 +1560,43 @@ class _SettingsPageState extends State<SettingsPage> {
                         AppLifecycleHelper.openExternalUrl(uri);
                       },
                     ),
-                  SettingsNavRow(
-                    key: const Key('settings_about_app_version'),
-                    icon: Icons.info_outline_rounded,
-                    iconColor: theme.colorScheme.onSurface.withValues(alpha: 0.65),
-                    title: AppStrings.get('about_app_version_title', lang),
-                    subtitle: AppConfig.appVersionBuild,
-                    showChevron: false,
-                    onTap: () {},
+                  ValueListenableBuilder<AppUpdateState>(
+                    valueListenable: AppUpdateService.instance.state,
+                    builder: (context, updateState, _) {
+                      final hasUpdate = updateState.hasUpdate;
+                      final isForce = updateState.isForceUpdate;
+                      return SettingsNavRow(
+                        key: const Key('settings_about_app_version'),
+                        icon: hasUpdate
+                            ? Icons.system_update_alt_rounded
+                            : Icons.info_outline_rounded,
+                        iconColor: hasUpdate
+                            ? (isForce ? AppTokens.warning : AppTokens.positive)
+                            : theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                        title: AppStrings.get('about_app_version_title', lang),
+                        subtitle: hasUpdate
+                            ? '${AppConfig.appVersionBuild} → ${updateState.formattedLatestVersion}'
+                            : AppConfig.appVersionBuild,
+                        trailing: hasUpdate
+                            ? SettingsStatusChip(
+                                key: const Key('settings_about_update_chip'),
+                                label: AppStrings.get('app_update_available_badge', lang),
+                                color: isForce ? AppTokens.warning : AppTokens.positive,
+                                showDot: true,
+                              )
+                            : null,
+                        showChevron: hasUpdate,
+                        onTap: () {
+                          if (hasUpdate) {
+                            AppUpdateBottomSheet.show(
+                              context,
+                              lang: lang,
+                              isForceUpdate: isForce,
+                            );
+                          }
+                        },
+                      );
+                    },
                   ),
                 ],
               );

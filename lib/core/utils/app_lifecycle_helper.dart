@@ -93,6 +93,22 @@ class AppLifecycleHelper {
     });
   }
 
+  /// Opens the native platform plain-text share sheet (`ACTION_SEND` `text/plain`)
+  /// for sharing the app download link & invite text with friends.
+  static Future<bool> shareAppText({
+    required String text,
+    String? subject,
+  }) async {
+    final cleanText = text.trim();
+    if (cleanText.isEmpty) return false;
+    final cleanSubject = subject?.trim();
+    return _invokeBool('shareText', {
+      'text': cleanText,
+      if (cleanSubject != null && cleanSubject.isNotEmpty)
+        'subject': cleanSubject,
+    });
+  }
+
   /// Opens an external `https://` or `mailto:` URI via the native Android `ACTION_VIEW` intent
   /// without adding any third-party URL launcher package (Phase D1).
   static Future<bool> openExternalUrl(String url) async {

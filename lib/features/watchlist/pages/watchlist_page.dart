@@ -18,6 +18,7 @@ import '../../exchanges/registry/exchange_registry.dart';
 import '../../iran_bourse/alerts/bourse_alert_draft.dart' show bourseExchangeId;
 import '../../iran_bourse/alerts/bourse_alert_flow.dart';
 import '../../settings/services/settings_service.dart';
+import '../../settings/widgets/app_update_sheet.dart';
 import '../../widgets/server_status_button.dart';
 import '../../market_events/widgets/market_event_banner.dart';
 import '../utils/check_now_feedback_helper.dart';
@@ -530,6 +531,7 @@ class _WatchlistPageState extends State<WatchlistPage>
         titleSpacing: 12,
         title: _buildSilentModeHeaderControl(settingsService, lang, theme),
         actions: [
+          AppUpdateHeaderBadge(lang: lang),
           ServerStatusButton(lang: lang),
           IconButton(
             icon: _isRefreshingAll

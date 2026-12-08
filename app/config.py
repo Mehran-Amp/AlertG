@@ -163,3 +163,92 @@ IRAN_BOURSE_HEALTH_LOG_SECONDS = max(60.0, float(os.getenv("IRAN_BOURSE_HEALTH_L
 IRAN_BOURSE_OUTAGE_ALERT_SECONDS = max(60.0, float(os.getenv("IRAN_BOURSE_OUTAGE_ALERT_SECONDS", "600")))
 IRAN_BOURSE_OUTAGE_REPEAT_SECONDS = max(300.0, float(os.getenv("IRAN_BOURSE_OUTAGE_REPEAT_SECONDS", "1800")))
 
+
+# 4-Store App Release Metadata & Share Links (Google Play, Cafe Bazaar, Myket, Apple App Store)
+APP_ANDROID_PACKAGE_ID = os.getenv("APP_ANDROID_PACKAGE_ID", "com.faridamp.pricealarm").strip() or "com.faridamp.pricealarm"
+
+
+def _safe_int_env(key: str, default: int = 0) -> int:
+    raw = os.getenv(key, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(0, int(raw))
+    except Exception:
+        return default
+
+
+def get_store_release_metadata() -> Dict[str, Any]:
+    """
+    Returns per-store release version metadata and canonical store / share URLs
+    dynamically from environment variables so operators can update `.env` without code changes.
+    """
+    pkg = os.getenv("APP_ANDROID_PACKAGE_ID", APP_ANDROID_PACKAGE_ID).strip() or "com.faridamp.pricealarm"
+    default_ver = os.getenv("APP_RELEASE_VERSION", "").strip()
+    default_build = _safe_int_env("APP_RELEASE_BUILD", 0)
+    default_min_build = _safe_int_env("APP_MIN_REQUIRED_BUILD", 0)
+
+    notes_fa = os.getenv("APP_UPDATE_NOTES_FA", "").strip()
+    notes_en = os.getenv("APP_UPDATE_NOTES_EN", "").strip()
+    share_url = os.getenv("APP_SHARE_URL", "").strip()
+
+    store_specs = (
+        (
+            "googleplay",
+            "GOOGLEPLAY",
+            f"market://details?id={pkg}",
+            f"https://play.google.com/store/apps/details?id={pkg}",
+        ),
+        (
+            "cafebazaar",
+            "CAFEBAZAAR",
+            f"bazaar://details?id={pkg}",
+            f"https://cafebazaar.ir/app/{pkg}",
+        ),
+        (
+            "myket",
+            "MYKET",
+            f"myket://details?id={pkg}",
+            f"https://myket.ir/app/{pkg}",
+        ),
+        (
+            "appstore",
+            "APPSTORE",
+            "",
+            "",
+        ),
+        (
+            "direct",
+            "DIRECT",
+            share_url,
+            share_url,
+        ),
+    )
+
+    stores: Dict[str, Dict[str, Any]] = {}
+    for key, env_suffix, default_deep, default_web in store_specs:
+        ver = os.getenv(f"APP_RELEASE_VERSION_{env_suffix}", "").strip() or default_ver
+        build = _safe_int_env(f"APP_RELEASE_BUILD_{env_suffix}", default_build)
+        min_build = _safe_int_env(f"APP_MIN_REQUIRED_BUILD_{env_suffix}", default_min_build)
+        custom_url = os.getenv(f"APP_STORE_URL_{env_suffix}", "").strip()
+        deep_url = os.getenv(f"APP_STORE_DEEPLINK_{env_suffix}", "").strip() or (custom_url if key in ("appstore", "direct") else default_deep)
+        web_url = custom_url or default_web
+        stores[key] = {
+            "latest_version": ver,
+            "latest_build": build,
+            "min_required_build": min_build,
+            "deep_link_url": deep_url,
+            "store_url": web_url,
+        }
+
+    return {
+        "package_id": pkg,
+        "share_url": share_url,
+        "release_notes": {
+            "fa": notes_fa,
+            "en": notes_en,
+        },
+        "stores": stores,
+    }
+
+

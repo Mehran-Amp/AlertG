@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:provider/provider.dart';
 import '../../core/localization/app_strings.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/services/delivery_ack_service.dart';
 import '../../core/services/device_health_service.dart';
 import '../../core/services/server_alert_service.dart';
 import '../../core/services/service_logger.dart';
+import '../../core/theme/tokens.dart';
 import '../../core/utils/app_lifecycle_helper.dart';
 import '../../features/alert_engine/repositories/json_alert_rule_repository.dart';
 import '../../features/exchanges/registry/exchange_registry.dart';
@@ -15,6 +17,7 @@ import '../../features/market_events/services/market_events_service.dart';
 import '../../features/notifications/pages/notification_history_page.dart';
 import '../../features/settings/pages/settings_page.dart';
 import '../../features/settings/services/settings_service.dart';
+import '../../features/settings/widgets/app_update_sheet.dart';
 import '../../features/settings/widgets/first_launch_onboarding_wizard.dart';
 import '../../features/subscription/pages/subscription_plans_page.dart';
 import '../../features/subscription/services/subscription_policy.dart';
@@ -126,8 +129,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           settings.language,
           includeIran: settings.showIranMarkets,
         );
+        _checkAppUpdateInBackground();
       }
     });
+  }
+
+  Future<void> _checkAppUpdateInBackground() async {
+    try {
+      final state = await AppUpdateService.instance.checkForUpdate();
+      if (!mounted) return;
+      if (state.isForceUpdate &&
+          !AppUpdateService.instance.forceSheetShownForSession) {
+        AppUpdateService.instance.markForceSheetShown();
+        final lang = context.read<SettingsService>().settings.language;
+        AppUpdateBottomSheet.show(
+          context,
+          lang: lang,
+          isForceUpdate: true,
+        );
+      }
+    } catch (_) {}
   }
 
   void _onClaimedAlertsNoticeChanged() {
@@ -247,6 +268,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           settings.language,
           includeIran: settings.showIranMarkets,
         );
+        _checkAppUpdateInBackground();
       }
     }
   }
@@ -391,14 +413,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 unselectedColor: unselectedColor,
               ),
 
-              // 3. Settings Tab
-              _buildNavItem(
-                index: 2,
-                icon: Icons.settings_outlined,
-                activeIcon: Icons.settings_rounded,
-                label: AppStrings.get('settings', lang),
-                activeColor: theme.colorScheme.primary,
-                unselectedColor: unselectedColor,
+              // 3. Settings Tab (with live update indicator dot when a newer build exists)
+              ValueListenableBuilder<AppUpdateState>(
+                valueListenable: AppUpdateService.instance.state,
+                builder: (context, updateState, _) {
+                  return _buildNavItem(
+                    index: 2,
+                    icon: Icons.settings_outlined,
+                    activeIcon: Icons.settings_rounded,
+                    label: AppStrings.get('settings', lang),
+                    activeColor: theme.colorScheme.primary,
+                    unselectedColor: unselectedColor,
+                    showUpdateBadge: updateState.hasUpdate,
+                  );
+                },
               ),
             ],
           ),
@@ -414,6 +442,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     required String label,
     required Color activeColor,
     required Color unselectedColor,
+    bool showUpdateBadge = false,
   }) {
     final isSelected = _currentIndex == index;
     return InkWell(
@@ -424,10 +453,33 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              size: 24,
-              color: isSelected ? activeColor : unselectedColor,
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  isSelected ? activeIcon : icon,
+                  size: 24,
+                  color: isSelected ? activeColor : unselectedColor,
+                ),
+                if (showUpdateBadge)
+                  PositionedDirectional(
+                    top: -1,
+                    end: -3,
+                    child: Container(
+                      key: const Key('app_shell_settings_update_dot'),
+                      width: 8.5,
+                      height: 8.5,
+                      decoration: BoxDecoration(
+                        color: AppTokens.positive,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.surface,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(

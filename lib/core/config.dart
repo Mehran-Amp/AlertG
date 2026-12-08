@@ -44,4 +44,20 @@ class AppConfig {
 
   /// App version + build number matching `pubspec.yaml` (`version: 3.7.0+35`).
   static const String appVersionBuild = '3.7.0+35';
+  static const String appVersionName = '3.7.0';
+  static const int appBuildNumber = 35;
+
+  /// Canonical Android applicationId from `android/app/build.gradle`.
+  static const String androidPackageId = String.fromEnvironment(
+    'APP_PACKAGE_ID',
+    defaultValue: 'com.faridamp.pricealarm',
+  );
+
+  /// Optional universal download/landing URL used when sharing the app.
+  /// If empty, falls back to the active store's web URL (Bazaar, Myket, Google Play, or App Store).
+  static const String appShareUrl = String.fromEnvironment(
+    'APP_SHARE_URL',
+    defaultValue: '',
+  );
 }
+
