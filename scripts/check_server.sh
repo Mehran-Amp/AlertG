@@ -18,8 +18,8 @@
 #     1. test           : IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
 #                         (if only test FAILED/ERROR lines occurred, retries once with --lf;
 #                          if the --lf rerun passes, prints [WARN] flaky: <test> and stays GREEN)
-#     2. secrets        : no secret/key files may be tracked by git (.env, serviceAccountKey.json,
-#                         google-services.json, key.properties, *.jks, *.keystore)
+#     2. secrets        : no secret/key/user-data files may be tracked by git (.env, serviceAccountKey.json,
+#                         google-services.json, key.properties, accounts.json, *.jks, *.keystore)
 #     3. single_process : exactly 1 active uvicorn process must be running
 #
 # Exit codes: 0 = GREEN, 1 = RED, 2 = could not run.
@@ -347,18 +347,18 @@ if should_run "secrets"; then
         if [ -z "$TRACKED_FILES" ]; then
             SUMMARY_LINES+=("[SKIP] secrets        : git ls-files returned empty")
         else
-            BAD_SECRETS=$(printf '%s\n' "$TRACKED_FILES" | grep -E '(^|/)(google-services\.json|serviceAccountKey\.json|key\.properties|\.env)$|\.(jks|keystore)$' || true)
+            BAD_SECRETS=$(printf '%s\n' "$TRACKED_FILES" | grep -E '(^|/)(google-services\.json|serviceAccountKey\.json|key\.properties|\.env|accounts\.json(\..*)?)$|\.(jks|keystore)$' || true)
             if [ -n "$BAD_SECRETS" ]; then
                 ALL_GREEN=0
                 BAD_COUNT=$(printf '%s\n' "$BAD_SECRETS" | grep -c .)
-                SUMMARY_LINES+=("[FAIL] secrets        : ${BAD_COUNT} secret/key file(s) tracked by git")
+                SUMMARY_LINES+=("[FAIL] secrets        : ${BAD_COUNT} secret/key/user-data file(s) tracked by git")
                 PROBLEM_LINES+=("")
-                PROBLEM_LINES+=("--- tracked secret/key files (names only) ---")
+                PROBLEM_LINES+=("--- tracked secret/key/user-data files (names only) ---")
                 while IFS= read -r b; do
                     [ -n "$b" ] && PROBLEM_LINES+=("  $b")
                 done <<< "$BAD_SECRETS"
             else
-                SUMMARY_LINES+=("[OK]   secrets        : no secret/key files tracked")
+                SUMMARY_LINES+=("[OK]   secrets        : no secret/key/user-data files tracked")
             fi
         fi
     fi

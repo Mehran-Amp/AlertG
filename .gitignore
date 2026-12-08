@@ -94,3 +94,14 @@ catalog_snapshots/staging/
 # Runtime locks
 crypto_poller.lock
 FETCH_HEAD
+
+# User & runtime state / logs (REL6)
+accounts.json
+accounts.json.*
+telegram_login*.json
+delivery_journal.json*
+outbox*.json
+user_profiles*.json
+alerts_data*.json
+server.log*
+
