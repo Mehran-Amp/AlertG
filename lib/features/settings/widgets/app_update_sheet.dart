@@ -31,60 +31,70 @@ class AppUpdateHeaderBadge extends StatelessWidget {
         final isForce = updateState.isForceUpdate;
         final accent = isForce ? AppTokens.warning : AppTokens.positive;
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const Key('app_update_header_pill'),
-              borderRadius: BorderRadius.circular(999),
-              onTap: () {
-                AppUpdateBottomSheet.show(
-                  context,
-                  lang: lang,
-                  isForceUpdate: isForce,
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      accent.withValues(alpha: isDark ? 0.24 : 0.16),
-                      accent.withValues(alpha: isDark ? 0.12 : 0.08),
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const Key('app_update_header_pill'),
+                borderRadius: BorderRadius.circular(999),
+                onTap: () {
+                  AppUpdateBottomSheet.show(
+                    context,
+                    lang: lang,
+                    isForceUpdate: isForce,
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        accent.withValues(alpha: isDark ? 0.24 : 0.16),
+                        accent.withValues(alpha: isDark ? 0.12 : 0.08),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: accent.withValues(alpha: isDark ? 0.60 : 0.45),
+                      width: 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: isDark ? 0.22 : 0.12),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: accent.withValues(alpha: isDark ? 0.60 : 0.45),
-                    width: 1.1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: isDark ? 0.22 : 0.12),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.system_update_alt_rounded,
-                      size: 14,
-                      color: accent,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      AppStrings.get('app_update_pill_label', lang),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.system_update_alt_rounded,
+                        size: 14,
                         color: accent,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          AppStrings.get('app_update_pill_label', lang),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -380,6 +390,8 @@ class AppUpdateBottomSheet extends StatelessWidget {
                   AppStrings.tr('app_update_now_store_btn', lang, {
                     'store': storeName,
                   }),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -388,7 +400,10 @@ class AppUpdateBottomSheet extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: accent,
                   foregroundColor: isForce ? Colors.black : Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),

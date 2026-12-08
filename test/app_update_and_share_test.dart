@@ -256,7 +256,10 @@ void main() {
         expect(find.text(updateBtnText), findsOneWidget);
 
         // Tap Update button -> launches Cafe Bazaar deep link
-        await tester.tap(find.text(updateBtnText));
+        final confirmBtn = find.byKey(const Key('app_update_sheet_confirm_btn'));
+        await tester.ensureVisible(confirmBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(confirmBtn);
         await tester.pumpAndSettle();
 
         expect(
