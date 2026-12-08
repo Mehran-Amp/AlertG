@@ -366,6 +366,19 @@ class HistoryLogPresenter {
     var shortName = trimmed.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
     if (shortName.isEmpty) shortName = trimmed;
 
+    if (!isBourse &&
+        !isIranDomestic &&
+        !shortName.contains('/') &&
+        !shortName.contains(' ')) {
+      final pairMatch = RegExp(
+        r'^([A-Za-z0-9]{2,10})(USDT|USDC|BUSD|FDUSD|TUSD)$',
+        caseSensitive: false,
+      ).firstMatch(shortName);
+      if (pairMatch != null) {
+        return '${pairMatch.group(1)!.toUpperCase()}/${pairMatch.group(2)!.toUpperCase()}';
+      }
+    }
+
     if (lang == 'fa') {
       shortName = shortName
           .replaceFirst('سکه تمام بهار آزادی', 'سکه بهار آزادی')
