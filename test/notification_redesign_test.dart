@@ -270,7 +270,7 @@ void main() {
       expect(pctBanner.cleanTitle, contains('ETH/USDT'));
       expect(pctBanner.cleanTitle, contains('+4.25%'));
       expect(pctBanner.collapsedBody, startsWith('📝 Note: بستن نصف پوزیشن'));
-      expect(pctBanner.collapsedBody, contains('🎯 Target: 4%'));
+      expect(pctBanner.collapsedBody, contains('🎯 Target: 4.0%'));
 
       final volLog = NotificationLog(
         uuid: 'vol_1',

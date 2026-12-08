@@ -74,10 +74,16 @@ abstract class ConditionEvaluator {
   }
 
   static String _shortAssetName(AlertRule rule) {
-    final raw = rule.pair.displayName.trim();
-    if (raw.isEmpty) return rule.marketSymbol;
     final exLower = rule.exchangeId.toLowerCase();
-    if (exLower == 'iran_market' || exLower == 'tabdeal' || exLower == 'kifpool') {
+    final isDomestic =
+        exLower == 'iran_market' || exLower == 'tabdeal' || exLower == 'kifpool';
+    final raw = isDomestic
+        ? (rule.baseCurrency.trim().isNotEmpty
+            ? rule.baseCurrency.trim()
+            : rule.pair.displayName.trim())
+        : rule.pair.displayName.trim();
+    if (raw.isEmpty) return rule.marketSymbol;
+    if (isDomestic) {
       final parenMatch = RegExp(r'\(([^()]{2,18})\)\s*$').firstMatch(raw);
       final inner = parenMatch?.group(1)?.trim();
       final prefix = raw.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
@@ -93,6 +99,7 @@ abstract class ConditionEvaluator {
       shortName = shortName
           .replaceFirst('سکه تمام بهار آزادی', 'سکه بهار آزادی')
           .replaceFirst('آبشده نقدی بنکداری', 'آبشده نقدی')
+          .replaceFirst('دلار آزاد تهران', 'دلار آمریکا')
           .trim();
       return shortName;
     }
