@@ -1314,6 +1314,9 @@ class AuthService {
         return const AuthResult(status: AuthResultStatus.ok);
       }
       if (response.statusCode == 401) {
+        if (_isSessionInvalidResponse(response.bodyBytes)) {
+          await clear();
+        }
         return const AuthResult(status: AuthResultStatus.invalidToken);
       }
       if (response.statusCode == 429) {
@@ -1330,6 +1333,21 @@ class AuthService {
       debugPrint('⚠️ [AuthService] DELETE /api/account failed: $e');
       return const AuthResult(status: AuthResultStatus.serverError);
     }
+  }
+
+  static bool _isSessionInvalidResponse(Uint8List bytes) {
+    final decoded = _tryDecodeMap(bytes);
+    if (decoded == null) return false;
+    final topStatus = decoded['status']?.toString().trim();
+    if (topStatus == 'session_invalid') return true;
+    final detail = decoded['detail'];
+    if (detail is Map) {
+      final detailStatus = detail['status']?.toString().trim();
+      if (detailStatus == 'session_invalid') return true;
+    } else if (detail is String && detail.trim() == 'session_invalid') {
+      return true;
+    }
+    return false;
   }
 
   /// Attempts to unlink a secondary login provider.

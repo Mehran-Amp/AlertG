@@ -195,6 +195,15 @@ class _AccountPageState extends State<AccountPage> {
       _errorMessage = null;
     });
     await _authService.logout();
+    if (mounted) {
+      try {
+        final settingsService = context.read<SettingsService>();
+        if (settingsService.settings.userEmail != null ||
+            settingsService.settings.accountType != 'guest') {
+          await settingsService.signOut();
+        }
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() => _isActionBusy = false);
     _showSnackBar(

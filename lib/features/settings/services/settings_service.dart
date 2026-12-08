@@ -176,8 +176,7 @@ class SettingsService extends ChangeNotifier {
       langCode,
       includeIran: _settings.showIranMarkets,
     );
-    final email = _settings.userEmail;
-    final targetUid = (email != null && email.trim().isNotEmpty) ? email.trim() : 'user_default';
+    final targetUid = _resolvedCloudUserId;
     ServerAlertService.saveUserTelegramStatus(
       userId: targetUid,
       chatId: _settings.telegramChatId,
@@ -260,10 +259,10 @@ class SettingsService extends ChangeNotifier {
   }
 
   String get _resolvedCloudUserId {
-    final acct = AuthService.instance.acctId?.trim();
-    if (acct != null && acct.isNotEmpty) return acct;
-    final email = _settings.userEmail?.trim();
-    if (email != null && email.isNotEmpty) return email;
+    if (AuthService.instance.isSignedIn) {
+      final acct = AuthService.instance.acctId?.trim();
+      if (acct != null && acct.isNotEmpty) return acct;
+    }
     return 'user_default';
   }
 

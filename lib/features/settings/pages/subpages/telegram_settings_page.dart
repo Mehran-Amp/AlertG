@@ -188,12 +188,10 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
       _lastSyncedChatId = entered;
 
       final email = settingsService.settings.userEmail;
-      final acctId = AccountPage.resolveAuthService(context).acctId;
-      final targetUid = (acctId != null && acctId.trim().isNotEmpty)
-          ? acctId.trim()
-          : ((email != null && email.trim().isNotEmpty)
-              ? email.trim()
-              : 'user_default');
+      final auth = AccountPage.resolveAuthService(context);
+      final acctId = auth.isSignedIn ? auth.acctId?.trim() : null;
+      final targetUid =
+          (acctId != null && acctId.isNotEmpty) ? acctId : 'user_default';
 
       try {
         final dir = await getApplicationDocumentsDirectory();
@@ -981,9 +979,10 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                     await settingsService.updateSettings(
                       settings.copyWith(eventsTelegramEnabled: val),
                     );
-                    final email = settingsService.settings.userEmail;
-                    final targetUid = (email != null && email.trim().isNotEmpty)
-                        ? email.trim()
+                    final auth = AccountPage.resolveAuthService(context);
+                    final acctId = auth.isSignedIn ? auth.acctId?.trim() : null;
+                    final targetUid = (acctId != null && acctId.isNotEmpty)
+                        ? acctId
                         : 'user_default';
                     ServerAlertService.saveUserTelegramStatus(
                       userId: targetUid,

@@ -12,6 +12,7 @@ import '../../features/notifications/models/alert_dispatch_result.dart';
 import '../../features/notifications/models/notification_log.dart';
 import '../../features/notifications/repositories/notification_repository.dart';
 import '../../features/notifications/utils/notification_banner_presenter.dart';
+import 'auth_service.dart';
 import 'delivery_ack_service.dart';
 import 'service_logger.dart';
 import 'tts_service.dart';
@@ -317,6 +318,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     // Plugin + channels only. NO permissions, NO persistent notification 777.
     await NotificationService().initializeLight();
     await ServiceLogger.log('fcm.bg', 'initializeLight OK');
+    try {
+      await AuthService.instance.init();
+    } catch (e, st) {
+      await ServiceLogger.logError('fcm.bg.authInit', e, st);
+    }
     await _handleIncomingAlert(message, inApp: false);
   } catch (e, st) {
     debugPrint('⚠️ [FCM Background] handler error: $e');

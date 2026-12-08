@@ -3,12 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:provider/provider.dart';
 
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
+import '../../../core/services/server_alert_service.dart';
 import '../../../core/theme/tokens.dart';
-import '../services/settings_service.dart';
 
 /// Interactive Device Health & 24/7 Background Delivery Monitor (Phase 3B)
 class DeviceHealthCard extends StatefulWidget {
@@ -70,8 +69,7 @@ class _DeviceHealthCardState extends State<DeviceHealthCard> {
     Map<String, dynamic>? serverRes;
     int? age;
     try {
-      final settingsService = context.read<SettingsService>();
-      final uid = settingsService.settings.userEmail ?? '';
+      final uid = await ServerAlertService.getEffectiveUserId();
       if (uid.isNotEmpty) {
         serverRes = await DeviceHealthService.getDeviceHealth(userId: uid);
         if (serverRes != null) {
@@ -97,8 +95,7 @@ class _DeviceHealthCardState extends State<DeviceHealthCard> {
   Future<void> _sendHeartbeatNow() async {
     setState(() => _isSendingPing = true);
 
-    final settingsService = context.read<SettingsService>();
-    final uid = settingsService.settings.userEmail ?? '';
+    final uid = await ServerAlertService.getEffectiveUserId();
     final isFa = widget.lang == 'fa' || widget.lang == 'ar' || widget.lang == 'ckb';
 
     bool ok = false;
@@ -132,10 +129,9 @@ class _DeviceHealthCardState extends State<DeviceHealthCard> {
   Future<void> _requestBatteryOptimization() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       final status = await Permission.ignoreBatteryOptimizations.request();
+      final uid = await ServerAlertService.getEffectiveUserId();
       if (mounted) {
         setState(() => _localBatteryUnrestricted = status.isGranted);
-        final settingsService = context.read<SettingsService>();
-        final uid = settingsService.settings.userEmail ?? '';
         if (uid.isNotEmpty) {
           DeviceHealthService.sendHeartbeat(userId: uid).ignore();
         }

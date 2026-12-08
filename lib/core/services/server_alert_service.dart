@@ -1055,7 +1055,8 @@ class ServerAlertService {
     return 'خطای پاسخ سرور (کد ${response.statusCode})';
   }
 
-  /// Returns the effective user identifier (`acct_id` when signed in, else guest settings/`user_default`).
+  /// Returns the effective user identifier (`acct_id` when signed in with an
+  /// active session, otherwise strictly guest `'user_default'`).
   static Future<String> getEffectiveUserId() async {
     final auth = _activeAuthService;
     if (auth.isSignedIn) {
@@ -1064,28 +1065,8 @@ class ServerAlertService {
         return acct;
       }
     }
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      final sFile = File('${dir.path}/settings.json');
-      if (sFile.existsSync()) {
-        final sData = jsonDecode(sFile.readAsStringSync());
-        final savedEmail = sData['userEmail'] as String?;
-        if (savedEmail != null && savedEmail.trim().isNotEmpty) {
-          return savedEmail.trim().toLowerCase();
-        }
-        final deviceId = sData['deviceId'] as String?;
-        if (deviceId != null && deviceId.trim().isNotEmpty) {
-          return deviceId.trim();
-        }
-      }
-    } catch (e) {
-      debugPrint('Error getting effective user id: $e');
-    }
-    // AUTH-OFF-1: no hardcoded account fallback. Guests (no userEmail and
-    // no deviceId) are routed to the shared guest bucket `user_default`,
-    // which the server already uses for anonymous users. Never fall back
-    // to a specific person's email.
-    return 'user_default';  }
+    return 'user_default';
+  }
   /// SYNC-2: baseline marker. If missing, the app sends sync_mode=merge
   /// (safe: never deletes server-side alerts). Written only after a
   /// successful restore or when the server returns 0 alerts for this user.
@@ -1239,12 +1220,12 @@ class ServerAlertService {
               r.exchangeId.toLowerCase() != 'coinex')
           .toList();
 
-      // Retrieve acctId (when signed in) or guest settings & telegram_chat_id
+      // Retrieve acctId (when signed in) or stay guest ('user_default'), plus telegram_chat_id
       final auth = _activeAuthService;
       final signedInAcct = auth.isSignedIn ? auth.acctId?.trim() : null;
-      String effectiveUserId = (signedInAcct != null && signedInAcct.isNotEmpty)
+      final String effectiveUserId = (signedInAcct != null && signedInAcct.isNotEmpty)
           ? signedInAcct
-          : (userId ?? 'user_default');
+          : 'user_default';
       String? telegramChatId;
       try {
         final dir = await getApplicationDocumentsDirectory();
@@ -1263,12 +1244,6 @@ class ServerAlertService {
             ).allowed;
             if (rawChat != null && rawChat.isNotEmpty && alertsOn && entitled) {
               telegramChatId = rawChat;
-            }
-            if (signedInAcct == null || signedInAcct.isEmpty) {
-              final savedEmail = parsedSettings.userEmail;
-              if (savedEmail != null && savedEmail.trim().isNotEmpty) {
-                effectiveUserId = savedEmail.trim().toLowerCase();
-              }
             }
           }
         }
@@ -1897,7 +1872,7 @@ class ServerAlertService {
       final signedInAcct = auth.isSignedIn ? auth.acctId?.trim() : null;
       final effectiveUserId = (signedInAcct != null && signedInAcct.isNotEmpty)
           ? signedInAcct
-          : userId;
+          : 'user_default';
 
       // Retrieve telegram_chat_id only when enabled and permitted by subscription tier
       String? telegramChatId;

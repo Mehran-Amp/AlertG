@@ -275,8 +275,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Future<void> _checkServiceAndHeartbeatOnResume() async {
     try {
-      final settingsService = context.read<SettingsService>();
-      final uid = settingsService.settings.userEmail ?? '';
+      final uid = await ServerAlertService.getEffectiveUserId();
       if (uid.isNotEmpty) {
         DeviceHealthService.sendHeartbeat(userId: uid).ignore();
       }

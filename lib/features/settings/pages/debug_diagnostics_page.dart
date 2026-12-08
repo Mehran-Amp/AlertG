@@ -160,7 +160,7 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
       _probeFcm(),
       _probeSync(),
       _probePermissionsAndDevice(),
-      _probeHeartbeatAndAcks(settings.userEmail),
+      _probeHeartbeatAndAcks(),
     ]);
 
     if (mounted) {
@@ -339,11 +339,11 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
     }
   }
 
-  Future<void> _probeHeartbeatAndAcks(String? userEmail) async {
+  Future<void> _probeHeartbeatAndAcks() async {
     int? ageSec;
     int pendingAcks = 0;
 
-    final uid = (userEmail ?? '').trim();
+    final uid = (await ServerAlertService.getEffectiveUserId()).trim();
     if (uid.isNotEmpty) {
       try {
         final record = await DeviceHealthService.getDeviceHealth(userId: uid);
@@ -479,7 +479,7 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
       _heartbeatSendMessage = null;
     });
 
-    final uid = (context.read<SettingsService>().settings.userEmail ?? '').trim();
+    final uid = (await ServerAlertService.getEffectiveUserId()).trim();
     bool ok = false;
     if (uid.isNotEmpty) {
       ok = await DeviceHealthService.sendHeartbeat(userId: uid);
@@ -503,7 +503,7 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
     });
 
     if (ok) {
-      await _probeHeartbeatAndAcks(uid);
+      await _probeHeartbeatAndAcks();
     }
   }
 

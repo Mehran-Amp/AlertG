@@ -5,14 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:provider/provider.dart';
 import '../../../core/services/service_logger.dart';
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/app_lifecycle_helper.dart';
-import '../services/settings_service.dart';
 
 /// Comprehensive Notification Health & Diagnostic Page (Phase 3B-2)
 class NotificationHealthPage extends StatefulWidget {
@@ -84,8 +82,7 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
     Map<String, dynamic>? healthRecord;
     int? heartbeatAge;
     try {
-      final settingsService = context.read<SettingsService>();
-      final uid = settingsService.settings.userEmail ?? '';
+      final uid = await ServerAlertService.getEffectiveUserId();
       if (uid.isNotEmpty) {
         healthRecord = await DeviceHealthService.getDeviceHealth(userId: uid);
         if (healthRecord != null) {
@@ -165,8 +162,7 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
 
   Future<void> _sendHeartbeat() async {
     setState(() => _isSendingHeartbeat = true);
-    final settingsService = context.read<SettingsService>();
-    final uid = settingsService.settings.userEmail ?? '';
+    final uid = await ServerAlertService.getEffectiveUserId();
     final isFa = widget.lang == 'fa' || widget.lang == 'ar' || widget.lang == 'ckb';
 
     bool ok = false;

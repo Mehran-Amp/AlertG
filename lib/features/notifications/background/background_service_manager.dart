@@ -6,6 +6,7 @@ import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/services/auth_service.dart';
 import '../../../core/services/delivery_ack_service.dart';
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
@@ -421,9 +422,25 @@ class BackgroundServiceManager {
     }
   }
 
+  /// Initializes [AuthService.instance] in the background isolate and binds
+  /// [settingsService] so sign-out / `401 session_invalid` clears display
+  /// `settings.userEmail` on disk as well.
+  @visibleForTesting
+  static Future<void> initBackgroundAuth(
+    SettingsService settingsService, {
+    AuthService? authService,
+  }) async {
+    final target = authService ?? AuthService.instance;
+    target.bindSettingsService(settingsService);
+    await target.init();
+  }
+
   @pragma('vm:entry-point')
   static Future<bool> onIosBackground(ServiceInstance service) async {
     DartPluginRegistrant.ensureInitialized();
+    try {
+      await AuthService.instance.init();
+    } catch (_) {}
     return true;
   }
 
@@ -443,6 +460,9 @@ class BackgroundServiceManager {
 
     Future<void> applyIsolateDataReset(String? newFcmToken) async {
       await ServerAlertService.clearPendingSyncStateForReset();
+      try {
+        await AuthService.instance.clear();
+      } catch (_) {}
       await resetAlertRepo?.clearInMemoryOnly();
       await resetNotifRepo?.load();
       await resetSettingsService?.load();
@@ -671,6 +691,16 @@ class BackgroundServiceManager {
     }
 
     try {
+      await initBackgroundAuth(settingsService);
+      await ServiceLogger.log(
+        'init',
+        'AuthService.instance.init OK (signedIn=${AuthService.instance.isSignedIn})',
+      );
+    } catch (e, st) {
+      await ServiceLogger.logError('init.authService', e, st);
+    }
+
+    try {
       await ServerAlertService.initialize();
       await ServiceLogger.log('init', 'ServerAlertService.initialize OK');
     } catch (e, st) {
@@ -678,11 +708,15 @@ class BackgroundServiceManager {
     }
 
     try {
-      FCMNotificationService.onTokenChanged = (newToken) {
+      FCMNotificationService.onTokenChanged = (newToken) async {
         if (alertRuleRepository.allRules.isNotEmpty) {
-          ServerAlertService.syncAllRulesToServer(
+          try {
+            await AuthService.instance.init();
+          } catch (_) {}
+          final uid = await ServerAlertService.getEffectiveUserId();
+          await ServerAlertService.syncAllRulesToServer(
             alertRuleRepository.allRules,
-            userId: settingsService.settings.userEmail,
+            userId: uid,
           );
         }
       };
@@ -763,6 +797,12 @@ class BackgroundServiceManager {
     // Periodic ack flush and server sync every 60s from the service isolate.
     Timer.periodic(const Duration(seconds: 60), (timer) async {
       try {
+        await AuthService.instance.init();
+      } catch (e, st) {
+        await ServiceLogger.logError('sync.periodicAuthInit', e, st);
+      }
+
+      try {
         await DeliveryAckService.flush();
       } catch (e, st) {
         await ServiceLogger.logError('ack.periodicFlush', e, st);
@@ -787,7 +827,7 @@ class BackgroundServiceManager {
 
     // Initial device health heartbeat upon startup (Phase 3A-2)
     try {
-      final uid = settingsService.settings.userEmail ?? '';
+      final uid = await ServerAlertService.getEffectiveUserId();
       if (uid.isNotEmpty) {
         DeviceHealthService.sendHeartbeat(userId: uid, fgsRunning: true).ignore();
       }
@@ -798,7 +838,10 @@ class BackgroundServiceManager {
     // Periodic device health heartbeat every 15 minutes (Phase 3A-2)
     Timer.periodic(const Duration(minutes: 15), (timer) async {
       try {
-        final uid = settingsService.settings.userEmail ?? '';
+        try {
+          await AuthService.instance.init();
+        } catch (_) {}
+        final uid = await ServerAlertService.getEffectiveUserId();
         if (uid.isNotEmpty) {
           await DeviceHealthService.sendHeartbeat(userId: uid, fgsRunning: true);
         }
@@ -822,7 +865,7 @@ class BackgroundServiceManager {
 
     // WebSocket Client in Background Service Isolate (Phase 4B-1)
     try {
-      final uid = settingsService.settings.userEmail ?? '';
+      final uid = await ServerAlertService.getEffectiveUserId();
       WebSocketClientService.start(userId: uid);
       await ServiceLogger.log('init', 'WebSocketClientService.start called (uid: "$uid")');
     } catch (e, st) {

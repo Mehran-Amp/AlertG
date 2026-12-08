@@ -43,16 +43,14 @@ void main() async {
   await settingsService.load();
   AuthService.instance.bindSettingsService(settingsService);
   await AuthService.instance.init();
-  // FIX-RESTORE: if the user is already logged in (Account session or legacy email),
+  // FIX-RESTORE: if the user is already logged in (valid Account session),
   // restore their alerts from the server BEFORE syncing — otherwise an empty
   // local list would wipe the server-side alerts (sync_user_alerts removes
-  // absent alerts).
+  // absent alerts). Never fall back to settings.userEmail when signed out.
   final _signedInAcct = AuthService.instance.isSignedIn
       ? (AuthService.instance.acctId ?? '').trim()
       : '';
-  final _savedEmail = settingsService.settings.userEmail ?? '';
-  final _startupUserId =
-      _signedInAcct.isNotEmpty ? _signedInAcct : _savedEmail;
+  final _startupUserId = _signedInAcct;
   debugPrint('🔍 [Main] _startupUserId = "$_startupUserId"');
   if (_startupUserId.isNotEmpty) {
     try {
@@ -90,7 +88,7 @@ void main() async {
   await CatalogSyncService.instance.initialize(); // symbol catalog: disk cache + background delta sync
 
   // Wire token rotation callback BEFORE initialization so any new token is synced immediately to server
-  FCMNotificationService.onTokenChanged = (newToken) {
+  FCMNotificationService.onTokenChanged = (newToken) async {
     debugPrint('🔄 [FCM] Token rotated: ...${newToken.length > 6 ? newToken.substring(newToken.length - 6) : newToken}. Syncing rules to server...');
     BackgroundServiceManager.updatePriceSource(
       isFromServer: true,
@@ -98,12 +96,10 @@ void main() async {
     );
     // FIX-EMPTY-SYNC: never push an empty list (would delete server-side alerts).
     if (alertRuleRepository.allRules.isNotEmpty) {
-      final curAcct = AuthService.instance.isSignedIn
-          ? AuthService.instance.acctId
-          : settingsService.settings.userEmail;
-      ServerAlertService.syncAllRulesToServer(
+      final curUid = await ServerAlertService.getEffectiveUserId();
+      await ServerAlertService.syncAllRulesToServer(
         alertRuleRepository.allRules,
-        userId: curAcct,
+        userId: curUid,
       );
     }
   };
@@ -126,12 +122,10 @@ void main() async {
 
   // FIX-EMPTY-SYNC: never push an empty list.
   if (alertRuleRepository.allRules.isNotEmpty) {
-    final curAcct = AuthService.instance.isSignedIn
-        ? AuthService.instance.acctId
-        : settingsService.settings.userEmail;
+    final curUid = await ServerAlertService.getEffectiveUserId();
     ServerAlertService.syncAllRulesToServer(
       alertRuleRepository.allRules,
-      userId: curAcct,
+      userId: curUid,
     );
   }
 
