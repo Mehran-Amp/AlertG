@@ -137,13 +137,15 @@ void main() {
           );
         });
 
-        await AppUpdateService.instance.checkForUpdate(force: true);
+        await tester.runAsync(
+          () => AppUpdateService.instance.checkForUpdate(force: true),
+        );
         expect(AppUpdateService.instance.state.value.hasUpdate, isFalse);
 
-        final settings = await makeSettings(lang: 'fa');
+        final settings = await tester.runAsync(() => makeSettings(lang: 'fa'));
         final notifRepo = NotificationRepository(tempDir.path);
 
-        await tester.pumpWidget(wrapSettings(settings, notifRepo));
+        await tester.pumpWidget(wrapSettings(settings!, notifRepo));
         await tester.pumpAndSettle();
 
         // Update pill and chip must NOT exist when up-to-date
@@ -222,14 +224,16 @@ void main() {
           );
         });
 
-        final state = await AppUpdateService.instance.checkForUpdate(force: true);
-        expect(state.hasUpdate, isTrue);
+        final state = await tester.runAsync(
+          () => AppUpdateService.instance.checkForUpdate(force: true),
+        );
+        expect(state!.hasUpdate, isTrue);
         expect(state.isForceUpdate, isFalse);
 
-        final settings = await makeSettings(lang: 'fa');
+        final settings = await tester.runAsync(() => makeSettings(lang: 'fa'));
         final notifRepo = NotificationRepository(tempDir.path);
 
-        await tester.pumpWidget(wrapSettings(settings, notifRepo));
+        await tester.pumpWidget(wrapSettings(settings!, notifRepo));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -245,18 +249,14 @@ void main() {
           find.text('افزایش سرعت رادار بورس و طلا + بهبود مصرف باتری'),
           findsOneWidget,
         );
-        expect(find.textContaining('3.8.0+36'), findsWidgets);
-        expect(
-          find.text(
-            AppStrings.tr('app_update_now_store_btn', 'fa', {
-              'store': AppStrings.get('store_name_cafebazaar', 'fa'),
-            }),
-          ),
-          findsOneWidget,
-        );
+        expect(find.text('3.8.0+36'), findsOneWidget);
+        final updateBtnText = AppStrings.tr('app_update_now_store_btn', 'fa', {
+          'store': AppStrings.get('store_name_cafebazaar', 'fa'),
+        });
+        expect(find.text(updateBtnText), findsOneWidget);
 
         // Tap Update button -> launches Cafe Bazaar deep link
-        await tester.tap(find.byKey(const Key('app_update_sheet_confirm_btn')));
+        await tester.tap(find.text(updateBtnText));
         await tester.pumpAndSettle();
 
         expect(
