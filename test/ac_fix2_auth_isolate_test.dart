@@ -130,10 +130,9 @@ void main() {
         settingsService.settings.copyWith(
           accountType: 'google',
           userEmail: 'legacy.user@gmail.com',
-          deviceId: 'dev_legacy_999',
         ),
       );
-      expect(settingsService.settings.userEmail, 'legacy.user@gmail.com');
+      final settingsFile = File('${docsDir.path}/settings.json'); final diskMap = jsonDecode(settingsFile.readAsStringSync()) as Map<String, dynamic>; diskMap['deviceId'] = 'dev_legacy_999'; settingsFile.writeAsStringSync(jsonEncode(diskMap)); expect(settingsService.settings.userEmail, 'legacy.user@gmail.com');
 
       final auth = AuthService(storage: storage);
       await auth.init();
