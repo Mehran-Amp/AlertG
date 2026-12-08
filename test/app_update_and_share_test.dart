@@ -116,24 +116,27 @@ void main() {
 
         AppUpdateService.channelOverrideForTesting = StoreChannel.cafeBazaar;
         AppUpdateService.httpClientForTesting = MockClient((req) async {
-          return http.Response(
-            jsonEncode({
-              'status': 'ok',
-              'package_id': 'com.faridamp.pricealarm',
-              'share_url': 'https://aegkala.com/alertg',
-              'stores': {
-                'cafebazaar': {
-                  'latest_version': '3.7.0',
-                  'latest_build': 35,
-                  'min_required_build': 0,
-                  'deep_link_url':
-                      'bazaar://details?id=com.faridamp.pricealarm',
-                  'store_url':
-                      'https://cafebazaar.ir/app/com.faridamp.pricealarm',
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'status': 'ok',
+                'package_id': 'com.faridamp.pricealarm',
+                'share_url': 'https://aegkala.com/alertg',
+                'stores': {
+                  'cafebazaar': {
+                    'latest_version': '3.7.0',
+                    'latest_build': 35,
+                    'min_required_build': 0,
+                    'deep_link_url':
+                        'bazaar://details?id=com.faridamp.pricealarm',
+                    'store_url':
+                        'https://cafebazaar.ir/app/com.faridamp.pricealarm',
+                  },
                 },
-              },
-            }),
+              }),
+            ),
             200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
           );
         });
 
@@ -195,32 +198,35 @@ void main() {
 
         AppUpdateService.channelOverrideForTesting = StoreChannel.cafeBazaar;
         AppUpdateService.httpClientForTesting = MockClient((req) async {
-          return http.Response(
-            jsonEncode({
-              'status': 'ok',
-              'package_id': 'com.faridamp.pricealarm',
-              'release_notes': {
-                'fa': 'افزایش سرعت رادار بورس و طلا + بهبود مصرف باتری',
-                'en': 'Faster Gold & Bourse radar + battery improvements',
-              },
-              'stores': {
-                'cafebazaar': {
-                  'latest_version': '3.8.0',
-                  'latest_build': 36,
-                  'min_required_build': 35,
-                  'deep_link_url':
-                      'bazaar://details?id=com.faridamp.pricealarm',
-                  'store_url':
-                      'https://cafebazaar.ir/app/com.faridamp.pricealarm',
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'status': 'ok',
+                'package_id': 'com.faridamp.pricealarm',
+                'release_notes': {
+                  'fa': 'افزایش سرعت رادار بورس و طلا + بهبود مصرف باتری',
+                  'en': 'Faster Gold & Bourse radar + battery improvements',
                 },
-                'googleplay': {
-                  'latest_version': '3.7.0',
-                  'latest_build': 35,
-                  'min_required_build': 35,
+                'stores': {
+                  'cafebazaar': {
+                    'latest_version': '3.8.0',
+                    'latest_build': 36,
+                    'min_required_build': 35,
+                    'deep_link_url':
+                        'bazaar://details?id=com.faridamp.pricealarm',
+                    'store_url':
+                        'https://cafebazaar.ir/app/com.faridamp.pricealarm',
+                  },
+                  'googleplay': {
+                    'latest_version': '3.7.0',
+                    'latest_build': 35,
+                    'min_required_build': 35,
+                  },
                 },
-              },
-            }),
+              }),
+            ),
             200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
           );
         });
 
@@ -275,23 +281,26 @@ void main() {
       'Per-store isolation: Myket, Google Play, and App Store resolve their own store URLs and independent build numbers',
       () async {
         AppUpdateService.httpClientForTesting = MockClient((req) async {
-          return http.Response(
-            jsonEncode({
-              'status': 'ok',
-              'package_id': 'com.faridamp.pricealarm',
-              'stores': {
-                'cafebazaar': {'latest_version': '3.8.0', 'latest_build': 36},
-                'myket': {'latest_version': '3.8.0', 'latest_build': 36},
-                'googleplay': {'latest_version': '3.7.0', 'latest_build': 35},
-                'appstore': {
-                  'latest_version': '3.9.0',
-                  'latest_build': 38,
-                  'min_required_build': 36,
-                  'store_url': 'https://apps.apple.com/app/id999888777',
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'status': 'ok',
+                'package_id': 'com.faridamp.pricealarm',
+                'stores': {
+                  'cafebazaar': {'latest_version': '3.8.0', 'latest_build': 36},
+                  'myket': {'latest_version': '3.8.0', 'latest_build': 36},
+                  'googleplay': {'latest_version': '3.7.0', 'latest_build': 35},
+                  'appstore': {
+                    'latest_version': '3.9.0',
+                    'latest_build': 38,
+                    'min_required_build': 36,
+                    'store_url': 'https://apps.apple.com/app/id999888777',
+                  },
                 },
-              },
-            }),
+              }),
+            ),
             200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
           );
         });
 
