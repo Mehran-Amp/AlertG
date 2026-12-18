@@ -16,11 +16,15 @@
 # Steps (in order):
 #     0. verify current branch is main + git pull --ff-only origin main (unless --skip-pull)
 #     1. test           : IRAN_BOURSE_ENABLED=0 python3 -m pytest -q tests
-#                         (if only test FAILED/ERROR lines occurred, retries once with --lf;
+#                         (prints 15s heartbeat with last [NN%] progress; honors CHECK_TEST_TIMEOUT, default 900s;
+#                          if only test FAILED/ERROR lines occurred without timeout, retries once with --lf;
 #                          if the --lf rerun passes, prints [WARN] flaky: <test> and stays GREEN)
 #     2. secrets        : no secret/key/user-data files may be tracked by git (.env, serviceAccountKey.json,
 #                         google-services.json, key.properties, accounts.json, *.jks, *.keystore)
 #     3. single_process : exactly 1 active uvicorn process must be running
+#
+# Environment:
+#     CHECK_TEST_TIMEOUT         overall timeout in seconds for each pytest run (default: 900)
 #
 # Exit codes: 0 = GREEN, 1 = RED, 2 = could not run.
 # The short summary is also saved to /tmp/alertg_last_check_server.txt.
@@ -95,6 +99,12 @@ if [ -n "$ONLY_STEP" ]; then
             exit 2
             ;;
     esac
+fi
+
+TEST_TIMEOUT="${CHECK_TEST_TIMEOUT:-900}"
+if ! [[ "$TEST_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
+    echo "[FAIL] Invalid CHECK_TEST_TIMEOUT='$TEST_TIMEOUT'. Expected positive integer seconds." >&2
+    exit 2
 fi
 
 if [ ! -f "server.py" ] || [ ! -d "tests" ]; then
@@ -189,7 +199,124 @@ if [ "$ONLY_STEP" = "analyze" ] || [ "$ONLY_STEP" = "identity" ]; then
     SUMMARY_LINES+=("[SKIP] ${ONLY_STEP} : client/Flutter-only step (not applicable on server)")
 fi
 
-# ---------------- 1) test (quiet, with single --lf flaky retry) ----------------
+# ---------------- 1) test (quiet, with 15s heartbeat, timeout, and single --lf flaky retry) ----------------
+ACTIVE_PYTEST_PID=""
+ACTIVE_PYTEST_PGID=0
+PYTEST_TIMED_OUT=0
+PYTEST_LAST_PROGRESS=""
+
+kill_pytest_tree() {
+    local pid="$1"
+    local has_pgid="$2"
+    [ -z "$pid" ] && return 0
+
+    if [ "$has_pgid" -eq 1 ]; then
+        kill -TERM -- "-$pid" 2>/dev/null || true
+    fi
+    kill -TERM "$pid" 2>/dev/null || true
+
+    local g=0
+    while [ "$g" -lt 2 ]; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            break
+        fi
+        sleep 1
+        g=$((g + 1))
+    done
+
+    if [ "$has_pgid" -eq 1 ]; then
+        kill -KILL -- "-$pid" 2>/dev/null || true
+    fi
+    kill -KILL "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+}
+
+cleanup_active_pytest() {
+    if [ -n "$ACTIVE_PYTEST_PID" ]; then
+        kill_pytest_tree "$ACTIVE_PYTEST_PID" "$ACTIVE_PYTEST_PGID"
+        ACTIVE_PYTEST_PID=""
+        ACTIVE_PYTEST_PGID=0
+    fi
+}
+
+trap 'cleanup_active_pytest; exit 130' INT TERM
+
+extract_last_progress() {
+    local log_file="$1"
+    [ -f "$log_file" ] || return 0
+    tail -c 16384 "$log_file" 2>/dev/null \
+        | grep -oE '\[[[:space:]]*[0-9]{1,3}%\]' \
+        | tail -n 1 \
+        || true
+}
+
+append_timeout_problems() {
+    local log_file="$1"
+    PROBLEM_LINES+=("")
+    PROBLEM_LINES+=("--- last 5 lines of ${log_file} (timeout after ${TEST_TIMEOUT} s) ---")
+    if [ -f "$log_file" ]; then
+        while IFS= read -r tail_ln || [ -n "$tail_ln" ]; do
+            PROBLEM_LINES+=("  $tail_ln")
+        done < <(tail -n 5 "$log_file" 2>/dev/null || true)
+    fi
+}
+
+run_pytest_with_heartbeat() {
+    local log_file="$1"
+    shift
+
+    PYTEST_TIMED_OUT=0
+    PYTEST_LAST_PROGRESS=""
+    : >"$log_file"
+
+    if command -v setsid >/dev/null 2>&1; then
+        setsid env PYTHONUNBUFFERED=1 IRAN_BOURSE_ENABLED=0 "$PYTHON_BIN" -m pytest "$@" >"$log_file" 2>&1 &
+        ACTIVE_PYTEST_PGID=1
+    else
+        PYTHONUNBUFFERED=1 IRAN_BOURSE_ENABLED=0 "$PYTHON_BIN" -m pytest "$@" >"$log_file" 2>&1 &
+        ACTIVE_PYTEST_PGID=0
+    fi
+    ACTIVE_PYTEST_PID=$!
+
+    local run_start
+    run_start=$(date +%s)
+    local next_heartbeat=15
+
+    while kill -0 "$ACTIVE_PYTEST_PID" 2>/dev/null; do
+        local now elapsed pct
+        now=$(date +%s)
+        elapsed=$((now - run_start))
+
+        if [ "$elapsed" -ge "$TEST_TIMEOUT" ]; then
+            pct=$(extract_last_progress "$log_file")
+            PYTEST_LAST_PROGRESS=$(printf '%s' "$pct" | tr -d '[][:space:]')
+            PYTEST_TIMED_OUT=1
+            kill_pytest_tree "$ACTIVE_PYTEST_PID" "$ACTIVE_PYTEST_PGID"
+            ACTIVE_PYTEST_PID=""
+            ACTIVE_PYTEST_PGID=0
+            return 124
+        fi
+
+        if [ "$elapsed" -ge "$next_heartbeat" ]; then
+            pct=$(extract_last_progress "$log_file")
+            if [ -n "$pct" ]; then
+                printf '  ... test running %ss  %s\n' "$elapsed" "$pct"
+            else
+                printf '  ... test running %ss\n' "$elapsed"
+            fi
+            next_heartbeat=$((next_heartbeat + 15))
+        fi
+
+        sleep 1
+    done
+
+    local exit_code=0
+    wait "$ACTIVE_PYTEST_PID" || exit_code=$?
+    ACTIVE_PYTEST_PID=""
+    ACTIVE_PYTEST_PGID=0
+    return "$exit_code"
+}
+
 if should_run "test"; then
     if ! "$PYTHON_BIN" -m pytest --version >/dev/null 2>&1; then
         echo "[FAIL] pytest is not available for $PYTHON_BIN."
@@ -197,11 +324,17 @@ if should_run "test"; then
     fi
 
     echo "Running server pytest suite (IRAN_BOURSE_ENABLED=0) ... (this can take a minute)"
-    IRAN_BOURSE_ENABLED=0 "$PYTHON_BIN" -m pytest -q tests >"$LOG_TEST" 2>&1
+    run_pytest_with_heartbeat "$LOG_TEST" -q tests
     TEST_EXIT=$?
 
-    # Parse pytest output safely using Python (read-only on /tmp log; never inspects repo secrets)
-    PARSE_OUT=$("$PYTHON_BIN" - "$LOG_TEST" "$TEST_EXIT" <<'PYEOF'
+    if [ "$PYTEST_TIMED_OUT" -eq 1 ]; then
+        ALL_GREEN=0
+        PROGRESS_NOTE="${PYTEST_LAST_PROGRESS:-none}"
+        SUMMARY_LINES+=("[FAIL] test : timeout after ${TEST_TIMEOUT} s (last progress ${PROGRESS_NOTE})")
+        append_timeout_problems "$LOG_TEST"
+    else
+        # Parse pytest output safely using Python (read-only on /tmp log; never inspects repo secrets)
+        PARSE_OUT=$("$PYTHON_BIN" - "$LOG_TEST" "$TEST_EXIT" <<'PYEOF'
 import re
 import sys
 
@@ -253,37 +386,42 @@ for kind, target in test_failures:
 PYEOF
 )
 
-    RUN1_SUMMARY=""
-    ELIGIBLE_LF=0
-    FAILED_NAMES=()
-    while IFS=$'\t' read -r tag val; do
-        case "$tag" in
-            SUMMARY)     RUN1_SUMMARY="$val" ;;
-            ELIGIBLE_LF) ELIGIBLE_LF="${val:-0}" ;;
-            FAIL_ITEM)   FAILED_NAMES+=("$val") ;;
-        esac
-    done <<< "$PARSE_OUT"
+        RUN1_SUMMARY=""
+        ELIGIBLE_LF=0
+        FAILED_NAMES=()
+        while IFS=$'\t' read -r tag val; do
+            case "$tag" in
+                SUMMARY)     RUN1_SUMMARY="$val" ;;
+                ELIGIBLE_LF) ELIGIBLE_LF="${val:-0}" ;;
+                FAIL_ITEM)   FAILED_NAMES+=("$val") ;;
+            esac
+        done <<< "$PARSE_OUT"
 
-    if [ "$TEST_EXIT" -eq 0 ]; then
-        SUMMARY_LINES+=("[OK]   test           : ${RUN1_SUMMARY:-all tests passed}")
-    elif [ "$ELIGIBLE_LF" -eq 1 ]; then
-        echo "Initial pytest had only test FAILED/ERROR entries; retrying failed tests once with --lf ..."
-        RAN_LF=1
-        IRAN_BOURSE_ENABLED=0 "$PYTHON_BIN" -m pytest -q --lf >"$LOG_TEST_LF" 2>&1
-        LF_EXIT=$?
-        if [ "$LF_EXIT" -eq 0 ]; then
-            FLAKY_COUNT="${#FAILED_NAMES[@]}"
-            SUMMARY_LINES+=("[OK]   test           : ${RUN1_SUMMARY:-failed on 1st run} (--lf rerun passed for ${FLAKY_COUNT} flaky test(s))")
-            for item in "${FAILED_NAMES[@]}"; do
-                test_name="${item#* }"
-                WARN_LINES+=("[WARN] flaky: ${test_name}")
-            done
-        else
-            ALL_GREEN=0
-            SUMMARY_LINES+=("[FAIL] test           : ${RUN1_SUMMARY:-pytest failed} (--lf rerun also failed, exit ${LF_EXIT})")
-            PROBLEM_LINES+=("")
-            PROBLEM_LINES+=("--- failed/error tests (after --lf retry) ---")
-            LF_FAILS=$("$PYTHON_BIN" - "$LOG_TEST_LF" <<'PYEOF'
+        if [ "$TEST_EXIT" -eq 0 ]; then
+            SUMMARY_LINES+=("[OK]   test           : ${RUN1_SUMMARY:-all tests passed}")
+        elif [ "$ELIGIBLE_LF" -eq 1 ]; then
+            echo "Initial pytest had only test FAILED/ERROR entries; retrying failed tests once with --lf ..."
+            RAN_LF=1
+            run_pytest_with_heartbeat "$LOG_TEST_LF" -q --lf
+            LF_EXIT=$?
+            if [ "$PYTEST_TIMED_OUT" -eq 1 ]; then
+                ALL_GREEN=0
+                PROGRESS_NOTE="${PYTEST_LAST_PROGRESS:-none}"
+                SUMMARY_LINES+=("[FAIL] test : timeout after ${TEST_TIMEOUT} s (last progress ${PROGRESS_NOTE})")
+                append_timeout_problems "$LOG_TEST_LF"
+            elif [ "$LF_EXIT" -eq 0 ]; then
+                FLAKY_COUNT="${#FAILED_NAMES[@]}"
+                SUMMARY_LINES+=("[OK]   test           : ${RUN1_SUMMARY:-failed on 1st run} (--lf rerun passed for ${FLAKY_COUNT} flaky test(s))")
+                for item in "${FAILED_NAMES[@]}"; do
+                    test_name="${item#* }"
+                    WARN_LINES+=("[WARN] flaky: ${test_name}")
+                done
+            else
+                ALL_GREEN=0
+                SUMMARY_LINES+=("[FAIL] test           : ${RUN1_SUMMARY:-pytest failed} (--lf rerun also failed, exit ${LF_EXIT})")
+                PROBLEM_LINES+=("")
+                PROBLEM_LINES+=("--- failed/error tests (after --lf retry) ---")
+                LF_FAILS=$("$PYTHON_BIN" - "$LOG_TEST_LF" <<'PYEOF'
 import re, sys
 try:
     with open(sys.argv[1], "r", encoding="utf-8", errors="replace") as f:
@@ -295,28 +433,28 @@ except OSError:
     pass
 PYEOF
 )
-            COUNT_SHOWN=0
-            if [ -n "$LF_FAILS" ]; then
-                while IFS= read -r fl; do
-                    [ -z "$fl" ] && continue
-                    PROBLEM_LINES+=("  $fl")
-                    COUNT_SHOWN=$((COUNT_SHOWN + 1))
-                    [ "$COUNT_SHOWN" -ge 15 ] && break
-                done <<< "$LF_FAILS"
-            else
-                for fl in "${FAILED_NAMES[@]}"; do
-                    PROBLEM_LINES+=("  $fl")
-                    COUNT_SHOWN=$((COUNT_SHOWN + 1))
-                    [ "$COUNT_SHOWN" -ge 15 ] && break
-                done
+                COUNT_SHOWN=0
+                if [ -n "$LF_FAILS" ]; then
+                    while IFS= read -r fl; do
+                        [ -z "$fl" ] && continue
+                        PROBLEM_LINES+=("  $fl")
+                        COUNT_SHOWN=$((COUNT_SHOWN + 1))
+                        [ "$COUNT_SHOWN" -ge 15 ] && break
+                    done <<< "$LF_FAILS"
+                else
+                    for fl in "${FAILED_NAMES[@]}"; do
+                        PROBLEM_LINES+=("  $fl")
+                        COUNT_SHOWN=$((COUNT_SHOWN + 1))
+                        [ "$COUNT_SHOWN" -ge 15 ] && break
+                    done
+                fi
             fi
-        fi
-    else
-        ALL_GREEN=0
-        SUMMARY_LINES+=("[FAIL] test           : ${RUN1_SUMMARY:-pytest failed} (exit ${TEST_EXIT})")
-        PROBLEM_LINES+=("")
-        PROBLEM_LINES+=("--- pytest failure excerpt (see $LOG_TEST) ---")
-        EXCERPT=$("$PYTHON_BIN" - "$LOG_TEST" <<'PYEOF'
+        else
+            ALL_GREEN=0
+            SUMMARY_LINES+=("[FAIL] test           : ${RUN1_SUMMARY:-pytest failed} (exit ${TEST_EXIT})")
+            PROBLEM_LINES+=("")
+            PROBLEM_LINES+=("--- pytest failure excerpt (see $LOG_TEST) ---")
+            EXCERPT=$("$PYTHON_BIN" - "$LOG_TEST" <<'PYEOF'
 import re, sys
 try:
     with open(sys.argv[1], "r", encoding="utf-8", errors="replace") as f:
@@ -330,9 +468,10 @@ except OSError:
     pass
 PYEOF
 )
-        while IFS= read -r ex; do
-            [ -n "$ex" ] && PROBLEM_LINES+=("  $ex")
-        done <<< "$EXCERPT"
+            while IFS= read -r ex; do
+                [ -n "$ex" ] && PROBLEM_LINES+=("  $ex")
+            done <<< "$EXCERPT"
+        fi
     fi
 else
     SUMMARY_LINES+=("[SKIP] test           : not selected")
