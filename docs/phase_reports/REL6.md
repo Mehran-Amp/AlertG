@@ -27,12 +27,21 @@
 | `server.log*` | فقط `*.log` (لاگ‌های چرخشی `.log.1` را نمی‌گرفت) | هیچ | **اضافه شد** |
 | `*.bak` | از قبل موجود (خط `88`) | هیچ | **از قبل پوشیده است** |
 
-### ب) ۳ الگوی دارای فایل موجود روی دیسک (دست‌نخورده تا اجرای `git ls-files` روی مخزن واقعی)
-مطابق دستور صریح («قبل از افزودن هر الگو، با `git ls-files` بررسی کن که فایلی با آن الگو الان ردیابی نمی‌شود؛ اگر شد، فقط گزارش کن و دست نزن»)، برای ۳ الگوی زیر چون در کانتینر فایل منطبق روی دیسک پیدا شد و `.git` برای `git ls-files` موجود نبود، تغییری در `.gitignore` داده نشد و فقط گزارش می‌شوند:
-
-1. **`*.lock`:** فایل‌های `pubspec.lock` و `bun.lock` روی دیسک وجود دارند (`pubspec.lock` معمولاً در گیت ردیابی می‌شود؛ ضمناً `catalog.json.lock` خط `56` و `crypto_poller.lock` خط `95` از قبل در `.gitignore` هستند).
-2. **`snapshots/`:** پوشه با فایل‌های `snapshots/baseline_phase3_20261011T161047Z.json` و `snapshots/golden_phase0.json` وجود دارد و در `tests/test_phase10_stage10_api_and_load.py:355-356` و `app/routes/symbols.py:117` استفاده می‌شوند.
-3. **`catalog_snapshots/`:** پوشه با فایل‌های `catalog_snapshots/snapshot_v1_20261012_141747.json` و `catalog_snapshots/snapshot_v2_20261026_145150.json` وجود دارد و در `tests/test_phase2_apply_expansion.py:92` و `scripts/release_gate.py:136-142` بررسی می‌شوند (فعلاً در خط `92` فایل `.gitignore` فقط `catalog_snapshots/staging/` قرار دارد).
+### ب) ۳ الگوی دارای فایل ردیابی‌شده در `git ls-files` روی `server360` (گزارش‌شده و دست‌نخورده)
+خروجی واقعی `git ls-files` روی `server360`:
+```text
+$ git ls-files -- 'accounts.json' 'accounts.json.*' 'telegram_login*.json' 'device_health.json' 'delivery_journal.json*' 'outbox*.json' 'user_profiles*.json' 'alerts_data*.json' 'server.log*' '*.lock' '*.bak' 'snapshots/' 'catalog_snapshots/'
+bun.lock
+catalog_snapshots/snapshot_v1_20261012_141747.json
+catalog_snapshots/snapshot_v2_20261026_145150.json
+pubspec.lock
+snapshots/baseline_phase3_20261011T161047Z.json
+snapshots/golden_phase0.json
+```
+مطابق دستور صریح («قبل از افزودن هر الگو، با `git ls-files` بررسی کن که فایلی با آن الگو الان ردیابی نمی‌شود؛ اگر شد، فقط گزارش کن و دست نزن»)، این ۳ الگو به `.gitignore` اضافه **نشدند** و دست‌نخورده ماندند:
+1. **`*.lock`:** فایل‌های `bun.lock` و `pubspec.lock` هم‌اکنون در `git ls-files` ردیابی می‌شوند.
+2. **`snapshots/`:** فایل‌های `snapshots/baseline_phase3_20261011T161047Z.json` و `snapshots/golden_phase0.json` در `git ls-files` ردیابی می‌شوند.
+3. **`catalog_snapshots/`:** فایل‌های `catalog_snapshots/snapshot_v1_20261012_141747.json` و `catalog_snapshots/snapshot_v2_20261026_145150.json` در `git ls-files` ردیابی می‌شوند.
 
 ---
 

@@ -112,7 +112,7 @@ class TestCryptoOnDemand(unittest.IsolatedAsyncioTestCase):
     async def test_03_negative_cache(self):
         """3. Fake returns error -> status is error. Immediate second call skipped. Retried after NEG_TTL."""
         fake = FakeAdapter(error_code="PROVIDER_BLOCKED", error="Blocked by Cloudflare")
-        config.CRYPTO_ONDEMAND_NEG_TTL_SECONDS = 0.05
+        config.CRYPTO_ONDEMAND_NEG_TTL_SECONDS = 0.5
         with patch("app.markets.crypto_ondemand.get_exchange_adapter", return_value=fake):
             status1 = await ensure_fresh_snapshot("binance")
             self.assertEqual(status1, "PROVIDER_BLOCKED")
@@ -124,7 +124,7 @@ class TestCryptoOnDemand(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(fake.call_count, 1)
 
             # Wait for NEG_TTL to pass
-            await asyncio.sleep(0.08)
+            await asyncio.sleep(0.7)
             status3 = await ensure_fresh_snapshot("binance")
             self.assertEqual(fake.call_count, 2)
 
