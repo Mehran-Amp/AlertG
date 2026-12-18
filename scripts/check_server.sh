@@ -255,9 +255,15 @@ append_timeout_problems() {
     PROBLEM_LINES+=("")
     PROBLEM_LINES+=("--- last 5 lines of ${log_file} (timeout after ${TEST_TIMEOUT} s) ---")
     if [ -f "$log_file" ]; then
-        while IFS= read -r tail_ln || [ -n "$tail_ln" ]; do
-            PROBLEM_LINES+=("  $tail_ln")
-        done < <(tail -n 5 "$log_file" 2>/dev/null || true)
+        local tail_out
+        tail_out=$(tail -n 5 "$log_file" 2>/dev/null || true)
+        if [ -n "$tail_out" ]; then
+            while IFS= read -r tail_ln || [ -n "$tail_ln" ]; do
+                PROBLEM_LINES+=("  $tail_ln")
+            done <<< "$tail_out"
+        else
+            PROBLEM_LINES+=("  (log is empty)")
+        fi
     fi
 }
 
