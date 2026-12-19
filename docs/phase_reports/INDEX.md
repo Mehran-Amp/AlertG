@@ -75,6 +75,7 @@
 | REL9a | DONE | `0808abf`، `cf33822` (`scripts/check_server.sh`: heartbeat هر ۱۵ ثانیه، `CHECK_TEST_TIMEOUT` پیش‌فرض ۹۰۰ ثانیه، کشتن فقط pytest خودش، لاگ خالی) | `check_server.sh --skip-pull`: GREEN (1127 passed, 1 skipped, 206s)؛ `CHECK_TEST_TIMEOUT=20` ← RED بدون pytest یتیم | NOT RUN (فقط اسکریپت سرور) | REL9b: حذف پیام `/dev/fd/62` در مسیر timeout و تکمیل `.gitignore` |
 | REL5 | DONE | `4aaed5f` (PR #36، مرج `c271156`): بازگرداندن `REL4.md` و `LEGAL1.md` + هم‌ترازی INDEX (فقط docs) | NOT RUN (docs) | NOT RUN (docs) | خیر |
 | REL9b | DONE | `b108dbf` (`.gitignore`: ۶ الگوی جدید + دو استثنای فایل ردیابی‌شده؛ `check_server.sh`: RED شدن `transferred_tokens.json` ردیابی‌شده). **توجه:** همین commit دو فایل ردیابی‌شده‌ی `reports/soak_test_48h_report.json` و `reports/soak_test_checkpoint.json` را حذف کرده که در گزارش REL9b نیامده | پذیرش a–d روی `server360` طبق گزارش برنامه‌نویس PASS (RED/timeout بدون `/dev/fd`، secrets GREEN، `check-ignore` روی ۶ مسیر جدید) | NOT RUN | بله — تصمیم مالک درباره‌ی دو فایل soak حذف‌شده (بازگردانی یا حذف عمدی) |
+| REL10 | OBSERVE | بدون تغییر کد (گزارش `docs/phase_reports/REL10.md`)؛ پایه `b108dbf` | `test_ws_stale_cleanup.py` ۲۰/۲۰ PASS؛ `check_server.sh --skip-pull`: GREEN، 1127 passed, 1 skipped (197.58s)، بدون `[WARN] flaky` | NOT RUN (فقط تست سرور) | خیر. ERROR بازتولید نشد؛ اگر `[WARN] flaky` دوباره آمد، fixture `catalog.json` ثابت شود |
 
 ---
 
