@@ -14,6 +14,7 @@ import '../../features/notifications/repositories/notification_repository.dart';
 import '../../features/notifications/utils/notification_banner_presenter.dart';
 import 'auth_service.dart';
 import 'delivery_ack_service.dart';
+import 'server_alert_service.dart';
 import 'service_logger.dart';
 import 'tts_service.dart';
 
@@ -194,18 +195,12 @@ Future<void> handleAlertDataMap(
     'enqueueCriticalAlert done source=$source alert_id=$alertId delivery_id=$deliveryId result=$dispatch speechText="${speechText.length > 60 ? '${speechText.substring(0, 60)}...' : speechText}"',
   );
 
-  // Phase 2 / 4: ack the server only after the banner is really shown (or a
-  // duplicate confirms it was already shown by another channel/isolate).
+  // Phase 2 / 4 / NR1: ack the server only after the banner is really shown (or a
+  // duplicate confirms it was already shown by another channel/isolate), and log
+  // the real flush outcome (`acked`, `ack.timeout`, or `ack.deferred`).
   if ((dispatch == AlertDispatchResult.shown || dispatch == AlertDispatchResult.duplicate) &&
       deliveryId.isNotEmpty) {
-    try {
-      await DeliveryAckService.enqueueAck(deliveryId);
-      await DeliveryAckService.flush()
-          .timeout(const Duration(seconds: 5), onTimeout: () {});
-      await ServiceLogger.log('alert.ack', 'acked delivery_id=$deliveryId source=$source');
-    } catch (e, st) {
-      await ServiceLogger.logError('alert.ack', e, st);
-    }
+    await FCMNotificationService.enqueueFlushAndLogAck(deliveryId, source: source);
   }
 
   // Persist shown server/push alerts into local Notification History so Bourse
@@ -323,6 +318,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     } catch (e, st) {
       await ServiceLogger.logError('fcm.bg.authInit', e, st);
     }
+    try {
+      await ServerAlertService.initialize();
+    } catch (e, st) {
+      await ServiceLogger.logError('fcm.bg.serverInit', e, st);
+    }
     await _handleIncomingAlert(message, inApp: false);
   } catch (e, st) {
     debugPrint('⚠️ [FCM Background] handler error: $e');
@@ -368,6 +368,50 @@ class FCMNotificationService {
   /// actually registered (not just that initialize() does not throw).
   @visibleForTesting
   static Future<void> Function(Future<void> Function(RemoteMessage))? onBackgroundMessageRegisterOverride;
+  /// NR1: Enqueues and flushes a delivery ACK using [DeliveryAckService.effectiveTimeout]
+  /// and logs the real outcome (`acked`, `ack.timeout`, or `ack.deferred`). Never throws.
+  @visibleForTesting
+  static Future<DeliveryAckFlushResult> enqueueFlushAndLogAck(
+    String deliveryId, {
+    required String source,
+  }) async {
+    try {
+      await DeliveryAckService.enqueueAck(deliveryId);
+      final result = await DeliveryAckService.flush().timeout(
+        DeliveryAckService.effectiveTimeout,
+        onTimeout: () => const DeliveryAckFlushResult(
+          sent: 0,
+          remaining: 1,
+          timedOut: true,
+        ),
+      );
+      if (result.timedOut) {
+        await ServiceLogger.log(
+          'alert.ack',
+          'ack.timeout delivery_id=$deliveryId source=$source sent=${result.sent} remaining=${result.remaining}',
+        );
+      } else if (result.allSent) {
+        await ServiceLogger.log(
+          'alert.ack',
+          'acked delivery_id=$deliveryId source=$source sent=${result.sent}',
+        );
+      } else {
+        await ServiceLogger.log(
+          'alert.ack',
+          'ack.deferred delivery_id=$deliveryId source=$source sent=${result.sent} remaining=${result.remaining}',
+        );
+      }
+      return result;
+    } catch (e, st) {
+      await ServiceLogger.logError('alert.ack', e, st);
+      await ServiceLogger.log(
+        'alert.ack',
+        'ack.deferred delivery_id=$deliveryId source=$source error=exception',
+      );
+      return const DeliveryAckFlushResult(sent: 0, remaining: 1);
+    }
+  }
+
   /// [requestPermission] must be false in the foreground-service isolate
   /// (no Activity there, and onBackgroundMessage cannot be called on background isolates).
   static Future<void> initialize({
@@ -425,20 +469,7 @@ class FCMNotificationService {
         await ServiceLogger.logError('fcm.setAutoInitEnabled', e, st);
       }
 
-      // 1. Listeners FIRST:
-      // DEV-4b: onBackgroundMessage must be registered in the UI isolate
-      // (where it is allowed) even when requestPermission is false. Only the
-      // service isolate (which runs without an Activity) must not register it.
-      if (registerBackgroundHandler) {
-        try {
-          final register = onBackgroundMessageRegisterOverride ??
-              FirebaseMessaging.onBackgroundMessage;
-          register(firebaseMessagingBackgroundHandler);
-        } catch (e) {
-          debugPrint('⚠️ FCM onBackgroundMessage registration note: $e');
-        }
-      }
-
+      // 1. Listeners (onBackgroundMessage was already registered above):
       try {
         FirebaseMessaging.onMessage.listen((m) async {
           try {

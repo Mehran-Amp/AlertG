@@ -1020,7 +1020,12 @@ class ServerAlertService {
   }
 
   /// Generic HTTP POST helper
-  static Future<http.Response> post(String endpoint, {Map<String, dynamic>? body, Map<String, String>? headers}) async {
+  static Future<http.Response> post(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) async {
     final base = effectiveBaseUrl;
     final url = Uri.parse('$base${endpoint.startsWith('/') ? endpoint : '/$endpoint'}');
     final client = httpClientForTesting;
@@ -1035,7 +1040,7 @@ class ServerAlertService {
                 headers: _buildHeaders(extra: headers),
                 body: body != null ? jsonEncode(body) : null,
               ))
-        .timeout(const Duration(seconds: 10));
+        .timeout(timeout ?? const Duration(seconds: 10));
     await _handleAuthResponse(response);
     return response;
   }

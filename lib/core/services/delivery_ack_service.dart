@@ -8,6 +8,27 @@ import 'package:path_provider/path_provider.dart';
 import 'server_alert_service.dart';
 import 'service_logger.dart';
 
+/// Result of a [DeliveryAckService.flush] attempt (NR1).
+class DeliveryAckFlushResult {
+  final int sent;
+  final int remaining;
+  final bool timedOut;
+
+  const DeliveryAckFlushResult({
+    required this.sent,
+    required this.remaining,
+    this.timedOut = false,
+  });
+
+  bool get allSent => !timedOut && remaining == 0;
+
+  @override
+  String toString() =>
+      'DeliveryAckFlushResult(sent: $sent, remaining: $remaining, timedOut: $timedOut)';
+}
+
+enum _AckPostOutcome { ok, deferred, timedOut }
+
 /// Phase 2: durable, per-ack files for delivery acknowledgements.
 ///
 /// Two isolates (FCM background + foreground service) may both ack the same
@@ -15,6 +36,16 @@ import 'service_logger.dart';
 /// `acks/<deliveryId>.json` created atomically (tmp + rename). A shared
 /// JSON file would reintroduce the write race we removed from alerts.json.
 class DeliveryAckService {
+  /// Shared timeout for both the ACK HTTP POST and the background wait (NR1).
+  static const Duration ackTimeout = Duration(seconds: 8);
+
+  /// Injected for tests; overrides [ackTimeout] without slowing unit tests.
+  @visibleForTesting
+  static Duration? timeoutOverride;
+
+  /// Effective timeout used by ACK POST and background flush waiting.
+  static Duration get effectiveTimeout => timeoutOverride ?? ackTimeout;
+
   /// Injected for tests; falls back to the app documents dir.
   @visibleForTesting
   static Directory? baseDirOverride;
@@ -27,7 +58,7 @@ class DeliveryAckService {
   static const Duration _maxAge = Duration(hours: 24);
 
   static bool _flushing = false;
-  static Future<void>? _pendingFlush;
+  static Future<DeliveryAckFlushResult>? _pendingFlush;
 
   static Future<Directory> _acksDir() async {
     final base = baseDirOverride ?? await getApplicationDocumentsDirectory();
@@ -69,16 +100,21 @@ class DeliveryAckService {
     }
   }
 
-  /// Send all queued acks. Single-flight: concurrent calls coalesce.
-  /// Removes a file only after a successful POST (2xx).
-  static Future<void> flush() async {
-    if (_flushing) {
-      _pendingFlush ??= Completer<void>().future;
+  /// Send all queued acks. Single-flight: concurrent calls coalesce and share
+  /// the same [DeliveryAckFlushResult]. Removes a file only after a confirmed
+  /// 200 POST.
+  static Future<DeliveryAckFlushResult> flush() async {
+    if (_flushing && _pendingFlush != null) {
       return _pendingFlush!;
     }
     _flushing = true;
-    final completer = Completer<void>();
+    final completer = Completer<DeliveryAckFlushResult>();
     _pendingFlush = completer.future;
+
+    var sent = 0;
+    var remaining = 0;
+    var anyTimedOut = false;
+
     try {
       final dir = await _acksDir();
       final now = DateTime.now().toUtc();
@@ -100,40 +136,60 @@ class DeliveryAckService {
             try { f.deleteSync(); } catch (_) {}
             continue;
           }
-          final ok = await _post(id, shown);
-          if (ok) {
+          final outcome = await _post(id, shown);
+          if (outcome == _AckPostOutcome.ok) {
             try { f.deleteSync(); } catch (_) {}
+            sent++;
+          } else {
+            remaining++;
+            if (outcome == _AckPostOutcome.timedOut) {
+              anyTimedOut = true;
+            }
           }
         } catch (e, st) {
+          remaining++;
           await ServiceLogger.logError('ack.flush.entry', e, st);
         }
       }
     } catch (e, st) {
       await ServiceLogger.logError('ack.flush', e, st);
+      remaining = remaining > 0 ? remaining : 1;
     } finally {
+      final result = DeliveryAckFlushResult(
+        sent: sent,
+        remaining: remaining,
+        timedOut: anyTimedOut,
+      );
       _flushing = false;
-      if (!completer.isCompleted) completer.complete();
+      _pendingFlush = null;
+      if (!completer.isCompleted) completer.complete(result);
     }
     return completer.future;
   }
 
-  static Future<bool> _post(String deliveryId, bool shown) async {
+  static Future<_AckPostOutcome> _post(String deliveryId, bool shown) async {
     final override = postOverride;
     if (override != null) {
       try {
-        return await override(deliveryId);
-      } catch (e) {
-        return false;
+        final ok = await override(deliveryId);
+        return ok ? _AckPostOutcome.ok : _AckPostOutcome.deferred;
+      } on TimeoutException {
+        return _AckPostOutcome.timedOut;
+      } catch (_) {
+        return _AckPostOutcome.deferred;
       }
     }
     try {
       final res = await ServerAlertService.post(
         '/api/deliveries/${Uri.encodeComponent(deliveryId)}/ack',
         body: {'shown': shown},
+        timeout: effectiveTimeout,
       );
-      return res.statusCode == 200;
+      return res.statusCode == 200 ? _AckPostOutcome.ok : _AckPostOutcome.deferred;
+    } on TimeoutException {
+      return _AckPostOutcome.timedOut;
     } catch (_) {
-      return false;
+      return _AckPostOutcome.deferred;
     }
   }
 }
