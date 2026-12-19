@@ -73,14 +73,19 @@
 
 **پس‌زمینه:** کاربر گزارش داده هشدارها شبانه نمی‌رسند تا اپ باز شود (Redmi Note 8 Pro). سرور پیام data-only با `priority='high'` می‌فرستد (`app/notifier/fcm.py`) و صدا/بنر فقط وقتی کار می‌کند که isolate دارت بیدار شود. علت اثبات نشده؛ ممکن است MIUI process را بکشد. **قبل از هر تغییر رفتاری شواهد جمع می‌شود.**
 
-## NR0 ✅ ابزار گزارش تحویل (فقط‌خواندنی)
+## NR0 ✅ ابزار گزارش تحویل (فقط‌خواندنی) — اصلاح‌شده بر پایه‌ی کد واقعی
 - **فایل‌ها:** جدید `scripts/delivery_report.py` + `tests/test_delivery_report.py`. بدون تغییر در `app/`.
-- **کار:** اسکریپتی که مسیر پوشه‌ی داده را بگیرد و `delivery_journal.json` و `device_health.json` را (فقط خواندن) خلاصه کند:
-  - تعداد کل تحویل‌ها؛ چند درصد در ≤۱۰ ثانیه، ≤۶۰ ثانیه، و هرگز ACK نشدند؛ هیستوگرام `resend_count`؛ تعداد Telegram fallback.
-  - برای هر دستگاه (شناسه‌ی هش‌شده، فقط ۸ نویسه‌ی اول): سن آخرین heartbeat، `battery_unrestricted`، `fgs_running`، و اینکه توکن از نوع `dev_` است یا واقعی (خود توکن هرگز چاپ نشود).
-  - بازه‌ی زمانی قابل انتخاب (`--hours 24`) و بخش جدا برای ساعات ۲۳ تا ۷ (شب).
-  - هیچ chat id، توکن یا ایمیل چاپ نشود.
-- **پذیرش:** تست‌ها با دیتای ساختگی (از جمله فایل خالی، فایل خراب، فایل ناموجود)؛ اجرای `python3 scripts/delivery_report.py --dir /home/aisocial/b --hours 24` روی سرور که مالک اجرا و خروجی را می‌فرستد.
+- **ساختار واقعی داده (از کد):**
+  - `delivery_journal.json` (`app/notifier/journal.py`): کلید = `delivery_id`؛ مقدار: `alert_id`، `state` (`queued|sent|acked|unacked`)، `queued_at`، `sent_at`، `acked_at`، `unacked_at`، `telegram_fallback_sent`. **TTL فقط ۲۴ ساعت** است (ورودی‌های قدیمی‌تر هنگام بارگذاری و با هر `record_queued` حذف می‌شوند) و **شناسه‌ی کاربر/دستگاه ندارد**.
+  - `fcm_outbox.json` (`app/notifier/outbox.py`): فقط ورودی‌های فعال؛ `resend_count`، `attempts`، `phase`، `expires_at`.
+  - `device_health.json` (`app/routes/devices.py`): فقط **آخرین** heartbeat هر کاربر: `received_at`، `battery_unrestricted`، `fgs_running`، `notifications_enabled`، `app_version`، `fcm_token_tail` (۶ نویسه). سابقه ندارد و نوع توکن (`dev_` یا واقعی) از آن مشخص نمی‌شود.
+- **کار:** اسکریپت `--dir <مسیر> [--hours N] [--now <epoch>]` فقط‌خواندنی و بدون وابستگی شبکه:
+  - ژورنال: تعداد کل؛ توزیع `state`؛ برای `acked` درصد در ≤۱۰ ثانیه، ≤۶۰ ثانیه، >۶۰ ثانیه (از `acked_at - sent_at`)؛ میانگین/میانه/p95؛ تعداد `unacked`؛ تعداد `telegram_fallback_sent`؛ **همین آمار جدا برای ساعات ۲۳:۰۰ تا ۰۷:۰۰ زمان محلی سرور** (بخش «شب») بر پایه‌ی `queued_at`.
+  - outbox: تعداد ورودی فعال و توزیع `resend_count`.
+  - دستگاه‌ها: برای هر کاربر (فقط ۸ نویسه‌ی اول `sha256(user_id)`)، سن آخرین heartbeat، `battery_unrestricted`، `fgs_running`، `notifications_enabled`، `app_version`؛ دستگاه با سن > ۴۵ دقیقه با برچسب `SILENT` (همان آستانه‌ی `SILENT_DEVICE_AGE_SECONDS` در `outbox.py`).
+  - هیچ `user_id`، `chat_id`، توکن، ایمیل یا `fcm_token_tail` چاپ نشود. فایل ناموجود/خالی/خراب ← پیام روشن، نه کرش.
+- **پذیرش:** تست‌ها با دیتای ساختگی (شامل ژورنال خالی، JSON خراب، فیلد `null`، ورودی‌ای که `sent_at` ندارد، ورودی خارج از بازه). اجرای واقعی `python3 scripts/delivery_report.py --dir /home/aisocial/b --hours 24` روی `server360` توسط مالک.
+- **نکته‌ی عملیاتی:** چون TTL ژورنال ۲۴ ساعت است، گزارش شب باید **صبح بعد از آن شب** گرفته شود؛ همچنین `cp delivery_journal.json ~/journal_YYYYMMDD.json` بلافاصله بعد از بیدار شدن.
 
 ## NR1 ✅ ACK صادقانه و هم‌ترازی timeoutها (فقط کلاینت)
 - **فایل‌ها:** `lib/core/services/delivery_ack_service.dart`، `lib/core/services/fcm_notification_service.dart`، `lib/core/services/server_alert_service.dart` (فقط در صورت نیاز) + تست‌ها.
