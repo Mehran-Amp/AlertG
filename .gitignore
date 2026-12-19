@@ -105,3 +105,19 @@ user_profiles*.json
 alerts_data*.json
 server.log*
 
+# Device-transfer token records (REL9b)
+transferred_tokens.json
+# Iran Bourse poller runtime lock (REL9b)
+iran_bourse_poller.lock
+# Generated crypto soak test reports (REL9b)
+reports/soak_*.json
+# Generated baseline snapshots (REL9b)
+snapshots/baseline_*.json
+# Keep already-tracked baseline snapshot un-ignored (REL9b)
+!snapshots/baseline_phase3_20261011T161047Z.json
+# Generated v2 catalog snapshots (REL9b)
+catalog_snapshots/snapshot_v2_*.json
+# Keep already-tracked v2 catalog snapshot un-ignored (REL9b)
+!catalog_snapshots/snapshot_v2_20261026_145150.json
+# FCM outbox runtime temp/backup files; line 40 fcm_outbox.json kept untouched (REL9b)
+fcm_outbox.json*

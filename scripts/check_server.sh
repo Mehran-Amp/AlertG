@@ -20,7 +20,7 @@
 #                          if only test FAILED/ERROR lines occurred without timeout, retries once with --lf;
 #                          if the --lf rerun passes, prints [WARN] flaky: <test> and stays GREEN)
 #     2. secrets        : no secret/key/user-data files may be tracked by git (.env, serviceAccountKey.json,
-#                         google-services.json, key.properties, accounts.json, *.jks, *.keystore)
+#                         google-services.json, key.properties, accounts.json, transferred_tokens.json, *.jks, *.keystore)
 #     3. single_process : exactly 1 active uvicorn process must be running
 #
 # Environment:
@@ -492,7 +492,7 @@ if should_run "secrets"; then
         if [ -z "$TRACKED_FILES" ]; then
             SUMMARY_LINES+=("[SKIP] secrets        : git ls-files returned empty")
         else
-            BAD_SECRETS=$(printf '%s\n' "$TRACKED_FILES" | grep -E '(^|/)(google-services\.json|serviceAccountKey\.json|key\.properties|\.env|accounts\.json(\..*)?)$|\.(jks|keystore)$' || true)
+            BAD_SECRETS=$(printf '%s\n' "$TRACKED_FILES" | grep -E '(^|/)(google-services\.json|serviceAccountKey\.json|key\.properties|\.env|accounts\.json(\..*)?|transferred_tokens\.json)$|\.(jks|keystore)$' || true)
             if [ -n "$BAD_SECRETS" ]; then
                 ALL_GREEN=0
                 BAD_COUNT=$(printf '%s\n' "$BAD_SECRETS" | grep -c .)
