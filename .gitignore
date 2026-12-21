@@ -121,3 +121,5 @@ catalog_snapshots/snapshot_v2_*.json
 !catalog_snapshots/snapshot_v2_20261026_145150.json
 # FCM outbox runtime temp/backup files; line 40 fcm_outbox.json kept untouched (REL9b)
 fcm_outbox.json*
+# Device heartbeat history JSONL and temp files (NR0b-1)
+device_heartbeat_history.jsonl*

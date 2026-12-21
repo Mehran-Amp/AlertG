@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only delivery health report generator for AlertG (NR0).
+"""Read-only delivery health report generator for AlertG (NR0/NR0b-1).
 
-Reads delivery_journal.json, fcm_outbox.json, and device_health.json from a
-given directory without modifying any file and without making any network calls.
+Reads delivery_journal.json, fcm_outbox.json, device_health.json, and
+device_heartbeat_history.jsonl from a given directory without modifying any file
+and without making any network calls.
 Never prints raw user_id, chat_id, token, email, or fcm_token_tail.
 """
 
@@ -11,10 +12,11 @@ import hashlib
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -25,6 +27,8 @@ NIGHT_END_HOUR = 7
 JOURNAL_FILENAME = "delivery_journal.json"
 OUTBOX_FILENAME = "fcm_outbox.json"
 DEVICE_HEALTH_FILENAME = "device_health.json"
+HEARTBEAT_HISTORY_FILENAME = "device_heartbeat_history.jsonl"
+_HASH_RE = re.compile(r"^[0-9a-fA-F]{8}$")
 
 
 def _to_float(value: Any) -> Optional[float]:
@@ -84,6 +88,52 @@ def _load_json_dict(path: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]
         return None, f"unexpected JSON root type ({type(parsed).__name__}, expected object)"
 
     return parsed, None
+
+
+def _load_heartbeat_history(path: str) -> Tuple[Optional[List[Tuple[str, float]]], int, Optional[str]]:
+    """Safely load JSONL heartbeat history records (read-only).
+
+    Returns (records, invalid_line_count, error_message).
+    """
+    if not os.path.exists(path):
+        return None, 0, f"missing ({os.path.basename(path)} not found)"
+    if not os.path.isfile(path):
+        return None, 0, f"not a regular file ({os.path.basename(path)})"
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw_lines = f.readlines()
+    except OSError as exc:
+        return None, 0, f"unreadable ({exc.__class__.__name__})"
+
+    non_blank = [line.strip() for line in raw_lines if line.strip()]
+    if not non_blank:
+        return None, 0, "empty file"
+
+    records: List[Tuple[str, float]] = []
+    invalid_lines = 0
+    for raw in non_blank:
+        try:
+            entry = json.loads(raw)
+        except json.JSONDecodeError:
+            invalid_lines += 1
+            continue
+        if not isinstance(entry, dict):
+            invalid_lines += 1
+            continue
+        raw_u = entry.get("u")
+        ts = _to_float(entry.get("t"))
+        if not isinstance(raw_u, str) or not _HASH_RE.match(raw_u.strip()) or ts is None:
+            invalid_lines += 1
+            continue
+        records.append((raw_u.strip().lower(), ts))
+
+    if not records and invalid_lines > 0:
+        return None, invalid_lines, f"corrupted JSONL ({invalid_lines} invalid line(s), 0 valid records)"
+    return records, invalid_lines, None
+
+
+def _format_local_time(ts: float) -> str:
+    return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _is_night_hour(ts: float) -> bool:
@@ -354,6 +404,66 @@ def build_report(
             lines.append(f"  invalid_entries: {invalid_devices}")
         for _, line in rows:
             lines.append(line)
+    lines.append("")
+
+    # --- 4) Heartbeat Gaps (NR0b-1) ---
+    lines.append(f"--- Heartbeat Gaps ({HEARTBEAT_HISTORY_FILENAME}) ---")
+    history_records, history_invalid, history_err = _load_heartbeat_history(
+        os.path.join(base_dir, HEARTBEAT_HISTORY_FILENAME)
+    )
+    if history_err is not None:
+        lines.append(f"  status: {history_err}")
+    else:
+        by_user: Dict[str, List[float]] = defaultdict(list)
+        out_of_window = 0
+        assert history_records is not None
+        for user_hash, ts in history_records:
+            if cutoff_ts is not None and (ts < cutoff_ts or ts > now_ts):
+                out_of_window += 1
+                continue
+            by_user[user_hash].append(ts)
+
+        if history_invalid or out_of_window:
+            kept_total = sum(len(v) for v in by_user.values())
+            lines.append(
+                f"  filter: kept={kept_total}, out_of_window={out_of_window}, "
+                f"invalid_lines={history_invalid}"
+            )
+
+        if not by_user:
+            lines.append("  no heartbeats in window")
+        else:
+            gap_threshold = SILENT_DEVICE_AGE_SECONDS
+            user_blocks: List[Tuple[float, str, List[str]]] = []
+            for user_hash, timestamps in by_user.items():
+                timestamps.sort()
+                max_gap: Optional[float] = None
+                big_gaps: List[Tuple[float, float, float]] = []
+                for idx in range(1, len(timestamps)):
+                    prev_ts = timestamps[idx - 1]
+                    curr_ts = timestamps[idx]
+                    gap_s = curr_ts - prev_ts
+                    if max_gap is None or gap_s > max_gap:
+                        max_gap = gap_s
+                    if gap_s > gap_threshold:
+                        big_gaps.append((prev_ts, curr_ts, gap_s))
+
+                block_lines = [
+                    f"  {user_hash} | count={len(timestamps)} | "
+                    f"max_gap={_format_duration(max_gap) if max_gap is not None else 'n/a'} | "
+                    f"gaps>{gap_threshold // 60}m={len(big_gaps)}"
+                ]
+                for start_ts, end_ts, gap_s in big_gaps:
+                    block_lines.append(
+                        f"    gap {_format_duration(gap_s)}: "
+                        f"{_format_local_time(start_ts)} -> {_format_local_time(end_ts)}"
+                    )
+                sort_gap = max_gap if max_gap is not None else -1.0
+                user_blocks.append((sort_gap, user_hash, block_lines))
+
+            user_blocks.sort(key=lambda item: (-item[0], item[1]))
+            for _, _, block_lines in user_blocks:
+                lines.extend(block_lines)
 
     return "\n".join(lines) + "\n"
 
