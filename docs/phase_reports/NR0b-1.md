@@ -55,5 +55,28 @@ git check-ignore -v device_heartbeat_history.jsonl device_heartbeat_history.json
 nohup bash scripts/check_server.sh --skip-pull > /tmp/nr0b1_check_server.out 2>&1 &
 ```
 
-## خروجی واقعی
-- *در انتظار اجرای `pytest`، `check_server.sh` و `git diff --stat` توسط مالک.*
+## خروجی واقعی (`server360`, commit `b0d1e02`)
+- **`git diff --stat HEAD~1 HEAD`**:
+```text
+ .gitignore                      |   2 +
+ app/routes/devices.py           | 105 ++++++++++++++++++++++++++++++++++++
+ docs/phase_reports/NR0b-1.md    |  59 +++++++++++++++++++++
+ scripts/delivery_report.py      | 118 +++++++++++++++++++++++++++++++++++++++--
+ tests/test_heartbeat_history.py | 237 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 517 insertions(+), 4 deletions(-)
+```
+- **`pytest -q tests/test_heartbeat_history.py tests/test_delivery_report.py tests/test_device_heartbeat.py`**: `16 passed, 1 warning in 3.90s`
+- **`git check-ignore -v device_heartbeat_history.jsonl device_heartbeat_history.jsonl.tmp`**:
+```text
+.gitignore:125:device_heartbeat_history.jsonl*  device_heartbeat_history.jsonl
+.gitignore:125:device_heartbeat_history.jsonl*  device_heartbeat_history.jsonl.tmp
+```
+- **`bash scripts/check_server.sh --skip-pull`**:
+```text
+commit : b0d1e02 (pull skipped)
+[OK]   test           : 1140 passed, 1 skipped, 8 warnings, 48 subtests passed in 208.71s (0:03:28)
+[OK]   secrets        : no secret/key/user-data files tracked
+[OK]   single_process : 1 active uvicorn process (PID 1271485)
+time   : 3m 30s
+RESULT : GREEN
+```
