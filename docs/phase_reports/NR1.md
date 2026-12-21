@@ -53,4 +53,26 @@ git push origin main
 ```
 
 ## خروجی واقعی PC
-- *در انتظار اجرا و ارسال توسط مالک (`check.ps1` + `git diff --stat`).*
+- **commit**: `0ebf4b2` (روی `origin/main` موجود است)
+- **`flutter test --no-pub test/delivery_ack_service_test.dart test/fcm_background_handler_test.dart`**: `00:02 +14: All tests passed!`
+- **`git diff --stat HEAD~1 HEAD`**:
+```text
+ docs/phase_reports/NR1.md                       |  56 +++++++++
+ lib/core/services/delivery_ack_service.dart     |  88 +++++++++++---
+ lib/core/services/fcm_notification_service.dart |  79 ++++++++----
+ lib/core/services/server_alert_service.dart     |   9 +-
+ reports/soak_test_48h_report.json               |  41 -------
+ reports/soak_test_checkpoint.json               |  22 ----
+ test/delivery_ack_service_test.dart             | 153 ++++++++++++++++++++++++
+ 7 files changed, 343 insertions(+), 105 deletions(-)
+```
+- **`powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull`**:
+```text
+commit : 0ebf4b2 (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +813 passed, 0 skipped, 0 failed
+[OK]   identity : applicationId = com.faridamp.pricealarm
+[OK]   secrets  : no secret/key files tracked
+time   : 0m 44s
+RESULT : GREEN
+```
