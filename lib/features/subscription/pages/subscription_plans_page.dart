@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/localization/app_strings.dart';
+import '../../../core/services/auth_service.dart';
 import '../../../core/theme/tokens.dart';
+import '../../auth/widgets/sign_in_sheet.dart';
 import '../../settings/services/settings_service.dart';
 import '../models/subscription_tier.dart';
 import '../services/billing_adapter.dart';
+import '../services/billing_verification_client.dart';
+import '../services/subscription_policy.dart';
 
 /// Clean, store-agnostic Free / Plus / Premium plan comparison and upgrade page.
 ///
@@ -14,11 +18,15 @@ import '../services/billing_adapter.dart';
 class SubscriptionPlansPage extends StatefulWidget {
   final BillingAdapter? billingAdapter;
   final SubscriptionTier? initialSelectedTier;
+  final AuthService? authService;
+  final BillingVerificationClient? billingVerifier;
 
   const SubscriptionPlansPage({
     super.key,
     this.billingAdapter,
     this.initialSelectedTier,
+    this.authService,
+    this.billingVerifier,
   });
 
   @override
@@ -27,6 +35,7 @@ class SubscriptionPlansPage extends StatefulWidget {
 
 class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
   late BillingAdapter _adapter;
+  late BillingVerificationClient _verifier;
   late SubscriptionTier _selectedTier;
   BillingPeriod _selectedPeriod = BillingPeriod.monthly;
   List<SubscriptionProduct> _products = SubscriptionProduct.canonicalCatalog;
@@ -37,8 +46,17 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
   void initState() {
     super.initState();
     _adapter = widget.billingAdapter ?? StoreBillingRegistry.activeAdapter;
+    _verifier = widget.billingVerifier ?? BillingVerificationClient.instance;
     _selectedTier = widget.initialSelectedTier ?? SubscriptionTier.plus;
     _loadCatalog();
+  }
+
+  AuthService _resolveAuthService() {
+    if (widget.authService != null) return widget.authService!;
+    try {
+      return Provider.of<AuthService>(context, listen: false);
+    } catch (_) {}
+    return AuthService.instance;
   }
 
   @override
@@ -120,38 +138,136 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     return SubscriptionProduct.forSelection(tier, period);
   }
 
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<bool> _verifyAndApplyReceipt({
+    required AuthService authService,
+    required SettingsService settingsService,
+    required PurchaseOutcome outcome,
+    required String fallbackSkuId,
+    required String lang,
+    bool showFeedback = true,
+  }) async {
+    final sessionToken = authService.sessionToken;
+    final receiptToken = outcome.receiptToken?.trim() ?? '';
+    if (!authService.isSignedIn ||
+        sessionToken == null ||
+        sessionToken.trim().isEmpty ||
+        receiptToken.isEmpty) {
+      if (showFeedback) {
+        _showSnack(AppStrings.get('sub_login_required_snack', lang));
+      }
+      return false;
+    }
+
+    final verifyResult = await _verifier.verifyPurchase(
+      sessionToken: sessionToken,
+      store: _adapter.channel,
+      skuId: (outcome.skuId?.trim().isNotEmpty ?? false)
+          ? outcome.skuId!.trim()
+          : fallbackSkuId,
+      purchaseToken: receiptToken,
+      orderId: outcome.orderId,
+      productType: outcome.productType,
+    );
+    if (!mounted) return false;
+
+    if (verifyResult.isVerified && verifyResult.tier != null) {
+      await settingsService.setSubscriptionTier(
+        verifyResult.tier!,
+        expiresAtUtc: verifyResult.expiresAtUtc,
+        storeChannel: _adapter.channel,
+      );
+      if (verifyResult.shouldConsume) {
+        // Consume strictly AFTER server confirmation so retries remain safe.
+        await _adapter.consumePurchase(receiptToken);
+      }
+      if (showFeedback) {
+        _showSnack(
+          '${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(verifyResult.tier!, lang)}',
+        );
+      }
+      return true;
+    }
+
+    if (showFeedback) {
+      if (verifyResult.status == BillingVerifyStatus.pendingVerification) {
+        _showSnack(AppStrings.get('sub_verify_pending_snack', lang));
+      } else if (verifyResult.status == BillingVerifyStatus.unauthorized) {
+        _showSnack(AppStrings.get('sub_login_required_snack', lang));
+      } else {
+        _showSnack(AppStrings.get('sub_verify_failed_snack', lang));
+      }
+    }
+    return false;
+  }
+
   Future<void> _handlePurchase(String lang) async {
     if (_busy || _selectedTier == SubscriptionTier.free) return;
     final product = _productFor(_selectedTier, _selectedPeriod);
     if (product == null) return;
 
+    // Show honest pending message immediately when the store SDK is not activated yet.
+    if (!_adapter.isConfigured) {
+      final storeName = _storeDisplayName(_adapter.channel, lang);
+      _showSnack(AppStrings.tr('sub_store_pending_snack', lang, {'store': storeName}));
+      return;
+    }
+
+    final authService = _resolveAuthService();
+    final settingsService = context.read<SettingsService>();
+
+    final allowed = await SubscriptionPolicy.guardSubscriptionPurchase(
+      authState: authService.state.value,
+      onRequireSignIn: () => SignInSheet.show(
+        context,
+        authService: authService,
+        settingsService: settingsService,
+        recordDismissal: false,
+      ),
+    );
+    if (!mounted) return;
+    if (!allowed || !authService.isSignedIn) {
+      _showSnack(AppStrings.get('sub_login_required_snack', lang));
+      return;
+    }
+
     setState(() => _busy = true);
     try {
-      final outcome = await _adapter.purchase(product);
+      final outcome = await _adapter.purchase(
+        product,
+        developerPayload: authService.acctId,
+      );
       if (!mounted) return;
-      if (outcome.status == PurchaseStatus.purchased && outcome.grantedTier != null) {
-        await context.read<SettingsService>().setSubscriptionTier(
-              outcome.grantedTier!,
-              expiresAtUtc: outcome.expiresAtUtc,
-              storeChannel: _adapter.channel,
-            );
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(outcome.grantedTier!, lang)}',
-            ),
-          ),
+
+      if (outcome.status == PurchaseStatus.unavailable) {
+        final storeName = _storeDisplayName(_adapter.channel, lang);
+        _showSnack(AppStrings.tr('sub_store_pending_snack', lang, {'store': storeName}));
+        return;
+      }
+      if (outcome.status == PurchaseStatus.cancelled) {
+        return;
+      }
+      if (outcome.status == PurchaseStatus.failed) {
+        _showSnack(AppStrings.get('sub_verify_failed_snack', lang));
+        return;
+      }
+
+      if (outcome.receiptToken != null && outcome.receiptToken!.trim().isNotEmpty) {
+        await _verifyAndApplyReceipt(
+          authService: authService,
+          settingsService: settingsService,
+          outcome: outcome,
+          fallbackSkuId: product.skuId,
+          lang: lang,
         );
       } else {
-        final storeName = _storeDisplayName(_adapter.channel, lang);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppStrings.tr('sub_store_pending_snack', lang, {'store': storeName}),
-            ),
-          ),
-        );
+        _showSnack(AppStrings.get('sub_verify_failed_snack', lang));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -162,28 +278,70 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
+      final authService = _resolveAuthService();
+      final settingsService = context.read<SettingsService>();
+      SubscriptionTier bestTier = SubscriptionTier.free;
+      DateTime? bestExpiry;
+      bool sawPending = false;
+
+      // 1. Pull server-authoritative entitlement first (handles cross-device restores).
+      if (authService.isSignedIn && (authService.sessionToken?.isNotEmpty ?? false)) {
+        final ent = await _verifier.fetchEntitlement(
+          sessionToken: authService.sessionToken!,
+        );
+        if (!mounted) return;
+        if (ent.ok && ent.tier != SubscriptionTier.free) {
+          bestTier = ent.tier;
+          bestExpiry = ent.expiresAtUtc;
+        }
+      }
+
+      // 2. Query local store inventory for any unverified / unconsumed receipts.
       final outcome = await _adapter.restorePurchases();
       if (!mounted) return;
-      if (outcome.restored && outcome.tier != SubscriptionTier.free) {
-        await context.read<SettingsService>().setSubscriptionTier(
-              outcome.tier,
-              expiresAtUtc: outcome.expiresAtUtc,
-              storeChannel: _adapter.channel,
-            );
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(outcome.tier, lang)}',
-            ),
-          ),
+
+      if (outcome.pendingReceipts.isNotEmpty) {
+        if (!authService.isSignedIn || (authService.sessionToken?.isEmpty ?? true)) {
+          _showSnack(AppStrings.get('sub_login_required_snack', lang));
+          return;
+        }
+        for (final receipt in outcome.pendingReceipts) {
+          final token = receipt.receiptToken?.trim() ?? '';
+          if (token.isEmpty) continue;
+          final verifyRes = await _verifier.verifyPurchase(
+            sessionToken: authService.sessionToken!,
+            store: _adapter.channel,
+            skuId: receipt.skuId ?? '',
+            purchaseToken: token,
+            orderId: receipt.orderId,
+            productType: receipt.productType,
+          );
+          if (!mounted) return;
+          if (verifyRes.isVerified && verifyRes.tier != null) {
+            if (verifyRes.shouldConsume) {
+              await _adapter.consumePurchase(token);
+            }
+            if (verifyRes.tier!.rank >= bestTier.rank) {
+              bestTier = verifyRes.tier!;
+              bestExpiry = verifyRes.expiresAtUtc;
+            }
+          } else if (verifyRes.status == BillingVerifyStatus.pendingVerification) {
+            sawPending = true;
+          }
+        }
+      }
+
+      if (bestTier != SubscriptionTier.free) {
+        await settingsService.setSubscriptionTier(
+          bestTier,
+          expiresAtUtc: bestExpiry,
+          storeChannel: _adapter.channel,
         );
+        _showSnack('${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(bestTier, lang)}');
+      } else if (sawPending) {
+        _showSnack(AppStrings.get('sub_verify_pending_snack', lang));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppStrings.get('sub_restore_none_snack', lang)),
-          ),
-        );
+        _showSnack(AppStrings.get('sub_restore_none_snack', lang));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

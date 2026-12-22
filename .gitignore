@@ -123,3 +123,5 @@ catalog_snapshots/snapshot_v2_*.json
 fcm_outbox.json*
 # Device heartbeat history JSONL and temp files (NR0b-1)
 device_heartbeat_history.jsonl*
+# Billing entitlements runtime store and temp files (CafeBazaar IAB)
+entitlements.json*

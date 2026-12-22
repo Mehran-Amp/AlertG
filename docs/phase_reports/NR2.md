@@ -39,4 +39,14 @@ powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
 ```
 
 ## خروجی واقعی PC
-- *در انتظار اجرا و ارسال توسط مالک (`check.ps1`).*
+- **commit**: `7541f82` (اصلاح `logFile.readAsStringSync()` برای رفع `pumpAndSettle timed out` داخل `FakeAsync` در تست ویجت)
+- **`powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull`**:
+```text
+commit : 7541f82 (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +819 passed, 0 skipped, 0 failed
+[OK]   identity : applicationId = com.faridamp.pricealarm
+[OK]   secrets  : no secret/key files tracked
+time   : 0m 35s
+RESULT : GREEN
+```

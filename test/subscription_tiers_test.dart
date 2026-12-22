@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:bitcoin_checker/core/services/auth_service.dart';
 import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
 import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
 import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
@@ -12,7 +13,54 @@ import 'package:bitcoin_checker/features/settings/services/settings_service.dart
 import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
 import 'package:bitcoin_checker/features/subscription/pages/subscription_plans_page.dart';
 import 'package:bitcoin_checker/features/subscription/services/billing_adapter.dart';
+import 'package:bitcoin_checker/features/subscription/services/billing_verification_client.dart';
 import 'package:bitcoin_checker/features/subscription/services/subscription_policy.dart';
+
+class _InMemoryAuthStorage implements AuthSecureStorage {
+  final Map<String, String> _data = {};
+
+  @override
+  Future<void> delete({required String key}) async => _data.remove(key);
+
+  @override
+  Future<String?> read({required String key}) async => _data[key];
+
+  @override
+  Future<void> write({required String key, required String? value}) async {
+    if (value == null) {
+      _data.remove(key);
+    } else {
+      _data[key] = value;
+    }
+  }
+}
+
+class _FakeBillingVerifier extends BillingVerificationClient {
+  final BillingVerifyResult verifyResult;
+  final BillingEntitlementResult entitlementResult;
+
+  _FakeBillingVerifier({
+    required this.verifyResult,
+    required this.entitlementResult,
+  });
+
+  @override
+  Future<BillingVerifyResult> verifyPurchase({
+    required String sessionToken,
+    required StoreChannel store,
+    required String skuId,
+    required String purchaseToken,
+    String? orderId,
+    String? productType,
+  }) async =>
+      verifyResult;
+
+  @override
+  Future<BillingEntitlementResult> fetchEntitlement({
+    required String sessionToken,
+  }) async =>
+      entitlementResult;
+}
 
 AlertRule _makeRule({
   required String uuid,
@@ -86,13 +134,19 @@ class _FakePurchasingAdapter implements BillingAdapter {
       ];
 
   @override
-  Future<PurchaseOutcome> purchase(SubscriptionProduct product) async {
+  Future<PurchaseOutcome> purchase(
+    SubscriptionProduct product, {
+    String? developerPayload,
+  }) async {
     purchasedProducts.add(product);
     return purchaseOutcome;
   }
 
   @override
   Future<RestoreOutcome> restorePurchases() async => restoreOutcome;
+
+  @override
+  Future<bool> consumePurchase(String purchaseToken) async => false;
 }
 
 void main() {
@@ -638,18 +692,39 @@ void main() {
         await settings.setPalette(AppThemePalette.lightPurpleBlue);
       });
 
+      final authService = AuthService(storage: _InMemoryAuthStorage());
+      await tester.runAsync(() async {
+        await authService.setSession('sess_test_1', 'acct_test_1', const ['google']);
+      });
+
+      final plusExpiry = DateTime.now().toUtc().add(const Duration(days: 30));
+      final premiumExpiry = DateTime.now().toUtc().add(const Duration(days: 365));
+
       final fakeAdapter = _FakePurchasingAdapter(
         channel: StoreChannel.googlePlay,
         purchaseOutcome: PurchaseOutcome(
-          status: PurchaseStatus.purchased,
-          grantedTier: SubscriptionTier.plus,
-          expiresAtUtc: DateTime.now().toUtc().add(const Duration(days: 30)),
+          status: PurchaseStatus.pendingVerification,
+          skuId: SubscriptionProduct.skuPlusMonthly,
           receiptToken: 'tok_test_plus',
         ),
         restoreOutcome: RestoreOutcome(
-          restored: true,
+          restored: false,
+          tier: SubscriptionTier.free,
+          pendingReceipts: const [],
+        ),
+      );
+
+      final fakeVerifier = _FakeBillingVerifier(
+        verifyResult: BillingVerifyResult(
+          status: BillingVerifyStatus.verified,
+          tier: SubscriptionTier.plus,
+          expiresAtUtc: plusExpiry,
+        ),
+        entitlementResult: BillingEntitlementResult(
+          ok: true,
           tier: SubscriptionTier.premium,
-          expiresAtUtc: DateTime.now().toUtc().add(const Duration(days: 365)),
+          expiresAtUtc: premiumExpiry,
+          source: 'googleplay',
         ),
       );
 
@@ -658,7 +733,11 @@ void main() {
           value: settings,
           child: MaterialApp(
             theme: settings.settings.buildThemeData(),
-            home: SubscriptionPlansPage(billingAdapter: fakeAdapter),
+            home: SubscriptionPlansPage(
+              billingAdapter: fakeAdapter,
+              authService: authService,
+              billingVerifier: fakeVerifier,
+            ),
           ),
         ),
       );

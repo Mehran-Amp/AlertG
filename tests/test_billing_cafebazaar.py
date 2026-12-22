@@ -1,0 +1,305 @@
+import json
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+import app.billing_cafebazaar as billing
+
+
+class TestBillingCafeBazaarCore(unittest.TestCase):
+    def setUp(self):
+        self._orig_file = billing.ENTITLEMENTS_FILE
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        billing.ENTITLEMENTS_FILE = os.path.join(self._tmp_dir.name, "entitlements.json")
+        billing.reset_billing_caches_for_testing()
+        self.now = datetime(2026, 12, 22, 12, 0, 0, tzinfo=timezone.utc)
+        self.cfg_oauth = billing.CafeBazaarConfig(
+            package_name="com.faridamp.pricealarm",
+            product_type="subscription",
+            client_id="cid",
+            client_secret="csecret",
+            refresh_token="rtok",
+            pishkhan_api_secret="",
+        )
+
+    def tearDown(self):
+        billing.ENTITLEMENTS_FILE = self._orig_file
+        billing.reset_billing_caches_for_testing()
+        self._tmp_dir.cleanup()
+
+    def _oauth_poster(self, calls):
+        def _post(url, form, headers, timeout):
+            calls.append(("POST", url, form))
+            return 200, json.dumps({"access_token": "acc_123", "expires_in": 3600})
+        return _post
+
+    def test_valid_subscription_persists_hashed_token_and_caches_oauth(self):
+        calls = []
+        valid_until_ms = int((self.now + timedelta(days=30)).timestamp() * 1000)
+
+        def _get(url, headers, timeout):
+            calls.append(("GET", url, headers))
+            return 200, json.dumps({
+                "kind": "androidpublisher#subscriptionPurchase",
+                "validUntilTimestampMsec": str(valid_until_ms),
+                "autoRenewing": True,
+            })
+
+        res = billing.verify_and_record_purchase(
+            acct_id="acct_alice",
+            store="cafebazaar",
+            sku_id="alertg_plus_monthly",
+            purchase_token="raw_secret_tok_abc",
+            order_id="ord_1",
+            cfg=self.cfg_oauth,
+            http_get=_get,
+            http_post_form=self._oauth_poster(calls),
+            now_utc=self.now,
+        )
+        self.assertTrue(res.verified)
+        self.assertEqual(res.tier, "plus")
+        self.assertTrue(res.auto_renewing)
+        self.assertFalse(res.should_consume)
+        self.assertIn("/api/applications/com.faridamp.pricealarm/subscriptions/alertg_plus_monthly/purchases/raw_secret_tok_abc", calls[1][1])
+        self.assertEqual(calls[1][2]["Authorization"], "Bearer acc_123")
+
+        # Raw token must NEVER be written to disk.
+        with open(billing.ENTITLEMENTS_FILE, "r", encoding="utf-8") as f:
+            raw_disk = f.read()
+        self.assertNotIn("raw_secret_tok_abc", raw_disk)
+        self.assertIn(billing.hash_purchase_token("raw_secret_tok_abc"), raw_disk)
+
+        ent = billing.get_entitlement("acct_alice", now_utc=self.now)
+        self.assertEqual(ent["tier"], "plus")
+        self.assertFalse(ent["expired"])
+
+        # Expired entitlement resolves back to free.
+        ent_after = billing.get_entitlement("acct_alice", now_utc=self.now + timedelta(days=31))
+        self.assertEqual(ent_after["tier"], "free")
+        self.assertTrue(ent_after["expired"])
+
+        # Second call reuses cached OAuth token (no second POST /auth/token/).
+        valid_until_ms_2 = int((self.now + timedelta(days=365)).timestamp() * 1000)
+        billing.verify_and_record_purchase(
+            acct_id="acct_alice",
+            store="cafebazaar",
+            sku_id="alertg_premium_yearly",
+            purchase_token="raw_secret_tok_def",
+            cfg=self.cfg_oauth,
+            http_get=lambda u, h, t: (200, json.dumps({"validUntilTimestampMsec": valid_until_ms_2, "autoRenewing": False})),
+            http_post_form=self._oauth_poster(calls),
+            now_utc=self.now + timedelta(seconds=10),
+        )
+        post_calls = [c for c in calls if c[0] == "POST"]
+        self.assertEqual(len(post_calls), 1)
+
+    def test_replay_across_accounts_rejected_409(self):
+        valid_until_ms = int((self.now + timedelta(days=30)).timestamp() * 1000)
+        getter = lambda u, h, t: (200, json.dumps({"validUntilTimestampMsec": valid_until_ms}))
+        poster = self._oauth_poster([])
+
+        billing.verify_and_record_purchase(
+            acct_id="acct_a",
+            store="cafebazaar",
+            sku_id="alertg_plus_monthly",
+            purchase_token="shared_tok_xyz",
+            cfg=self.cfg_oauth,
+            http_get=getter,
+            http_post_form=poster,
+            now_utc=self.now,
+        )
+
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_b",
+                store="cafebazaar",
+                sku_id="alertg_plus_monthly",
+                purchase_token="shared_tok_xyz",
+                cfg=self.cfg_oauth,
+                http_get=getter,
+                http_post_form=poster,
+                now_utc=self.now,
+            )
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.code, "token_already_used")
+        self.assertEqual(billing.get_entitlement("acct_b", now_utc=self.now)["tier"], "free")
+
+    def test_consumable_idempotency_and_should_consume(self):
+        cfg_cons = billing.CafeBazaarConfig(
+            package_name="com.faridamp.pricealarm",
+            product_type="consumable",
+            client_id="cid",
+            client_secret="csecret",
+            refresh_token="rtok",
+            pishkhan_api_secret="",
+        )
+        calls = []
+
+        def _get(url, headers, timeout):
+            calls.append(url)
+            return 200, json.dumps({"purchaseState": 0, "consumptionState": 1})
+
+        first = billing.verify_and_record_purchase(
+            acct_id="acct_c",
+            store="cafebazaar",
+            sku_id="alertg_plus_monthly",
+            purchase_token="cons_tok_1",
+            cfg=cfg_cons,
+            http_get=_get,
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now,
+        )
+        self.assertTrue(first.should_consume)
+        self.assertFalse(first.already_processed)
+        self.assertIn("/api/validate/com.faridamp.pricealarm/inapp/alertg_plus_monthly/purchases/cons_tok_1/", calls[0])
+
+        # Retry same token on same account must NOT double-extend expiry.
+        second = billing.verify_and_record_purchase(
+            acct_id="acct_c",
+            store="cafebazaar",
+            sku_id="alertg_plus_monthly",
+            purchase_token="cons_tok_1",
+            cfg=cfg_cons,
+            http_get=_get,
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now + timedelta(days=2),
+        )
+        self.assertTrue(second.already_processed)
+        self.assertEqual(second.expires_at, first.expires_at)
+        self.assertTrue(second.should_consume)
+        self.assertEqual(len(calls), 1)
+
+    def test_canceled_consumable_rejected(self):
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_d",
+                store="cafebazaar",
+                sku_id="alertg_plus_monthly",
+                purchase_token="canceled_tok",
+                product_type="consumable",
+                cfg=self.cfg_oauth,
+                http_get=lambda u, h, t: (200, json.dumps({"purchaseState": 1, "consumptionState": 1})),
+                http_post_form=self._oauth_poster([]),
+                now_utc=self.now,
+            )
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.code, "purchase_canceled")
+
+    def test_invalid_sku_and_store_rejected(self):
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_e",
+                store="cafebazaar",
+                sku_id="fake_unlimited",
+                purchase_token="tok",
+                cfg=self.cfg_oauth,
+            )
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertEqual(ctx.exception.code, "invalid_sku")
+
+        with self.assertRaises(billing.BillingError) as ctx2:
+            billing.verify_and_record_purchase(
+                acct_id="acct_e",
+                store="zarinpal",
+                sku_id="alertg_plus_monthly",
+                purchase_token="tok",
+                cfg=self.cfg_oauth,
+            )
+        self.assertEqual(ctx2.exception.status_code, 400)
+        self.assertEqual(ctx2.exception.code, "unsupported_store")
+
+    def test_transient_store_error_returns_503_and_preserves_entitlement(self):
+        valid_until_ms = int((self.now + timedelta(days=30)).timestamp() * 1000)
+        billing.verify_and_record_purchase(
+            acct_id="acct_f",
+            store="cafebazaar",
+            sku_id="alertg_premium_monthly",
+            purchase_token="good_tok",
+            cfg=self.cfg_oauth,
+            http_get=lambda u, h, t: (200, json.dumps({"validUntilTimestampMsec": valid_until_ms})),
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now,
+        )
+
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_f",
+                store="cafebazaar",
+                sku_id="alertg_premium_monthly",
+                purchase_token="second_tok",
+                cfg=self.cfg_oauth,
+                http_get=lambda u, h, t: (502, "bad gateway"),
+                http_post_form=self._oauth_poster([]),
+                now_utc=self.now,
+            )
+        self.assertEqual(ctx.exception.status_code, 503)
+        self.assertEqual(billing.get_entitlement("acct_f", now_utc=self.now)["tier"], "premium")
+
+    def test_unconfigured_server_fails_safe_503(self):
+        empty_cfg = billing.CafeBazaarConfig(
+            package_name="com.faridamp.pricealarm",
+            product_type="subscription",
+            client_id="",
+            client_secret="",
+            refresh_token="",
+            pishkhan_api_secret="",
+        )
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_g",
+                store="cafebazaar",
+                sku_id="alertg_plus_monthly",
+                purchase_token="tok_g",
+                cfg=empty_cfg,
+            )
+        self.assertEqual(ctx.exception.status_code, 503)
+        self.assertEqual(ctx.exception.code, "billing_not_configured")
+
+    def test_rate_limit_blocks_excess_calls(self):
+        for i in range(billing.VERIFY_RATE_LIMIT_PER_MIN):
+            billing.check_verify_rate_limit("acct_rl", now_ts=1000.0 + i * 0.1)
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.check_verify_rate_limit("acct_rl", now_ts=1010.0)
+        self.assertEqual(ctx.exception.status_code, 429)
+
+
+try:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import app.config as _cfg
+    import app.routes.billing as billing_routes
+    from app.security import require_session
+    _HAS_FASTAPI = True
+except ImportError:
+    _HAS_FASTAPI = False
+
+
+@unittest.skipUnless(_HAS_FASTAPI, "fastapi not installed in this environment")
+class TestBillingRouterHTTP(unittest.TestCase):
+    def setUp(self):
+        self._orig_file = billing.ENTITLEMENTS_FILE
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        billing.ENTITLEMENTS_FILE = os.path.join(self._tmp_dir.name, "entitlements.json")
+        billing.reset_billing_caches_for_testing()
+        self.orig_api_key = _cfg.API_KEY
+        _cfg.API_KEY = "test_api_key"
+        self.app = FastAPI()
+        self.app.include_router(billing_routes.router)
+        self.client = TestClient(self.app)
+
+    def tearDown(self):
+        _cfg.API_KEY = self.orig_api_key
+        billing.ENTITLEMENTS_FILE = self._orig_file
+        billing.reset_billing_caches_for_testing()
+        self._tmp_dir.cleanup()
+
+    def test_unauthenticated_request_rejected_401(self):
+        res = self.client.get("/api/billing/entitlement", headers={"X-API-Key": "test_api_key"})
+        self.assertEqual(res.status_code, 401)
+
+    def test_authenticated_entitlement_defaults_free(self):
+        self.app.dependency_overrides[require_session] = lambda: "acct_http_1"
+        res = self.client.get("/api/billing/entitlement", headers={"X-API-Key": "test_api_key"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["tier"], "free")
