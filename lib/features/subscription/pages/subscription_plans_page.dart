@@ -367,10 +367,70 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     }
   }
 
+  String _formatIntervalLabel(int seconds, String lang, {bool isCrypto = true}) {
+    if (isCrypto) {
+      if (seconds == 2) return AppStrings.get('sub_val_speed_2s', lang);
+      if (seconds == 30) return AppStrings.get('sub_val_speed_30s', lang);
+      if (seconds == 300) return AppStrings.get('sub_val_speed_5m', lang);
+    } else {
+      if (seconds == 180) return AppStrings.get('sub_val_speed_3m', lang);
+      if (seconds == 900) return AppStrings.get('sub_val_speed_15m', lang);
+    }
+    return seconds >= 60 && seconds % 60 == 0
+        ? '${seconds ~/ 60}m'
+        : '${seconds}s';
+  }
+
   List<_PlanFeatureSpec> _buildFeatureSpecs(SubscriptionTier tier, String lang) {
     final ent = PlanEntitlements.forTier(tier);
     final isPlusOrHigher = tier.isAtLeast(SubscriptionTier.plus);
-    final isPremium = tier == SubscriptionTier.premium;
+    final hasAdvancedConditions = ent.allowDualActiveChannel ||
+        ent.allowBourseQueueAlerts ||
+        ent.allowVolumeAlerts ||
+        ent.allowMacroAlerts;
+    final hasPremiumPhonePerks = ent.allowTtsVoice || ent.allowSosFlash;
+    final hasPlusPhonePerks = ent.allowCustomRingtone || ent.allowDualRingtone;
+    final hasAllThemes = ent.allowedThemePalettes.length >
+        PlanEntitlements.freeBaseThemes.length;
+
+    final String triggerModeLabel;
+    if (ent.allowRecurring && ent.allowDualActiveChannel) {
+      triggerModeLabel = AppStrings.get('sub_val_mode_premium', lang);
+    } else if (ent.allowRecurring) {
+      triggerModeLabel = AppStrings.get('sub_val_mode_recurring', lang);
+    } else {
+      triggerModeLabel = AppStrings.get('sub_val_mode_oneshot', lang);
+    }
+
+    final String phoneLabel;
+    if (hasPremiumPhonePerks) {
+      phoneLabel = AppStrings.get('sub_val_phone_premium', lang);
+    } else if (hasPlusPhonePerks) {
+      phoneLabel = AppStrings.get('sub_val_phone_plus', lang);
+    } else {
+      phoneLabel = AppStrings.get('sub_val_phone_free', lang);
+    }
+
+    final String telegramLabel;
+    if (!ent.allowTelegramAlerts) {
+      telegramLabel = AppStrings.get('sub_val_none', lang);
+    } else if (ent.allowTelegramFcmFallback) {
+      telegramLabel = AppStrings.get('sub_val_tg_premium', lang);
+    } else {
+      telegramLabel = AppStrings.get('sub_val_tg_plus', lang);
+    }
+
+    final String eventsLabel;
+    final reminders = ent.maxEventReminders;
+    if (reminders == null) {
+      eventsLabel = AppStrings.get('sub_val_events_premium', lang);
+    } else if (reminders == 0) {
+      eventsLabel = AppStrings.get('sub_val_events_free', lang);
+    } else if (reminders == 3) {
+      eventsLabel = AppStrings.get('sub_val_events_plus', lang);
+    } else {
+      eventsLabel = '+ $reminders';
+    }
 
     return [
       _PlanFeatureSpec(
@@ -389,75 +449,53 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
       _PlanFeatureSpec(
         icon: Icons.tune_rounded,
         label: AppStrings.get('sub_feat_conditions', lang),
-        value: isPremium
+        value: hasAdvancedConditions
             ? AppStrings.get('sub_val_cond_premium', lang)
             : AppStrings.get('sub_val_cond_core', lang),
         included: true,
-        highlight: isPremium,
+        highlight: hasAdvancedConditions,
       ),
       _PlanFeatureSpec(
         icon: Icons.repeat_rounded,
         label: AppStrings.get('sub_feat_trigger_mode', lang),
-        value: isPremium
-            ? AppStrings.get('sub_val_mode_premium', lang)
-            : isPlusOrHigher
-                ? AppStrings.get('sub_val_mode_recurring', lang)
-                : AppStrings.get('sub_val_mode_oneshot', lang),
+        value: triggerModeLabel,
         included: true,
-        highlight: isPlusOrHigher,
+        highlight: ent.allowRecurring,
       ),
       _PlanFeatureSpec(
         icon: Icons.speed_rounded,
         label: AppStrings.get('sub_feat_crypto_speed', lang),
-        value: isPremium
-            ? AppStrings.get('sub_val_speed_2s', lang)
-            : isPlusOrHigher
-                ? AppStrings.get('sub_val_speed_30s', lang)
-                : AppStrings.get('sub_val_speed_5m', lang),
+        value: _formatIntervalLabel(ent.minCryptoIntervalSeconds, lang, isCrypto: true),
         included: true,
-        highlight: isPlusOrHigher,
+        highlight: ent.minCryptoIntervalSeconds < PlanEntitlements.free.minCryptoIntervalSeconds,
       ),
       _PlanFeatureSpec(
         icon: Icons.schedule_rounded,
         label: AppStrings.get('sub_feat_market_speed', lang),
-        value: isPlusOrHigher
-            ? AppStrings.get('sub_val_speed_3m', lang)
-            : AppStrings.get('sub_val_speed_15m', lang),
+        value: _formatIntervalLabel(ent.minNonCryptoIntervalSeconds, lang, isCrypto: false),
         included: true,
-        highlight: isPlusOrHigher,
+        highlight: ent.minNonCryptoIntervalSeconds < PlanEntitlements.free.minNonCryptoIntervalSeconds,
       ),
       _PlanFeatureSpec(
         icon: Icons.campaign_outlined,
         label: AppStrings.get('sub_feat_phone_delivery', lang),
-        value: isPremium
-            ? AppStrings.get('sub_val_phone_premium', lang)
-            : isPlusOrHigher
-                ? AppStrings.get('sub_val_phone_plus', lang)
-                : AppStrings.get('sub_val_phone_free', lang),
+        value: phoneLabel,
         included: true,
-        highlight: isPlusOrHigher,
+        highlight: hasPlusPhonePerks || hasPremiumPhonePerks,
       ),
       _PlanFeatureSpec(
         icon: Icons.send_rounded,
         label: AppStrings.get('sub_feat_telegram', lang),
-        value: isPremium
-            ? AppStrings.get('sub_val_tg_premium', lang)
-            : isPlusOrHigher
-                ? AppStrings.get('sub_val_tg_plus', lang)
-                : AppStrings.get('sub_val_none', lang),
+        value: telegramLabel,
         included: ent.allowTelegramAlerts,
-        highlight: isPremium,
+        highlight: ent.allowTelegramFcmFallback,
       ),
       _PlanFeatureSpec(
         icon: Icons.event_available_rounded,
         label: AppStrings.get('sub_feat_events', lang),
-        value: isPremium
-            ? AppStrings.get('sub_val_events_premium', lang)
-            : isPlusOrHigher
-                ? AppStrings.get('sub_val_events_plus', lang)
-                : AppStrings.get('sub_val_events_free', lang),
+        value: eventsLabel,
         included: true,
-        highlight: isPlusOrHigher,
+        highlight: reminders == null || reminders > 0,
       ),
       _PlanFeatureSpec(
         icon: Icons.widgets_outlined,
@@ -471,11 +509,11 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
       _PlanFeatureSpec(
         icon: Icons.palette_outlined,
         label: AppStrings.get('sub_feat_themes', lang),
-        value: isPlusOrHigher
+        value: hasAllThemes
             ? AppStrings.get('sub_val_themes_all', lang)
             : AppStrings.get('sub_val_themes_free', lang),
         included: true,
-        highlight: isPlusOrHigher,
+        highlight: hasAllThemes,
       ),
     ];
   }
