@@ -124,7 +124,7 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
 
       final logFile = File('${dir.path}/service_log.txt');
       if (logFile.existsSync()) {
-        final content = await logFile.readAsString();
+        final content = logFile.readAsStringSync();
         logWakeup = DeviceHealthService.parseLastBackgroundWakeup(content);
         final lines = LineSplitter.split(content).toList();
         if (lines.isNotEmpty) {
