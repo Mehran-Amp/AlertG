@@ -190,6 +190,7 @@ if (ShouldRun 'identity') {
         $summary += "[FAIL] identity : applicationId '$appId' starts with com.example (not allowed for release)"
     } else {
         $summary += "[OK]   identity : applicationId = $appId"
+        if (Test-Path 'scripts/check_identity.ps1') { $summary += "         $((& '.\scripts\check_identity.ps1' -Quiet) -join ' ')" }
     }
 } else {
     $summary += '[SKIP] identity : not selected'
