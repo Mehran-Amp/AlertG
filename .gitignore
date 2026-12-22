@@ -125,3 +125,5 @@ fcm_outbox.json*
 device_heartbeat_history.jsonl*
 # Billing entitlements runtime store and temp files (CafeBazaar IAB)
 entitlements.json*
+# Server-editable plan limits & feature flags config
+plans_config.json*

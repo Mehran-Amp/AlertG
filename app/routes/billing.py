@@ -20,7 +20,12 @@ from app.billing_cafebazaar import (
     get_entitlement,
     verify_and_record_purchase,
 )
-from app.security import API_DEP, require_session
+from app.plans_config import (
+    PlanConfigError,
+    get_plans_config,
+    update_plans_config,
+)
+from app.security import ADMIN_DEP, API_DEP, require_session
 
 try:
     from starlette.concurrency import run_in_threadpool
@@ -37,6 +42,28 @@ class BillingVerifyRequest(BaseModel):
     purchase_token: str = Field(..., min_length=1, max_length=1024)
     order_id: Optional[str] = Field(None, max_length=128)
     product_type: Optional[str] = Field(None, max_length=32)
+
+
+class PlansUpdateRequest(BaseModel):
+    plans: Dict[str, Dict[str, Any]]
+
+
+@router.get("/api/billing/plans", dependencies=API_DEP)
+async def get_billing_plans() -> Dict[str, Any]:
+    """Returns the active server-configured plan limits and feature flags."""
+    return await run_in_threadpool(get_plans_config)
+
+
+@router.put("/api/billing/plans", dependencies=ADMIN_DEP)
+async def put_billing_plans(body: PlansUpdateRequest) -> Dict[str, Any]:
+    """Admin-only partial update of plan limits/features persisted atomically to plans_config.json."""
+    try:
+        return await run_in_threadpool(update_plans_config, body.plans)
+    except PlanConfigError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"status": exc.code, "message": exc.message},
+        )
 
 
 @router.post("/api/billing/verify", dependencies=API_DEP)

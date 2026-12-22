@@ -20,6 +20,7 @@ import 'features/notifications/background/background_service_manager.dart';
 import 'features/notifications/repositories/notification_repository.dart';
 import 'features/notifications/services/notification_service.dart';
 import 'features/settings/services/settings_service.dart';
+import 'features/subscription/services/plan_config_service.dart';
 
 void main() async {
   // 1. Ensure Flutter engine and native bindings are fully initialized
@@ -86,6 +87,11 @@ void main() async {
 
   await ServerAlertService.initialize();
   await CatalogSyncService.instance.initialize(); // symbol catalog: disk cache + background delta sync
+  try {
+    await PlanConfigService.instance.initialize(dir.path); // plan limits: disk cache + background refresh
+  } catch (e) {
+    debugPrint('⚠️ [Main] PlanConfigService init failed: $e');
+  }
 
   // Wire token rotation callback BEFORE initialization so any new token is synced immediately to server
   FCMNotificationService.onTokenChanged = (newToken) async {

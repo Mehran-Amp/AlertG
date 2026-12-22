@@ -274,7 +274,7 @@ class SubscriptionPolicy {
     if (checkIntervalSeconds < minInterval) {
       final SubscriptionTier requiredTier;
       if (isCrypto) {
-        requiredTier = checkIntervalSeconds >= PlanEntitlements.plus.minCryptoIntervalSeconds
+        requiredTier = checkIntervalSeconds >= PlanEntitlements.forTier(SubscriptionTier.plus).minCryptoIntervalSeconds
             ? SubscriptionTier.plus
             : SubscriptionTier.premium;
       } else {

@@ -266,7 +266,23 @@ class PlanEntitlements {
     allowedThemePalettes: _allThemes,
   );
 
-  static PlanEntitlements forTier(SubscriptionTier tier) {
+  static Map<SubscriptionTier, PlanEntitlements> _remoteOverrides = const {};
+
+  /// Whether validated remote plan overrides from `GET /api/billing/plans` are active.
+  static bool get hasRemoteOverrides => _remoteOverrides.isNotEmpty;
+
+  /// Applies validated server-side plan overrides returned by `GET /api/billing/plans`.
+  static void applyRemoteOverrides(Map<SubscriptionTier, PlanEntitlements> overrides) {
+    _remoteOverrides = Map<SubscriptionTier, PlanEntitlements>.unmodifiable(overrides);
+  }
+
+  /// Clears active remote overrides, falling back to compiled built-in defaults.
+  static void clearRemoteOverrides() {
+    _remoteOverrides = const {};
+  }
+
+  /// Built-in compiled default for [tier], ignoring any remote overrides.
+  static PlanEntitlements defaultForTier(SubscriptionTier tier) {
     switch (tier) {
       case SubscriptionTier.free:
         return free;
@@ -276,6 +292,113 @@ class PlanEntitlements {
         return premium;
     }
   }
+
+  /// Effective entitlements for [tier] (server override when active, else built-in default).
+  static PlanEntitlements forTier(SubscriptionTier tier) {
+    return _remoteOverrides[tier] ?? defaultForTier(tier);
+  }
+
+  static int _parseClampedInt(dynamic raw, int fallback, int min, int max) {
+    if (raw is int && raw >= min && raw <= max) return raw;
+    return fallback;
+  }
+
+  static bool _parseBool(dynamic raw, bool fallback) {
+    return raw is bool ? raw : fallback;
+  }
+
+  /// Parses a server plan JSON object safely, falling back field-by-field to [fallback]
+  /// (or the compiled default for [tier]) on missing or out-of-range fields.
+  factory PlanEntitlements.fromJson(
+    SubscriptionTier tier,
+    Map<String, dynamic> json, {
+    PlanEntitlements? fallback,
+  }) {
+    final base = fallback ?? defaultForTier(tier);
+    final allThemes = json['all_themes_access'];
+    final Set<AppThemePalette> themes;
+    if (allThemes is bool) {
+      themes = allThemes ? _allThemes : freeBaseThemes;
+    } else {
+      themes = base.allowedThemePalettes;
+    }
+
+    int? reminders = base.maxEventReminders;
+    if (json.containsKey('max_event_reminders')) {
+      final rawReminders = json['max_event_reminders'];
+      if (rawReminders == null) {
+        reminders = null;
+      } else if (rawReminders is int && rawReminders >= 0 && rawReminders <= 1000) {
+        reminders = rawReminders;
+      }
+    }
+
+    return PlanEntitlements(
+      tier: tier,
+      maxActiveAlerts: _parseClampedInt(json['max_active_alerts'], base.maxActiveAlerts, 1, 500),
+      allMarketsAccess: _parseBool(json['all_markets_access'], base.allMarketsAccess),
+      allowPriceThreshold: _parseBool(json['allow_price_threshold'], base.allowPriceThreshold),
+      allowPercentChange: _parseBool(json['allow_percent_change'], base.allowPercentChange),
+      allowAbsoluteChange: _parseBool(json['allow_absolute_change'], base.allowAbsoluteChange),
+      allowTwoWayOco: _parseBool(json['allow_two_way_oco'], base.allowTwoWayOco),
+      allowDualActiveChannel: _parseBool(json['allow_dual_active_channel'], base.allowDualActiveChannel),
+      allowBourseQueueAlerts: _parseBool(json['allow_bourse_queue_alerts'], base.allowBourseQueueAlerts),
+      allowVolumeAlerts: _parseBool(json['allow_volume_alerts'], base.allowVolumeAlerts),
+      allowMacroAlerts: _parseBool(json['allow_macro_alerts'], base.allowMacroAlerts),
+      allowRecurring: _parseBool(json['allow_recurring'], base.allowRecurring),
+      minCryptoIntervalSeconds: _parseClampedInt(
+        json['min_crypto_interval_seconds'],
+        base.minCryptoIntervalSeconds,
+        1,
+        86400,
+      ),
+      minNonCryptoIntervalSeconds: _parseClampedInt(
+        json['min_non_crypto_interval_seconds'],
+        base.minNonCryptoIntervalSeconds,
+        60,
+        86400,
+      ),
+      allowCustomRingtone: _parseBool(json['allow_custom_ringtone'], base.allowCustomRingtone),
+      allowDualRingtone: _parseBool(json['allow_dual_ringtone'], base.allowDualRingtone),
+      allowTtsVoice: _parseBool(json['allow_tts_voice'], base.allowTtsVoice),
+      allowSosFlash: _parseBool(json['allow_sos_flash'], base.allowSosFlash),
+      allowTelegramAlerts: _parseBool(json['allow_telegram_alerts'], base.allowTelegramAlerts),
+      allowTelegramFcmFallback: _parseBool(
+        json['allow_telegram_fcm_fallback'],
+        base.allowTelegramFcmFallback,
+      ),
+      allowEventCardShare: _parseBool(json['allow_event_card_share'], base.allowEventCardShare),
+      maxEventReminders: reminders,
+      allowHomeWidget: _parseBool(json['allow_home_widget'], base.allowHomeWidget),
+      allowedThemePalettes: themes,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'max_active_alerts': maxActiveAlerts,
+        'all_markets_access': allMarketsAccess,
+        'allow_price_threshold': allowPriceThreshold,
+        'allow_percent_change': allowPercentChange,
+        'allow_absolute_change': allowAbsoluteChange,
+        'allow_two_way_oco': allowTwoWayOco,
+        'allow_dual_active_channel': allowDualActiveChannel,
+        'allow_bourse_queue_alerts': allowBourseQueueAlerts,
+        'allow_volume_alerts': allowVolumeAlerts,
+        'allow_macro_alerts': allowMacroAlerts,
+        'allow_recurring': allowRecurring,
+        'min_crypto_interval_seconds': minCryptoIntervalSeconds,
+        'min_non_crypto_interval_seconds': minNonCryptoIntervalSeconds,
+        'allow_custom_ringtone': allowCustomRingtone,
+        'allow_dual_ringtone': allowDualRingtone,
+        'allow_tts_voice': allowTtsVoice,
+        'allow_sos_flash': allowSosFlash,
+        'allow_telegram_alerts': allowTelegramAlerts,
+        'allow_telegram_fcm_fallback': allowTelegramFcmFallback,
+        'allow_event_card_share': allowEventCardShare,
+        'max_event_reminders': maxEventReminders,
+        'allow_home_widget': allowHomeWidget,
+        'all_themes_access': allowedThemePalettes.length == _allThemes.length,
+      };
 
   bool allowsTheme(AppThemePalette palette) => allowedThemePalettes.contains(palette);
 

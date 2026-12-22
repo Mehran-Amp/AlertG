@@ -9,6 +9,7 @@ import '../../settings/services/settings_service.dart';
 import '../models/subscription_tier.dart';
 import '../services/billing_adapter.dart';
 import '../services/billing_verification_client.dart';
+import '../services/plan_config_service.dart';
 import '../services/subscription_policy.dart';
 
 /// Clean, store-agnostic Free / Plus / Premium plan comparison and upgrade page.
@@ -20,6 +21,7 @@ class SubscriptionPlansPage extends StatefulWidget {
   final SubscriptionTier? initialSelectedTier;
   final AuthService? authService;
   final BillingVerificationClient? billingVerifier;
+  final PlanConfigService? planConfigService;
 
   const SubscriptionPlansPage({
     super.key,
@@ -27,6 +29,7 @@ class SubscriptionPlansPage extends StatefulWidget {
     this.initialSelectedTier,
     this.authService,
     this.billingVerifier,
+    this.planConfigService,
   });
 
   @override
@@ -36,19 +39,35 @@ class SubscriptionPlansPage extends StatefulWidget {
 class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
   late BillingAdapter _adapter;
   late BillingVerificationClient _verifier;
+  late PlanConfigService _planConfigService;
   late SubscriptionTier _selectedTier;
   BillingPeriod _selectedPeriod = BillingPeriod.monthly;
   List<SubscriptionProduct> _products = SubscriptionProduct.canonicalCatalog;
   bool _busy = false;
   bool _initializedTier = false;
 
+  void _onPlanConfigChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _adapter = widget.billingAdapter ?? StoreBillingRegistry.activeAdapter;
     _verifier = widget.billingVerifier ?? BillingVerificationClient.instance;
+    _planConfigService = widget.planConfigService ?? PlanConfigService.instance;
+    _planConfigService.addListener(_onPlanConfigChanged);
     _selectedTier = widget.initialSelectedTier ?? SubscriptionTier.plus;
     _loadCatalog();
+    if (widget.planConfigService != null || widget.billingAdapter == null) {
+      _planConfigService.refreshFromServer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _planConfigService.removeListener(_onPlanConfigChanged);
+    super.dispose();
   }
 
   AuthService _resolveAuthService() {
@@ -788,11 +807,10 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     final priceText = tier == SubscriptionTier.free
         ? AppStrings.get('sub_price_free', lang)
         : (product?.localizedPrice ?? AppStrings.get('sub_price_store_pending', lang));
-    final speedBadge = tier == SubscriptionTier.premium
-        ? '2s'
-        : tier == SubscriptionTier.plus
-            ? '30s'
-            : '5m';
+    final cryptoSec = ent.minCryptoIntervalSeconds;
+    final speedBadge = cryptoSec >= 60 && cryptoSec % 60 == 0
+        ? '${cryptoSec ~/ 60}m'
+        : '${cryptoSec}s';
 
     return Container(
       padding: const EdgeInsets.all(14),
