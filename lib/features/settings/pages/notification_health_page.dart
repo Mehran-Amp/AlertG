@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../../core/localization/app_strings.dart';
 import '../../../core/services/service_logger.dart';
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/server_alert_service.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/app_lifecycle_helper.dart';
+import '../../../core/utils/oem_reliability_guide.dart';
 
 /// Comprehensive Notification Health & Diagnostic Page (Phase 3B-2)
 class NotificationHealthPage extends StatefulWidget {
@@ -33,12 +35,18 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
 
   bool _notificationGranted = false;
   bool _batteryExempt = false;
+  bool? _batteryUnrestricted;
 
   DateTime? _lastSyncOk;
   bool _syncPending = false;
 
   int? _heartbeatAgeSeconds;
+  DateTime? _lastBgWakeup;
+  OemDeviceGuide _oemGuide = OemDeviceGuide.generic;
   String? _fcmTail;
+
+  HeartbeatSendStatus _heartbeatStatus = HeartbeatSendStatus.idle;
+  HeartbeatSendResult? _heartbeatResult;
 
   int _pendingAcksCount = 0;
   String _serviceLogPreview = '';
@@ -55,15 +63,22 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
 
     bool notif = false;
     bool battery = false;
+    bool? batteryKnown;
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
         notif = await Permission.notification.status.isGranted;
         battery = await Permission.ignoreBatteryOptimizations.status.isGranted;
+        batteryKnown = battery;
       } catch (e, st) {
         ServiceLogger.logError('notification_health.line66', e, st).ignore();
       }
     }
+
+    OemDeviceGuide oemGuide = OemDeviceGuide.generic;
+    try {
+      oemGuide = await OemDeviceGuide.detect();
+    } catch (_) {}
 
     final lastSync = ServerAlertService.lastSyncOk;
     final pendingSync = ServerAlertService.syncPending;
@@ -95,6 +110,7 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
 
     int pendingAcks = 0;
     String logPreview = '';
+    DateTime? logWakeup;
     try {
       final dir = await getApplicationDocumentsDirectory();
       final acksDir = Directory('${dir.path}/acks');
@@ -109,6 +125,7 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
       final logFile = File('${dir.path}/service_log.txt');
       if (logFile.existsSync()) {
         final content = await logFile.readAsString();
+        logWakeup = DeviceHealthService.parseLastBackgroundWakeup(content);
         final lines = LineSplitter.split(content).toList();
         if (lines.isNotEmpty) {
           final start = lines.length > 8 ? lines.length - 8 : 0;
@@ -119,13 +136,23 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
       ServiceLogger.logError('notification_health.line116', e, st).ignore();
     }
 
+    final serverWakeup = DeviceHealthService.parseLastHeartbeatTime(healthRecord);
+    final serverBattery = (healthRecord?['data'] is Map)
+        ? healthRecord!['data']['battery_unrestricted'] as bool?
+        : null;
+    final effectiveBatteryUnrestricted = batteryKnown ?? serverBattery;
+    final latestWakeup = DeviceHealthService.latestWakeupTime(logWakeup, serverWakeup);
+
     if (mounted) {
       setState(() {
         _notificationGranted = notif;
-        _batteryExempt = battery;
+        _batteryExempt = effectiveBatteryUnrestricted ?? battery;
+        _batteryUnrestricted = effectiveBatteryUnrestricted;
+        _oemGuide = oemGuide;
         _lastSyncOk = lastSync;
         _syncPending = pendingSync;
         _heartbeatAgeSeconds = heartbeatAge;
+        _lastBgWakeup = latestWakeup;
         _fcmTail = tokenTail;
         _pendingAcksCount = pendingAcks;
         _serviceLogPreview = logPreview;
@@ -160,26 +187,42 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
     }
   }
 
-  Future<void> _sendHeartbeat() async {
-    setState(() => _isSendingHeartbeat = true);
-    final uid = await ServerAlertService.getEffectiveUserId();
-    final isFa = widget.lang == 'fa' || widget.lang == 'ar' || widget.lang == 'ckb';
-
-    bool ok = false;
-    if (uid.isNotEmpty) {
-      ok = await DeviceHealthService.sendHeartbeat(userId: uid);
+  Future<void> _openBatterySettings() async {
+    final opened = await AppLifecycleHelper.openBatteryOptimizationSettings();
+    if (!opened) {
+      await openAppSettings();
     }
+  }
+
+  Future<void> _sendHeartbeat() async {
+    setState(() {
+      _isSendingHeartbeat = true;
+      _heartbeatStatus = HeartbeatSendStatus.sending;
+      _heartbeatResult = null;
+    });
+    final uid = await ServerAlertService.getEffectiveUserId();
+    final result = await DeviceHealthService.sendHeartbeatDetailed(userId: uid);
+    final newStatus = result.ok ? HeartbeatSendStatus.success : HeartbeatSendStatus.failed;
+    final feedbackText = DeviceHealthService.formatHeartbeatFeedback(
+      status: newStatus,
+      lang: widget.lang,
+      result: result,
+    );
 
     if (mounted) {
-      setState(() => _isSendingHeartbeat = false);
+      setState(() {
+        _isSendingHeartbeat = false;
+        _heartbeatStatus = newStatus;
+        _heartbeatResult = result;
+        if (result.ok) {
+          _lastBgWakeup = result.timestamp;
+        }
+      });
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            ok
-                ? (isFa ? '✅ نبض سلامت دستگاه ارسال و ثبت شد' : '✅ Device heartbeat recorded')
-                : (isFa ? '⚠️ ارسال نبض ناموفق بود' : '⚠️ Failed to send heartbeat'),
-          ),
-          backgroundColor: ok ? AppTokens.positive : AppTokens.negative,
+          content: Text(feedbackText),
+          backgroundColor: result.ok ? AppTokens.positive : AppTokens.negative,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -262,8 +305,14 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isFa = widget.lang == 'fa' || widget.lang == 'ar' || widget.lang == 'ckb';
+    final isFa = AppStrings.isRtl(widget.lang);
     final isSilent = DeviceHealthService.isSilent(_heartbeatAgeSeconds);
+    final heartbeatFeedback = DeviceHealthService.formatHeartbeatFeedback(
+      status: _heartbeatStatus,
+      lang: widget.lang,
+      result: _heartbeatResult,
+    );
+    final showBatteryGuide = _batteryUnrestricted == false;
 
     return Directionality(
       textDirection: isFa ? TextDirection.rtl : TextDirection.ltr,
@@ -352,6 +401,11 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
                       ],
                     ),
 
+                    if (showBatteryGuide) ...[
+                      const SizedBox(height: AppTokens.space12),
+                      _buildOemBatteryGuideCard(theme: theme, isDark: isDark),
+                    ],
+
                     const SizedBox(height: AppTokens.space20),
 
                     // Section 2: Sync & Server Heartbeat
@@ -392,6 +446,15 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
                         ),
                         const Divider(height: 18),
                         _buildInfoRow(
+                          label: AppStrings.get('nh_last_bg_wakeup', widget.lang),
+                          value: _lastBgWakeup != null
+                              ? _formatDateTime(_lastBgWakeup, isFa)
+                              : AppStrings.get('nh_wakeup_never', widget.lang),
+                          isOk: _lastBgWakeup != null,
+                          theme: theme,
+                        ),
+                        const Divider(height: 18),
+                        _buildInfoRow(
                           label: isFa ? 'سن آخرین پالس سلامت' : 'Last Heartbeat Age',
                           value: _formatHeartbeatAge(_heartbeatAgeSeconds, isFa),
                           isOk: !isSilent && _heartbeatAgeSeconds != null,
@@ -408,18 +471,36 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
+                            key: const Key('nh_send_heartbeat_btn'),
                             onPressed: _isSendingHeartbeat ? null : _sendHeartbeat,
                             icon: _isSendingHeartbeat
                                 ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                                 : const Icon(Icons.favorite_rounded, size: 16, color: Colors.pinkAccent),
                             label: Text(
                               _isSendingHeartbeat
-                                  ? (isFa ? 'در حال ارسال پالس...' : 'Sending Pulse...')
-                                  : (isFa ? 'ارسال فوری نبض سلامت به سرور' : 'Send Heartbeat Ping Now'),
+                                  ? AppStrings.get('nh_hb_sending', widget.lang)
+                                  : AppStrings.get('nh_hb_send_btn', widget.lang),
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
+                        if (heartbeatFeedback.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            heartbeatFeedback,
+                            key: const Key('nh_heartbeat_feedback'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: _heartbeatStatus == HeartbeatSendStatus.success
+                                  ? AppTokens.positive
+                                  : (_heartbeatStatus == HeartbeatSendStatus.failed
+                                      ? AppTokens.negative
+                                      : theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
 
@@ -656,6 +737,94 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildOemBatteryGuideCard({
+    required ThemeData theme,
+    required bool isDark,
+  }) {
+    final guideKey = DeviceHealthService.batteryGuideKeyForOem(_oemGuide.family);
+    return Container(
+      key: const Key('nh_oem_battery_guide'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTokens.warning.withValues(alpha: isDark ? 0.14 : 0.10),
+        borderRadius: BorderRadius.circular(AppTokens.radiusLarge),
+        border: Border.all(color: AppTokens.warning.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.battery_alert_rounded, size: 18, color: AppTokens.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  AppStrings.get('nh_battery_guide_title', widget.lang),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            AppStrings.get('nh_battery_guide_subtitle', widget.lang),
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.4,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            AppStrings.get(guideKey, widget.lang),
+            key: const Key('nh_oem_battery_guide_body'),
+            style: const TextStyle(fontSize: 11.5, height: 1.45, fontWeight: FontWeight.w500),
+          ),
+          if (_oemGuide.benefitsFromRecentLock) ...[
+            const SizedBox(height: 4),
+            Text(
+              AppStrings.get('nh_recent_lock_tip', widget.lang),
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('nh_open_battery_settings_btn'),
+                onPressed: _openBatterySettings,
+                icon: const Icon(Icons.battery_saver_rounded, size: 15),
+                label: Text(
+                  AppStrings.get('nh_battery_open_btn', widget.lang),
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('nh_open_autostart_settings_btn'),
+                onPressed: _openAutostartSettings,
+                icon: const Icon(Icons.power_settings_new_rounded, size: 15),
+                label: Text(
+                  AppStrings.get('nh_autostart_open_btn', widget.lang),
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/localization/app_strings.dart';
 import '../../../core/services/device_health_service.dart';
 import '../../../core/services/fcm_notification_service.dart';
 import '../../../core/services/server_alert_service.dart';
@@ -33,6 +34,8 @@ class _DeviceHealthCardState extends State<DeviceHealthCard> {
   bool? _localBatteryUnrestricted;
   bool? _localFgsRunning;
   String? _fcmTail;
+  HeartbeatSendStatus _heartbeatStatus = HeartbeatSendStatus.idle;
+  HeartbeatSendResult? _heartbeatResult;
 
   @override
   void initState() {
@@ -93,29 +96,36 @@ class _DeviceHealthCardState extends State<DeviceHealthCard> {
   }
 
   Future<void> _sendHeartbeatNow() async {
-    setState(() => _isSendingPing = true);
+    setState(() {
+      _isSendingPing = true;
+      _heartbeatStatus = HeartbeatSendStatus.sending;
+      _heartbeatResult = null;
+    });
 
     final uid = await ServerAlertService.getEffectiveUserId();
-    final isFa = widget.lang == 'fa' || widget.lang == 'ar' || widget.lang == 'ckb';
-
-    bool ok = false;
-    if (uid.isNotEmpty) {
-      ok = await DeviceHealthService.sendHeartbeat(userId: uid);
-    }
+    final result = await DeviceHealthService.sendHeartbeatDetailed(userId: uid);
+    final newStatus = result.ok ? HeartbeatSendStatus.success : HeartbeatSendStatus.failed;
+    final feedback = DeviceHealthService.formatHeartbeatFeedback(
+      status: newStatus,
+      lang: widget.lang,
+      result: result,
+    );
 
     if (mounted) {
-      setState(() => _isSendingPing = false);
+      setState(() {
+        _isSendingPing = false;
+        _heartbeatStatus = newStatus;
+        _heartbeatResult = result;
+      });
 
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            ok
-                ? (isFa ? '✅ پالس سلامت با موفقیت به سرور ارسال و ثبت شد' : '✅ Health heartbeat sent & recorded on server')
-                : (isFa ? '⚠️ ارسال پالس سلامت ناموفق بود یا کاربر تنظیم نشده است' : '⚠️ Failed to send heartbeat or user missing'),
+            feedback,
             style: const TextStyle(fontSize: 12),
           ),
-          backgroundColor: ok ? AppTokens.positive : AppTokens.negative,
+          backgroundColor: result.ok ? AppTokens.positive : AppTokens.negative,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 3),
         ),
@@ -364,8 +374,8 @@ class _DeviceHealthCardState extends State<DeviceHealthCard> {
                   : const Icon(Icons.favorite_rounded, size: 16),
               label: Text(
                 _isSendingPing
-                    ? (isFa ? 'در حال ارسال پالس...' : 'Sending Pulse...')
-                    : (isFa ? 'ارسال فوری نبض سلامت (Refresh Heartbeat)' : 'Send Heartbeat Ping Now'),
+                    ? AppStrings.get('nh_hb_sending', widget.lang)
+                    : AppStrings.get('nh_hb_send_btn', widget.lang),
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
@@ -378,6 +388,26 @@ class _DeviceHealthCardState extends State<DeviceHealthCard> {
               ),
             ),
           ),
+          if (_heartbeatStatus != HeartbeatSendStatus.idle) ...[
+            const SizedBox(height: 8),
+            Text(
+              DeviceHealthService.formatHeartbeatFeedback(
+                status: _heartbeatStatus,
+                lang: widget.lang,
+                result: _heartbeatResult,
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _heartbeatStatus == HeartbeatSendStatus.success
+                    ? AppTokens.positive
+                    : (_heartbeatStatus == HeartbeatSendStatus.failed
+                        ? AppTokens.negative
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+              ),
+            ),
+          ],
         ],
       ),
     );
