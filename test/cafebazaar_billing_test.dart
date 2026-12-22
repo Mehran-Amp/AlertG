@@ -93,15 +93,10 @@ class _FakePoolakeyGateway implements PoolakeyGateway {
 
 class _RecordingVerifier extends BillingVerificationClient {
   BillingVerifyResult verifyResult;
-  BillingEntitlementResult entitlementResult;
   int verifyCalls = 0;
 
   _RecordingVerifier({
     required this.verifyResult,
-    this.entitlementResult = const BillingEntitlementResult(
-      ok: true,
-      tier: SubscriptionTier.free,
-    ),
   });
 
   @override
@@ -121,7 +116,10 @@ class _RecordingVerifier extends BillingVerificationClient {
   Future<BillingEntitlementResult> fetchEntitlement({
     required String sessionToken,
   }) async =>
-      entitlementResult;
+      const BillingEntitlementResult(
+        ok: true,
+        tier: SubscriptionTier.free,
+      );
 }
 
 void main() {
