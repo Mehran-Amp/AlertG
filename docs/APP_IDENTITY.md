@@ -24,7 +24,7 @@
 | `version_code` | کد نسخه (`versionCode`) | `pubspec.yaml:4` | `35` | تعیین‌نشده |
 | `app_config_package_id` | مقدار پیش‌فرض `APP_PACKAGE_ID` در کد Dart | `lib/core/config.dart:53` | `com.faridamp.pricealarm` | تعیین‌نشده |
 | `app_config_version` | مقدار ثابت `appVersionBuild` در کد Dart | `lib/core/config.dart:46` | `3.7.0+35` | تعیین‌نشده |
-| `firebase_project_id` | شناسه پروژه Firebase (`project_info.project_id`) | `android/app/google-services.json` (خارج از git) | `MISSING_LOCAL` | تعیین‌نشده |
+| `firebase_project_id` | شناسه پروژه Firebase (`project_info.project_id`) | `android/app/google-services.json` (خارج از git) | `alertrade-bdbcb` | تعیین‌نشده |
 | `firebase_package_name` | نام پکیج ثبت‌شده در Firebase (`android_client_info.package_name`) | `android/app/google-services.json` (خارج از git) | `MISSING_LOCAL` | تعیین‌نشده |
 | `support_email` | ایمیل پشتیبانی | `lib/core/config.dart:34`، `docs/privacy_policy.html:2`، `docs/terms.html:2`، `docs/delete_account.html:127` | `mehran.aminpoor@gmail.com` | تعیین‌نشده |
 | `privacy_policy_url` | آدرس صفحه حریم خصوصی (`PRIVACY_POLICY_URL`) | `lib/core/config.dart:20-23` (فایل محلی: `docs/privacy_policy.html`) | `UNSET` | تعیین‌نشده |

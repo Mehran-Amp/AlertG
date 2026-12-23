@@ -127,3 +127,9 @@ device_heartbeat_history.jsonl*
 entitlements.json*
 # Server-editable plan limits & feature flags config
 plans_config.json*
+
+# Android release signing secrets (REL13)
+key.properties
+android/key.properties
+*.jks
+*.keystore

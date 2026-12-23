@@ -83,7 +83,23 @@ $configText   = Read-Utf8Text 'lib/core/config.dart'
 $actual = @{}
 $actual['application_id']        = Get-RegexGroup $gradleText   '(?m)^\s*applicationId\s*=?\s*["'']([^"'']+)["'']'
 $actual['namespace']             = Get-RegexGroup $gradleText   '(?m)^\s*namespace\s*=?\s*["'']([^"'']+)["'']'
-$actual['release_signing']       = Get-RegexGroup $gradleText   '(?s)release\s*\{[^}]*?\bsigningConfig\b\s*=?\s*([A-Za-z0-9_.]+)'
+$releaseSigningRaw = Get-RegexGroup $gradleText '(?s)release\s*\{[^}]*?\bsigningConfig\b\s*=?\s*([A-Za-z0-9_.]+)'
+$usesKeyProps = [bool]($gradleText -and ($gradleText -match 'key\.properties') -and ($gradleText -match 'signingConfigs\.release'))
+$keyPropsPath = 'android/key.properties'
+$keyPropsPresent = Test-Path -LiteralPath $keyPropsPath
+if ($usesKeyProps) {
+    $releaseSigningMode = 'key.properties'
+    $actual['release_signing'] = 'key.properties'
+} elseif ($releaseSigningRaw -eq 'signingConfigs.debug') {
+    $releaseSigningMode = 'debug'
+    $actual['release_signing'] = 'signingConfigs.debug'
+} elseif ($releaseSigningRaw) {
+    $releaseSigningMode = $releaseSigningRaw
+    $actual['release_signing'] = $releaseSigningRaw
+} else {
+    $releaseSigningMode = 'unknown'
+    $actual['release_signing'] = $null
+}
 $actual['manifest_package']      = Get-RegexGroup $manifestText 'package\s*=\s*"([^"]+)"'
 $actual['android_label']         = Get-RegexGroup $manifestText 'android:label\s*=\s*"([^"]+)"'
 $actual['strings_app_name']      = Get-RegexGroup $stringsText  '<string\s+name="app_name">\s*([^<]+?)\s*</string>'
@@ -180,6 +196,8 @@ foreach ($k in $keysToCheck) {
     } elseif (-not $docVal -or -not $liveVal) {
         $status = 'MISSING'
         $missing++
+    } elseif ($k -eq 'firebase_project_id' -and $gsPresent -and $docVal -ne 'MISSING_LOCAL' -and $docVal -eq $liveVal) {
+        $status = 'OK_LOCAL'
     } elseif ($docVal -ne $liveVal) {
         # If local google-services.json exists while doc intentionally says MISSING_LOCAL, flag as INFO/DIFF only if package mismatches applicationId.
         if ($k -eq 'firebase_project_id' -and $docVal -eq 'MISSING_LOCAL' -and $gsPresent) {
@@ -212,8 +230,10 @@ if ($actual['manifest_package'] -and $actual['manifest_package'] -like 'com.exam
 if ($actual['application_id'] -and $actual['namespace'] -and $actual['application_id'] -ne $actual['namespace']) {
     $warnings += "applicationId ($($actual['application_id'])) != namespace ($($actual['namespace']))"
 }
-if ($actual['release_signing'] -and $actual['release_signing'] -eq 'signingConfigs.debug') {
-    $warnings += "release build still uses signingConfigs.debug (pending REL13)"
+if ($releaseSigningMode -eq 'debug') {
+    $warnings += "release build still uses signingConfigs.debug (pending REL13 PR merge)"
+} elseif ($releaseSigningMode -eq 'key.properties' -and -not $keyPropsPresent) {
+    $warnings += "release build uses key.properties, but android/key.properties is not present locally (release builds will fail as intended)"
 }
 if ($actual['version'] -and $actual['app_config_version'] -and $actual['version'] -ne $actual['app_config_version']) {
     $warnings += "pubspec version ($($actual['version'])) != AppConfig.appVersionBuild ($($actual['app_config_version']))"
@@ -226,10 +246,30 @@ if ($gsPresent -and $actual['application_id'] -and -not ($gsPackages -contains $
 }
 $warns = $warnings.Count
 
+# Check git tracking for signing secret files (names only; NEVER read or print contents)
+$trackedSigningSecrets = @()
+$gitCheckStatus = 'SKIP'
+$trackedFiles = @(git ls-files 2>$null)
+if ($LASTEXITCODE -eq 0 -and $trackedFiles.Count -gt 0) {
+    $gitCheckStatus = 'OK'
+    $trackedSigningSecrets = @($trackedFiles | Where-Object {
+        ($_ -match '(^|/)key\.properties$') -or ($_ -match '\.(jks|keystore)$')
+    })
+    if ($trackedSigningSecrets.Count -gt 0) {
+        $gitCheckStatus = 'FAIL'
+    }
+}
+
 if ($Quiet) {
     $gsNote = $(if ($gsPresent) { "google-services.json present ($gsProjectId)" } else { 'google-services.json absent' })
-    $state = $(if ($diffs -eq 0 -and $missing -eq 0) { 'OK' } else { 'DIFF' })
-    Write-Output "identity-doc : $state ($diffs diff, $missing missing, $warns warn; $gsNote)"
+    $signNote = $(if ($releaseSigningMode -eq 'key.properties') {
+        "signing=key.properties ($(if ($keyPropsPresent) { 'present' } else { 'absent' }))"
+    } else {
+        "signing=$releaseSigningMode"
+    })
+    $state = $(if ($gitCheckStatus -eq 'FAIL') { 'FAIL' } elseif ($diffs -eq 0 -and $missing -eq 0) { 'OK' } else { 'DIFF' })
+    $secretNote = $(if ($gitCheckStatus -eq 'FAIL') { "; TRACKED_SIGNING_SECRET=$($trackedSigningSecrets.Count)" } else { '' })
+    Write-Output "identity-doc : $state ($diffs diff, $missing missing, $warns warn; $signNote; $gsNote$secretNote)"
 } else {
     Write-Host '=== App Identity Check (read-only) ==='
     Write-Host "Doc: $DocPath"
@@ -240,6 +280,17 @@ if ($Quiet) {
         } else {
             Write-Host "$tag $($r.Key) : $($r.Actual)"
         }
+    }
+    $kpStatus = $(if ($keyPropsPresent) { 'present locally (gitignored)' } else { 'not present locally (gitignored)' })
+    Write-Host ''
+    Write-Host "release_signing_mode : $releaseSigningMode (android/key.properties: $kpStatus)"
+    if ($gitCheckStatus -eq 'FAIL') {
+        Write-Host "[FAIL] Tracked signing secret file(s) found in git (names only):"
+        foreach ($f in $trackedSigningSecrets) { Write-Host "  [FAIL] $f" }
+    } elseif ($gitCheckStatus -eq 'OK') {
+        Write-Host '[OK]   git signing secrets : no key.properties / *.jks / *.keystore tracked'
+    } else {
+        Write-Host '[SKIP] git signing secrets : git ls-files unavailable'
     }
     if ($warnings.Count -gt 0) {
         Write-Host ''
@@ -252,5 +303,6 @@ if ($Quiet) {
     Write-Host "Summary: $diffs diff, $missing missing, $warns warning(s)."
 }
 
+if ($gitCheckStatus -eq 'FAIL') { exit 1 }
 if ($Strict -and ($diffs -gt 0 -or $missing -gt 0)) { exit 1 }
 exit 0
