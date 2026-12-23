@@ -20,7 +20,7 @@ from app.markets.crypto_registry import get_supported_exchange_ids, get_crypto_e
 from app.markets.crypto_catalog import get_exchange_adapter
 from app.notifier.telegram import notify_admin_telegram
 
-logger = logging.getLogger("signalalert.crypto_selftest")
+logger = logging.getLogger("anipricealert.crypto_selftest")
 
 # In-memory storage of the latest self-test execution result
 _LATEST_SELFTEST_RESULT: Dict[str, Any] = {

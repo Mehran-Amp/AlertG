@@ -21,7 +21,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import app.config as _app_config
 
-logger = logging.getLogger("signalalert.plans_config")
+logger = logging.getLogger("anipricealert.plans_config")
 
 VALID_TIERS = ("free", "plus", "premium")
 

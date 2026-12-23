@@ -1,0 +1,20 @@
+--- a/check.ps1
++++ b/check.ps1
+@@ -220,6 +220,17 @@
+     $summary += '[SKIP] secrets  : not selected'
+ }
+ 
++# ---------------- 4b) brand gate (REL15d) ----------------
++if (Test-Path 'scripts/check_brand.ps1') {
++    & '.\scripts\check_brand.ps1' -Fail | Out-Null
++    if ($LASTEXITCODE -ne 0) {
++        $allGreen = $false
++        $summary += '[FAIL] brand    : legacy brand string(s) found (run scripts/check_brand.ps1 -Detail)'
++    } else {
++        $summary += '[OK]   brand    : check_brand.ps1 -Fail passed (0 legacy hits)'
++    }
++}
++
+ # ---------------- 5) summary ----------------
+ $timer.Stop()
+ $secs = [int]$timer.Elapsed.TotalSeconds

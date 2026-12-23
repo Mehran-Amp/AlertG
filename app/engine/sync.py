@@ -15,7 +15,7 @@ from app.config import (
 )
 
 WIKIPEDIA_SP500_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
-USER_AGENT = "ANIPriceAlertSeedBot/3.2.0 (contact: admin@signalalert.internal)"
+USER_AGENT = "ANIPriceAlertSeedBot/3.2.0 (contact: admin@anipricealert.internal)"
 DELIST_CONSECUTIVE_FAILURES_THRESHOLD = 3
 
 def get_catalog_file() -> str:

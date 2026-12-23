@@ -30,7 +30,7 @@ void main() {
   late Directory tempTestDir;
 
   setUpAll(() {
-    tempTestDir = Directory.systemTemp.createTempSync('alertg_phase10_test_');
+    tempTestDir = Directory.systemTemp.createTempSync('anipricealert_phase10_test_');
     CryptoCatalogService.instance.testCacheDir = tempTestDir;
   });
 

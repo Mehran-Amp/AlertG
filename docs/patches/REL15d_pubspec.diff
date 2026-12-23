@@ -1,0 +1,8 @@
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,4 +1,4 @@
+-name: bitcoin_checker
++name: anipricealert
+ description: "A production-grade, real-time financial market alert application in Flutter."
+ publish_to: 'none'
+ version: 3.7.0+35

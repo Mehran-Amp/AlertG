@@ -61,7 +61,7 @@ def _isolate_ac4b(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "API_KEY", TEST_API_KEY)
     monkeypatch.setattr(config, "AUTH_ENFORCE", True)
     monkeypatch.setattr(config, "GOOGLE_CLIENT_IDS", [GOOGLE_CLIENT_ID])
-    monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "alertg_test_bot")
+    monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "anipricealert_test_bot")
     monkeypatch.setattr(config, "CRYPTO_VALIDATE_ALERTS", "false")
     monkeypatch.setattr(security, "API_KEY", TEST_API_KEY)
     monkeypatch.setattr(storage, "ALERTS_DB", [])

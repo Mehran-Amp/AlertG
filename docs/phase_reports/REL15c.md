@@ -132,7 +132,7 @@
 | **PC `check_brand.ps1`** | **OK** — `1560 → 1168` (`Bitcoin Checker = 0`؛ باقی‌مانده‌ها فقط PR-gated / مسیر واقعی سرور / `REL15d` / سوابق تاریخی / `metadata.json` / `docs/patches/`) |
 | **پاریتی ۱۰ زبان Flutter (`lib/core/localization/locales/*.dart`)** | **OK** — 10 زبان، **670 کلید یکسان**، 0 اختلاف |
 | **پاریتی ۱۰ زبان سرور (`app/i18n.py`)** | **OK** — 10 زبان، **68 کلید یکسان**، 0 برند قدیمی |
-| **صحت patchهای PR-gated (`REL15c_telegram.diff`, `REL15c_server.diff`)** | **OK** — بازسازی خط‌به‌بایت در کانتینر تأیید شد؛ `git apply --check` روی PC هنوز گزارش نشده است |
+| **صحت patchهای PR-gated (`REL15c_telegram.diff`, `REL15c_server.diff`)** | **OK** — بازسازی بایت‌به‌بایت در کانتینر و `git apply --check` روی PC هر دو بدون خطا تأیید شدند |
 
 ---
 

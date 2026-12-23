@@ -20,7 +20,7 @@ from app.markets.crypto_registry import (
 )
 from app.markets.crypto_catalog import resolve_pair
 
-logger = logging.getLogger("signalalert.crypto_validation")
+logger = logging.getLogger("anipricealert.crypto_validation")
 
 # Non-crypto exchanges that are handled by other market subsystems
 NON_CRYPTO_EXCHANGES = frozenset({

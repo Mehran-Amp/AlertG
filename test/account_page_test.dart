@@ -113,7 +113,7 @@ void main() {
   late Directory activeDocsDir;
 
   setUpAll(() {
-    rootTempDir = Directory.systemTemp.createTempSync('alertg_ac6b_test_');
+    rootTempDir = Directory.systemTemp.createTempSync('anipricealert_ac6b_test_');
     activeDocsDir = rootTempDir.createTempSync('docs_init_');
 
     final messenger =

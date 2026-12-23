@@ -5,9 +5,9 @@ Verifies:
 1. Exact UTC parsing of `last_modified` ('Month DD, YYYY HH:MM', e.g. 'December 02, 2026 09:10') with fake clock.
 2. Safe `None` return (no exceptions) for missing, malformed, or non-dict payloads.
 3. Rate-limited `[Bonbast][freshness]` logging (at most once per 180 seconds) on the
-   `signalalert.bonbast` logger (captured via `caplog` at `INFO` level) and cache update in
+   `anipricealert.bonbast` logger (captured via `caplog` at `INFO` level) and cache update in
    `IRAN_MARKET_CACHE['bonbast_age']` / `IRAN_MARKET_CACHE['__bonbast_age__']`.
-4. `WARN` level + `stale=true` when `age_s > 1800` (e.g. `age_s=2000`) on `signalalert.bonbast`.
+4. `WARN` level + `stale=true` when `age_s > 1800` (e.g. `age_s=2000`) on `anipricealert.bonbast`.
 5. Zero change in `compute_bonbast_symbol_price` and `fetch_iran` output (even when `age_s > 1800`).
 """
 import asyncio
@@ -66,7 +66,7 @@ def test_02_returns_none_for_missing_or_malformed_without_raising():
     assert bonbast_data_age_seconds(["not", "a", "dict"], now_utc=fake_now_dt) is None  # type: ignore[arg-type]
 
 
-def test_03_logs_at_most_once_per_180_seconds_on_signalalert_bonbast_logger(caplog):
+def test_03_logs_at_most_once_per_180_seconds_on_anipricealert_bonbast_logger(caplog):
     bb_map = {
         "usd1": "70500",
         "last_modified": "December 02, 2026 09:10",
@@ -74,7 +74,7 @@ def test_03_logs_at_most_once_per_180_seconds_on_signalalert_bonbast_logger(capl
     base_dt = datetime(2026, 12, 2, 9, 12, 0, tzinfo=timezone.utc)  # age = 120s
     t0 = 1_000_000.0
 
-    with caplog.at_level(logging.INFO, logger="signalalert.bonbast"):
+    with caplog.at_level(logging.INFO, logger="anipricealert.bonbast"):
         age1 = _record_bonbast_freshness(bb_map, now_utc=base_dt, mono_now=t0)
         # Second call 60s later (< 180s): cache updates, no new log line emitted
         age2 = _record_bonbast_freshness(
@@ -102,7 +102,7 @@ def test_03_logs_at_most_once_per_180_seconds_on_signalalert_bonbast_logger(capl
     assert IRAN_MARKET_CACHE.get("bonbast_age") == 300.0
     assert IRAN_MARKET_CACHE.get("__bonbast_age__") == 300.0
 
-    records = [r for r in caplog.records if r.name == "signalalert.bonbast" and "[Bonbast][freshness]" in r.getMessage()]
+    records = [r for r in caplog.records if r.name == "anipricealert.bonbast" and "[Bonbast][freshness]" in r.getMessage()]
     assert len(records) == 2
     assert records[0].levelno == logging.INFO
     assert 'age_s=120' in records[0].getMessage()
@@ -112,7 +112,7 @@ def test_03_logs_at_most_once_per_180_seconds_on_signalalert_bonbast_logger(capl
     assert 'age_s=300' in records[1].getMessage()
 
 
-def test_04_warns_with_stale_true_when_age_exceeds_1800s_on_signalalert_bonbast_logger(caplog):
+def test_04_warns_with_stale_true_when_age_exceeds_1800s_on_anipricealert_bonbast_logger(caplog):
     # 09:10:00 + 2000s (33m 20s) = 09:43:20 UTC
     bb_map = {
         "usd1": "70500",
@@ -120,14 +120,14 @@ def test_04_warns_with_stale_true_when_age_exceeds_1800s_on_signalalert_bonbast_
     }
     now_dt = datetime(2026, 12, 2, 9, 43, 20, tzinfo=timezone.utc)
 
-    with caplog.at_level(logging.INFO, logger="signalalert.bonbast"):
+    with caplog.at_level(logging.INFO, logger="anipricealert.bonbast"):
         age = _record_bonbast_freshness(bb_map, now_utc=now_dt, mono_now=2_000_000.0)
 
     assert age == 2000.0
     assert IRAN_MARKET_CACHE.get("bonbast_age") == 2000.0
     assert IRAN_MARKET_CACHE.get("__bonbast_age__") == 2000.0
 
-    records = [r for r in caplog.records if r.name == "signalalert.bonbast"]
+    records = [r for r in caplog.records if r.name == "anipricealert.bonbast"]
     assert len(records) == 1
     assert records[0].levelno == logging.WARNING
     msg = records[0].getMessage()

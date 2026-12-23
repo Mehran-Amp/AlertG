@@ -30,7 +30,7 @@ try:
 except ImportError:
     def is_stream_active_and_healthy(ex: str) -> bool: return False
 
-logger = logging.getLogger("signalalert.crypto_poller")
+logger = logging.getLogger("anipricealert.crypto_poller")
 
 # Configured default poll cadences (seconds per bulk fetch)
 # Kept safely at or below 50% of each exchange's documented rate limits.

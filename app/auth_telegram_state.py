@@ -23,7 +23,7 @@ from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 import app.config as config
 
-logger = logging.getLogger("signalalert.auth_telegram")
+logger = logging.getLogger("anipricealert.auth_telegram")
 
 DEFAULT_NONCE_TTL_SECONDS = 600
 _MAX_NONCE_LEN = 64

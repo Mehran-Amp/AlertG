@@ -49,7 +49,7 @@ def test_app_version_endpoint_per_store_overrides(monkeypatch):
     monkeypatch.setenv("APP_RELEASE_BUILD_CAFEBAZAAR", "37")
     monkeypatch.setenv("APP_RELEASE_BUILD_GOOGLEPLAY", "35")
     monkeypatch.setenv("APP_STORE_URL_APPSTORE", "https://apps.apple.com/app/id123456789")
-    monkeypatch.setenv("APP_SHARE_URL", "https://aegkala.com/alertg")
+    monkeypatch.setenv("APP_SHARE_URL", "https://aegkala.com/anipricealert")
     monkeypatch.setenv("APP_UPDATE_NOTES_FA", "بهبود سرعت رادار و رفع باگ‌ها")
     monkeypatch.setenv("APP_UPDATE_NOTES_EN", "Faster radar & bug fixes")
 
@@ -57,7 +57,7 @@ def test_app_version_endpoint_per_store_overrides(monkeypatch):
     res = client.get("/api/app-version")
     assert res.status_code == 200
     data = res.json()
-    assert data["share_url"] == "https://aegkala.com/alertg"
+    assert data["share_url"] == "https://aegkala.com/anipricealert"
     assert data["release_notes"]["fa"] == "بهبود سرعت رادار و رفع باگ‌ها"
     assert data["release_notes"]["en"] == "Faster radar & bug fixes"
 

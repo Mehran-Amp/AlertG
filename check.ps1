@@ -21,7 +21,7 @@
       4. secrets  : no secret/key files may be tracked by git (google-services.json, serviceAccountKey.json,
                     .env, key.properties, *.jks, *.keystore)
       then a short GREEN / RED summary; exit code 0 = green, 1 = red, 2 = could not run.
-  The summary is also saved to %TEMP%\alertg_last_check_pc.txt.
+  The summary is also saved to %TEMP%\anipricealert_last_check_pc.txt.
   It never deletes, resets, stashes or edits your files, and never prints file contents.
   The server counterpart is scripts/check_server.sh (same step names, same RESULT line).
 #>
@@ -36,9 +36,9 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $timer = [System.Diagnostics.Stopwatch]::StartNew()
-$logAnalyze = Join-Path $env:TEMP 'alertg_check_analyze.log'
-$logTest    = Join-Path $env:TEMP 'alertg_check_test.log'
-$logSummary = Join-Path $env:TEMP 'alertg_last_check_pc.txt'
+$logAnalyze = Join-Path $env:TEMP 'anipricealert_check_analyze.log'
+$logTest    = Join-Path $env:TEMP 'anipricealert_check_test.log'
+$logSummary = Join-Path $env:TEMP 'anipricealert_last_check_pc.txt'
 $allGreen   = $true
 $summary    = @()
 $problems   = @()

@@ -34,7 +34,7 @@ from app.markets.crypto_registry import (
     is_supported_crypto_exchange,
 )
 
-logger = logging.getLogger("signalalert.crypto_catalog")
+logger = logging.getLogger("anipricealert.crypto_catalog")
 logger.setLevel(logging.INFO)
 
 

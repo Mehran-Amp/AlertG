@@ -36,7 +36,7 @@ from app.state import _db_lock
 from app.storage import save_alerts_to_disk_async
 from app.storage_transfer import hash_token, record_transfer, reset_cache_for_testing
 
-logger = logging.getLogger("signalalert.transfer")
+logger = logging.getLogger("anipricealert.transfer")
 
 router = APIRouter()
 

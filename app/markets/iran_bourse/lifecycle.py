@@ -7,7 +7,7 @@ Called with a FULL gateway snapshot (changes?since=0), never with a partial one.
 import logging
 from typing import Any, Iterable, List, Set
 
-logger = logging.getLogger("signalalert.iran_bourse")
+logger = logging.getLogger("anipricealert.iran_bourse")
 
 MIN_FULL_SNAPSHOT = 500          # a "full" list smaller than this is treated as a broken reload
 

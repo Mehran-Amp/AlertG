@@ -27,7 +27,7 @@ class BitgetExchange implements Exchange {
               receiveTimeout: const Duration(seconds: 8),
               headers: {
                 'Accept': 'application/json',
-                'User-Agent': 'Mozilla/5.0 (Alarmer/1.0)',
+                'User-Agent': 'Mozilla/5.0 (ANIPriceAlert/1.0)',
               },
             )),
         _serverFirst = serverFirst ?? kBitgetServerFirst;

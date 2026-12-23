@@ -29,7 +29,7 @@ except ImportError:
     async def run_in_threadpool(func, *args, **kwargs):
         return await asyncio.to_thread(func, *args, **kwargs)
 
-logger = logging.getLogger("signalalert.auth")
+logger = logging.getLogger("anipricealert.auth")
 
 router = APIRouter()
 

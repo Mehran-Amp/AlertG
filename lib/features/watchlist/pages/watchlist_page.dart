@@ -24,7 +24,7 @@ import '../../market_events/widgets/market_event_banner.dart';
 import '../utils/check_now_feedback_helper.dart';
 import 'create_alert_flow.dart';
 
-/// The Main Screen of Alarmer: Personal Price Alerts.
+/// The Main Screen of ANI PriceAlert: Personal Price Alerts.
 /// Highlights the latest checked price prominently (large and bold).
 /// Supports full tap-to-edit and a 100% reliable in-app floating undo toast.
 class TargetProgressState {

@@ -30,7 +30,7 @@ void main() {
   final List<String> launchedUrls = <String>[];
 
   setUpAll(() {
-    tempDir = Directory.systemTemp.createTempSync('alertg_ac7b_test_');
+    tempDir = Directory.systemTemp.createTempSync('anipricealert_ac7b_test_');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(pathProviderChannel, (call) async {
       if (call.method == 'getApplicationDocumentsDirectory') {
@@ -187,9 +187,9 @@ void main() {
         await tester.pumpWidget(
           wrap(
             const SettingsPage(
-              privacyPolicyUrlOverride: 'https://aegkala.com/alertg/privacy',
-              termsUrlOverride: 'https://aegkala.com/alertg/terms',
-              deleteAccountUrlOverride: 'https://aegkala.com/alertg/delete-account',
+              privacyPolicyUrlOverride: 'https://aegkala.com/anipricealert/privacy',
+              termsUrlOverride: 'https://aegkala.com/anipricealert/terms',
+              deleteAccountUrlOverride: 'https://aegkala.com/anipricealert/delete-account',
             ),
           ),
         );
@@ -211,7 +211,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           launchedUrls,
-          equals(['https://aegkala.com/alertg/delete-account']),
+          equals(['https://aegkala.com/anipricealert/delete-account']),
         );
       },
     );

@@ -33,7 +33,7 @@ from app.security import API_DEP
 from app.storage import save_alerts_to_disk_async
 from app.storage_transfer import erase_transfer_records_for_token, hash_token
 
-logger = logging.getLogger("signalalert.device_erase")
+logger = logging.getLogger("anipricealert.device_erase")
 
 router = APIRouter()
 

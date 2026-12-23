@@ -79,7 +79,7 @@ class TestPhase26aAnd26bMonitor(unittest.TestCase):
             outage_threshold_seconds=600.0,
         )
 
-        with self.assertLogs("signalalert.iran_bourse", level=logging.INFO) as cm:
+        with self.assertLogs("anipricealert.iran_bourse", level=logging.INFO) as cm:
             res = self._run(mon.check_once())
 
         self.assertEqual(len(cm.output), 1)

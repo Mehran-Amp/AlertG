@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Semantic Design Tokens for Alarmer.
+/// Semantic Design Tokens for ANI PriceAlert.
 /// Colors and text styles adapt to the active Material 3 theme.
 abstract class AppTokens {
   // Brand Accents

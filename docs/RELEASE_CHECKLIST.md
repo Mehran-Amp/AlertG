@@ -19,18 +19,18 @@ Audit-verified against `android/app/build.gradle`, `android/settings.gradle`, `a
 Today `release` builds are signed with the **debug keystore** — Google Play, Cafe Bazaar, and Myket reject debug-signed APKs/AABs.
 
 ### Steps before first release build:
-1. **Generate an upload/release keystore (outside the git repo, e.g. `%USERPROFILE%\keys\alertg-upload.jks`):**
+1. **Generate an upload/release keystore (outside the git repo, e.g. `%USERPROFILE%\keys\anipricealert-upload.jks`):**
    ```powershell
-   keytool -genkey -v -keystore "$env:USERPROFILE\keys\alertg-upload.jks" `
-     -keyalg RSA -keysize 2048 -validity 10000 -alias alertg_release
+   keytool -genkey -v -keystore "$env:USERPROFILE\keys\anipricealert-upload.jks" `
+     -keyalg RSA -keysize 2048 -validity 10000 -alias anipricealert_release
    ```
 2. **Back up the keystore + passwords immediately in at least 2 offline/encrypted locations** (password manager + offline USB). Losing this key prevents future updates on Cafe Bazaar/Myket (and requires Play App Signing upload-key reset on Google Play).
 3. **Create git-ignored `android/key.properties`:**
    ```properties
    storePassword=<KEYSTORE_PASSWORD>
    keyPassword=<KEY_PASSWORD>
-   keyAlias=alertg_release
-   storeFile=C:/Users/<YOU>/keys/alertg-upload.jks
+   keyAlias=anipricealert_release
+   storeFile=C:/Users/<YOU>/keys/anipricealert-upload.jks
    ```
 4. **Confirm `.gitignore` ignores `*.jks`, `*.keystore`, and `android/key.properties`**, then wire `signingConfigs.release` in `android/app/build.gradle` before building the store bundle.
 5. **Firebase SHA fingerprints:** Once generated, run `keytool -list -v -keystore ...` and add the **release** SHA-1 / SHA-256 (plus Google Play App Signing SHA-1 if enrolled in Play App Signing) in Firebase Console → Project Settings → Android App, then re-download `android/app/google-services.json`.
@@ -42,7 +42,7 @@ Today `release` builds are signed with the **debug keystore** — Google Play, C
 1. **Bump version consistently in BOTH files:**
    - `pubspec.yaml:4`: `version: 3.7.0+35` → increment versionName & build number (e.g. `3.7.0+36` or `3.8.0+36`).
    - `lib/core/config.dart:34`: `static const String appVersionBuild = '3.7.0+35';` → **must match `pubspec.yaml`** (shown in Settings → About).
-   - **Important (applicationId check):** `android/app/build.gradle:31,46` currently uses `com.example.bitcoin_checker`. Confirm whether you intend to publish under `com.example.bitcoin_checker` (which Google Play allows as long as unique, though Cafe Bazaar/Play prefer your own domain like `ir.aegkala.alertg`) — changing `applicationId` requires updating Firebase `google-services.json` + AndroidManifest/FileProvider/MethodChannel references. Decide **before** the very first store upload (cannot be changed after publishing!).
+   - **Important (applicationId check):** `android/app/build.gradle:31,46` currently uses `com.example.bitcoin_checker`. Confirm whether you intend to publish under `com.example.bitcoin_checker` (which Google Play allows as long as unique, though Cafe Bazaar/Play prefer your own domain like `com.faridamp.anipricealert`) — changing `applicationId` requires updating Firebase `google-services.json` + AndroidManifest/FileProvider/MethodChannel references. Decide **before** the very first store upload (cannot be changed after publishing!).
 2. **Subscription Paywall Flag (`ENFORCE_SUBSCRIPTION`):**
    - `lib/features/subscription/services/subscription_policy.dart:10-11` defaults to **`false`** (`kSubscriptionPaywallEnforced = false`).
    - **Keep `ENFORCE_SUBSCRIPTION=false`** (do not pass `true`) for v1 release so pricing/buy UI stays hidden per Phase A4 and Master Plan §2.

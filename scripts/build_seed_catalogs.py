@@ -30,7 +30,7 @@ import html
 
 SEED_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seed")
 WIKIPEDIA_SP500_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
-USER_AGENT = "ANIPriceAlertSeedBot/3.2.0 (contact: admin@signalalert.internal)"
+USER_AGENT = "ANIPriceAlertSeedBot/3.2.0 (contact: admin@anipricealert.internal)"
 
 ALLOWED_PROVIDERS = {"yahoo", "finnhub", "twelve_data", "fred"}
 VALID_ASSET_CLASSES = {"stock", "etf", "forex", "index", "commodity", "bond", "macro"}

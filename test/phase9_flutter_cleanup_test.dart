@@ -101,7 +101,7 @@ void main() {
   late Directory tempTestDir;
 
   setUpAll(() {
-    tempTestDir = Directory.systemTemp.createTempSync('alertg_phase9_test_');
+    tempTestDir = Directory.systemTemp.createTempSync('anipricealert_phase9_test_');
   });
 
   tearDownAll(() {

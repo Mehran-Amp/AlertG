@@ -1,0 +1,20 @@
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -68,7 +68,7 @@
+ // --- end release keystore signing guard ---
+ 
+ android {
+-    namespace = "com.example.bitcoin_checker"
++    namespace = "com.faridamp.anipricealert"
+     compileSdk = flutter.compileSdkVersion
+     ndkVersion = flutter.ndkVersion
+ 
+@@ -83,7 +83,7 @@
+     }
+ 
+     defaultConfig {
+-        applicationId = "com.faridamp.pricealarm"
++        applicationId = "com.faridamp.anipricealert"
+         minSdk = 24
+         targetSdk = flutter.targetSdkVersion
+         versionCode = flutter.versionCode

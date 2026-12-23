@@ -413,7 +413,7 @@ const Map<String, String> stringsRu = {
   'telegram_save_btn': 'Сохранить и подключить',
   'telegram_test_btn': 'Отправить тест',
   'test_alert_body': 'Звук и уведомление успешно сработали на вашем устройстве!',
-  'test_alert_title': 'Тестовое Уведомление Alarmer',
+  'test_alert_title': 'Тестовое Уведомление ANI PriceAlert',
   'test_sound_button': '🔔 Тест Звука и Уведомления',
   'theme_and_colors': 'Тема и Цвета',
   'theme_dark_gold': '👑 Роскошное Титановое Золото',

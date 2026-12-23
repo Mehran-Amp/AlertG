@@ -15,7 +15,7 @@ void main() {
   late Directory testDir;
 
   setUpAll(() {
-    testDir = Directory.systemTemp.createTempSync('alertg_baseline_test_');
+    testDir = Directory.systemTemp.createTempSync('anipricealert_baseline_test_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),

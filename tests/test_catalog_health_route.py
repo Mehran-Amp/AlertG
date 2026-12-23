@@ -129,7 +129,7 @@ class TestCatalogHealthRoute(unittest.TestCase):
     """Tests for Phase CS4: Dynamic Crypto Catalog Health Visibility."""
 
     def setUp(self):
-        self.test_dir = tempfile.mkdtemp(prefix="alertg_health_test_")
+        self.test_dir = tempfile.mkdtemp(prefix="anipricealert_health_test_")
         self.now_ts = int(time.time())
 
     def tearDown(self):

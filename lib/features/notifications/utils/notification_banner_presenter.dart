@@ -732,7 +732,7 @@ class NotificationBannerPresenter {
         return '智能价格雷达';
       case 'en':
       default:
-        return 'Alarmer Pro';
+        return 'ANI PriceAlert';
     }
   }
 

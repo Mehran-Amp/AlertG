@@ -413,7 +413,7 @@ const Map<String, String> stringsZh = {
   'telegram_save_btn': '保存并连接',
   'telegram_test_btn': '发送测试消息',
   'test_alert_body': '声音和通知已在您的设备上成功触发！',
-  'test_alert_title': 'Alarmer 测试通知',
+  'test_alert_title': 'ANI PriceAlert 测试通知',
   'test_sound_button': '🔔 测试报警声音与通知',
   'theme_and_colors': '主题与配色',
   'theme_dark_gold': '👑 奢华钛金 (Luxury Gold)',

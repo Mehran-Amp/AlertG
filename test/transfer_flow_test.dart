@@ -63,7 +63,7 @@ void main() {
   String? lastClipboardText;
 
   setUpAll(() {
-    rootTempDir = Directory.systemTemp.createTempSync('alertg_transfer_test_');
+    rootTempDir = Directory.systemTemp.createTempSync('anipricealert_transfer_test_');
     activeDocsDir = rootTempDir.createTempSync('docs_init_');
 
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

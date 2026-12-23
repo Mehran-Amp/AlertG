@@ -1367,7 +1367,7 @@ class NativeWidgetSyncService {
       final payload = {
         'activeCount': activeCount,
         'hitCount': hitCount,
-        'title': 'Alarmer Pro',
+        'title': 'ANI PriceAlert',
         'subtitle': subtitle,
         'refreshText': '⟳ بروزرسانی',
         'lastUpdated': timeNow,

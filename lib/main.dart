@@ -161,7 +161,7 @@ void main() async {
     settingsService: settingsService,
   )..start();
 
-  runApp(BitcoinCheckerApp(
+  runApp(AniPriceAlertApp(
     exchangeRegistry: exchangeRegistry,
     alertRuleRepository: alertRuleRepository,
     notificationRepository: notificationRepository,
@@ -172,7 +172,7 @@ void main() async {
 }
 
 /// Root Application Widget with Global Repository & BLoC Dependency Injection
-class BitcoinCheckerApp extends StatelessWidget {
+class AniPriceAlertApp extends StatelessWidget {
   final ExchangeRegistry exchangeRegistry;
   final JsonAlertRuleRepository alertRuleRepository;
   final NotificationRepository notificationRepository;
@@ -180,7 +180,7 @@ class BitcoinCheckerApp extends StatelessWidget {
   final SchedulerService schedulerService;
   final NotificationService notificationService;
 
-  const BitcoinCheckerApp({
+  const AniPriceAlertApp({
     super.key,
     required this.exchangeRegistry,
     required this.alertRuleRepository,
@@ -218,7 +218,7 @@ class BitcoinCheckerApp extends StatelessWidget {
               final lang = settingsService.settings.language;
               final isRtl = AppStrings.isRtl(lang);
               return MaterialApp(
-                title: 'Alarmer',
+                title: 'ANI PriceAlert',
                 debugShowCheckedModeBanner: false,
                 themeMode: isLight ? ThemeMode.light : ThemeMode.dark,
                 theme: settingsService.settings.buildThemeData(),

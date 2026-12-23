@@ -32,7 +32,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import app.config as _app_config
 
-logger = logging.getLogger("signalalert.billing")
+logger = logging.getLogger("anipricealert.billing")
 
 CAFEBAZAAR_BASE_URL = "https://pardakht.cafebazaar.ir"
 DEFAULT_PACKAGE_NAME = "com.faridamp.anipricealert"

@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Optional, Set, Tuple
 
-logger = logging.getLogger("signalalert.ops")
+logger = logging.getLogger("anipricealert.ops")
 
 DEFAULT_DISK_QUOTA_BYTES = 2_900_000_000
 DEFAULT_CHECK_INTERVAL_SECONDS = 600.0

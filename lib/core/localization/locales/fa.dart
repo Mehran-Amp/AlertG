@@ -413,7 +413,7 @@ const Map<String, String> stringsFa = {
   'telegram_save_btn': 'ذخیره و اتصال',
   'telegram_test_btn': 'ارسال پیام تستی',
   'test_alert_body': 'صدا و اعلان تستی با موفقیت روی دستگاه شما به صدا درآمد!',
-  'test_alert_title': 'تست سامانه هشدار Alarmer',
+  'test_alert_title': 'تست سامانه هشدار ANI PriceAlert',
   'test_sound_button': '🔔 تست صدای آلارم و نوتیفیکیشن',
   'theme_and_colors': 'پوسته و رنگ‌بندی',
   'theme_dark_gold': '👑 تیتانیوم طلایی اشرافی (لوکس)',

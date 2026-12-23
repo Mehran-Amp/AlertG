@@ -62,7 +62,7 @@ class TestDiskQuotaMonitor(unittest.TestCase):
             self.assertTrue((sub / "b.bin").exists())
 
     def test_measure_directory_bytes_missing_path_never_raises(self):
-        total = measure_directory_bytes("/nonexistent/path/that/does/not/exist/alertg_a1")
+        total = measure_directory_bytes("/nonexistent/path/that/does/not/exist/anipricealert_a1")
         self.assertEqual(total, 0)
 
     def test_default_env_works_with_no_config(self):
@@ -102,7 +102,7 @@ class TestDiskQuotaMonitor(unittest.TestCase):
                 clock=clk,
             )
 
-            with self.assertLogs("signalalert.ops", level=logging.INFO) as cm:
+            with self.assertLogs("anipricealert.ops", level=logging.INFO) as cm:
                 r1 = self._run(mon.check_once())
 
             self.assertTrue(r1["ok"])

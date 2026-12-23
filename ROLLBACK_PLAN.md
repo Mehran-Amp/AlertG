@@ -55,14 +55,14 @@
 1. **بازگشت به ایمیج / برچسب پایدار قبلی**:
    ```bash
    # در Google Cloud Run:
-   gcloud run services update-traffic signalalert-engine \
-       --to-revisions=signalalert-engine-v2-10-0=100 \
+   gcloud run services update-traffic anipricealert-engine \
+       --to-revisions=anipricealert-engine-v2-10-0=100 \
        --region=europe-west1
 
    # در Docker / Kubernetes:
-   docker stop signalalert-app && docker run -d --name signalalert-app signalalert:v2.10.0
+   docker stop anipricealert-app && docker run -d --name anipricealert-app anipricealert:v2.10.0
    # یا
-   kubectl rollout undo deployment/signalalert-engine
+   kubectl rollout undo deployment/anipricealert-engine
    ```
 2. **بررسی سلامت دیتابیس هشدارها (`alerts.json`)**:
    در صورت آسیب به فایل هشدارها، بازیابی از نسخه پشتیبان اخیر:

@@ -413,7 +413,7 @@ const Map<String, String> stringsEs = {
   'telegram_save_btn': 'Guardar y Conectar',
   'telegram_test_btn': 'Enviar Mensaje de Prueba',
   'test_alert_body': '¡Sonido y notificación activados con éxito en su dispositivo!',
-  'test_alert_title': 'Notificación de Prueba Alarmer',
+  'test_alert_title': 'Notificación de Prueba ANI PriceAlert',
   'test_sound_button': '🔔 Probar Alarma y Notificación',
   'theme_and_colors': 'Tema y Colores',
   'theme_dark_gold': '👑 Titanio Oro de Lujo',

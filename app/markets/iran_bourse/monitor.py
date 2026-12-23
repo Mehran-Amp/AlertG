@@ -21,7 +21,7 @@ import app.config as config
 from app.engine.calendar import is_iran_bourse_open
 from app.markets.iran_bourse.client import BourseError
 
-logger = logging.getLogger("signalalert.iran_bourse")
+logger = logging.getLogger("anipricealert.iran_bourse")
 
 DEFAULT_HEALTH_LOG_SECONDS = 180.0
 DEFAULT_OUTAGE_ALERT_SECONDS = 600.0

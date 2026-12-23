@@ -27,7 +27,7 @@ void main() {
   final List<MethodCall> widgetCalls = <MethodCall>[];
 
   setUpAll(() {
-    tempDir = Directory.systemTemp.createTempSync('alertg_update_share_test_');
+    tempDir = Directory.systemTemp.createTempSync('anipricealert_update_share_test_');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -121,7 +121,7 @@ void main() {
               jsonEncode({
                 'status': 'ok',
                 'package_id': 'com.faridamp.anipricealert',
-                'share_url': 'https://aegkala.com/alertg',
+                'share_url': 'https://aegkala.com/anipricealert',
                 'stores': {
                   'cafebazaar': {
                     'latest_version': '3.7.0',
@@ -164,7 +164,7 @@ void main() {
         expect(widgetCalls.length, 1);
         expect(widgetCalls.first.method, 'shareText');
         final args = widgetCalls.first.arguments as Map;
-        expect(args['text'].toString(), contains('https://aegkala.com/alertg'));
+        expect(args['text'].toString(), contains('https://aegkala.com/anipricealert'));
         expect(
           args['subject'],
           AppStrings.get('share_app_title', 'fa'),

@@ -27,7 +27,7 @@ import app.config as config
 from app.markets.crypto_snapshot import update_symbol_snapshot
 from app.storage import ALERTS_DB
 
-logger = logging.getLogger("signalalert.crypto_stream")
+logger = logging.getLogger("anipricealert.crypto_stream")
 
 
 class ExchangeStreamClient:

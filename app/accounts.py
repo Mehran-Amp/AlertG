@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import app.config as config
 
-logger = logging.getLogger("signalalert.accounts")
+logger = logging.getLogger("anipricealert.accounts")
 
 ALLOWED_PROVIDERS = frozenset({"google", "telegram", "apple"})
 DEFAULT_SESSION_TTL_DAYS = 180

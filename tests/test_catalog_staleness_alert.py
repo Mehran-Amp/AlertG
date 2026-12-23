@@ -48,7 +48,7 @@ class TestCatalogStalenessAlert(unittest.IsolatedAsyncioTestCase):
     """Phase CS5 Unit Tests: Staleness Telegram Alerts."""
 
     def setUp(self):
-        self.test_dir = tempfile.mkdtemp(prefix="alertg_staleness_test_")
+        self.test_dir = tempfile.mkdtemp(prefix="anipricealert_staleness_test_")
         self.now_ts = int(time.time())
         _STALE_ALERT_COOLDOWN.clear()
 

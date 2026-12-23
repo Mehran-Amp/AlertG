@@ -201,7 +201,7 @@ class SocialAlertCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Alarmer',
+                                    'ANI PriceAlert',
                                     style: TextStyle(
                                       color: palette.textPrimary,
                                       fontWeight: FontWeight.w900,

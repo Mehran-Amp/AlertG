@@ -27,16 +27,16 @@
 #     CHECK_TEST_TIMEOUT         overall timeout in seconds for each pytest run (default: 900)
 #
 # Exit codes: 0 = GREEN, 1 = RED, 2 = could not run.
-# The short summary is also saved to /tmp/alertg_last_check_server.txt.
+# The short summary is also saved to /tmp/anipricealert_last_check_server.txt.
 # This script NEVER restarts the server, NEVER deletes or edits repo/server files,
 # and NEVER prints the contents of .env or any secret.
 
 set -u
 
 START_TS=$(date +%s)
-LOG_TEST="/tmp/alertg_check_server_test.log"
-LOG_TEST_LF="/tmp/alertg_check_server_test_lf.log"
-LOG_SUMMARY="/tmp/alertg_last_check_server.txt"
+LOG_TEST="/tmp/anipricealert_check_server_test.log"
+LOG_TEST_LF="/tmp/anipricealert_check_server_test_lf.log"
+LOG_SUMMARY="/tmp/anipricealert_last_check_server.txt"
 
 SKIP_PULL=0
 ONLY_STEP=""
@@ -616,7 +616,7 @@ fi
 echo "         $LOG_SUMMARY"
 echo "RESULT : $RESULT"
 
-# Save the short summary (no secrets, no .env contents) to /tmp/alertg_last_check_server.txt
+# Save the short summary (no secrets, no .env contents) to /tmp/anipricealert_last_check_server.txt
 {
     echo "commit : $COMMIT_INFO"
     for line in "${SUMMARY_LINES[@]}"; do

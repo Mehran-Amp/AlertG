@@ -21,7 +21,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
       viewBox="0 0 1000 1000"
       className={`shrink-0 select-none ${className}`}
       style={style}
-      aria-label="Market Alarmer Logo"
+      aria-label="ANI PriceAlert Logo"
     >
       <defs>
         {/* Background Gradient */}

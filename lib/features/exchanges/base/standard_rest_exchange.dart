@@ -58,7 +58,7 @@ class StandardRestExchange implements Exchange {
               receiveTimeout: const Duration(seconds: 8),
               headers: {
                 'Accept': 'application/json',
-                'User-Agent': 'Alarmer/1.0',
+                'User-Agent': 'ANIPriceAlert/1.0',
               },
             ));
 

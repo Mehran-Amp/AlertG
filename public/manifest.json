@@ -1,6 +1,6 @@
 {
-  "name": "Alarmer - Real-Time Market Alert Studio",
-  "short_name": "Alarmer",
+  "name": "ANI PriceAlert - Real-Time Market Alert Studio",
+  "short_name": "ANI PriceAlert",
   "description": "Real-time crypto and financial asset alert system with 40+ exchanges, Telegram notifications, and multi-market monitoring.",
   "start_url": "/",
   "display": "standalone",

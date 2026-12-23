@@ -49,7 +49,7 @@
 3. **REL15c (تکمیل‌شده — بدون دستکاری مستقیم فایل‌های PR-gated):** هر ۱۰ فایل ترجمه Flutter (`lib/core/localization/locales/*.dart`)، دیکشنری ۱۰ زبانه سرور (`app/i18n.py`)، متن‌های نمایشی Dart/Kotlin/XML/Web، صفحات حقوقی (`privacy_policy.html`, `terms.html`, `delete_account.html`) و `STORE_DATA_SAFETY.md` و مستندات/تست‌های غیر PR-gated به `ANI PriceAlert` به‌روز شدند. دو patch برای فایل‌های PR-gated در `docs/patches/` آماده شده است:
    - `docs/patches/REL15c_telegram.diff` (`app/notifier/telegram.py` خطوط 574، 581، 586 → `ANI PriceAlert`)
    - `docs/patches/REL15c_server.diff` (`server.py` خطوط 329، 425، 431، 467، 576، 601، 630، 660 → `ANI PriceAlert`)
-4. **REL15d (در انتظار، پرخطر):** تغییر `namespace`، پکیج کاتلین و نام پکیج Dart (`bitcoin_checker` → `anipricealert`)، کلاس `BitcoinCheckerApp` در `lib/main.dart` و لاگرهای `signalalert.*`.
+4. **REL15d (بخش غیرمخرب تکمیل‌شده + بسته‌ی اتمیک PR-gated آماده):** `AniPriceAlertApp`، رشته‌های `test_alert_title` در ۱۰ زبان، لاگرهای `anipricealert.*` غیر PR-gated، رشته‌های وب/مانیفست وب و پیشوندهای temp/test به‌روز شدند. برای جابه‌جایی اتمیک و پرخطر `namespace`/پکیج کاتلین/نام پکیج Dart (`bitcoin_checker` → `anipricealert`) و کلاس‌های `Alarmer*` → `AniPriceAlert*`، اسکریپت `scripts/apply_rel15d_internal_rename.ps1` (dry-run پیش‌فرض) و patchهای PR-gated (`REL15d_security.diff`، `REL15d_server.diff`، `REL15d_pubspec.diff`، `REL15d_build_gradle.diff`، `REL15d_android_manifest.diff`، `REL15d_check_ps1_brand_hook.diff`) آماده شده‌اند.
 5. **Firebase:** مالک باید اپ اندروید جدید `com.faridamp.anipricealert` را در پروژه‌ی `alertrade-bdbcb` اضافه کند و `google-services.json` جدید را فقط به‌صورت محلی جایگزین کند (هرگز commit نشود).
 
 ---

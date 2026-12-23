@@ -68,7 +68,7 @@
      - **نکته مهم درباره ویجت صفحه اصلی:** سرویس `NativeWidgetSyncService` وضعیت `widgetLocked` را بر اساس `SubscriptionPolicy.checkHomeWidget(tier)` به کدهای Kotlin (`AlarmerAppWidgetProvider.kt` و `AlarmerBentoWidgetProvider.kt`) می‌فرستد؛ وقتی فلگ `ENFORCE_SUBSCRIPTION=true` باشد و پلن کاربر `free` باشد، ویجت اندروید نمای قفل نمایش می‌دهد و با لمس آن از طریق متد `openSubscriptionPlans` در `MainActivity.kt` و `app_shell.dart` مستقیماً صفحه `SubscriptionPlansPage` را باز می‌کند.
 
 3. **وضعیت پرداخت استورها (`lib/features/subscription/services/billing_adapter.dart`):**
-   - کاتالوگ SKUها (`alertg_plus_monthly`, `alertg_plus_yearly`, `alertg_premium_monthly`, `alertg_premium_yearly`) و کلاس‌های آداپتور برای **کافه‌بازار (`CafeBazaarBillingAdapter`)، مایکت (`MyketBillingAdapter`)، گوگل‌پلی (`GooglePlayBillingAdapter`) و اپ‌استور (`AppStoreBillingAdapter`)** پیاده‌سازی شده‌اند.
+   - کاتالوگ SKUها (`anipricealert_plus_monthly`, `anipricealert_plus_yearly`, `anipricealert_premium_monthly`, `anipricealert_premium_yearly`) و کلاس‌های آداپتور برای **کافه‌بازار (`CafeBazaarBillingAdapter`)، مایکت (`MyketBillingAdapter`)، گوگل‌پلی (`GooglePlayBillingAdapter`) و اپ‌استور (`AppStoreBillingAdapter`)** پیاده‌سازی شده‌اند.
    - اما همه آن‌ها فعلاً از `_PendingStoreBillingAdapter` ارث‌بری می‌کنند (`isConfigured => false`) و هنگام زدن دکمه خرید یا بازیابی، به جای جعل خرید، وضعیت صادقانه `PurchaseStatus.unavailable` برمی‌گردانند و صفحه `SubscriptionPlansPage` اسنک‌بار «درگاه پرداخت {store} همزمان با انتشار در استور فعال می‌شود» را نمایش می‌دهد.
 
 ### ۲.۲. فایل‌های درگیر در «اشتراک و پلن‌ها»

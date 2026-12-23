@@ -413,7 +413,7 @@ const Map<String, String> stringsTr = {
   'telegram_save_btn': 'Kaydet ve Bağlan',
   'telegram_test_btn': 'Test Mesajı Gönder',
   'test_alert_body': 'Ses ve bildirim cihazınızda başarıyla tetiklendi!',
-  'test_alert_title': 'Alarmer Test Bildirimi',
+  'test_alert_title': 'ANI PriceAlert Test Bildirimi',
   'test_sound_button': '🔔 Alarm ve Bildirimi Test Et',
   'theme_and_colors': 'Tema ve Renkler',
   'theme_dark_gold': '👑 Lüks Titanyum Altın',

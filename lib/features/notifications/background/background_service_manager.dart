@@ -55,7 +55,7 @@ class BackgroundServiceManager {
       final plugin = FlutterLocalNotificationsPlugin();
       final androidDetails = AndroidNotificationDetails(
         notificationChannelId,
-        'Alarmer Service',
+        'ANI PriceAlert Service',
         channelDescription: 'Permanent background monitoring',
         importance: Importance.low,
         priority: Priority.low,
@@ -356,7 +356,7 @@ class BackgroundServiceManager {
 
       const AndroidNotificationChannel channel = AndroidNotificationChannel(
         notificationChannelId,
-        'Alarmer Service',
+        'ANI PriceAlert Service',
         description: 'Permanent background monitoring',
         importance: Importance.low,
         playSound: false,

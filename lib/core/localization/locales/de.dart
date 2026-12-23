@@ -413,7 +413,7 @@ const Map<String, String> stringsDe = {
   'telegram_save_btn': 'Speichern & verbinden',
   'telegram_test_btn': 'Testnachricht senden',
   'test_alert_body': 'Ton und Benachrichtigung wurden erfolgreich auf Ihrem Gerät ausgelöst!',
-  'test_alert_title': 'Alarmer Testbenachrichtigung',
+  'test_alert_title': 'ANI PriceAlert Testbenachrichtigung',
   'test_sound_button': '🔔 Alarm & Benachrichtigung testen',
   'theme_and_colors': 'Design & Farbpalette',
   'theme_dark_gold': '👑 Titan-Gold Luxus',

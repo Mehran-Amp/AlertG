@@ -31,7 +31,7 @@ from app.notifier.telegram import (
 )
 from app.notifier import send_fcm_notification_async
 
-logger = logging.getLogger("signalalert.crypto_lifecycle")
+logger = logging.getLogger("anipricealert.crypto_lifecycle")
 
 
 def scan_and_flag_delisted_crypto_alerts(

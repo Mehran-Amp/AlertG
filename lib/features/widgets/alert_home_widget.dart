@@ -4,7 +4,7 @@ import '../../core/services/native_widget_sync_service.dart';
 import '../alert_engine/models/alert_rule.dart';
 import '../alert_engine/repositories/json_alert_rule_repository.dart';
 
-/// 2-Theme (Obsidian Dark / Crisp Light) Home Screen Widget preview & in-app card for Alarmer Pro.
+/// 2-Theme (Obsidian Dark / Crisp Light) Home Screen Widget preview & in-app card for ANI PriceAlert.
 /// Matches the Native Android AppWidget 1:1:
 /// - Automatically switches between Dark and Light depending on the active app theme category
 /// - Compact 2-Line Rich Financial Card (Symbol + inline source tag | Compact live price on Line 1,
@@ -118,7 +118,7 @@ class AlertHomeWidgetView extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          'Alarmer Pro',
+                          'ANI PriceAlert',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,

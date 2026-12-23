@@ -105,7 +105,7 @@ class TestCatalogSafeReplace(unittest.IsolatedAsyncioTestCase):
 
         with patch("app.markets.crypto_catalog.get_exchange_adapter", return_value=fake), \
              patch("app.markets.crypto_catalog._safe_notify_admin", self.mock_notify), \
-             self.assertLogs("signalalert.crypto_catalog", level="WARNING") as cm:
+             self.assertLogs("anipricealert.crypto_catalog", level="WARNING") as cm:
             res = await sync_exchange_catalog("binance", override_dir=self.temp_dir)
 
             self.assertFalse(res.get("success"))
@@ -129,7 +129,7 @@ class TestCatalogSafeReplace(unittest.IsolatedAsyncioTestCase):
 
         with patch("app.markets.crypto_catalog.get_exchange_adapter", return_value=fake), \
              patch("app.markets.crypto_catalog._safe_notify_admin", self.mock_notify), \
-             self.assertLogs("signalalert.crypto_catalog", level="WARNING") as cm:
+             self.assertLogs("anipricealert.crypto_catalog", level="WARNING") as cm:
             res = await sync_exchange_catalog("binance", override_dir=self.temp_dir)
 
             self.assertFalse(res.get("success"))
@@ -154,7 +154,7 @@ class TestCatalogSafeReplace(unittest.IsolatedAsyncioTestCase):
 
         with patch("app.markets.crypto_catalog.get_exchange_adapter", return_value=fake), \
              patch("app.markets.crypto_catalog._safe_notify_admin", self.mock_notify), \
-             self.assertLogs("signalalert.crypto_catalog", level="INFO") as cm:
+             self.assertLogs("anipricealert.crypto_catalog", level="INFO") as cm:
             res = await sync_exchange_catalog("binance", override_dir=self.temp_dir)
 
             self.assertTrue(res.get("success"))
@@ -177,7 +177,7 @@ class TestCatalogSafeReplace(unittest.IsolatedAsyncioTestCase):
 
         with patch("app.markets.crypto_catalog.get_exchange_adapter", return_value=fake), \
              patch("app.markets.crypto_catalog._safe_notify_admin", self.mock_notify), \
-             self.assertLogs("signalalert.crypto_catalog", level="INFO") as cm:
+             self.assertLogs("anipricealert.crypto_catalog", level="INFO") as cm:
             res = await sync_exchange_catalog("binance", override_dir=self.temp_dir)
 
             self.assertTrue(res.get("success"))
@@ -193,7 +193,7 @@ class TestCatalogSafeReplace(unittest.IsolatedAsyncioTestCase):
 
         with patch("app.markets.crypto_catalog.get_exchange_adapter", return_value=fake), \
              patch("app.markets.crypto_catalog._safe_notify_admin", self.mock_notify), \
-             self.assertLogs("signalalert.crypto_catalog", level="INFO") as cm:
+             self.assertLogs("anipricealert.crypto_catalog", level="INFO") as cm:
             res = await sync_exchange_catalog("binance", override_dir=self.temp_dir)
 
             self.assertTrue(res.get("success"))

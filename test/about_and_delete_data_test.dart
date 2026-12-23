@@ -78,7 +78,7 @@ void main() {
   final List<String> openedExternalUrls = <String>[];
 
   setUpAll(() {
-    rootTempDir = Directory.systemTemp.createTempSync('alertg_d1_d2_test_');
+    rootTempDir = Directory.systemTemp.createTempSync('anipricealert_d1_d2_test_');
     activeDocsDir = rootTempDir.createTempSync('docs_init_');
 
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

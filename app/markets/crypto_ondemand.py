@@ -21,7 +21,7 @@ from app.markets.crypto_registry import is_supported_crypto_exchange
 from app.markets.crypto_catalog import get_exchange_adapter
 from app.markets.crypto_snapshot import update_exchange_snapshot, get_exchange_snapshot_detail
 
-logger = logging.getLogger("signalalert.crypto_ondemand")
+logger = logging.getLogger("anipricealert.crypto_ondemand")
 
 # Single-flight mapping per canonical exchange ID
 _in_flight: Dict[str, asyncio.Task] = {}

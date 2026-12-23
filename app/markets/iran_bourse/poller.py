@@ -22,7 +22,7 @@ import app.config as config
 from app.markets.iran_bourse.client import BourseClient, BourseError
 from app.markets.iran_bourse.snapshot import BourseSnapshotStore
 
-logger = logging.getLogger("signalalert.iran_bourse")
+logger = logging.getLogger("anipricealert.iran_bourse")
 
 GRACE_SECONDS = 60.0
 BACKOFF_STEPS = (5.0, 10.0, 20.0, 30.0)
