@@ -128,7 +128,7 @@ class SocialEventCard1x1 extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             const Text(
-                              'AlertG',
+                              'ANI PriceAlert',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w900,
@@ -340,7 +340,7 @@ class SocialEventCard1x1 extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                'Track Market Events on AlertG & Telegram Bot:',
+                                'Track Market Events on ANI PriceAlert & Telegram Bot:',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -465,7 +465,7 @@ class SocialEventCard1x1 extends StatelessWidget {
                           children: [
                             const Expanded(
                               child: Text(
-                                'AlertG Verified Market Radar',
+                                'ANI PriceAlert Verified Market Radar',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

@@ -1,9 +1,9 @@
-# AlertG — Store Data Safety & Privacy Audit (`STORE_DATA_SAFETY.md`)
+# ANI PriceAlert — Store Data Safety & Privacy Audit (`STORE_DATA_SAFETY.md`)
 
 **Phases:** D3 (`STORE_DATA_SAFETY` baseline) + **AC7a** (Updated for Account System v1)  
 **Source:** Direct code audit of `lib/`, `app/`, `server.py`, `pubspec.yaml`, and `android/app/src/main/AndroidManifest.xml` (no assumptions or memory).
 
-This document maps every user-related datum handled by the AlertG Android client and FastAPI server to feed:
+This document maps every user-related datum handled by the ANI PriceAlert Android client and FastAPI server to feed:
 1. The **Google Play Console "Data safety" form** (including Account Deletion disclosure), and
 2. The public **Privacy Policy**, **Terms of Use**, and **Delete Account** pages (`docs/privacy_policy.html`, `docs/terms.html`, `docs/delete_account.html`).
 

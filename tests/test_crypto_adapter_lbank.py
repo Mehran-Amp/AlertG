@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — LBank Adapter Offline Tests (Sub-phase 4e).
+ANI PriceAlert — LBank Adapter Offline Tests (Sub-phase 4e).
 Validates:
 1. Two-way symbol mapping (canonical base <-> LBank native symbol 'base_usdt').
 2. Spot-only, USDT-only parsing.

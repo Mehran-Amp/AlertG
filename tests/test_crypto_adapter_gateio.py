@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Gate.io Adapter Offline Tests (Sub-phase 4d).
+ANI PriceAlert — Gate.io Adapter Offline Tests (Sub-phase 4d).
 Validates:
 1. Two-way symbol mapping (canonical base <-> Gate.io native symbol 'BASE_USDT').
 2. Spot-only, USDT-only, active-only parsing ('trade_status == tradable').

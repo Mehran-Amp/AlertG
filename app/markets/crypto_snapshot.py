@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Price Snapshot Store (Phase 3 / Version 2).
+ANI PriceAlert — Crypto Price Snapshot Store (Phase 3 / Version 2).
 In-memory, thread-safe O(1) price snapshot store for crypto exchanges.
 
 Architecture (Rule R1, R2, R9):

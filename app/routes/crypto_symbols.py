@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Symbols API Router (Phase 1 Fix / Version 2).
+ANI PriceAlert — Crypto Symbols API Router (Phase 1 Fix / Version 2).
 Provides endpoints for cryptocurrency exchanges and dynamic symbol catalogs:
 1. GET /api/crypto/exchanges:
    Lists supported exchanges reading from crypto_registry.py (Rule R5):

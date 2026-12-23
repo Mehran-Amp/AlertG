@@ -230,7 +230,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_sheet_1',
                 'poll_secret': 'secret_sheet_1',
-                'deep_link': 'https://t.me/AlertGBot?start=login_nonce_sheet_1',
+                'deep_link': 'https://t.me/ANIPriceAlert_bot?start=login_nonce_sheet_1',
                 'expires_in': 600,
               }),
               200,

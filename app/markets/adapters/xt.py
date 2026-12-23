@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — XT.COM Crypto Exchange Adapter (Wave 2 / Version 2).
+ANI PriceAlert — XT.COM Crypto Exchange Adapter (Wave 2 / Version 2).
 Official XT.COM Spot API v4 integration:
 1. Markets: https://sapi.xt.com/v4/public/symbol
 2. Bulk Tickers: https://sapi.xt.com/v4/public/ticker/price

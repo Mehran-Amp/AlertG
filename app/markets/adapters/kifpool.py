@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Kifpool.me Crypto Exchange Adapter (Phase 10 / Iranian Crypto).
+ANI PriceAlert — Kifpool.me Crypto Exchange Adapter (Phase 10 / Iranian Crypto).
 Dedicated, isolated adapter for Kifpool (kifpool.me / api.kifpool.app):
 1. Official Public REST endpoint: https://api.kifpool.app/api/spot/price
 2. Over 1,200 spot pairs with dual-quote architecture:

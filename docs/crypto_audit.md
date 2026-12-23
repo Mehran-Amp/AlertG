@@ -1,4 +1,4 @@
-# AlertG — Crypto Architecture Audit & Baseline Evidence (Phase 0)
+# ANI PriceAlert — Crypto Architecture Audit & Baseline Evidence (Phase 0)
 **Version:** 2.0 (English, per Part E Master Brief)  
 **Date:** October 28, 2026  
 **Scope:** Strict read-only audit, baseline data capture, tier classification, and proof validation. Zero product code changes.

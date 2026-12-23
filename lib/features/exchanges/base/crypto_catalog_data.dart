@@ -1,6 +1,6 @@
 import 'currency_pair.dart';
 
-/// Exhaustive list of 500+ cryptocurrencies (inspired by BitcoinChecker VirtualCurrency taxonomy)
+/// Exhaustive list of 500+ cryptocurrencies (inspired by ANI PriceAlert VirtualCurrency taxonomy)
 class CryptoCatalogData {
   static const List<String> topCoins = [
     // Top 50 Bluechips & Layer 1s (Strictly updated tickers)
@@ -45,7 +45,7 @@ class CryptoCatalogData {
     'ONDO', 'OM', 'CFG', 'MPL', 'TRU', 'HNT', 'IOTX', 'DIMO', 'HONEY',
     'MOBILE', 'WIFI', 'NATIX', 'POKT',
 
-    // Classic, Privacy & Ecosystem Cryptos from Bitcoin Checker
+    // Classic, Privacy & Ecosystem Cryptos from ANI PriceAlert
     'ZEC', 'DASH', 'KSM', 'ROSE', 'WOO', 'GMT', 'JASMY', 'BAT', 'QTUM', 'XEC',
     'ZEN', 'SCRT', 'XVG', 'DGB', 'RVN', 'CKB', 'ONE', 'ICX', 'OMG', 'WAVES',
     'SNT', 'STEEM', 'HIVE', 'STRAX', 'KMD', 'ARDR', 'NKN', 'OGN', 'REQ', 'CVC',

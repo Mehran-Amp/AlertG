@@ -185,7 +185,7 @@ def check_once() -> int:
             state["last_restart_ts"] = now
         if _can_alert(state, now):
             _send_admin_alert(
-                f"🚨 <b>AlertG: server was down</b>\n"
+                f"🚨 <b>ANI PriceAlert: server was down</b>\n"
                 f"<blockquote>Health check could not reach {HEALTH_URL}.\n"
                 f"Auto-restart via run_server.sh {'succeeded' if restarted else 'failed'}.</blockquote>"
             )
@@ -211,7 +211,7 @@ def check_once() -> int:
         print(f"⚠️ [health_check] degraded: {warnings}")
         if _can_alert(state, now):
             _send_admin_alert(
-                f"⚠️ <b>AlertG: /health/deep is degraded</b>\n"
+                f"⚠️ <b>ANI PriceAlert: /health/deep is degraded</b>\n"
                 f"<blockquote>" + "\n".join(f"• {w}" for w in warnings) + "</blockquote>"
             )
             state["last_alert_ts"] = now
@@ -222,7 +222,7 @@ def check_once() -> int:
     print(f"⚠️ [health_check] unexpected status {status}: {body[:200]}")
     if _can_alert(state, now):
         _send_admin_alert(
-            f"⚠️ <b>AlertG: /health/deep returned HTTP {status}</b>\n"
+            f"⚠️ <b>ANI PriceAlert: /health/deep returned HTTP {status}</b>\n"
             f"<blockquote>{body[:400]}</blockquote>"
         )
         state["last_alert_ts"] = now
@@ -272,7 +272,7 @@ def rotate_managed_logs(
     project_root: Path = PROJECT_ROOT,
     home_dir: Optional[Path] = None,
 ) -> List[str]:
-    """Rotate AlertG and gateway log files when they exceed configured byte caps."""
+    """Rotate ANI PriceAlert and gateway log files when they exceed configured byte caps."""
     home = home_dir if home_dir is not None else Path.home()
     targets: List[Tuple[Path, int, int]] = [
         (project_root / "server.log", SERVER_LOG_MAX_BYTES, 3),
@@ -410,7 +410,7 @@ def check_disk_space(
             )
             top_block = f"بیشترین مصرف:\n{top_lines}" if top_lines else ""
             msg = (
-                f"💾 <b>هشدار کمبود فضای دیسک AlertG</b>\n"
+                f"💾 <b>هشدار کمبود فضای دیسک ANI PriceAlert</b>\n"
                 f"<blockquote>"
                 f"{quota_line}"
                 f"فضای آزاد مؤثر: <code>{free_mb:.0f} MB</code> (آستانه هشدار: <code>{threshold_mb:.0f} MB</code>)\n"

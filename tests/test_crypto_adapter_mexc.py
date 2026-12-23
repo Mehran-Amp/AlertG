@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — MEXC Adapter Offline Tests (Sub-phase 4b).
+ANI PriceAlert — MEXC Adapter Offline Tests (Sub-phase 4b).
 Validates:
 1. Two-way symbol mapping (canonical base <-> native symbol).
 2. Spot-only, USDT-only, active-only parsing ('ENABLED', '1', 'TRADING').

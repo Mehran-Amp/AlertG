@@ -41,7 +41,7 @@ start() {
         exit 1
     fi
 
-    echo -e "${GREEN}[INFO] Starting SignalAlert Unified Server with env-file '$ENV_FILE'...${NC}"
+    echo -e "${GREEN}[INFO] Starting ANI PriceAlert Unified Server with env-file '$ENV_FILE'...${NC}"
     
     ENV_OPT=""
     if [ -f "$ENV_FILE" ]; then
@@ -68,7 +68,7 @@ start() {
     sleep 2
 
     if is_running; then
-        echo -e "${GREEN}[OK] SignalAlert Server & All Sub-services started successfully!${NC}"
+        echo -e "${GREEN}[OK] ANI PriceAlert Server & All Sub-services started successfully!${NC}"
         echo -e "  PID : ${YELLOW}$(cat $PID_FILE)${NC}"
         echo -e "  URL : ${YELLOW}http://$HOST:$PORT${NC}"
         echo -e "  Log : ${YELLOW}$WORKDIR/$LOG_FILE${NC}"

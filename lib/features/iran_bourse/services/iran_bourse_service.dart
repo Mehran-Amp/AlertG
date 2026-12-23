@@ -81,7 +81,7 @@ class BourseSearchResult {
   const BourseSearchResult({required this.query, required this.items, required this.stale});
 }
 
-/// Talks to the AlertG server's Iranian Bourse API. It never calls TSETMC or the gateway.
+/// Talks to the ANI PriceAlert server's Iranian Bourse API. It never calls TSETMC or the gateway.
 ///
 /// All prices are Rial (IRR); instrument ids are Strings (rules D1 and N6).
 class IranBourseService {

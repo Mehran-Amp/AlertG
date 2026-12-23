@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Kraken Adapter Offline Tests (Sub-phase 4g).
+ANI PriceAlert — Kraken Adapter Offline Tests (Sub-phase 4g).
 Validates:
 1. Two-way symbol mapping (canonical base <-> Kraken native symbol 'XBTUSDT' / 'ETHUSDT').
 2. Spot-only, USDT-only, online-only parsing ('status == online' and quote is USDT).

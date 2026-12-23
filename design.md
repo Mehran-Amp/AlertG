@@ -1,11 +1,11 @@
 # سند معماری و طراحی فنی سیستم (design.md)
-## نام پروژه: BitcoinChecker (معماری تولیدی بر پایه Flutter و Dart)
+## نام پروژه: ANI PriceAlert (معماری تولیدی بر پایه Flutter و Dart)
 
 ---
 
 ## ۱. نمای کلی معماری سیستم (System Architecture Overview)
 
-معماری برنامه بر پایه اصول **Clean Architecture** به همراه الگوی مدیریت وضعیت **BLoC (Business Logic Component)** و الگوی ماژولار **Multi-Exchange Adapter Pattern** طراحی شده است (الهام‌گرفته از معماری موفق `BitcoinChecker` اندروید).
+معماری برنامه بر پایه اصول **Clean Architecture** به همراه الگوی مدیریت وضعیت **BLoC (Business Logic Component)** و الگوی ماژولار **Multi-Exchange Adapter Pattern** طراحی شده است (الهام‌گرفته از معماری موفق `ANI PriceAlert` اندروید).
 
 ```
 +-----------------------------------------------------------------------------------+
@@ -42,7 +42,7 @@
 
 ## ۲. موتور آداپتور صرافی‌ها (Multi-Exchange Adapter Engine)
 
-### ۲.۱ ساختار کلاس‌ها و قرارداد ماژولار (الهام از BitcoinChecker)
+### ۲.۱ ساختار کلاس‌ها و قرارداد ماژولار (الهام از ANI PriceAlert)
 هر صرافی به عنوان یک ماژول مستقل پیاده‌سازی می‌شود و قرارداد انتزاعی `Exchange` را پیاده‌سازی می‌کند. با این روش افزودن یک صرافی جدید نیاز به هیچ تغییری در موتور ارزیابی یا UI ندارد:
 
 ```dart

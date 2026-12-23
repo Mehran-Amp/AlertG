@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 3 Test Suite: Real-Time Price Engine (Stage A).
+ANI PriceAlert — Phase 3 Test Suite: Real-Time Price Engine (Stage A).
 Tests:
 - T1: Snapshot Store operations (O(1) lookups, staleness detection, status mapping).
 - T3: Strict Exchange Isolation via Snapshot Store (distinct prices, zero foreign leakage).

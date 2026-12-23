@@ -2,7 +2,7 @@
 
 ## Health check + auto-restart (Phase 3E-2)
 
-`scripts/health_check.py` polls `/health/deep` on the AlertG instance (port 8000) and:
+`scripts/health_check.py` polls `/health/deep` on the ANI PriceAlert instance (port 8000) and:
 
 - stays silent on HTTP 200
 - alerts the admin on HTTP 503 or unexpected status (rate-limited to 1 / 30 min)
@@ -26,7 +26,7 @@ When `IRAN_BOURSE_ENABLED=true`, `app/markets/iran_bourse/monitor.py` emits one 
 ```
 
 ### 26b (`IB-12d`): Market-hours gateway/bridge outage Telegram alert
-During Tehran Bourse hours (Sat–Wed 08:30–19:00), if `gateway` or the Iranian `bridge` errors continuously for `>= IRAN_BOURSE_OUTAGE_ALERT_SECONDS` (default `600s` = 10 min), AlertG sends a Telegram message to `TELEGRAM_ADMIN_CHAT_ID` (repeat rate-limited to `1800s`) and a recovery notice once healthy again. Outside market hours, outage alerts are suppressed.
+During Tehran Bourse hours (Sat–Wed 08:30–19:00), if `gateway` or the Iranian `bridge` errors continuously for `>= IRAN_BOURSE_OUTAGE_ALERT_SECONDS` (default `600s` = 10 min), ANI PriceAlert sends a Telegram message to `TELEGRAM_ADMIN_CHAT_ID` (repeat rate-limited to `1800s`) and a recovery notice once healthy again. Outside market hours, outage alerts are suppressed.
 
 **Manual live test (during market hours):**
 1. Stop the gateway: `~/AlertG1/AlertG/scripts/bourse/run_gateway.sh stop`

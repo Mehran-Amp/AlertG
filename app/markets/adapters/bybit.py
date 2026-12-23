@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Bybit Crypto Exchange Adapter (Phase 2 / Wave 1).
+ANI PriceAlert — Bybit Crypto Exchange Adapter (Phase 2 / Wave 1).
 Fully isolated adapter for Bybit Spot USDT pairs (V5 Market API):
 1. Market list from https://api.bybit.com/v5/market/instruments-info?category=spot
 2. Bulk prices from https://api.bybit.com/v5/market/tickers?category=spot

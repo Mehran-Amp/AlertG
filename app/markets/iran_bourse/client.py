@@ -139,7 +139,7 @@ class BourseClient:
         meta["local_as_of"] = int(time.time() - (age if usable_age else 0))
         return body["data"], meta
 
-    # ---- the six calls used by AlertG ------------------------------------
+    # ---- the six calls used by ANI PriceAlert ------------------------------------
     async def health(self) -> Dict[str, Any]:
         body = await self._get("/health")
         if "version" not in body:

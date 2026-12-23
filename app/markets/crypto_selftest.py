@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Daily Automated Crypto Exchange Self-Test & Admin Alerting (Phase 8 / Micro-phase F-4).
+ANI PriceAlert — Daily Automated Crypto Exchange Self-Test & Admin Alerting (Phase 8 / Micro-phase F-4).
 Performs routine health audits across all registered crypto exchanges:
 1. Validates endpoint connectivity, API structure, and ticker responsiveness.
 2. Detects API schema changes, upstream 403/418/429 blockages, or price dropouts.
@@ -138,7 +138,7 @@ async def run_daily_crypto_selftest(
     if active_client is None:
         active_client = httpx.AsyncClient(
             timeout=httpx.Timeout(12.0, connect=4.0),
-            headers={"User-Agent": "AlertG/3.0.0 (SelfTest)"}
+            headers={"User-Agent": "ANIPriceAlert/3.0.0 (SelfTest)"}
         )
         own_client = True
 
@@ -175,7 +175,7 @@ async def run_daily_crypto_selftest(
     # Admin Alerting on Degradation
     if degraded_count > 0 and notify_admin:
         alert_lines = [
-            "🚨 <b>[AlertG Admin Alert] Crypto Exchange Self-Test Warning</b>",
+            "🚨 <b>[ANI PriceAlert Admin Alert] Crypto Exchange Self-Test Warning</b>",
             f"⚠️ <b>Status:</b> {overall_status} ({degraded_count}/{len(exchanges)} degraded)",
             f"🕒 <b>Time:</b> {utc_str}\n",
             "<b>Degraded Exchanges:</b>",

@@ -171,29 +171,29 @@ class OemDeviceGuide {
     switch (family) {
       case OemFamily.samsung:
         return isFa
-            ? 'در صفحه بازشده، وارد «برنامه‌هایی که هرگز به خواب نمی‌روند» (یا شروع خودکار) شوید و SignalAlert را اضافه کنید.'
-            : 'Open "Never sleeping apps" (or Auto-run list) and add SignalAlert so One UI never puts it to sleep.';
+            ? 'در صفحه بازشده، وارد «برنامه‌هایی که هرگز به خواب نمی‌روند» (یا شروع خودکار) شوید و ANI PriceAlert را اضافه کنید.'
+            : 'Open "Never sleeping apps" (or Auto-run list) and add ANI PriceAlert so One UI never puts it to sleep.';
       case OemFamily.xiaomi:
         return isFa
-            ? 'در لیست شروع خودکار (Autostart) که باز می‌شود، کلید SignalAlert را روشن کنید.'
-            : 'In the opened Autostart list, toggle ON SignalAlert so MIUI/HyperOS keeps alerts alive.';
+            ? 'در لیست شروع خودکار (Autostart) که باز می‌شود، کلید ANI PriceAlert را روشن کنید.'
+            : 'In the opened Autostart list, toggle ON ANI PriceAlert so MIUI/HyperOS keeps alerts alive.';
       case OemFamily.huawei:
         return isFa
-            ? 'در صفحه راه‌اندازی برنامه (App Launch)، مدیریت خودکار SignalAlert را خاموش و ۳ گزینه اجرا در پس‌زمینه را روشن کنید.'
-            : 'In App Launch, disable "Manage automatically" for SignalAlert and enable all 3 background toggles.';
+            ? 'در صفحه راه‌اندازی برنامه (App Launch)، مدیریت خودکار ANI PriceAlert را خاموش و ۳ گزینه اجرا در پس‌زمینه را روشن کنید.'
+            : 'In App Launch, disable "Manage automatically" for ANI PriceAlert and enable all 3 background toggles.';
       case OemFamily.oppo:
       case OemFamily.oneplus:
         return isFa
-            ? 'در صفحه بازشده، گزینه شروع خودکار (Auto-launch) و فعالیت پس‌زمینه را برای SignalAlert فعال کنید.'
-            : 'Enable Auto-launch and Allow background activity for SignalAlert in the opened settings screen.';
+            ? 'در صفحه بازشده، گزینه شروع خودکار (Auto-launch) و فعالیت پس‌زمینه را برای ANI PriceAlert فعال کنید.'
+            : 'Enable Auto-launch and Allow background activity for ANI PriceAlert in the opened settings screen.';
       case OemFamily.vivo:
         return isFa
-            ? 'در مدیر شروع پس‌زمینه، کلید SignalAlert را روشن کنید.'
-            : 'Enable SignalAlert inside Background Autostart Manager.';
+            ? 'در مدیر شروع پس‌زمینه، کلید ANI PriceAlert را روشن کنید.'
+            : 'Enable ANI PriceAlert inside Background Autostart Manager.';
       default:
         return isFa
-            ? 'در تنظیمات برنامه، مطمئن شوید اجرای پس‌زمینه برای SignalAlert محدود نشده است.'
-            : 'Ensure background execution is allowed for SignalAlert in app settings.';
+            ? 'در تنظیمات برنامه، مطمئن شوید اجرای پس‌زمینه برای ANI PriceAlert محدود نشده است.'
+            : 'Ensure background execution is allowed for ANI PriceAlert in app settings.';
     }
   }
 
@@ -221,11 +221,11 @@ class OemDeviceGuide {
       case OemFamily.xiaomi:
         return isFa
             ? 'معافیت باتری را تایید کنید (در MIUI گزینه «بدون محدودیت / No restrictions» را انتخاب نمایید).'
-            : 'Grant battery exemption (in MIUI select "No restrictions" for SignalAlert).';
+            : 'Grant battery exemption (in MIUI select "No restrictions" for ANI PriceAlert).';
       default:
         return isFa
             ? 'با یک کلیک معافیت از بهینه‌سازی باتری را فعال کنید تا پایش پس‌زمینه هرگز متوقف نشود.'
-            : 'Tap once to exempt SignalAlert from battery optimization so alerts arrive with zero delay.';
+            : 'Tap once to exempt ANI PriceAlert from battery optimization so alerts arrive with zero delay.';
     }
   }
 }

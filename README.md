@@ -1,10 +1,10 @@
-# BitcoinChecker
+# ANI PriceAlert
 
 A production-grade, local-first real-time financial market alert app in Flutter.
 
 ## Architecture Highlights
 - **State Management**: BLoC pattern (`flutter_bloc`) with strict event-driven state transitions.
-- **Data Ingestion**: Modular Multi-Exchange Adapter pattern inspired by `aneonex/BitcoinChecker` covering 18 canonical Crypto V2 spot exchanges (16 global USDT exchanges + 2 approved Iranian exchanges: Tabdeal & Kifpool), plus global equities/forex/macro and Iranian domestic markets.
+- **Data Ingestion**: Modular Multi-Exchange Adapter pattern inspired by `classic multi-exchange adapter architecture` covering 18 canonical Crypto V2 spot exchanges (16 global USDT exchanges + 2 approved Iranian exchanges: Tabdeal & Kifpool), plus global equities/forex/macro and Iranian domestic markets.
 - **Rule Evaluator**: Dedicated Dart background isolate using a fixed-size `CircularTickBuffer` (RingBuffer) for sub-35MB RAM footprint across variable time windows.
 - **Persistence**: Local-first `Isar` NoSQL database; opened independently per isolate.
 - **Alert Cooldown**: Strict 3-minute suppression window preventing notification storms.
@@ -88,7 +88,7 @@ md5sum -c docs/MD5_MANIFEST.txt
 
 ## Crypto Version 2 (Exchange-Bound Real-Time Architecture)
 
-AlertG Crypto V2 enforces strict single-exchange binding (Rule R1), dynamic per-exchange catalogs (Rule R4), and exact decimal formatting down to `< 1e-12` (Rule R3) across **18 canonical spot exchanges**:
+ANI PriceAlert Crypto V2 enforces strict single-exchange binding (Rule R1), dynamic per-exchange catalogs (Rule R4), and exact decimal formatting down to `< 1e-12` (Rule R3) across **18 canonical spot exchanges**:
 - **16 Global Spot USDT Exchanges**: `binance`, `mexc`, `kucoin`, `gateio`, `lbank`, `okx`, `kraken`, `bybit`, `bitget`, `htx`, `bingx`, `xt`, `toobit`, `poloniex`, `coinbase`, `bitfinex`.
 - **2 Approved Iranian Spot Exchanges (TMN & USDT)**: `tabdeal`, `kifpool` (other Iranian exchanges remain frozen per `docs/iran_exchanges_compliance.md`).
 - **Discontinued / Removed**: `coinex` (replaced by `lbank`), aggregators (`coingecko`, `coinmarketcap`), and derivatives (`bitmex`, `deribit`).

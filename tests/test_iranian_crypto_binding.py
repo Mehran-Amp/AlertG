@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Iranian Crypto Exchange Binding & Isolation Tests (Rule R1).
+ANI PriceAlert — Iranian Crypto Exchange Binding & Isolation Tests (Rule R1).
 Guarantees that an alert configured on Tabdeal queries ONLY Tabdeal endpoints.
 Zero cross-exchange fallback: failure on Tabdeal strictly yields NO_PRICE,
 with 0 outbound HTTP calls to Nobitex, Wallex, Bitpin, Ramzinex, Binance, or any aggregator.

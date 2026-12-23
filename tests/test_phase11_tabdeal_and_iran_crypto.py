@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 11 Integration & Verification Suite: Tabdeal & Iranian Crypto.
+ANI PriceAlert — Phase 11 Integration & Verification Suite: Tabdeal & Iranian Crypto.
 Covers:
 1. 'iran_crypto' category resolution, 5.0s cache TTL, 1.00 outlier threshold.
 2. Complete isolation of legacy 'iran_market' (60.0s cache TTL untouched).

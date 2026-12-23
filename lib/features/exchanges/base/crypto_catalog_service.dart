@@ -129,7 +129,7 @@ class CryptoCatalogService {
               uri,
               headers: {
                 'Accept': 'application/json',
-                'User-Agent': 'AlertG-Flutter-CryptoCatalog/2.0',
+                'User-Agent': 'ANIPriceAlert-Flutter-CryptoCatalog/2.0',
               },
             )
             .timeout(const Duration(seconds: 8));

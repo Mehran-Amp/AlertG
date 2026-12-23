@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Dynamic Catalog Builder & Safety Engine Tests (Phase 5).
+ANI PriceAlert — Crypto Dynamic Catalog Builder & Safety Engine Tests (Phase 5).
 Validates:
 1. Per-exchange catalog isolation: One file per exchange in crypto_catalogs/, completely separate from catalog.json.
 2. Zero mutation of catalog.json or catalog_version.

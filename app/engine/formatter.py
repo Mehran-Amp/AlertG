@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Exact Price Formatter (Phase 5 / Hard Rule R3).
+ANI PriceAlert — Exact Price Formatter (Phase 5 / Hard Rule R3).
 Ensures all prices are formatted exactly without rounding artifacts,
 scientific notation, or truncation to '$0' for micro-priced coins.
 """
@@ -40,7 +40,7 @@ def format_display_price(
     tmn_label: str = "تومان",
 ) -> str:
     """
-    Standard presentation formatter for AlertG:
+    Standard presentation formatter for ANI PriceAlert:
     - Value >= 1.0: standard thousands-separated with 2 decimals (e.g. $67,000.50, $1.23)
     - 0.0 < Value < 1.0: exact decimal representation with prefix (e.g. $0.5678, $0.00000085)
     - Value == 0.0: '$0'

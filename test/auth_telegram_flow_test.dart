@@ -57,7 +57,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_ac5d_1',
                 'poll_secret': 'poll_secret_ram_only_xyz',
-                'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_ac5d_1',
+                'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_ac5d_1',
                 'expires_in': 600,
               }),
               200,
@@ -128,7 +128,7 @@ void main() {
       expect(capturedPollBody?['fcm_token'], 'fcm_tg_device_1');
 
       expect(launchedUris, [
-        Uri.parse('https://t.me/AlertGTestBot?start=login_nonce_ac5d_1'),
+        Uri.parse('https://t.me/ANIPriceAlertTestBot?start=login_nonce_ac5d_1'),
       ]);
       expect(
         phasesObserved,
@@ -165,7 +165,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_now_1',
                 'poll_secret': 'secret_now_1',
-                'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_now_1',
+                'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_now_1',
                 'expires_in': 600,
               }),
               200,
@@ -227,7 +227,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_exp_1',
                 'poll_secret': 'secret_exp_1',
-                'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_exp_1',
+                'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_exp_1',
                 'expires_in': 600,
               }),
               200,
@@ -265,7 +265,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_cancel_1',
                 'poll_secret': 'secret_cancel_1',
-                'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_cancel_1',
+                'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_cancel_1',
                 'expires_in': 600,
               }),
               200,
@@ -308,7 +308,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_401',
                 'poll_secret': 'secret_401',
-                'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_401',
+                'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_401',
                 'expires_in': 600,
               }),
               200,
@@ -350,7 +350,7 @@ void main() {
             jsonEncode({
               'nonce': 'nonce_lf',
               'poll_secret': 'secret_lf',
-              'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_lf',
+              'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_lf',
               'expires_in': 600,
             }),
             200,
@@ -393,7 +393,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_link_1',
                 'poll_secret': 'secret_link_1',
-                'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_link_1',
+                'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_link_1',
                 'expires_in': 600,
               }),
               200,
@@ -460,7 +460,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_conflict_1',
                 'poll_secret': 'secret_conflict_1',
-                'deep_link': 'https://t.me/AlertGTestBot?start=login_nonce_conflict_1',
+                'deep_link': 'https://t.me/ANIPriceAlertTestBot?start=login_nonce_conflict_1',
                 'expires_in': 600,
               }),
               200,

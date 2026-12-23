@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 7 Stage C Acceptance Tests: WebSocket Streaming Producers.
+ANI PriceAlert — Phase 7 Stage C Acceptance Tests: WebSocket Streaming Producers.
 Verifies:
 1. Message parsers for Binance, Bybit, OKX update the in-memory snapshot store with source='ws'.
 2. Subscription/unsubscription message formats match official exchange public specifications.

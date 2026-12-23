@@ -29,7 +29,7 @@ from app.engine.sync import (
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="SignalAlert Manual Catalog Sync Runner"
+        description="ANI PriceAlert Manual Catalog Sync Runner"
     )
     parser.add_argument(
         "--dry-run",

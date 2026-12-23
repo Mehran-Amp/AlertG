@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — All 18 Crypto Exchanges Accessibility & Coin Catalog Verification Tool.
+ANI PriceAlert — All 18 Crypto Exchanges Accessibility & Coin Catalog Verification Tool.
 Tests end-to-end access, coin counts, and live pricing for:
 1. Approved Iranian Exchanges (Dual TMN & USDT):
    - Tabdeal (تبدیل)
@@ -571,7 +571,7 @@ def probe_xt() -> Dict[str, Any]:
 
 def main():
     print("=" * 95)
-    print("🚀 AlertG Crypto Ecosystem — Verification of All 18 Canonical Exchanges & Coin Feeds")
+    print("🚀 ANI PriceAlert Crypto Ecosystem — Verification of All 18 Canonical Exchanges & Coin Feeds")
     print(f"Timestamp: {datetime.now(timezone.utc).isoformat()}")
     print("=" * 95)
 

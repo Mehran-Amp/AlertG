@@ -50,7 +50,7 @@
                 android:layout_marginStart="4dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="AlertG"
+                android:text="ANI PriceAlert"
                 android:textColor="#F8FAFC"
                 android:textSize="11sp"
                 android:textStyle="bold" />

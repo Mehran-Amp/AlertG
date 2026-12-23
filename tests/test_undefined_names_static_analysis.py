@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Static Analysis Test: Zero Undefined Names (F821 Protection).
+ANI PriceAlert — Static Analysis Test: Zero Undefined Names (F821 Protection).
 Rule: Every report and test run must guarantee that static checks for undefined names
 (equivalent to pyflakes / ruff F821) return exactly zero errors across app/ and tests/.
 """

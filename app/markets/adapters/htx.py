@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — HTX / Huobi Crypto Exchange Adapter (Phase 6 / Wave 2).
+ANI PriceAlert — HTX / Huobi Crypto Exchange Adapter (Phase 6 / Wave 2).
 Fully isolated adapter for HTX Spot USDT pairs:
 1. Market list from https://api.huobi.pro/v1/common/symbols
 2. Bulk prices from https://api.huobi.pro/market/tickers

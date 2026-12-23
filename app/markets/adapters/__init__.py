@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Exchange Adapters Package (Phase 4).
+ANI PriceAlert — Exchange Adapters Package (Phase 4).
 Contains isolated exchange adapters enforcing Rule R1 and single-bulk price queries.
 """
 from app.markets.adapters.base import (

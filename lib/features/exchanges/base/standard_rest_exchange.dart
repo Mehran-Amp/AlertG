@@ -10,7 +10,7 @@ import '../base/server_price_gateway.dart';
 /// Rollback switch for StandardRestExchange server-first pricing (HTX, Poloniex, Bitfinex).
 const bool kStandardRestServerFirst = true;
 
-/// Configurable Standard REST Exchange Adapter (inspired by BitcoinChecker DataModule)
+/// Configurable Standard REST Exchange Adapter (inspired by ANI PriceAlert DataModule)
 /// Connects to verified real-time REST endpoints. Never fabricates fake prices.
 class StandardRestExchange implements Exchange {
   @override

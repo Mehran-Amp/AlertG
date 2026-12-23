@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Catalog Health Route Visibility Tests (Phase CS4).
+ANI PriceAlert — Crypto Catalog Health Route Visibility Tests (Phase CS4).
 Validates:
 1. Dynamic crypto catalog health summary on /status, /api/status, and /api/health.
 2. Total active exchanges = 18 (16 Global + 2 Iran).

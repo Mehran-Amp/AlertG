@@ -1,0 +1,25 @@
+--- a/app/notifier/telegram.py
++++ b/app/notifier/telegram.py
+@@ -571,19 +571,19 @@
+             f"<code>{chat_id}</code>"
+             f"</blockquote>\n\n"
+             f"<blockquote>"
+-            f"📋 <i>Tap the number above to copy it instantly, then paste it in <b>AlertG App ➔ Settings ➔ Telegram Chat ID</b> to link your alerts.</i>"
++            f"📋 <i>Tap the number above to copy it instantly, then paste it in <b>ANI PriceAlert App ➔ Settings ➔ Telegram Chat ID</b> to link your alerts.</i>"
+             f"</blockquote>"
+         )
+     else:
+         reply_text = (
+             f"👋 Hello <b>{user_name}</b>!\n\n"
+             f"<blockquote>"
+-            f"⚡ <b>AlertG Real-Time Market Radar</b>\n"
++            f"⚡ <b>ANI PriceAlert Real-Time Market Radar</b>\n"
+             f"Live high-frequency price & volatility alerts for Crypto, Stocks, Gold & Forex."
+             f"</blockquote>\n\n"
+             f"<blockquote>"
+             f"🆔 <b>Your Telegram Chat ID:</b> <code>{chat_id}</code>\n"
+-            f"Tap the number above to copy and paste it into the <b>AlertG</b> app settings to receive real-time alert cards directly here."
++            f"Tap the number above to copy and paste it into the <b>ANI PriceAlert</b> app settings to receive real-time alert cards directly here."
+             f"</blockquote>\n\n"
+             f"<blockquote>"
+             f"👇 Use the menu buttons below to interact with the bot anytime."

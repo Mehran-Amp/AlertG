@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Acceptance Lint Tests for Phase 2 (Crypto Registry & LBank).
+ANI PriceAlert — Acceptance Lint Tests for Phase 2 (Crypto Registry & LBank).
 Verifies:
 1. All exchange IDs match config.EXCHANGE_RE regex.
 2. All exchange IDs are strictly lowercase and unique.

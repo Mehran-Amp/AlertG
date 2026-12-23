@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Existing Alerts Resolution Checker (Phase 5 / v3.3.0)
+ANI PriceAlert Existing Alerts Resolution Checker (Phase 5 / v3.3.0)
 Validates that ALL alerts in alerts_data.json resolve properly across provider maps.
 Reports any unresolved alerts with detailed diagnostics, reason, and suggested canonical alias.
 Exit code:
@@ -247,14 +247,14 @@ async def check_alerts(
 
 
 def main():
-    parser = argparse.ArgumentParser(description=f"SignalAlert v{APP_VERSION} Existing Alerts Resolution Checker")
+    parser = argparse.ArgumentParser(description=f"ANI PriceAlert v{APP_VERSION} Existing Alerts Resolution Checker")
     parser.add_argument("--file", default=None, help="Path to alerts_data.json (default: app.storage.DB_FILE)")
     parser.add_argument("--offline", action="store_true", help="Run offline structural/mapping verification without network calls")
     parser.add_argument("--timeout", type=float, default=8.0, help="Per-request timeout in seconds for live check")
     args = parser.parse_args()
 
     print("=" * 75)
-    print(f"SignalAlert Alerts Resolution Checker v{APP_VERSION}")
+    print(f"ANI PriceAlert Alerts Resolution Checker v{APP_VERSION}")
     print(f"Mode: {'OFFLINE (MAPPINGS & CATALOG CHECK)' if args.offline else 'LIVE (REAL DATA & APIS)'}")
     print("=" * 75)
 

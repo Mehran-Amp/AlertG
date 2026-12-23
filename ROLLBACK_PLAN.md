@@ -1,5 +1,5 @@
 # طرح مکتوب بازگشت به نسخه قبل (Rollback Plan & Runbook)
-## سامانه Enterprise SignalAlert / BitcoinChecker (نسخه v3.7.0)
+## سامانه Enterprise ANI PriceAlert / ANI PriceAlert (نسخه v3.7.0)
 
 ---
 

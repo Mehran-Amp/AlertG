@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — KuCoin Adapter Offline Tests (Sub-phase 4c).
+ANI PriceAlert — KuCoin Adapter Offline Tests (Sub-phase 4c).
 Validates:
 1. Two-way symbol mapping (canonical base <-> KuCoin native symbol 'BASE-USDT').
 2. Spot-only, USDT-only, active-only parsing.

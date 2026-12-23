@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Instant Push Notification Terminal CLI Tester
+ANI PriceAlert Instant Push Notification Terminal CLI Tester
 Usage:
     python test_push.py
     python test_push.py "App is connected to server 🚀"
@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 
 def main():
     print("\n" + "=" * 60)
-    print("🚀 SignalAlert Terminal Push Notification Tester")
+    print("🚀 ANI PriceAlert Terminal Push Notification Tester")
     print("=" * 60 + "\n")
 
     # 1. Initialize Firebase Admin SDK
@@ -52,7 +52,7 @@ def main():
     TOKEN_CACHE_FILE = ".last_fcm_token"
     alerts_file = "alerts_data.json"
     target_token = None
-    title = "🔔 [SignalAlert Live Connection]"
+    title = "🔔 [ANI PriceAlert Live Connection]"
     body = "✅ App is connected to server! Live Push Channel Active."
 
     # Parse CLI arguments
@@ -115,7 +115,7 @@ def main():
     if not target_token:
         print("⚠️ No saved FCM device token found.")
         print("👉 You can find your device token in the app:")
-        print("   1) Open SignalAlert App on phone -> Settings (⚙️) -> Debug Diagnostics (🛠️) -> Test Push (🔔)")
+        print("   1) Open ANI PriceAlert App on phone -> Settings (⚙️) -> Debug Diagnostics (🛠️) -> Test Push (🔔)")
         print("   2) Tap 'Copy Token' and paste it here.\n")
         try:
             if sys.stdin.isatty():

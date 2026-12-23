@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Wave 2 Crypto Adapters Acceptance Tests (Phase 6).
+ANI PriceAlert — Wave 2 Crypto Adapters Acceptance Tests (Phase 6).
 Tests BingX, XT.COM, Toobit, Poloniex, Coinbase, and Bitfinex adapters:
 1. Specification integrity (Rule R11, provider key, status == 'active').
 2. Two-way native symbol formatting.

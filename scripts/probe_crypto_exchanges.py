@@ -26,7 +26,7 @@ SSL_CTX.check_hostname = False
 SSL_CTX.verify_mode = ssl.CERT_NONE
 
 HEADERS = {
-    'User-Agent': 'AlertG-MarketProbe/1.0 (Server Health Audit)',
+    'User-Agent': 'ANIPriceAlert-MarketProbe/1.0 (Server Health Audit)',
     'Accept': 'application/json',
 }
 
@@ -403,7 +403,7 @@ def probe_htx():
 
 def main():
     print("=" * 80)
-    print("🚀 AlertG Live Market Probe — Cryptocurrency Spot USDT Feeds")
+    print("🚀 ANI PriceAlert Live Market Probe — Cryptocurrency Spot USDT Feeds")
     print(f"Timestamp: {datetime.now(timezone.utc).isoformat()}")
     print("=" * 80)
 

@@ -3,7 +3,7 @@ import 'exchange_category.dart';
 import 'models/market_ticker.dart';
 import 'models/price_snapshot.dart';
 
-/// Abstract contract for any crypto exchange adapter (inspired by BitcoinChecker).
+/// Abstract contract for any crypto exchange adapter (inspired by ANI PriceAlert).
 /// Allows adding unlimited exchanges without modifying core app or evaluation logic.
 abstract class Exchange {
   /// Unique identifier of the exchange (e.g. "binance", "coinbase", "kraken")

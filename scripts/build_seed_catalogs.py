@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Seed Catalog Builder (Phase 4 / v3.2.0)
+ANI PriceAlert Seed Catalog Builder (Phase 4 / v3.2.0)
 
 Extracts and formats initial seed asset catalogs for:
 - US Stocks (S&P 500 scraped from Wikipedia with table structure validation)
@@ -30,7 +30,7 @@ import html
 
 SEED_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seed")
 WIKIPEDIA_SP500_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
-USER_AGENT = "SignalAlertSeedBot/3.2.0 (contact: admin@signalalert.internal)"
+USER_AGENT = "ANIPriceAlertSeedBot/3.2.0 (contact: admin@signalalert.internal)"
 
 ALLOWED_PROVIDERS = {"yahoo", "finnhub", "twelve_data", "fred"}
 VALID_ASSET_CLASSES = {"stock", "etf", "forex", "index", "commodity", "bond", "macro"}
@@ -151,7 +151,7 @@ def write_seed_file(filename: str, source: str, asset_class: str, symbols: List[
 
 def main():
     print("=" * 60)
-    print("SignalAlert Seed Catalog Builder v3.2.0")
+    print("ANI PriceAlert Seed Catalog Builder v3.2.0")
     print("Fetching constituents and generating category seed files...")
     print("=" * 60)
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Lifecycle & Delisted Coin Monitor (Phase 9 / Version 2).
+ANI PriceAlert — Crypto Lifecycle & Delisted Coin Monitor (Phase 9 / Version 2).
 Enforces Phase 9 specifications:
 1. When a coin disappears or is delisted from an exchange catalog, mark its alerts
    'needs_attention = True' with 'needs_attention_reason'.

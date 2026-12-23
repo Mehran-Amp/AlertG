@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Offline Catalog Validator (Phase 4 / v3.2.0)
+ANI PriceAlert Offline Catalog Validator (Phase 4 / v3.2.0)
 
 Strictly validates catalog items offline against domain integrity rules:
 1. SYMBOL_RE: Valid ticker pattern (e.g., AAPL, BRK.B, ^GSPC, EUR/USD, DGS10)

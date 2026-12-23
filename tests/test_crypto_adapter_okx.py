@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — OKX Adapter Offline Tests (Sub-phase 4f).
+ANI PriceAlert — OKX Adapter Offline Tests (Sub-phase 4f).
 Validates:
 1. Two-way symbol mapping (canonical base <-> OKX native symbol 'BASE-USDT').
 2. Spot-only, USDT-only, active-only parsing ('state == live' and 'instType == SPOT').

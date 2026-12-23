@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-/// Universal Price and Decimal Formatter (inspired by BitcoinChecker FormatUtilsBase)
+/// Universal Price and Decimal Formatter (inspired by ANI PriceAlert FormatUtilsBase)
 /// Supports dynamic significant digits, sub-cent cryptos (Shiba, Pepe, etc.),
 /// and international fiat/crypto currency symbols and subunits.
 class FormatUtils {

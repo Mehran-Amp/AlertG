@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Toobit Crypto Exchange Adapter (Wave 2 / Version 2).
+ANI PriceAlert — Toobit Crypto Exchange Adapter (Wave 2 / Version 2).
 Official Toobit Spot API integration:
 1. Markets: https://api.toobit.com/api/v1/exchangeInfo
 2. Bulk Tickers: https://api.toobit.com/quote/v1/ticker/price

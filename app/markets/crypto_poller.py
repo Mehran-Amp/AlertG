@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — REST Bulk Poller for Crypto Exchanges (Phase 3 / Version 2).
+ANI PriceAlert — REST Bulk Poller for Crypto Exchanges (Phase 3 / Version 2).
 Executes Stage A background bulk price polling for active crypto exchanges:
 1. Demand-Driven: Only polls an exchange if there is at least one active alert
    for it, with a 60-second grace period after the last alert is removed.
@@ -154,7 +154,7 @@ class CryptoPollerSupervisor:
             if self._client is None or self._client.is_closed:
                 self._client = httpx.AsyncClient(
                     timeout=httpx.Timeout(10.0, connect=3.0),
-                    headers={"User-Agent": "AlertG/3.0.0 (CryptoPoller)"}
+                    headers={"User-Agent": "ANIPriceAlert/3.0.0 (CryptoPoller)"}
                 )
 
             batch_res = await adapter.fetch_batch_prices(self._client)

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase F-4 Unit & Integration Tests:
+ANI PriceAlert — Phase F-4 Unit & Integration Tests:
 1. Daily Crypto Exchange Self-Test execution.
 2. Degradation & Dropout detection.
 3. Admin Telegram Alert dispatching on exchange degradation.

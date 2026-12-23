@@ -1,7 +1,7 @@
-# AlertG — Stage B Design Document: Iranian Exchanges (Tabdeal Wave 1)
+# ANI PriceAlert — Stage B Design Document: Iranian Exchanges (Tabdeal Wave 1)
 
 ## 1. Overview & Objective
-This document outlines the architectural plan for Stage B: integrating **Tabdeal** into AlertG's Crypto Engine v2 as the first approved Iranian exchange (Wave 1), in compliance with Hard Rules R1–R19, Part E, and the Phase 11 Handover specifications.
+This document outlines the architectural plan for Stage B: integrating **Tabdeal** into ANI PriceAlert's Crypto Engine v2 as the first approved Iranian exchange (Wave 1), in compliance with Hard Rules R1–R19, Part E, and the Phase 11 Handover specifications.
 
 ---
 

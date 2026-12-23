@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Dynamic Crypto Exchange Catalog Service (Phase 1 Fix / Version 2).
+ANI PriceAlert — Dynamic Crypto Exchange Catalog Service (Phase 1 Fix / Version 2).
 Manages per-exchange isolated symbol catalogs:
 1. One catalog file per exchange in a dedicated directory ('DATA_DIR/crypto_catalog/<exchange>.json'),
    completely separate from catalog.json (zero mutation of catalog.json or general catalog_version).

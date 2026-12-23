@@ -16,7 +16,7 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Modern 4x2 Scrollable Bento Grid Home Screen AppWidget Provider for AlertG.
+ * Modern 4x2 Scrollable Bento Grid Home Screen AppWidget Provider for ANI PriceAlert.
  *
  * - Vertical scrollable ListView (`bento_listview`) of 2-column Bento pair rows
  *   (`alarmer_bento_row_item.xml`) with fixed standard row height (`76dp`)
@@ -172,7 +172,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 }
                 var root: JSONObject? = null
                 var items = JSONArray()
-                var headerTitle = "AlertG"
+                var headerTitle = "ANI PriceAlert"
                 var lastUpdated = ""
                 var activeCount = 0
 
@@ -189,7 +189,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                                 else -> true
                             }
                         }
-                        headerTitle = parsed.optString("title", "AlertG").ifBlank { "AlertG" }
+                        headerTitle = parsed.optString("title", "ANI PriceAlert").ifBlank { "ANI PriceAlert" }
                         lastUpdated = parsed.optString("lastUpdated", "")
                         activeCount = parsed.optInt("activeCount", items.length())
                     } catch (_: Exception) {}

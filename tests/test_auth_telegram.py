@@ -32,7 +32,7 @@ def _isolate_ac3a(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(config, "API_KEY", TEST_API_KEY)
     monkeypatch.setattr(security, "API_KEY", TEST_API_KEY)
-    monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "AlertGBot")
+    monkeypatch.setattr(config, "TELEGRAM_BOT_USERNAME", "ANIPriceAlert_bot")
     monkeypatch.setattr(storage, "ALERTS_DB", [])
     monkeypatch.setattr(storage, "USER_PROFILES_DB", {})
     monkeypatch.setattr(auth_mod, "save_alerts_to_disk_async", AsyncMock())
@@ -66,7 +66,7 @@ class TestTelegramAuthAC3a:
         start_data = r_start.json()
         nonce = start_data["nonce"]
         secret = start_data["poll_secret"]
-        assert start_data["deep_link"] == f"https://t.me/AlertGBot?start=login_{nonce}"
+        assert start_data["deep_link"] == f"https://t.me/ANIPriceAlert_bot?start=login_{nonce}"
         assert start_data["expires_in"] == 600
 
         # Disk file must NOT contain raw poll_secret

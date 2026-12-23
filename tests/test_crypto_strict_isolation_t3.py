@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Acceptance Test T3: Strict Exchange Isolation Test (Phase 1 Fix).
+ANI PriceAlert — Acceptance Test T3: Strict Exchange Isolation Test (Phase 1 Fix).
 For every registered crypto exchange:
 1. Part A (Distinct Prices): All exchanges are mocked with different prices.
    Querying exchange X MUST return exchange X's exact price and query ONLY exchange X.

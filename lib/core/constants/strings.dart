@@ -1,9 +1,9 @@
-/// Central Localization Strings for BitcoinChecker.
+/// Central Localization Strings for ANI PriceAlert.
 /// All user-facing labels, titles, error messages, and tooltips are defined here.
 /// Ensures 100% decoupling from UI code and enables trivial future Persian translation.
 abstract class S {
   // App & General
-  static const String appName = 'BitcoinChecker';
+  static const String appName = 'ANI PriceAlert';
   static const String cancel = 'Cancel';
   static const String save = 'Save Alert';
   static const String confirm = 'Confirm';

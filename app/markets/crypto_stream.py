@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Real-Time WebSocket Streaming Producers (Phase 7 Stage C).
+ANI PriceAlert — Real-Time WebSocket Streaming Producers (Phase 7 Stage C).
 Provides sub-50ms live price ingestion for Tier A exchanges (Binance, Bybit, OKX).
 
 Specifications:

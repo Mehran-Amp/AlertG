@@ -605,7 +605,7 @@ class MainActivity : FlutterActivity() {
             return true
         }
 
-        // Fallback: App Details Settings page (directly opens SignalAlert -> Battery -> Unrestricted)
+        // Fallback: App Details Settings page (directly opens ANI PriceAlert -> Battery -> Unrestricted)
         return openAppDetailsSettings()
     }
 

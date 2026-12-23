@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Catalog Apply & Sync Run Engine (Phase 8 / Stage 9 / v3.5.0)
+ANI PriceAlert Catalog Apply & Sync Run Engine (Phase 8 / Stage 9 / v3.5.0)
 
 Key Capabilities:
 1. Pre-Apply Snapshot: Guarantees complete backup before touching catalog.
@@ -46,7 +46,7 @@ from app.routes.symbols import load_golden_legacy_wallstreet_macro
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="SignalAlert Catalog Apply & Sync Runs Engine v3.5.0"
+        description="ANI PriceAlert Catalog Apply & Sync Runs Engine v3.5.0"
     )
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument(
@@ -339,7 +339,7 @@ def main():
     target_file = CATALOG_FILE if args.production else args.staging_file
 
     print("=" * 75)
-    print("SignalAlert Catalog Apply & Sync Engine v3.5.0")
+    print("ANI PriceAlert Catalog Apply & Sync Engine v3.5.0")
     print(f"Mode: {'🚀 PRODUCTION' if args.production else '🧪 STAGING (Copy)'}")
     print(f"Target Catalog File: {target_file}")
     print(f"Dry-Run: {args.dry_run}")

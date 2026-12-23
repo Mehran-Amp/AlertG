@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 7 (Stage B) Acceptance Tests: Dedicated 1s Crypto Evaluation Job.
+ANI PriceAlert — Phase 7 (Stage B) Acceptance Tests: Dedicated 1s Crypto Evaluation Job.
 Verifies:
 1. When CRYPTO_STAGE_B_ENABLED is False (default), the main 2s check_alerts_job evaluates all categories (backward compatible).
 2. When CRYPTO_STAGE_B_ENABLED is True, check_alerts_job skips crypto alerts (evaluated exclusively by the 1s job).

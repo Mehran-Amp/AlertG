@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Worst-Case Concurrency & Load Test Engine (Phase 9 / Stage 10)
+ANI PriceAlert Worst-Case Concurrency & Load Test Engine (Phase 9 / Stage 10)
 --------------------------------------------------------------------------
 Simulates the absolute worst-case operating condition:
   • Active alerts configured on ALL catalog symbols concurrently.
@@ -111,7 +111,7 @@ async def run_worst_case_load_test(cycles: int = 15, use_mock: bool = True, expo
     require_isolated_data_dir()
     _load_app()
     print("=" * 75)
-    print("🚀 SignalAlert Worst-Case Concurrency & Load Test Engine v3.6.0")
+    print("🚀 ANI PriceAlert Worst-Case Concurrency & Load Test Engine v3.6.0")
     print(f"Mode: {'🧪 SIMULATED MOCK' if use_mock else '🌐 LIVE NETWORK'}")
     print(f"Target Cycles: {cycles} | Concurrency Ceiling: {PRICE_FETCH_CONCURRENCY}")
     print("=" * 75)
@@ -272,7 +272,7 @@ async def run_worst_case_load_test(cycles: int = 15, use_mock: bool = True, expo
 
 
 def main():
-    parser = argparse.ArgumentParser(description="SignalAlert Worst-Case Concurrency & Load Test Engine")
+    parser = argparse.ArgumentParser(description="ANI PriceAlert Worst-Case Concurrency & Load Test Engine")
     parser.add_argument("--cycles", type=int, default=15, help="Number of check cycles to run (default: 15)")
     parser.add_argument("--live", action="store_true", help="Execute against live network instead of mock")
     parser.add_argument("--export", type=str, default="reports/load_test_worst_case_report.json", help="Path to export JSON report")

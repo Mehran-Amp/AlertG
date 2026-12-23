@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert 48-Hour Soak & Endurance Test Engine (Phase 9 / Stage 10)
+ANI PriceAlert 48-Hour Soak & Endurance Test Engine (Phase 9 / Stage 10)
 ---------------------------------------------------------------------
 Long-running endurance soak testing harness designed for production validation:
   • Runs continuous alert check cycles over extended periods (default: 48 hours).
@@ -232,7 +232,7 @@ async def run_soak_test(
     print_every = 1 if (max_cycles and max_cycles <= 20) or total_target_seconds <= 60 else (2 if total_target_seconds <= 300 else 5)
 
     print("=" * 78)
-    print("⏳ SignalAlert 48-Hour Soak & Endurance Test Engine v3.9.2")
+    print("⏳ ANI PriceAlert 48-Hour Soak & Endurance Test Engine v3.9.2")
     print(f"Soak Profile          : {soak_profile} | Admin Alerts Suppressed: {suppress_admin_alerts}")
     if max_cycles:
         print(f"Target Cycles         : {max_cycles} cycles")
@@ -580,7 +580,7 @@ async def run_soak_test(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="SignalAlert 48-Hour Soak & Endurance Test Engine")
+    parser = argparse.ArgumentParser(description="ANI PriceAlert 48-Hour Soak & Endurance Test Engine")
     parser.add_argument("--duration-hours", type=float, default=None, help="Total duration in hours (e.g. 48.0 or 0.5)")
     parser.add_argument("--duration-minutes", type=float, default=None, help="Total duration in minutes (e.g. 1.0 or 5.0)")
     parser.add_argument("--duration-seconds", type=float, default=None, help="Total duration in seconds (e.g. 30.0)")

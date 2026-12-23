@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Catalog Probe & Pre-Apply Reporting Engine (Phase 6 / v3.4.0)
+ANI PriceAlert Catalog Probe & Pre-Apply Reporting Engine (Phase 6 / v3.4.0)
 
 Capabilities:
 1. Batch Probing:
@@ -768,7 +768,7 @@ class CatalogProbeRunner:
         unprocessed = [s for s in all_symbols if not self.checkpoint.is_processed(s.get('id', ''))]
 
         print("=" * 75)
-        print(f"SignalAlert Catalog Probe & Report Engine v{APP_VERSION}")
+        print(f"ANI PriceAlert Catalog Probe & Report Engine v{APP_VERSION}")
         print(f"Mode: {'OFFLINE (SIMULATED)' if self.offline else 'LIVE NETWORK'}")
         print(f"Catalog Total Symbols: {total_count}")
         print(f"Already Processed in Checkpoint: {len(self.checkpoint.data['processed_ids'])}")
@@ -1000,7 +1000,7 @@ class CatalogProbeRunner:
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description=f"SignalAlert Catalog Probe & Report Engine v{APP_VERSION}")
+    parser = argparse.ArgumentParser(description=f"ANI PriceAlert Catalog Probe & Report Engine v{APP_VERSION}")
     parser.add_argument("--catalog", default=CATALOG_FILE, help="Path to catalog.json file")
     parser.add_argument("--checkpoint", default="reports/probe_checkpoint.json", help="Path to checkpoint file")
     parser.add_argument("--report", default="reports/pre_apply_report.json", help="Path to pre_apply_report.json output")

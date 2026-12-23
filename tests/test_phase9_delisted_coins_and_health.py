@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 9 Acceptance Tests: Delisted Coins, Needs Attention & Health Observability.
+ANI PriceAlert — Phase 9 Acceptance Tests: Delisted Coins, Needs Attention & Health Observability.
 Verifies Phase 9 requirements:
 1. When a coin disappears or is delisted from an exchange catalog:
    - Sets alert.needs_attention = True

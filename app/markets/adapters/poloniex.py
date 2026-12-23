@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Poloniex Crypto Exchange Adapter (Wave 2 / Version 2).
+ANI PriceAlert — Poloniex Crypto Exchange Adapter (Wave 2 / Version 2).
 Official Poloniex Spot API integration:
 1. Markets: https://api.poloniex.com/markets
 2. Bulk Tickers: https://api.poloniex.com/markets/ticker24h

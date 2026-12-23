@@ -1,20 +1,20 @@
 # راهنمای عملیات بورس ایران (Runbook)
 
 برای وقتی که «بورس کار نمی‌کند» یا می‌خواهید وضعیت سرویس را بررسی کنید.
-هر دستور با برچسب محیط اجرا مشخص شده است: **(server360)** روی سرور AlertG، **(aegkala)** روی هاست پل ایرانی، و **(PC)** فقط برای حالت پشتیبان قدیمی (پیوست الف).
+هر دستور با برچسب محیط اجرا مشخص شده است: **(server360)** روی سرور ANI PriceAlert، **(aegkala)** روی هاست پل ایرانی، و **(PC)** فقط برای حالت پشتیبان قدیمی (پیوست الف).
 کلیدها و توکن‌ها هرگز در دستورها، چت، لاگ یا گیت نوشته نمی‌شوند؛ روی سرور همیشه از فایل‌های `.env` خوانده می‌شوند.
 
 ## ۰. ساختار فعلی در پنج خط (معماری خودکار از ۱۴۰۵/۰۸/۳۰)
 
 1. اپ موبایل فقط با سرور **server360** (پورت `8000`) حرف می‌زند؛ هرگز مستقیم با بورس یا پل.
-2. سرور AlertG فقط وقتی کاربری لیست یا هشدار فعال بورس داشته باشد از گیت‌وی می‌پرسد (demand-driven).
+2. سرور ANI PriceAlert فقط وقتی کاربری لیست یا هشدار فعال بورس داشته باشد از گیت‌وی می‌پرسد (demand-driven).
 3. گیت‌وی (`tsetmc-gateway v0.2.2`) به‌صورت **خودکار روی خود server360** روی `http://127.0.0.1:8099` اجرا می‌شود و با اسکریپت `~/AlertG1/AlertG/scripts/bourse/run_gateway.sh` (تنظیمات در `~/tsetmc-gateway/gateway.env`) و ۲ خط cron (`@reboot` و نگهبان هر دقیقه‌ای `* * * * *`) زنده نگه داشته می‌شود (نیازی به روشن بودن PC یا تونل SSH نیست).
 4. گیت‌وی برای دسترسی به `cdn.tsetmc.com` با IP ایران، درخواست‌های خود را از طریق پل HTTPS روی هاست ایرانی (`aegkala.com/tse-forward.php` نسخه ۱.۱ با احراز هویت هدر و محدودیت IP سرور) ارسال می‌کند.
 5. همهٔ قیمت‌ها به **ریال** هستند (بدون تبدیل به تومان). ساعت بازار: شنبه تا چهارشنبه، ۰۸:۳۰ تا ۱۹:۰۰ به وقت تهران.
 
 ## ۱. بررسی سریع (۳ دستور، به همین ترتیب)
 
-**الف) وضعیت کلی بورس در AlertG** `(server360)`
+**الف) وضعیت کلی بورس در ANI PriceAlert** `(server360)`
 ```bash
 cd ~/AlertG1/AlertG
 A=$(grep '^ADMIN_KEY=' .env | cut -d= -f2-)
@@ -49,7 +49,7 @@ tail -n 30 ~/tsetmc-gateway/gateway.log
 | علامت / کد | علت محتمل | کار |
 |---|---|---|
 | لیست بورس در اپ خطا یا «در دسترس نیست» | گیت‌وی روی `server360` متوقف شده (`BourseConnectionError` / `BourseTimeout`) | بررسی ب؛ اجرای `~/AlertG1/AlertG/scripts/bourse/run_gateway.sh restart` |
-| `gateway rejected the API key` (`401` / `BourseUnauthorized`) | ناهماهنگی `IRAN_BOURSE_GATEWAY_KEY` در AlertG و `TSETMC_API_KEY` در گیت‌وی | هر دو فایل `.env` و `gateway.env` را با کلید یکسان هماهنگ کن و هر دو سرویس را restart کن |
+| `gateway rejected the API key` (`401` / `BourseUnauthorized`) | ناهماهنگی `IRAN_BOURSE_GATEWAY_KEY` در ANI PriceAlert و `TSETMC_API_KEY` در گیت‌وی | هر دو فایل `.env` و `gateway.env` را با کلید یکسان هماهنگ کن و هر دو سرویس را restart کن |
 | `gateway has not loaded market data yet` (`503` / `BourseNotReady`) | گیت‌وی تازه استارت شده یا پل پاسخ نمی‌دهد | ۱–۲ دقیقه صبر کن؛ سپس `tail -n 40 ~/tsetmc-gateway/gateway.log` را ببین |
 | خطای نسخه (`BourseBadVersion`) | نسخهٔ گیت‌وی در `IRAN_BOURSE_ALLOWED_VERSIONS` نیست | `IRAN_BOURSE_ALLOWED_VERSIONS` را در `.env` با نسخهٔ تأییدشده (`0.2.2`) هماهنگ کن |
 | **کد `401` از پل (`aegkala`)** | توکن پل در `~/tsetmc-gateway/gateway.env` با فایل تنظیمات پل یکی نیست | توکن جدید را در هر دو طرف هماهنگ کن و گیت‌وی را restart کن |
@@ -60,7 +60,7 @@ tail -n 30 ~/tsetmc-gateway/gateway.log
 | قیمت‌ها قدیمی با برچسب «بازار بسته» | خارج از ساعات معاملات یا روز تعطیل رسمی (طبیعی) | فقط ساعت و تقویم تهران را بررسی کن |
 | قیمت‌ها قدیمی در زمان باز بودن بازار (`session: STALE`) | گیت‌وی به پل وصل نیست یا TSETMC دادهٔ جدید نمی‌دهد | بررسی ب و پ؛ لاگ گیت‌وی و حافظه (`ps -o pid,etime,rss -p $(cat ~/tsetmc-gateway/gateway.pid)`) |
 | هشدار فعال نمی‌شود | بازار بسته، کاربر در `IRAN_BOURSE_ALLOWED_USER_IDS` نیست، یا داده `STALE` است | `status?probe=true` و `grep -a "\[IranBourse\]" ~/AlertG1/AlertG/server.log \| tail -30` را ببین |
-| `seq went backwards` در لاگ AlertG | گیت‌وی restart شده است | کاملاً عادی است؛ سرور یک‌بار کل بازار را دوباره می‌گیرد |
+| `seq went backwards` در لاگ ANI PriceAlert | گیت‌وی restart شده است | کاملاً عادی است؛ سرور یک‌بار کل بازار را دوباره می‌گیرد |
 
 ## ۳. مدیریت گیت‌وی و نگهبان خودکار `(server360)`
 
@@ -92,7 +92,7 @@ crontab -l | grep run_gateway
 - به پل یا گیت‌وی در حلقهٔ سریع درخواست نزن (حداکثر چند درخواست دستی برای عیب‌یابی).
 - قبل از `git pull origin main` مطمئن شو فایل‌های tracked (مثل `reports/soak_test_checkpoint.json`) تغییر ناخواسته ندارند.
 
-## ۶. به‌روزرسانی سرور AlertG `(server360)`
+## ۶. به‌روزرسانی سرور ANI PriceAlert `(server360)`
 
 ```bash
 cd ~/AlertG1/AlertG

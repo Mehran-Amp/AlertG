@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — BingX Crypto Exchange Adapter (Wave 2 / Version 2).
+ANI PriceAlert — BingX Crypto Exchange Adapter (Wave 2 / Version 2).
 Official BingX Spot API integration:
 1. Markets: https://open-api.bingx.com/openApi/spot/v1/common/symbols
 2. Bulk Tickers: https://open-api.bingx.com/openApi/spot/v1/ticker/24hr

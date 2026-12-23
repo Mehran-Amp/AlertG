@@ -100,7 +100,7 @@ class TestCapture(unittest.TestCase):
     @staticmethod
     def _fake_fetch(base_url, path, api_key, timeout=15.0):
         if path == "/":
-            return 200, {"status": "online", "engine": "SignalAlert Enterprise Engine v9.9.9"}
+            return 200, {"status": "online", "engine": "ANI PriceAlert Enterprise Engine v9.9.9"}
         if path == "/api/symbols/wallstreet-macro":
             return 200, {"status": "success", "market": "X", "total_count": 1, "categories": {"stock": 1},
                          "symbols": [{"id": "AAPL", "symbol": "AAPL", "nameEn": "Apple", "nameFa": "a",
@@ -120,7 +120,7 @@ class TestCapture(unittest.TestCase):
         self.assertEqual(samples["bonbast/USD/TMN"]["cache_key"], "bonbast:USDTMN")
         sym = snap["endpoints"]["api_symbols_wallstreet_macro"]["symbols"][0]
         self.assertNotIn("added_at", sym)
-        self.assertEqual(snap["metadata"]["server_version"], "SignalAlert Enterprise Engine v9.9.9")
+        self.assertEqual(snap["metadata"]["server_version"], "ANI PriceAlert Enterprise Engine v9.9.9")
 
     def test_yahoo_samples_are_requested_through_global_stocks(self):
         paths = []

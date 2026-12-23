@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 12 (CoinEx Complete Removal & Migration).
+ANI PriceAlert — Phase 12 (CoinEx Complete Removal & Migration).
 Safely audits, backs up, and removes deprecated CoinEx alerts from the persistent store:
 1. Dry-run by default: scans database, reports affected alerts, symbols, and users without mutating files.
 2. Full atomic backup: with --apply, creates a timestamped JSON snapshot under DATA_DIR/alerts_backup/.
@@ -164,7 +164,7 @@ def run_coinex_removal(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="AlertG CoinEx Alert Migration Tool (Phase 12 / Part E Phase 11)",
+        description="ANI PriceAlert CoinEx Alert Migration Tool (Phase 12 / Part E Phase 11)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -204,7 +204,7 @@ Examples:
     # Human-readable output
     if res.get("status") == "RESTORED":
         print("=" * 70)
-        print("✅ AlertG CoinEx Rollback & Restore Succeeded")
+        print("✅ ANI PriceAlert CoinEx Rollback & Restore Succeeded")
         print("=" * 70)
         print(f"Restored from : {res['restored_from']}")
         print(f"Target DB     : {res['target_db']}")
@@ -214,9 +214,9 @@ Examples:
 
     print("=" * 70)
     if res["status"] == "DRY_RUN":
-        print("🔍 AlertG CoinEx Removal Audit — DRY RUN (No files modified)")
+        print("🔍 ANI PriceAlert CoinEx Removal Audit — DRY RUN (No files modified)")
     else:
-        print("🚀 AlertG CoinEx Removal — COMPLETED SUCCESSFULLY")
+        print("🚀 ANI PriceAlert CoinEx Removal — COMPLETED SUCCESSFULLY")
     print("=" * 70)
     print(f"Database File       : {res['target_db']}")
     print(f"Total Alerts Before : {res['total_alerts_before']}")

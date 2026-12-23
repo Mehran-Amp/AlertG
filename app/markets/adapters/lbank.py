@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — LBank Crypto Exchange Adapter.
+ANI PriceAlert — LBank Crypto Exchange Adapter.
 Production-grade LBank Spot adapter:
 1. Market list from https://api.lbank.info/v2/currencyPairs.do (fallback: api.lbkex.com)
 2. Bulk prices from https://api.lbank.info/v2/ticker/24hr.do?symbol=all
@@ -211,7 +211,7 @@ class LBankAdapter(BaseExchangeAdapter):
                 error_code="RATE_LIMITED"
             )
 
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         urls = [self.batch_price_url, self.fallback_batch_price_url]
         last_err = ""
         last_code = "INVALID_RESPONSE"
@@ -272,7 +272,7 @@ class LBankAdapter(BaseExchangeAdapter):
             record_provider_metric(self.provider_key, "rate_limits_429", status_code=429)
             return [], "RATE_LIMITED", "Provider local rate limiter reached"
 
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         urls = [self.market_list_url, self.fallback_market_list_url]
         data = None
         err_code = "INVALID_RESPONSE"
@@ -337,7 +337,7 @@ class LBankAdapter(BaseExchangeAdapter):
             )
 
         url = self.single_price_url.format(symbol=native_sym)
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         try:
             resp = await client.get(url, headers=headers, timeout=timeout)
             status_code = resp.status_code

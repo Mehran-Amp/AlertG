@@ -118,7 +118,7 @@ async def websocket_endpoint(websocket: WebSocket):
     - Maintains 30s ping/pong heartbeat.
     """
     # WS-OFF-1: WebSocket is disabled by default until the reverse proxy
-    # on aisocialfeed.com forwards /ws to AlertG with Upgrade: websocket.
+    # on aisocialfeed.com forwards /ws to ANI PriceAlert with Upgrade: websocket.
     # Without this, the client retries forever and user_id is exposed via query.
     if not getattr(config, "WS_ENABLED", False):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="WebSocket disabled")

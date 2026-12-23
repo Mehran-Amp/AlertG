@@ -2,15 +2,15 @@
 
 | Item | Value |
 |---|---|
-| Gateway | tsetmc-gateway v0.2.2 (stdlib only, own repository, never inside AlertG) |
+| Gateway | tsetmc-gateway v0.2.2 (stdlib only, own repository, never inside ANI PriceAlert) |
 | Zip sha256 | `f0c34a71dd1b0e04461e0d3358bf05ae3f681030d52d34d67bffb59b2f21b963` (tsetmc-gateway-v0.2.2.zip) |
-| AlertG setting | `IRAN_BOURSE_ALLOWED_VERSIONS` (default `["0.2.2"]`) |
+| ANI PriceAlert setting | `IRAN_BOURSE_ALLOWED_VERSIONS` (default `["0.2.2"]`) |
 
 ## Reachability tests (max 6 requests per host, never in a loop)
 
 | Date | Host | Result |
 |---|---|---|
-| 2026-11-13 | server360 (AlertG server, outside Iran) | `selfcheck` FAILED at the first request (Init): `URLError: <urlopen error timed out>`. TSETMC is not reachable directly from this server. |
+| 2026-11-13 | server360 (ANI PriceAlert server, outside Iran) | `selfcheck` FAILED at the first request (Init): `URLError: <urlopen error timed out>`. TSETMC is not reachable directly from this server. |
 | 2026-11-13 | PC with an Iranian IP (Windows, no VPN) | `selfcheck` OK: 3782 instruments, 0 bad rows, quotes for وبملت and فولاد parsed. |
 | 2026-11-20 | server360 via Iranian HTTPS bridge (`aegkala.com/tse-forward.php` v1.1) | `selfcheck` & live cutover OK: gateway runs locally on `server360:8099`, forwarding upstream TSETMC calls through the authenticated, IP-restricted Iranian bridge. |
 
@@ -36,8 +36,8 @@ Pilot ran the gateway on an Iranian-IP Windows PC (port **8099**, VPN disabled, 
 
 - 3,248 instruments; all pass `validate_quote`; ids are strings; prices are Rial; 0 prices <= 0.
 - **Instrument ids are 14-17 digits** (14: 3, 15: 50, 16: 376, 17: 2,819), not 15-18 as the plan assumed.
-  AlertG now accepts 12-20 digit ids (`MIN_ID_LEN` / `MAX_ID_LEN` in price.py).
-- `market`, `board`, `type`, `sector`, `queue`, `nav`, `eps`, `best_bid`, `best_ask` are often `null`: AlertG tolerates them.
+  ANI PriceAlert now accepts 12-20 digit ids (`MIN_ID_LEN` / `MAX_ID_LEN` in price.py).
+- `market`, `board`, `type`, `sector`, `queue`, `nav`, `eps`, `best_bid`, `best_ask` are often `null`: ANI PriceAlert tolerates them.
 - `/v1/changes?since=<seq>` returned the WHOLE market (about 2.5 MB) right after the gateway re-ran Init
   (`stats.init_ok` 1 -> 2, every `rev` became the new seq). That is the documented "older than the last full reload" case.
 - The PC's Windows clock is not Tehran time. The gateway reported `active_window: false` while the PC showed 10:36 AM

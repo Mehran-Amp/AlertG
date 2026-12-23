@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Symbols API Acceptance & Contract Tests (Phase 6, T2).
+ANI PriceAlert — Crypto Symbols API Acceptance & Contract Tests (Phase 6, T2).
 Validates:
 1. GET /api/crypto/exchanges:
    - Lists all 7 supported exchanges with metadata (id, name, display_name, total_pairs, last_updated_at, is_stale).

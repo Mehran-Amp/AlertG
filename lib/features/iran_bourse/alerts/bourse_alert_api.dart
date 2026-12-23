@@ -9,7 +9,7 @@ import '../../alert_engine/models/alert_rule.dart';
 import '../services/iran_bourse_service.dart';
 import 'bourse_alert_draft.dart';
 
-/// Creates and removes Bourse alerts on the AlertG server, and says *why* when it refuses.
+/// Creates and removes Bourse alerts on the ANI PriceAlert server, and says *why* when it refuses.
 ///
 /// Why this exists: the app's normal "create alert" call ignores the server's answer. For the
 /// Bourse the server can legitimately say no (not enabled, user not on the rollout list,

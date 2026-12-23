@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — HTX Adapter Offline Tests (Phase 6 / Wave 2).
+ANI PriceAlert — HTX Adapter Offline Tests (Phase 6 / Wave 2).
 Validates:
 1. Two-way symbol mapping (canonical base <-> native symbol).
 2. Spot-only, USDT-only, active-only ('online') parsing.

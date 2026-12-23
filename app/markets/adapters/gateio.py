@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Gate.io Crypto Exchange Adapter (Sub-phase 4d).
+ANI PriceAlert — Gate.io Crypto Exchange Adapter (Sub-phase 4d).
 Fully isolated adapter for Gate.io Spot USDT pairs:
 1. Market list from https://api.gateio.ws/api/v4/spot/currency_pairs
 2. Bulk prices from https://api.gateio.ws/api/v4/spot/tickers
@@ -204,7 +204,7 @@ class GateioAdapter(BaseExchangeAdapter):
             record_provider_metric(self.provider_key, "rate_limits_429", status_code=429)
             return [], "RATE_LIMITED", "Provider local rate limiter reached"
 
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         try:
             resp = await client.get(self.market_list_url, headers=headers, timeout=timeout)
             status_code = resp.status_code
@@ -248,7 +248,7 @@ class GateioAdapter(BaseExchangeAdapter):
                 error_code="RATE_LIMITED"
             )
 
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         try:
             resp = await client.get(self.batch_price_url, headers=headers, timeout=timeout)
             status_code = resp.status_code
@@ -319,7 +319,7 @@ class GateioAdapter(BaseExchangeAdapter):
             )
 
         url = self.single_price_url.format(currency_pair=native_sym)
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         try:
             resp = await client.get(url, headers=headers, timeout=timeout)
             status_code = resp.status_code

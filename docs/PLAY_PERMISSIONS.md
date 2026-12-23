@@ -1,4 +1,4 @@
-# AlertG — Android Manifest Permissions & Services Audit (`PLAY_PERMISSIONS.md`)
+# ANI PriceAlert — Android Manifest Permissions & Services Audit (`PLAY_PERMISSIONS.md`)
 
 **Phase:** D4 (Group D — App Store Requirements, Phase 42)  
 **Source:** Read-only audit of `android/app/src/main/AndroidManifest.xml` (lines 1–166) and `plugins/alarmer_native/android/src/main/AndroidManifest.xml`.  
@@ -61,7 +61,7 @@
 
 ### 4.1. `USE_EXACT_ALARM` (Line 12) & `SCHEDULE_EXACT_ALARM` (Line 11) — **HIGH PRIORITY**
 - **Why Google Play restricts it:** Starting with Android 13/14 targetSdk requirements, Google Play Console blocks AAB uploads declaring `android.permission.USE_EXACT_ALARM` unless the developer submits an **Exact Alarm Declaration Form** AND Google Play reviewers agree the app's primary purpose is an alarm clock or calendar/reminder app.
-- **How AlertG triggers alerts today:** Price alerts and market-event notifications are triggered in real time by the **server (`server360` via FCM + WebSocket)** and the **foreground/background polling loop**, calling `flutterLocalNotificationsPlugin.show(...)` immediately (not `zonedSchedule` exact calendar alarms).
+- **How ANI PriceAlert triggers alerts today:** Price alerts and market-event notifications are triggered in real time by the **server (`server360` via FCM + WebSocket)** and the **foreground/background polling loop**, calling `flutterLocalNotificationsPlugin.show(...)` immediately (not `zonedSchedule` exact calendar alarms).
 - **Recommendation for Owner:**
   - Before uploading to Google Play, **remove `android.permission.USE_EXACT_ALARM`** (Line 12) — and optionally `SCHEDULE_EXACT_ALARM` (Line 11) if `zonedSchedule` is not used — so the AAB is not rejected by Google Play's automated `USE_EXACT_ALARM` policy gate. (No change is needed for Cafe Bazaar / Myket or direct APK distribution.)
 

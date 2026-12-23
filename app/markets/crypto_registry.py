@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Exchange Registry (Phase 1 Fix / Version 2).
+ANI PriceAlert — Crypto Exchange Registry (Phase 1 Fix / Version 2).
 Central, authoritative single source of truth for all supported cryptocurrency exchanges:
 - Unique canonical lowercase IDs matching config.EXCHANGE_RE.
 - Dedicated provider keys for rate-limiting, metrics, and circuit-breaker isolation.

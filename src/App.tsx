@@ -4189,7 +4189,7 @@ export default function App() {
                         <div className="space-y-2 text-xs text-slate-300">
                           <div className="p-2 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-[11px]">
                             <span>{currentLang === 'fa' ? 'وضعیت موتور پایتون سرور:' : 'Python Alert Engine:'}</span>
-                            <span className="font-mono font-bold text-emerald-400">SignalAlert v2.6.0 Online</span>
+                            <span className="font-mono font-bold text-emerald-400">ANI PriceAlert v2.6.0 Online</span>
                           </div>
 
                           <div className="grid grid-cols-2 gap-2 pt-1">

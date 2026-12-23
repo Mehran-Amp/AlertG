@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 5 Acceptance Tests: Exact Price Display (Rule R3).
+ANI PriceAlert — Phase 5 Acceptance Tests: Exact Price Display (Rule R3).
 Verifies Acceptance Table T9:
 - Prices >= 1.0 preserve legacy formatting (thousands separators, 2 decimals).
 - Prices < 1.0 display all significant digits (never "$0", never scientific notation).

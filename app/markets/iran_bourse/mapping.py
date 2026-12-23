@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Gateway quote -> AlertG price result (Appendix C and D of the integration plan).
+"""Gateway quote -> ANI PriceAlert price result (Appendix C and D of the integration plan).
 
 Pure functions, no I/O, no unit conversion: prices stay in Rial (decision D1).
 Session-closed detection and `alert_eligible` belong to Phase 7, not here.
@@ -64,7 +64,7 @@ def quote_to_price_result(
     meta: Optional[Dict[str, Any]],
     price_field: str = "last",
 ) -> Dict[str, Any]:
-    """Map one gateway quote and its envelope meta to the AlertG result shape."""
+    """Map one gateway quote and its envelope meta to the ANI PriceAlert result shape."""
     if price_field not in PRICE_FIELDS:
         raise MappingError("price_field must be 'last' or 'close'")
     validate_quote(quote)

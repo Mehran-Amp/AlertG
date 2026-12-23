@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 IB-2: gateway contract, locked on REAL captures (tests/fixtures/iran_bourse/real/, taken 2026-11-14 from
-tsetmc-gateway 0.2.2 on a Tehran-IP host). A gateway change that drops or retypes a field AlertG relies on
+tsetmc-gateway 0.2.2 on a Tehran-IP host). A gateway change that drops or retypes a field ANI PriceAlert relies on
 must fail here, not in production.
 """
 import copy
@@ -127,7 +127,7 @@ class TestRealFixtures(unittest.TestCase):
         self.assertGreater(len(rows), 30)
         for q in rows:
             check_quote(self, q)
-            validate_quote(q)                                   # AlertG's own gate agrees
+            validate_quote(q)                                   # ANI PriceAlert's own gate agrees
             r = quote_to_price_result(q, body["meta"])
             self.assertEqual(r["currency"], "IRR")
             self.assertIn(r["state"], ("LIVE", "NO_TRADE_TODAY", "STALE"))
@@ -143,7 +143,7 @@ class TestRealFixtures(unittest.TestCase):
         self.assertTrue(any(q["queue"] == "buy" for q in rows) and any(q["queue"] == "sell" for q in rows))
         self.assertTrue(any(q["traded"] for q in rows) and any(not q["traded"] for q in rows))
         for q in rows:
-            self.assertTrue(valid_instrument_id(q["id"]), q["id"])   # AlertG accepts every real id
+            self.assertTrue(valid_instrument_id(q["id"]), q["id"])   # ANI PriceAlert accepts every real id
 
     def test_ids_above_2_pow_53_stay_strings(self):
         raw = open(os.path.join(REAL, "quote_ayar.json"), encoding="utf-8").read()

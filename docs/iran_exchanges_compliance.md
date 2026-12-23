@@ -1,6 +1,6 @@
 # Iranian Crypto Exchanges Compliance & Accuracy Matrix
 
-This document tracks the operational and compliance status of Iranian cryptocurrency exchanges within AlertG.
+This document tracks the operational and compliance status of Iranian cryptocurrency exchanges within ANI PriceAlert.
 
 > **Notice:** Status classifications are internal operational and risk-management decisions established by the system owner. This document contains technical operational facts and does not constitute formal legal counsel.
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — On-Demand Crypto Snapshot Refresh Helper (Phase S1).
+ANI PriceAlert — On-Demand Crypto Snapshot Refresh Helper (Phase S1).
 Provides single-flight on-demand snapshot refresh for crypto price reads
 under CRYPTO_ENGINE_V2 when an exchange has no background alerts polling it.
 """
@@ -48,7 +48,7 @@ async def _perform_fetch(exchange_id: str, adapter: Any, passed_client: Optional
         if _default_client is None or getattr(_default_client, "is_closed", False):
             _default_client = httpx.AsyncClient(
                 timeout=httpx.Timeout(10.0, connect=3.0),
-                headers={"User-Agent": "AlertG/3.0.0 (CryptoOnDemand)"}
+                headers={"User-Agent": "ANIPriceAlert/3.0.0 (CryptoOnDemand)"}
             )
         client = _default_client
 

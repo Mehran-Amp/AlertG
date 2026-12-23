@@ -1,4 +1,4 @@
-# AlertG — طرح فازبندی ارتقای بخش کریپتو (Crypto Version 2 Master Specification)
+# ANI PriceAlert — طرح فازبندی ارتقای بخش کریپتو (Crypto Version 2 Master Specification)
 
 نسخه ۲ — سند مرجع جامع مهندسی، معماری، قوانین حفاظتی و فازبندی تحویل به توسعه‌دهنده.
 

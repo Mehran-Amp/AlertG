@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Kifpool Adapter Acceptance Tests (Phase 10 / Iranian Crypto).
+ANI PriceAlert — Kifpool Adapter Acceptance Tests (Phase 10 / Iranian Crypto).
 Tests Kifpool adapter:
 1. Specification integrity (Rule R11, provider key, status == 'active').
 2. Registration in crypto_registry and get_exchange_adapter factory.

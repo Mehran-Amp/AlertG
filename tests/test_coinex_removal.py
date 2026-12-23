@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 12 / Part E Phase 11 Acceptance & Contract Tests:
+ANI PriceAlert — Phase 12 / Part E Phase 11 Acceptance & Contract Tests:
 CoinEx Data Migration, Backup, Pruning, and Restoration.
 """
 import os

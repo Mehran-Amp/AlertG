@@ -373,8 +373,8 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage>
                           const SizedBox(height: 3),
                           Text(
                             isFa
-                                ? 'در صفحه برنامه‌های اخیر، روی پنجره SignalAlert نگه دارید و آیکون قفل را بزنید تا با پاک کردن رم بسته نشود.'
-                                : 'Long-press SignalAlert in Recent Apps and tap Lock so clearing RAM does not close it.',
+                                ? 'در صفحه برنامه‌های اخیر، روی پنجره ANI PriceAlert نگه دارید و آیکون قفل را بزنید تا با پاک کردن رم بسته نشود.'
+                                : 'Long-press ANI PriceAlert in Recent Apps and tap Lock so clearing RAM does not close it.',
                             style: TextStyle(
                               fontSize: 11.5,
                               height: 1.4,

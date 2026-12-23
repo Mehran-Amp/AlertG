@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Acceptance Lint Tests for Adapter Specifications (Phase 2).
+ANI PriceAlert — Acceptance Lint Tests for Adapter Specifications (Phase 2).
 Verifies:
 1. All exchange adapters expose a valid AdapterSpecification dataclass.
 2. validate_adapter_specification passes for all registered adapters.

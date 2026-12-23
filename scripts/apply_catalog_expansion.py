@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SignalAlert Phase 2 Catalog Expansion Engine (v3.9.1)
+ANI PriceAlert Phase 2 Catalog Expansion Engine (v3.9.1)
 
 Applies verified candidate symbols (ETFs and Stocks) to the primary catalog:
 - Custom safety limits (added <= 300, 0 modified, 0 delisted, 0 id/symbol collisions)
@@ -41,7 +41,7 @@ class ExpansionSafetyViolation(Exception):
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="SignalAlert Catalog Expansion Engine v3.9.1"
+        description="ANI PriceAlert Catalog Expansion Engine v3.9.1"
     )
     parser.add_argument(
         "--candidate",

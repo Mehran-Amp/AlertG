@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Iranian Bourse API (IB-9). Search, classification, quote, admin status.
+ANI PriceAlert — Iranian Bourse API (IB-9). Search, classification, quote, admin status.
 Prices are Rial (decision D1). Instrument ids are digit strings (rule N6).
 Everything here is behind IRAN_BOURSE_ENABLED and touches no other market.
 """

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 12 Crypto Rollout Verification Tool.
+ANI PriceAlert — Phase 12 Crypto Rollout Verification Tool.
 Verifies the operational status of Crypto Version 2 on the server:
 1. Environment Flags: CRYPTO_STRICT_V2, CRYPTO_ENGINE_V2, CRYPTO_STAGE_B_ENABLED, CRYPTO_VALIDATE_ALERTS.
 2. Status Dashboard Check (/status or /api/status):
@@ -33,7 +33,7 @@ import app.config as config
 
 def verify_rollout(base_url: str, admin_key: str):
     print("=" * 70)
-    print("🚀 AlertG Crypto Version 2 — Phase 12 Rollout Verification")
+    print("🚀 ANI PriceAlert Crypto Version 2 — Phase 12 Rollout Verification")
     print("=" * 70)
 
     # 1. Environment & Config Flags Check
@@ -70,7 +70,7 @@ def verify_rollout(base_url: str, admin_key: str):
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            print(f"  ✅ Server Online: {data.get('engine', 'AlertG Engine')}")
+            print(f"  ✅ Server Online: {data.get('engine', 'ANI PriceAlert Engine')}")
             print(f"  ⏱️ Uptime: {data.get('uptime_seconds', 0)} seconds")
 
             active_alerts = data.get("active_alerts_count", 0)
@@ -164,7 +164,7 @@ def verify_rollout(base_url: str, admin_key: str):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="AlertG Phase 12 Rollout Verification")
+    parser = argparse.ArgumentParser(description="ANI PriceAlert Phase 12 Rollout Verification")
     parser.add_argument("--url", default=os.getenv("SERVER_URL", "http://127.0.0.1:8000"), help="Server Base URL")
     parser.add_argument("--key", default=os.getenv("ADMIN_KEY", getattr(config, "ADMIN_KEY", "")), help="Admin Key")
     args = parser.parse_args()

@@ -109,7 +109,7 @@ def get_status_dashboard(format: Optional[str] = None, accept: Optional[str] = H
         return JSONResponse({
             "status": "online",
             "uptime_seconds": uptime_sec,
-            "engine": f"SignalAlert Enterprise Engine v{APP_VERSION}",
+            "engine": f"ANI PriceAlert Enterprise Engine v{APP_VERSION}",
             "metrics": METRICS,
             "providers": providers_status,
             "last_catalog_sync": last_sync,
@@ -254,7 +254,7 @@ def get_status_dashboard(format: Optional[str] = None, accept: Optional[str] = H
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>SignalAlert Engine Monitor & Status</title>
+        <title>ANI PriceAlert Engine Monitor & Status</title>
         <style>
             body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0f19; color: #e2e8f0; margin: 0; padding: 24px; }}
             .container {{ max-width: 1050px; margin: 0 auto; }}
@@ -277,7 +277,7 @@ def get_status_dashboard(format: Optional[str] = None, accept: Optional[str] = H
         <div class="container">
             <div class="header">
                 <div>
-                    <h2 style="margin:0; color:#38bdf8;">⚡ SignalAlert Enterprise Monitor & Observability</h2>
+                    <h2 style="margin:0; color:#38bdf8;">⚡ ANI PriceAlert Enterprise Monitor & Observability</h2>
                     <p style="margin:4px 0 0; color:#64748b; font-size:13px;">High-Precision 24/7 Engine & Provider Health Center</p>
                 </div>
                 <div class="status-badge">● ONLINE ({uptime_min}m uptime)</div>
@@ -487,7 +487,7 @@ def get_health_summary():
     return {
         "status": "healthy" if summary.get("stale_count", 0) == 0 else "degraded",
         "uptime_seconds": uptime_sec,
-        "engine": f"SignalAlert Enterprise Engine v{APP_VERSION}",
+        "engine": f"ANI PriceAlert Enterprise Engine v{APP_VERSION}",
         "crypto_catalogs": catalogs_status,
         "crypto_catalog_health": summary,
     }
@@ -691,7 +691,7 @@ async def admin_probe_market_sources(format: Optional[str] = None, accept: Optio
     if state.http_client is None:
         raise HTTPException(status_code=503, detail="Server initializing...")
 
-    req_headers = {'User-Agent': f'Mozilla/5.0 (Windows NT 10.0; Win64; x64) SignalAlertProbe/{APP_VERSION}'}
+    req_headers = {'User-Agent': f'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ANIPriceAlertProbe/{APP_VERSION}'}
 
     async def _probe_single(target):
         # Check kill switch before making network request
@@ -894,7 +894,7 @@ async def admin_probe_market_sources(format: Optional[str] = None, accept: Optio
         <html dir="rtl" lang="fa">
         <head>
             <meta charset="utf-8">
-            <title>ارزیابی پایش و مشاهده‌پذیری منابع بازار - SignalAlert Probe</title>
+            <title>ارزیابی پایش و مشاهده‌پذیری منابع بازار - ANI PriceAlert Probe</title>
             <style>
                 body {{ font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; }}
                 .container {{ max-width: 1200px; margin: 0 auto; background: white; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }}
@@ -916,7 +916,7 @@ async def admin_probe_market_sources(format: Optional[str] = None, accept: Optio
         </head>
         <body>
             <div class="container">
-                <h1>📊 مانیتورینگ مشاهده‌پذیری منابع بازار (SignalAlert Admin Probe)</h1>
+                <h1>📊 مانیتورینگ مشاهده‌پذیری منابع بازار (ANI PriceAlert Admin Probe)</h1>
                 <p style="color:#64748b; margin-bottom: 20px;">
                     سرور اصلی: <b>Belgium (europe-west1 / Google Cloud)</b> | زمان ثبت: <b>{probe_report['timestamp']}</b>
                 </p>
@@ -1005,7 +1005,7 @@ async def test_push_notification(fcm_token: Optional[str] = None, title: Optiona
                 token_to_use = a.fcm_token
                 break
 
-    test_title = title or "🔔 [SignalAlert Live Connection]"
+    test_title = title or "🔔 [ANI PriceAlert Live Connection]"
     test_body = body or "✅ App is successfully connected to the server! Live push notification channel is online."
 
     if not token_to_use:

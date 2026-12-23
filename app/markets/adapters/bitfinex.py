@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Bitfinex Crypto Exchange Adapter (Wave 2 / Version 2).
+ANI PriceAlert — Bitfinex Crypto Exchange Adapter (Wave 2 / Version 2).
 Official Bitfinex Spot API v2 integration:
 1. Markets: https://api-pub.bitfinex.com/v2/conf/pub:list:pair:exchange
 2. Bulk Tickers: https://api-pub.bitfinex.com/v2/tickers?symbols=ALL

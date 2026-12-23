@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Bitget Crypto Exchange Adapter (Phase 2 / Wave 1).
+ANI PriceAlert — Bitget Crypto Exchange Adapter (Phase 2 / Wave 1).
 Fully isolated adapter for Bitget Spot USDT pairs (V2 Market API):
 1. Market list from https://api.bitget.com/api/v2/spot/public/symbols
 2. Bulk prices from https://api.bitget.com/api/v2/spot/market/tickers

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase F-2 Unit & Integration Tests:
+ANI PriceAlert — Phase F-2 Unit & Integration Tests:
 1. Exponential back-off on rate limits / provider blocks.
 2. Honor Retry-After headers in crypto poller.
 3. Singleton Poller Guard (Rule R9) preventing concurrent multi-process pollers.

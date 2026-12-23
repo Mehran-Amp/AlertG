@@ -6,14 +6,14 @@ Do not start the next micro-phase until every acceptance test of the current one
 
 ## 0. Context in one page
 
-The Flutter app talks only to the AlertG server (server360, Germany). The server needs Bourse prices from TSETMC, which
+The Flutter app talks only to the ANI PriceAlert server (server360, Germany). The server needs Bourse prices from TSETMC, which
 cannot be reached directly from server360 (`old.tsetmc.com` times out; the main site answers 403 without a browser User-Agent).
 Measured on 2026-11-19: `aegkala.com` (Iranian host, DirectAdmin + LiteSpeed, PHP 8.1) fetches TSETMC fast
 (Init 0.09 s, Plus 1.25 s) and server360 reaches `aegkala.com` fast (connect 0.12 s).
 
 **Before (today, running):** server360 -> `127.0.0.1:8099` -> SSH reverse tunnel -> gateway on the owner's PC (Iranian IP) -> TSETMC.
 **After (target of this plan):** server360 -> `127.0.0.1:8099` -> gateway (python, runs ON server360) -> `https://aegkala.com/tse-forward.php/<BRIDGE_TOKEN>` -> TSETMC.
-No PC and no tunnel in the chain. `IRAN_BOURSE_GATEWAY_URL` and the gateway key in the AlertG `.env` do not change.
+No PC and no tunnel in the chain. `IRAN_BOURSE_GATEWAY_URL` and the gateway key in the ANI PriceAlert `.env` do not change.
 
 Already done and merged/open: the bridge `scripts/aegkala/tse-forward.php` (PR #23; live and verified: HTTP 200, 1.36 MB in 2.5 s through the real URL),
 the runbook `docs/IRAN_BOURSE_RUNBOOK.md`, the PC supervisor script (PR #21, becomes obsolete after phase 18d).
@@ -22,7 +22,7 @@ Facts you need:
 - Gateway source: `C:\tsetmc-gateway\tsetmc_gateway\` on the owner's PC (python >= 3.10, **no dependencies**). Run as `python -m tsetmc_gateway`.
   Config only through environment: `TSETMC_HOST`, `TSETMC_PORT` (default 8080), `TSETMC_API_KEY`, `TSETMC_BASE_URL`, `TSETMC_HTTP_TIMEOUT` (default 20), `TSETMC_POLL_INTERVAL` (5), `TSETMC_IDLE_INTERVAL` (60).
   It requests `<BASE_URL>/MarketWatchInit.aspx?h=0&r=0` and `<BASE_URL>/MarketWatchPlus.aspx?h=<n>&r=<n>`.
-- server360: user `aisocial`, SSH port **8443**, host `aisocialfeed.com`; Python 3.11.11 whose real path is `~/.pyenv/versions/miniconda3-3.11-24.11.1-0/bin/python3` (the path `~/.pyenv/versions/3.11.11/...` does NOT exist; cron has no shims; disk is small, about 1 GB free of 2.9 GB); AlertG in `~/AlertG1/AlertG`
+- server360: user `aisocial`, SSH port **8443**, host `aisocialfeed.com`; Python 3.11.11 whose real path is `~/.pyenv/versions/miniconda3-3.11-24.11.1-0/bin/python3` (the path `~/.pyenv/versions/3.11.11/...` does NOT exist; cron has no shims; disk is small, about 1 GB free of 2.9 GB); ANI PriceAlert in `~/AlertG1/AlertG`
   on branch `feat/server-price-gateway` (update with `git pull origin main` then `./run_server.sh restart`; **never `git checkout main` there**).
 - Gateway endpoints (header `X-API-Key`): `/health`, `/v1/market`, `/v1/symbols?q=...`, `/v1/changes?since=0`.
 - Server endpoints: `/api/iran-bourse/status?probe=true` (header `X-Admin-Key`), `/api/iran-bourse/board`.
@@ -138,8 +138,8 @@ The owner must be present for 18d. Do it when the market is closed or quiet (Thu
 
 All of these were exposed in chat during development and must be considered compromised. Rotate in this order, one per step, testing after each:
 
-1. **GitHub classic token.** It is stored in the server's git remote URL. Create a fine-grained token (repo `Mehran-Amp/AlertG`, Contents: read-only, expires in 90 days), **(server360)** `read -rs -p "token: " T; echo; git remote set-url origin "https://x-access-token:${T}@github.com/Mehran-Amp/AlertG.git"; unset T` (typed at the hidden prompt), then delete the old classic token. Acceptance: `git ls-remote origin | head -1` prints a hash; `git pull origin main` works. Check the PC repo too: `git remote -v` must not contain `@` before `github.com`.
-2. **Gateway key (`222222`/`333333`).** One new random value (`openssl rand -hex 24`, 48 chars) in two places on server360 only: `IRAN_BOURSE_GATEWAY_KEY` in the AlertG `.env` and `TSETMC_API_KEY` in `~/tsetmc-gateway/gateway.env`. Restart the gateway (`run_gateway.sh restart`) and the server (`./run_server.sh restart`). Acceptance: `/health` with the new key = 200, with the old key = 401; `/api/iran-bourse/status?probe=true` OK. (There is no PC copy any more.)
+1. **GitHub classic token.** It is stored in the server's git remote URL. Create a fine-grained token (repo `Mehran-Amp/ANI PriceAlert`, Contents: read-only, expires in 90 days), **(server360)** `read -rs -p "token: " T; echo; git remote set-url origin "https://x-access-token:${T}@github.com/Mehran-Amp/ANI PriceAlert.git"; unset T` (typed at the hidden prompt), then delete the old classic token. Acceptance: `git ls-remote origin | head -1` prints a hash; `git pull origin main` works. Check the PC repo too: `git remote -v` must not contain `@` before `github.com`.
+2. **Gateway key (`222222`/`333333`).** One new random value (`openssl rand -hex 24`, 48 chars) in two places on server360 only: `IRAN_BOURSE_GATEWAY_KEY` in the ANI PriceAlert `.env` and `TSETMC_API_KEY` in `~/tsetmc-gateway/gateway.env`. Restart the gateway (`run_gateway.sh restart`) and the server (`./run_server.sh restart`). Acceptance: `/health` with the new key = 200, with the old key = 401; `/api/iran-bourse/status?probe=true` OK. (There is no PC copy any more.)
 3. **Bridge token (`444444`).** New value in `public_html/tse-forward.config.php` (**aegkala**) and in `TSETMC_BASE_URL` in `gateway.env` (**server360**); restart the gateway. Acceptance: the bridge URL with the old token -> 401, with the new -> 200; gateway `/health` 200.
 4. **API key (`000000`) and admin key (`111111`).** The app sends the API key, so find where the app gets it (settings / build) first; plan a rebuild and reinstall of the app. Acceptance: old key -> 401 on the server, new key works from the rebuilt app.
 5. **Server SSH password.** Key login for the owner works (key already installed for the tunnel; add the owner's own key too). Then **(server360)** set `PasswordAuthentication no` in the SSH config, keep a second logged-in session open while reloading sshd, and test a fresh login with the key. Acceptance: `ssh -o PreferredAuthentications=password ...` is refused; key login works. Also remove the old `bourse_tunnel` public key from `~/.ssh/authorized_keys` once the PC tunnel is retired.

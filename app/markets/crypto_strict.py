@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Strict Crypto Price Core (Phase 1 Fix / Version 2).
+ANI PriceAlert — Strict Crypto Price Core (Phase 1 Fix / Version 2).
 Enforces Rule R1 (Exchange Isolation & Zero Fallbacks):
 1. Every query strictly targets the designated exchange's own public API.
 2. An unknown exchange immediately returns status='UNKNOWN_EXCHANGE'; NEVER defaults to Binance.

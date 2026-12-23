@@ -1,4 +1,4 @@
-# AlertG — Android Release Build & Store Submission Checklist (Phase G5 / 28)
+# ANI PriceAlert — Android Release Build & Store Submission Checklist (Phase G5 / 28)
 
 Audit-verified against `android/app/build.gradle`, `android/settings.gradle`, `android/gradle.properties`, `pubspec.yaml`, `lib/core/config.dart`, `lib/core/services/server_alert_service.dart`, `lib/features/subscription/services/subscription_policy.dart`, and `docs/STORE_DATA_SAFETY.md`.
 
@@ -122,7 +122,7 @@ flutter build apk --release --split-per-abi `
 1. **Devices Without Google Play Services (GMS):**
    - Many Iranian/Huawei users run devices without GMS or with outdated/firewalled Google Play Services.
    - Because push notifications use `firebase_messaging` (`FCM`), on non-GMS devices FCM token generation returns empty/fails (`FCM` unavailable) or Doze/Sanctions block Google FCM sockets.
-2. **Reliability Mitigations Already in AlertG:**
+2. **Reliability Mitigations Already in ANI PriceAlert:**
    - **Foreground Service (`dataSync` / permanent notification ID `777`):** Keeps app-side polling / WebSocket (`WS_ENABLED` when enabled) alive for non-Bourse alerts while online.
    - **Telegram Channel Fallback (`app/notifier/outbox.py` + `app/routes/telegram.py`):** Server outbox tracks delivery ACK (`ACK_WAITS=45,90,180`s) and automatically falls back to **Telegram** (`TELEGRAM_FALLBACK_COOLDOWN_SECONDS=900`) when a device fails to ACK FCM! Highlight Telegram linking in Settings clearly for Bazaar/Myket users without reliable FCM.
 3. **Store Review Notes:**

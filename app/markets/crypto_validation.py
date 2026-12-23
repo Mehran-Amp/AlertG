@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Alert Validation Engine (Phase 4 / Version 2).
+ANI PriceAlert — Crypto Alert Validation Engine (Phase 4 / Version 2).
 Enforces Rule R1, R5, and Phase 4 constraints:
 1. Rejects discontinued exchange 'coinex' with code 'EXCHANGE_NOT_SUPPORTED'.
 2. Rejects unknown crypto exchanges with code 'EXCHANGE_NOT_SUPPORTED'.

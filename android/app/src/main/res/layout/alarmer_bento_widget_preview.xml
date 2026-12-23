@@ -33,7 +33,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
-            android:text="AlertG"
+            android:text="ANI PriceAlert"
             android:textColor="#F8FAFC"
             android:textSize="11sp"
             android:textStyle="bold" />

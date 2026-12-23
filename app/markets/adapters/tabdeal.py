@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Tabdeal Crypto Exchange Adapter (Phase 11 / Wave 1).
+ANI PriceAlert — Tabdeal Crypto Exchange Adapter (Phase 11 / Wave 1).
 Dedicated, isolated adapter for Tabdeal Spot (USDT & IRT/TMN pairs):
 1. Market list from https://api1.tabdeal.org/r/api/v1/exchangeInfo
 2. Bulk prices from https://api1.tabdeal.org/r/plots/market_information/

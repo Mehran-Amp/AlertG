@@ -1,6 +1,6 @@
 import '../../settings/models/app_settings.dart';
 
-/// Subscription tiers for AlertG.
+/// Subscription tiers for ANI PriceAlert.
 enum SubscriptionTier {
   free,
   plus,
@@ -39,7 +39,7 @@ enum SubscriptionTier {
   }
 }
 
-/// Distribution store channels supported by AlertG across Iran and global markets.
+/// Distribution store channels supported by ANI PriceAlert across Iran and global markets.
 ///
 /// Select at build time via `--dart-define=STORE_CHANNEL=<channel>`:
 /// `cafebazaar`, `myket`, `googleplay`, `appstore`, or `direct`.

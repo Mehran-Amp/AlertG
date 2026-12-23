@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 4 Test Suite: Crypto Alert Validation & Resolution Engine.
+ANI PriceAlert — Phase 4 Test Suite: Crypto Alert Validation & Resolution Engine.
 Tests:
 - Rejection of discontinued exchange 'coinex' with 'EXCHANGE_NOT_SUPPORTED'.
 - Rejection of unknown/unsupported crypto exchanges with 'EXCHANGE_NOT_SUPPORTED'.

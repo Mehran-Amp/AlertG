@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — MEXC Crypto Exchange Adapter (Sub-phase 4b).
+ANI PriceAlert — MEXC Crypto Exchange Adapter (Sub-phase 4b).
 Fully isolated adapter for MEXC Spot USDT pairs:
 1. Market list from https://api.mexc.com/api/v3/exchangeInfo
 2. Bulk prices from https://api.mexc.com/api/v3/ticker/price
@@ -211,7 +211,7 @@ class MEXCAdapter(BaseExchangeAdapter):
             record_provider_metric(self.provider_key, "rate_limits_429", status_code=429)
             return [], "RATE_LIMITED", "Provider local rate limiter reached"
 
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         try:
             resp = await client.get(self.market_list_url, headers=headers, timeout=timeout)
             status_code = resp.status_code
@@ -255,7 +255,7 @@ class MEXCAdapter(BaseExchangeAdapter):
                 error_code="RATE_LIMITED"
             )
 
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         try:
             resp = await client.get(self.batch_price_url, headers=headers, timeout=timeout)
             status_code = resp.status_code
@@ -326,7 +326,7 @@ class MEXCAdapter(BaseExchangeAdapter):
             )
 
         url = self.single_price_url.format(symbol=native_sym)
-        headers = {"User-Agent": "AlertG-Adapter/1.0", "Accept": "application/json"}
+        headers = {"User-Agent": "ANIPriceAlert-Adapter/1.0", "Accept": "application/json"}
         try:
             resp = await client.get(url, headers=headers, timeout=timeout)
             status_code = resp.status_code

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Crypto Catalog Staleness Telegram Alert Tests (Phase CS5).
+ANI PriceAlert — Crypto Catalog Staleness Telegram Alert Tests (Phase CS5).
 Validates:
 1. Operational alert is triggered if any active exchange catalog remains stale > 6h.
 2. Alert includes exchange display name, canonical ID, catalog age, and pairs count.

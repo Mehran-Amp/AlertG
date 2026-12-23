@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only delivery health report generator for AlertG (NR0/NR0b-1).
+"""Read-only delivery health report generator for ANI PriceAlert (NR0/NR0b-1).
 
 Reads delivery_journal.json, fcm_outbox.json, device_health.json, and
 device_heartbeat_history.jsonl from a given directory without modifying any file
@@ -269,7 +269,7 @@ def build_report(
     window_label = f"last {hours:g}h" if hours is not None else "all entries in file"
 
     lines: List[str] = [
-        "=== AlertG Delivery Report (NR0, read-only) ===",
+        "=== ANI PriceAlert Delivery Report (NR0, read-only) ===",
         f"dir    : {base_dir}",
         f"now    : {now_local} (server local time, epoch {int(now_ts)})",
         f"window : {window_label}",
@@ -470,7 +470,7 @@ def build_report(
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate a read-only AlertG delivery & device health report (no PII)."
+        description="Generate a read-only ANI PriceAlert delivery & device health report (no PII)."
     )
     parser.add_argument("--dir", required=True, dest="base_dir", help="Directory with JSON state files")
     parser.add_argument(

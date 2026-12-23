@@ -258,7 +258,7 @@ class DiskQuotaMonitor:
                     icon = "🚨" if level == "crit" else "⚠️"
                     free_bytes = max(0, self._quota_bytes - used)
                     msg = (
-                        f"{icon} <b>هشدار سهمیه دیسک سرور AlertG — {severity_fa}</b>\n"
+                        f"{icon} <b>هشدار سهمیه دیسک سرور ANI PriceAlert — {severity_fa}</b>\n"
                         f"<blockquote>"
                         f"مصرف فعلی: <code>{html.escape(_format_bytes_human(used))}</code> "
                         f"از <code>{html.escape(_format_bytes_human(self._quota_bytes))}</code> "
@@ -274,7 +274,7 @@ class DiskQuotaMonitor:
             else:
                 if self._alert_level is not None:
                     msg = (
-                        f"✅ <b>بازیابی فضای دیسک سرور AlertG</b>\n"
+                        f"✅ <b>بازیابی فضای دیسک سرور ANI PriceAlert</b>\n"
                         f"<blockquote>"
                         f"مصرف فعلی به <code>{html.escape(_format_bytes_human(used))}</code> "
                         f"از <code>{html.escape(_format_bytes_human(self._quota_bytes))}</code> "

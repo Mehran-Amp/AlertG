@@ -146,7 +146,7 @@ void main() async {
     lang: settingsService.settings.language,
   );
 
-  // 4. Initialize Central Exchange Registry (inspired by BitcoinChecker DataModule)
+  // 4. Initialize Central Exchange Registry (inspired by ANI PriceAlert DataModule)
   final exchangeRegistry = ExchangeRegistry();
   for (final ex in ExchangeCatalog.buildAllExchanges()) {
     exchangeRegistry.register(ex);

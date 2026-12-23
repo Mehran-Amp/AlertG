@@ -1,7 +1,7 @@
 import 'currency_pair.dart';
 import '../../../core/utils/symbol_filter_helper.dart';
 
-/// Currency Pairs Map Helper (Direct Dart port of BitcoinChecker CurrencyPairsMapHelper)
+/// Currency Pairs Map Helper (Direct Dart port of ANI PriceAlert CurrencyPairsMapHelper)
 /// Provides structured querying, base/quote asset extraction, and instant filtering.
 class CurrencyPairsHelper {
   final List<CurrencyPair> pairs;

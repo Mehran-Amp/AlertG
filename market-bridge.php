@@ -1,6 +1,6 @@
 <?php
 /**
- * SignalAlert - Iran Market Data Bridge & Proxy (v2.5.0)
+ * ANI PriceAlert - Iran Market Data Bridge & Proxy (v2.5.0)
  * Host: https://aegkala.com/market-bridge.php
  *
  * Config: env SIGNALALERT_BRIDGE_TOKEN, or market-bridge.config.php (one folder above, or next to this file):

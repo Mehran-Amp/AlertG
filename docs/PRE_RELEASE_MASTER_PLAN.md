@@ -1,4 +1,4 @@
-# AlertG — Master Plan before public release (Phases 39–45, 28)
+# ANI PriceAlert — Master Plan before public release (Phases 39–45, 28)
 
 Owner: project manager (Persian speaker). Reviewer: Claude (reads the reports at the end).
 Executor: the programmer. Read this whole file once, then work phase by phase **in the order below**.

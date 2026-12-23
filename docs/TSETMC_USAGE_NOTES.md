@@ -1,6 +1,6 @@
-# AlertG — Technical Usage Notes for TSETMC Data Feeds (Phase G3)
+# ANI PriceAlert — Technical Usage Notes for TSETMC Data Feeds (Phase G3)
 
-**Purpose:** Factual technical inventory of how AlertG accesses, caches, and redistributes Tehran Stock Exchange / Iran Fara Bourse (`TSETMC`) data, prepared from source-code inspection for the project owner to review licensing/permission requirements.  
+**Purpose:** Factual technical inventory of how ANI PriceAlert accesses, caches, and redistributes Tehran Stock Exchange / Iran Fara Bourse (`TSETMC`) data, prepared from source-code inspection for the project owner to review licensing/permission requirements.  
 *(Facts only — no legal conclusion is stated here.)*
 
 ---
@@ -39,7 +39,7 @@ The repository contains two distinct server-side pathways that touch `tsetmc.com
 | On-demand `/quote` (`app/markets/iran_bourse/price.py`) | Cache miss/stale on single quote lookup | Serialized under `_ondemand_lock`, gated by `acquire_provider_slot("iran_bourse")` | **0 requests** when cached |
 | `tse-forward.php` (`scripts/aegkala/tse-forward.php`) | Requests forwarded from `tsetmc-gateway` | **2-second** micro-cache (`CACHE_SECONDS=2`) collapses concurrent/duplicate calls; optional `gzip` | Only serves when `tsetmc-gateway` requests |
 | `GET /api/iran-bourse/catalog` (`app/routes/iran_bourse.py`) | Mobile daily catalog sync | Per-client rate limit **`12` requests / `60s`** (`HTTP 429` + `Retry-After`) + `ETag`/`304 Not Modified` | Client uses on-device daily cache (`BourseCatalogCache`) |
-| `market-bridge.php` (Path 2) | Server calls `https://aegkala.com/market-bridge.php` | Single `flock` refresher; `CACHE_TTL = 60s`; `?refresh=1` ignored if cache `< 10s` (`REFRESH_MIN_AGE=10`) | Serves cached JSON up to `60s` (`CACHE_TTL_IRAN=60s` on AlertG) |
+| `market-bridge.php` (Path 2) | Server calls `https://aegkala.com/market-bridge.php` | Single `flock` refresher; `CACHE_TTL = 60s`; `?refresh=1` ignored if cache `< 10s` (`REFRESH_MIN_AGE=10`) | Serves cached JSON up to `60s` (`CACHE_TTL_IRAN=60s` on ANI PriceAlert) |
 
 ---
 
@@ -61,7 +61,7 @@ The repository contains two distinct server-side pathways that touch `tsetmc.com
 
 ## 4. What Is Redistributed to End Users
 
-AlertG exposes and distributes derived/projected TSETMC market information strictly for personal price-alerting & watchlist display:
+ANI PriceAlert exposes and distributes derived/projected TSETMC market information strictly for personal price-alerting & watchlist display:
 - **In-app API endpoints (`/api/iran-bourse/*`, `/api/prices`):**
   - Symbol directory/search results (`id`, `ticker`, `name`, `market`, `type`, `sector`).
   - Current/last/close/yesterday prices (in Rial `IRR`), daily limits, percentage change, volume/value, NAV, top-of-book bid/ask, queue indicator (`صف خرید` / `صف فروش`), and session state (`OPEN` / `CLOSED` / `STALE` / `NO_TRADE_TODAY`).

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""IB-4b: gateway quote -> AlertG price result."""
+"""IB-4b: gateway quote -> ANI PriceAlert price result."""
 import copy
 import json
 import os

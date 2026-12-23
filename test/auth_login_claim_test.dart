@@ -572,7 +572,7 @@ void main() {
               jsonEncode(<String, dynamic>{
                 'nonce': 'nonce_phone_b',
                 'poll_secret': 'secret_phone_b_123456',
-                'deep_link': 'https://t.me/AlertGGBot?start=login_nonce_phone_b',
+                'deep_link': 'https://t.me/ANIPriceAlert_bot?start=login_nonce_phone_b',
                 'expires_in': 600,
               }),
               200,

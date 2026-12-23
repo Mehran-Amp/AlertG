@@ -409,7 +409,7 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
   Future<void> _copyDiagnosticReport(AppSettings settings) async {
     final isFa = _isFaLang(settings.language);
     final lines = <String>[
-      '=== AlertGG Diagnostic Report ===',
+      '=== ANI PriceAlert Diagnostic Report ===',
       'App Version: ${AppConfig.appVersionBuild}',
       'Device: ${_oemGuide.deviceLabel(isFa: false)} (OEM: ${_oemGuide.family.name}, SDK: ${_oemGuide.sdkInt})',
       'Timestamp: ${DateTime.now().toIso8601String()}',

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Phase 3 Contract Enforcement Tests.
+ANI PriceAlert — Phase 3 Contract Enforcement Tests.
 Verifies Rule R1:
 1. Alert = (exchange_id, base_currency, market_symbol).
 2. Price comes strictly and exclusively from the specified exchange.

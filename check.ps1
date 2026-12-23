@@ -1,5 +1,5 @@
 <#
-  check.ps1 - one-command health check for the AlertG Flutter app (Windows PowerShell 5+ / PowerShell 7).
+  check.ps1 - one-command health check for the ANI PriceAlert Flutter app (Windows PowerShell 5+ / PowerShell 7).
 
   Run from the Flutter project root (the folder that contains pubspec.yaml):
       powershell -ExecutionPolicy Bypass -File .\check.ps1

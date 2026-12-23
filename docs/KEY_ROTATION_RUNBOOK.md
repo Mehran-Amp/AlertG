@@ -1,4 +1,4 @@
-# AlertG — Key & Secret Rotation Runbook (Phase G1 / 28a)
+# ANI PriceAlert — Key & Secret Rotation Runbook (Phase G1 / 28a)
 
 **Scope:** Runbook only (operational checklist for the project owner to execute on `server360`, `aegkala.com`, GitHub, and release build machine before public release).  
 **Rule 0.4 Compliance:** This document contains **zero real secrets**. All examples use Master Plan placeholders:
@@ -45,7 +45,7 @@ By code inspection of `app/security.py` (lines 16–25):
 ### A. `ADMIN_KEY` (Zero-Impact Server Operator Rotation)
 1. Generate a 32+ byte random secret locally or on `server360`: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
 2. Update `ADMIN_KEY=` in `~/AlertG1/AlertG/.env` on `server360`.
-3. Restart AlertG: `cd ~/AlertG1/AlertG && ./run_server.sh restart`.
+3. Restart ANI PriceAlert: `cd ~/AlertG1/AlertG && ./run_server.sh restart`.
 4. Update any operator scripts/bookmarks/env invoking `/api/status` or `/api/admin/*`.
 5. **Verify** (placeholder `111111` shown; on server read from `.env`):
    ```bash
@@ -60,7 +60,7 @@ By code inspection of `app/security.py` (lines 16–25):
 **Pre-release (before uploading the first public store build):**
 1. Generate new random `API_KEY` (32+ hex/urlsafe chars).
 2. On `server360`, replace `API_KEY=` in `~/AlertG1/AlertG/.env`. (`scripts/health_check.py` reads `app.config.API_KEY` from `.env` automatically on its next 5-min cron run.)
-3. Restart AlertG: `cd ~/AlertG1/AlertG && ./run_server.sh restart`.
+3. Restart ANI PriceAlert: `cd ~/AlertG1/AlertG && ./run_server.sh restart`.
 4. Build the release Android bundle/APK passing the new key via `--dart-define=API_KEY=<new_key>` (see `docs/RELEASE_CHECKLIST.md`) and test on device.
 5. **Verify:**
    ```bash
@@ -79,7 +79,7 @@ By code inspection of `app/security.py` (lines 16–25):
 ### C. Paired Gateway Key (`IRAN_BOURSE_GATEWAY_KEY` ↔ `TSETMC_API_KEY`)
 1. Generate a new 32+ char key.
 2. Update `TSETMC_API_KEY=` in `~/tsetmc-gateway/gateway.env` AND `IRAN_BOURSE_GATEWAY_KEY=` in `~/AlertG1/AlertG/.env` (`chmod 600` on both).
-3. Restart gateway first, then AlertG:
+3. Restart gateway first, then ANI PriceAlert:
    ```bash
    ~/AlertG1/AlertG/scripts/bourse/run_gateway.sh restart
    cd ~/AlertG1/AlertG && ./run_server.sh restart

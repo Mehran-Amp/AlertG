@@ -186,7 +186,7 @@ async def fetch_price_with_trace(
             return None
         await acquire_provider_slot(prov_key, wait=True)
 
-        req_headers = {'User-Agent': f'Mozilla/5.0 (Windows NT 10.0; Win64; x64) SignalAlert/{APP_VERSION}'}
+        req_headers = {'User-Agent': f'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ANIPriceAlert/{APP_VERSION}'}
         if headers:
             req_headers.update(headers)
         try:

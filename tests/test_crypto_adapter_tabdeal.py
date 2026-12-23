@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Unit Tests for Tabdeal Crypto Exchange Adapter (Phase 11).
+ANI PriceAlert — Unit Tests for Tabdeal Crypto Exchange Adapter (Phase 11).
 Tests TabdealAdapter parsing, symbol mapping, Rial-to-Toman conversion, and error classification.
 Uses recorded fixtures in tests/fixtures/crypto/tabdeal/2026-11-01/.
 """

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# scripts/check_server.sh - one-command health check for the AlertG server (server360).
+# scripts/check_server.sh - one-command health check for the ANI PriceAlert server (server360).
 # Server counterpart to check.ps1 (same output shape, same RESULT line, same exit codes).
 #
-# Run from the AlertG repository root (the folder that contains server.py and tests/):
+# Run from the ANI PriceAlert repository root (the folder that contains server.py and tests/):
 #     bash scripts/check_server.sh
 #
 # Options:
@@ -108,7 +108,7 @@ if ! [[ "$TEST_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 if [ ! -f "server.py" ] || [ ! -d "tests" ]; then
-    echo "[FAIL] server.py or tests/ not found. Run this from the AlertG server repository root."
+    echo "[FAIL] server.py or tests/ not found. Run this from the ANI PriceAlert server repository root."
     exit 2
 fi
 

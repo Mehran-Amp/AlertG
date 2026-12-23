@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-AlertG — Coinbase Crypto Exchange Adapter (Wave 2 / Version 2).
+ANI PriceAlert — Coinbase Crypto Exchange Adapter (Wave 2 / Version 2).
 Official Coinbase Spot API integration:
 1. Markets: https://api.exchange.coinbase.com/products
 2. Bulk Tickers: https://api.coinbase.com/v2/exchange-rates?currency=USDT

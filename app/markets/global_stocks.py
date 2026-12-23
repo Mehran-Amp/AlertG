@@ -572,7 +572,7 @@ class BaseMarketAdapter:
         # 2. Rate Limiting slot
         await acquire_provider_slot(self.name, wait=True)
 
-        req_headers = {'User-Agent': f'SignalAlert/{APP_VERSION}'}
+        req_headers = {'User-Agent': f'ANIPriceAlert/{APP_VERSION}'}
         if headers:
             req_headers.update(headers)
 

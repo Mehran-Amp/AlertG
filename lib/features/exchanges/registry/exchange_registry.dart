@@ -8,7 +8,7 @@ import '../base/models/price_snapshot.dart';
 import '../base/standard_rest_exchange.dart';
 import '../../../core/utils/symbol_filter_helper.dart';
 
-/// Central Exchange Registry (inspired by aneonex/BitcoinChecker).
+/// Central Exchange Registry (inspired by classic multi-exchange adapter architecture).
 /// Manages all registered exchanges, handles dynamic pair discovery,
 /// provides TTL-based caching, in-flight request collapsing, and parallel searching.
 class ExchangeRegistry {

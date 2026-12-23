@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AlertG — Live Crypto Alert E2E Test & Verification Tool.
+ANI PriceAlert — Live Crypto Alert E2E Test & Verification Tool.
 Tests end-to-end alert creation, evaluation via Stage B (1s engine),
 WebSocket stream activation (Stage C), triggering, and clean-up.
 
@@ -223,8 +223,8 @@ def test_single_exchange_alert(base_url: str, exchange: str, symbol: str, admin_
 
 
 def main():
-    parser = argparse.ArgumentParser(description="AlertG Crypto V2 — Live Alert E2E Verification")
-    parser.add_argument("--url", default=os.getenv("SERVER_URL", "http://127.0.0.1:8000"), help="Base URL of AlertG backend")
+    parser = argparse.ArgumentParser(description="ANI PriceAlert Crypto V2 — Live Alert E2E Verification")
+    parser.add_argument("--url", default=os.getenv("SERVER_URL", "http://127.0.0.1:8000"), help="Base URL of ANI PriceAlert backend")
     parser.add_argument("--exchange", default="", help="Exchange to test (binance, tabdeal, kifpool)")
     parser.add_argument("--symbol", default="", help="Symbol to test (BTCUSDT, BTC_IRT, BTCUSDT)")
     parser.add_argument("--admin-key", default=os.getenv("ADMIN_KEY", getattr(config, "ADMIN_KEY", "")), help="Admin Key")
@@ -233,7 +233,7 @@ def main():
     args = parser.parse_args()
 
     print("=" * 70)
-    print("🚀 AlertG Crypto Version 2 — Live Real-Alert End-to-End Test")
+    print("🚀 ANI PriceAlert Crypto Version 2 — Live Real-Alert End-to-End Test")
     print("=" * 70)
 
     auth_headers = get_auth_headers(args.admin_key, args.api_key)
@@ -241,17 +241,17 @@ def main():
     # Verify server availability
     try:
         st = query_json(f"{args.url.rstrip('/')}/status?format=json", headers=auth_headers)
-        print(f"✅ Connected to AlertG Server: {st.get('engine', 'FastAPI Engine')}")
+        print(f"✅ Connected to ANI PriceAlert Server: {st.get('engine', 'FastAPI Engine')}")
         print(f"   Uptime: {st.get('uptime_seconds', 0)}s | Crypto Stage B: {st.get('crypto_flags', {}).get('crypto_stage_b_enabled')}")
     except urllib.error.HTTPError as e:
-        print(f"❌ Failed to reach AlertG server at {args.url}: HTTP {e.code} ({e.reason})")
+        print(f"❌ Failed to reach ANI PriceAlert server at {args.url}: HTTP {e.code} ({e.reason})")
         if e.code == 401 or e.code == 403:
             print("   💡 Hint: Authentication required. Pass keys via:")
             print("      python scripts/verify_live_crypto_alert.py --admin-key <YOUR_ADMIN_KEY>")
             print("      or set ADMIN_KEY in your .env file.")
         sys.exit(1)
     except Exception as e:
-        print(f"❌ Failed to reach AlertG server at {args.url}: {e}")
+        print(f"❌ Failed to reach ANI PriceAlert server at {args.url}: {e}")
         print("   Ensure the backend is running via: python server.py")
         sys.exit(1)
 
