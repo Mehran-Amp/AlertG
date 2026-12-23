@@ -176,7 +176,7 @@ void main() {
       }
     });
 
-    testWidgets('TelegramSettingsPage displays @Profi_car_bot, opens bot, connects Chat ID without Google sign-in, and disconnects', (WidgetTester tester) async {
+    testWidgets('TelegramSettingsPage displays @ANIPriceAlert_bot, opens bot, connects Chat ID without Google sign-in, and disconnects', (WidgetTester tester) async {
       const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
       final List<MethodCall> widgetCalls = <MethodCall>[];
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -193,15 +193,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(TelegramSettingsPage), findsOneWidget);
         expect(find.byKey(const Key('telegram_bot_username_text')), findsOneWidget);
-        expect(find.text('@Profi_car_bot'), findsWidgets);
+        expect(find.text('@ANIPriceAlert_bot'), findsWidgets);
 
-        // Tap Open Bot button -> verifies native channel receives Profi_car_bot
+        // Tap Open Bot button -> verifies native channel receives ANIPriceAlert_bot
         await tester.tap(find.byKey(const Key('telegram_open_bot_button')));
         await tester.pump();
         expect(
           widgetCalls.any((c) =>
               c.method == 'openTelegramBot' &&
-              (c.arguments as Map?)?['bot'] == 'Profi_car_bot'),
+              (c.arguments as Map?)?['bot'] == 'ANIPriceAlert_bot'),
           isTrue,
         );
 

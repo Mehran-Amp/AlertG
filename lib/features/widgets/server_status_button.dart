@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+import '../../core/config.dart';
 import '../../core/services/fcm_notification_service.dart';
 import '../../core/services/server_alert_service.dart';
 import '../settings/models/app_settings.dart';
@@ -299,7 +300,9 @@ class _ServerStatusButtonState extends State<ServerStatusButton> {
 
             final bool isTelegramConnected = settings?.isTelegramConnected ?? false;
             final String tgDisplay = isTelegramConnected
-                ? (isFa ? 'متصل به ربات @Profi_car_bot ✅' : 'Connected to @Profi_car_bot ✅')
+                ? (isFa
+                    ? 'متصل به ربات ${AppConfig.telegramBotUsername} ✅'
+                    : 'Connected to ${AppConfig.telegramBotUsername} ✅')
                 : (isFa ? 'غیرمتصل (کلیک در تنظیمات)' : 'Not Connected');
             final Color tgColor = isTelegramConnected ? Colors.green : Colors.grey;
 

@@ -285,7 +285,7 @@ void main() {
               ),
             );
             expect(tester.takeException(), isNull, reason: 'Failed on $ratio / $theme / $lang');
-            expect(find.text('@aegkalair_bot'), findsOneWidget);
+            expect(find.text('@ANIPriceAlert_bot'), findsOneWidget);
             expect(find.text('فولاد'), findsAtLeastNWidgets(1));
           }
         }
@@ -387,7 +387,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
       expect(find.text(AppStrings.get('share_studio_title', 'fa')), findsOneWidget);
-      expect(find.text('@aegkalair_bot'), findsOneWidget);
+      expect(find.text('@ANIPriceAlert_bot'), findsOneWidget);
     });
 
     test('AppLifecycleHelper.shareAlertImage invokes MainActivity widget channel and falls back to app_lifecycle', () async {

@@ -305,7 +305,7 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 }
                 val botArg = call.argument<String>("bot")?.trim()?.removePrefix("@")
                 val startArg = call.argument<String>("start")?.trim()
-                val cleanDomain = if (!botArg.isNullOrEmpty()) botArg else "Profi_car_bot"
+                val cleanDomain = if (!botArg.isNullOrEmpty()) botArg else "ANIPriceAlert_bot"
                 val encodedStart = if (!startArg.isNullOrEmpty()) android.net.Uri.encode(startArg) else null
                 val tgUrl = if (encodedStart != null) {
                     "tg://resolve?domain=$cleanDomain&start=$encodedStart"

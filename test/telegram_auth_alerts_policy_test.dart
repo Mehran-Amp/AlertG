@@ -109,7 +109,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_1',
                 'poll_secret': 'sec_1',
-                'deep_link': 'https://t.me/Profi_car_bot?start=login_nonce_1',
+                'deep_link': 'https://t.me/ANIPriceAlert_bot?start=login_nonce_1',
                 'expires_in': 600,
               }),
               200,
@@ -176,7 +176,7 @@ void main() {
               jsonEncode({
                 'nonce': 'nonce_2',
                 'poll_secret': 'sec_2',
-                'deep_link': 'https://t.me/Profi_car_bot?start=login_nonce_2',
+                'deep_link': 'https://t.me/ANIPriceAlert_bot?start=login_nonce_2',
                 'expires_in': 600,
               }),
               200,

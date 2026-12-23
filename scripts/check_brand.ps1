@@ -71,10 +71,10 @@ $scanFiles = @($allFiles | ForEach-Object { $_ -replace '\\', '/' } | Where-Obje
     ($_ -notmatch $skipFileRegex -or $_ -match '(^|/)\.env\.example$')
 } | Sort-Object -Unique)
 
-# Counters per term
-$fileSets = @{}
-$lineCounts = @{}
-$detailHits = @{}
+# Case-sensitive counters per term (PowerShell @{} is case-insensitive, which merges AlertG/alertg & SignalAlert/signalalert)
+$fileSets   = New-Object 'System.Collections.Generic.Dictionary[string, object]' ([System.StringComparer]::Ordinal)
+$lineCounts = New-Object 'System.Collections.Generic.Dictionary[string, int]' ([System.StringComparer]::Ordinal)
+$detailHits = New-Object 'System.Collections.Generic.Dictionary[string, object]' ([System.StringComparer]::Ordinal)
 foreach ($t in $terms) {
     $fileSets[$t] = New-Object 'System.Collections.Generic.HashSet[string]'
     $lineCounts[$t] = 0

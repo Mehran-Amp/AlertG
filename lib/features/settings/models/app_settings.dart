@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/config.dart';
 import '../../subscription/models/subscription_tier.dart';
 import '../utils/quiet_hours.dart';
 
@@ -123,10 +124,8 @@ class AppSettings {
     final raw = telegramChatId?.trim();
     if (raw == null || raw.isEmpty) return false;
     final lower = raw.toLowerCase();
-    return lower != '@profi_car_bot' &&
-        lower != 'profi_car_bot' &&
-        lower != '@aegkalair_bot' &&
-        lower != 'aegkalair_bot';
+    return lower != AppConfig.telegramBotUsername.toLowerCase() &&
+        lower != AppConfig.telegramBotDomain.toLowerCase();
   }
 
   /// Iran Markets (Iran Bourse + Iran Gold/Coins/FX) are always visible in Persian ('fa')

@@ -142,7 +142,7 @@ class MainActivity : FlutterActivity() {
                 "openTelegramBot" -> {
                     val botArg = call.argument<String>("bot")?.trim()?.removePrefix("@")
                     val startArg = call.argument<String>("start")?.trim()
-                    val domain = if (!botArg.isNullOrEmpty()) botArg else "Profi_car_bot"
+                    val domain = if (!botArg.isNullOrEmpty()) botArg else "ANIPriceAlert_bot"
                     val opened = openTelegramBotDeepLink(domain, startArg)
                     result.success(opened)
                 }
@@ -610,10 +610,10 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun openTelegramBotDeepLink(
-        domain: String = "Profi_car_bot",
+        domain: String = "ANIPriceAlert_bot",
         startParam: String? = null
     ): Boolean {
-        val cleanDomain = domain.trim().removePrefix("@").ifEmpty { "Profi_car_bot" }
+        val cleanDomain = domain.trim().removePrefix("@").ifEmpty { "ANIPriceAlert_bot" }
         val cleanStart = startParam?.trim()
         val encodedStart = if (!cleanStart.isNullOrEmpty()) Uri.encode(cleanStart) else null
         val tgUrl = if (encodedStart != null) {

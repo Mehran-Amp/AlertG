@@ -30,7 +30,7 @@
 | `privacy_policy_url` | آدرس صفحه حریم خصوصی (`PRIVACY_POLICY_URL`) | `lib/core/config.dart:20-23` (فایل محلی: `docs/privacy_policy.html`) | `UNSET` | تعیین‌نشده |
 | `terms_url` | آدرس صفحه شرایط استفاده (`TERMS_URL`) | `lib/core/config.dart:24-27` (فایل محلی: `docs/terms.html`) | `UNSET` | تعیین‌نشده |
 | `delete_account_url` | آدرس صفحه راهنمای حذف حساب (`DELETE_ACCOUNT_URL`) | `lib/core/config.dart:28-31` (فایل محلی: `docs/delete_account.html`) | `UNSET` | تعیین‌نشده |
-| `telegram_bot` | نام کاربری بات تلگرام | `lib/features/settings/pages/subpages/telegram_settings_page.dart:18`، `lib/features/settings/pages/settings_page.dart:1318`، `docs/STORE_DATA_SAFETY.md:16` | `@Profi_car_bot` | `@ANIPriceAlert_bot` (REL15b) |
+| `telegram_bot` | نام کاربری بات تلگرام | `lib/core/config.dart:57-59`، `docs/privacy_policy.html`، `docs/STORE_DATA_SAFETY.md` | `@ANIPriceAlert_bot` | `@ANIPriceAlert_bot` |
 | `billing_sku_prefix` | پیشوند SKU اشتراک کافه‌بازار | `lib/features/subscription/services/billing_adapter.dart:20-23`، `app/billing_cafebazaar.py:44-47` | `anipricealert_` | `anipricealert_` |
 | `release_signing` | وضعیت امضای بیلد release | `android/app/build.gradle:30-68,94-111` (REL13 merged) | `key.properties` | `key.properties` |
 
@@ -45,7 +45,7 @@
      - `docs/patches/REL15a_android_manifest.diff` (`android:label` → `ANI PriceAlert`)
      - `docs/patches/REL15a_app_config.diff` (`app/config.py` + `tests/test_app_version_endpoint.py` → `com.faridamp.anipricealert`)
    - پس از اعمال و merge این ۳ patch، مقادیر `application_id` و `android_label` در ستون «مقدار فعلی» این سند را به مقدار نهایی به‌روز کنید.
-2. **REL15b (در انتظار):** تغییر بات تلگرام (`@Profi_car_bot` / `@aegkalair_bot` → `@ANIPriceAlert_bot`).
+2. **REL15b (تکمیل‌شده — patch PR-gated برای `app/config.py`):** تمام ارجاع‌های بات‌های قدیمی تلگرام به ثابت واحد `AppConfig.telegramBotUsername` (`@ANIPriceAlert_bot`) منتقل شدند و `docs/patches/REL15b_app_config.diff` آماده شد.
 3. **REL15c (در انتظار):** متن‌های نمایشی و ۱۰ فایل ترجمه + صفحات حقوقی.
 4. **REL15d (در انتظار، پرخطر):** تغییر `namespace`، پکیج کاتلین و نام پکیج Dart (`bitcoin_checker` → `anipricealert`).
 5. **Firebase:** مالک باید اپ اندروید جدید `com.faridamp.anipricealert` را در پروژه‌ی `alertrade-bdbcb` اضافه کند و `google-services.json` جدید را فقط به‌صورت محلی جایگزین کند (هرگز commit نشود).

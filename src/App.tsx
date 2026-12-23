@@ -801,9 +801,9 @@ export default function App() {
           }
         }
       }
-      return localStorage.getItem('alarmer_telegram_chat_id') || '@aegkalair_bot';
+      return localStorage.getItem('alarmer_telegram_chat_id') || '@ANIPriceAlert_bot';
     } catch (_) {
-      return '@aegkalair_bot';
+      return '@ANIPriceAlert_bot';
     }
   });
   const [isTestingTelegram, setIsTestingTelegram] = useState<boolean>(false);
@@ -2397,7 +2397,7 @@ export default function App() {
   };
 
   const handleOpenTelegramModal = () => {
-    setTelegramInputVal(telegramChatId && telegramChatId !== '@aegkalair_bot' ? telegramChatId : '');
+    setTelegramInputVal(telegramChatId && telegramChatId !== '@ANIPriceAlert_bot' ? telegramChatId : '');
     setShowTelegramModal(true);
   };
 
@@ -2405,15 +2405,15 @@ export default function App() {
     const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     if (isMobile) {
       try {
-        window.location.href = 'tg://resolve?domain=aegkalair_bot';
+        window.location.href = 'tg://resolve?domain=ANIPriceAlert_bot';
         setTimeout(() => {
-          window.open('https://t.me/aegkalair_bot', '_blank');
+          window.open('https://t.me/ANIPriceAlert_bot', '_blank');
         }, 800);
       } catch (_) {
-        window.open('https://t.me/aegkalair_bot', '_blank');
+        window.open('https://t.me/ANIPriceAlert_bot', '_blank');
       }
     } else {
-      window.open('https://t.me/aegkalair_bot', '_blank');
+      window.open('https://t.me/ANIPriceAlert_bot', '_blank');
     }
   };
 
@@ -2517,7 +2517,7 @@ export default function App() {
           localStorage.setItem('alarmer_telegram_connected', shouldConnectTg ? 'true' : 'false');
           localStorage.setItem('alarmer_telegram_enabled', shouldConnectTg ? 'true' : 'false');
 
-          const chatId = parsed.telegramChatId || '@aegkalair_bot';
+          const chatId = parsed.telegramChatId || '@ANIPriceAlert_bot';
           setTelegramChatId(chatId);
           localStorage.setItem('alarmer_telegram_chat_id', chatId);
 
@@ -2540,8 +2540,8 @@ export default function App() {
       try {
         localStorage.setItem('alarmer_telegram_connected', 'true');
         localStorage.setItem('alarmer_telegram_enabled', 'true');
-        setTelegramChatId('@aegkalair_bot');
-        localStorage.setItem('alarmer_telegram_chat_id', '@aegkalair_bot');
+        setTelegramChatId('@ANIPriceAlert_bot');
+        localStorage.setItem('alarmer_telegram_chat_id', '@ANIPriceAlert_bot');
       } catch (_) {}
     }
 
@@ -2607,7 +2607,7 @@ export default function App() {
       handleOpenTelegramModal();
       return;
     }
-    const targetChat = telegramChatId.trim() || '@aegkalair_bot';
+    const targetChat = telegramChatId.trim() || '@ANIPriceAlert_bot';
     setIsTestingTelegram(true);
     try {
       const res = await fetch('/api/telegram/test-message', {
@@ -2618,7 +2618,7 @@ export default function App() {
         },
         body: JSON.stringify({
           chat_id: targetChat,
-          message: '🤖 [Alarmer Engine] هماهنگی و اتصال ربات تلگرام aegkalair_bot با موفقیت تأیید شد.',
+          message: '🤖 [Alarmer Engine] هماهنگی و اتصال ربات تلگرام ANIPriceAlert_bot با موفقیت تأیید شد.',
         }),
       });
       if (res.ok) {
@@ -3679,7 +3679,7 @@ export default function App() {
                               <div className="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-emerald-500/20 text-[10.5px]">
                                 <div className="flex items-center gap-1.5 font-mono">
                                   <span className="text-slate-400">{currentLang === 'fa' ? 'شناسه چت شما:' : 'Your Chat ID:'}</span>
-                                  <span className="font-bold text-white">{telegramChatId || '@aegkalair_bot'}</span>
+                                  <span className="font-bold text-white">{telegramChatId || '@ANIPriceAlert_bot'}</span>
                                 </div>
                                 <button
                                   type="button"
@@ -3712,12 +3712,12 @@ export default function App() {
 
                             <div className="text-center">
                               <a
-                                href="https://t.me/aegkalair_bot"
+                                href="https://t.me/ANIPriceAlert_bot"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-[10px] text-sky-400 hover:underline inline-flex items-center gap-1"
                               >
-                                <span>{tAuthTg.telegramOpenBotBtn} (https://t.me/aegkalair_bot)</span>
+                                <span>{tAuthTg.telegramOpenBotBtn} (https://t.me/ANIPriceAlert_bot)</span>
                                 <ExternalLink className="h-2.5 w-2.5" />
                               </a>
                             </div>
@@ -6392,7 +6392,7 @@ export default function App() {
                     {currentLang === 'fa' ? 'اتصال به ربات تلگرام و ثبت آیدی' : 'Connect Telegram & Set ID'}
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    @aegkalair_bot • Official Alert Engine
+                    @ANIPriceAlert_bot • Official Alert Engine
                   </p>
                 </div>
               </div>
@@ -6448,8 +6448,8 @@ export default function App() {
               <ExternalLink className="w-4 h-4" />
               <span>
                 {currentLang === 'fa'
-                  ? '۱. باز کردن ربات تلگرام (@aegkalair_bot)'
-                  : '1. Open Telegram Bot (@aegkalair_bot)'}
+                  ? '۱. باز کردن ربات تلگرام (@ANIPriceAlert_bot)'
+                  : '1. Open Telegram Bot (@ANIPriceAlert_bot)'}
               </span>
             </button>
             <p className="text-[10px] text-slate-400 leading-normal">

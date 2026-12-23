@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/config.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/app_lifecycle_helper.dart';
@@ -603,7 +604,7 @@ class SocialAlertCard extends StatelessWidget {
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(
-                                            '@aegkalair_bot',
+                                            AppConfig.telegramBotUsername,
                                             maxLines: 1,
                                             style: TextStyle(
                                               fontSize: 9,

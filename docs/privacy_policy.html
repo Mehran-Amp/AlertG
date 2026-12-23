@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Placeholders to replace with final brand/contact details before release: AlertG, AlertG Team, @Profi_car_bot, mehran.aminpoor@gmail.com -->
+<!-- Placeholders to replace with final brand/contact details before release: AlertG, AlertG Team, @ANIPriceAlert_bot, mehran.aminpoor@gmail.com -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
@@ -124,12 +124,12 @@
         <li><strong>اطلاعات حساب کاربری (در صورت ورود اختیاری):</strong>
           <ul>
             <li><strong>ورود با Google:</strong> شناسه‌ی یکتای تأییدشده‌ی گوگل (<code>sub</code>) و نشانی ایمیل شما برای ساخت شناسه‌ی داخلی حساب (<code>acct_id</code>) ذخیره می‌شوند (در رابط کاربری اپ ایمیل به‌صورت ماسک‌شده نمایش داده می‌شود).</li>
-            <li><strong>ورود با Telegram:</strong> شناسه‌ی عددی تلگرام و در صورت وجود نام کاربری تلگرام (<code>@username</code>) پس از تأیید ربات <code>@Profi_car_bot</code> در حساب شما ثبت می‌شود. کد موقت ورود (<code>poll_secret</code>) حداکثر ۱۰ دقیقه و صرفاً با هش SHA-256 نگهداری و پس از استفاده باطل می‌شود.</li>
+            <li><strong>ورود با Telegram:</strong> شناسه‌ی عددی تلگرام و در صورت وجود نام کاربری تلگرام (<code>@username</code>) پس از تأیید ربات <code>@ANIPriceAlert_bot</code> در حساب شما ثبت می‌شود. کد موقت ورود (<code>poll_secret</code>) حداکثر ۱۰ دقیقه و صرفاً با هش SHA-256 نگهداری و پس از استفاده باطل می‌شود.</li>
             <li><strong>توکن نشست (Session Token):</strong> سرور فقط هش SHA-256 توکن نشست را (با اعتبار ۱۸۰ روز) ذخیره می‌کند و توکن در گوشی داخل حافظه‌ی رمزگذاری‌شده‌ی سیستم‌عامل نگهداری می‌شود.</li>
           </ul>
         </li>
         <li><strong>قوانین هشدار و تنظیمات اعلان:</strong> نمادهای معاملاتی، صرافی/منبع، قیمت هدف، نوع شرط، یادداشت دلخواه و تنظیمات زنگ/لرزش/فلش/گفتار هر هشدار برای پایش شبانه‌روزی در سرور و روی گوشی ذخیره می‌شوند.</li>
-        <li><strong>شناسه چت تلگرام (<code>telegram_chat_id</code>):</strong> در صورت مجاز بودن در پلن اشتراک یا اتصال دستی بخش «اعلان تلگرام»، شناسه‌ی عددی چت تلگرام برای ارسال هشدارها از طریق ربات <code>@Profi_car_bot</code> ذخیره می‌شود.</li>
+        <li><strong>شناسه چت تلگرام (<code>telegram_chat_id</code>):</strong> در صورت مجاز بودن در پلن اشتراک یا اتصال دستی بخش «اعلان تلگرام»، شناسه‌ی عددی چت تلگرام برای ارسال هشدارها از طریق ربات <code>@ANIPriceAlert_bot</code> ذخیره می‌شود.</li>
         <li><strong>تاریخچه اعلان و گزارش سلامت دستگاه:</strong> تا ۲۰۰ مورد از تاریخچه‌ی هشدارها در گوشی نگهداری می‌شود و سرور فقط گزارش تحویل حداکثر ۲۴ ساعته (<code>delivery_journal</code>) و وضعیت کلی سرویس (۶ کاراکتر انتهایی توکن، نسخه‌ی اپ و وضعیت باتری/سرویس) را دریافت می‌کند. فایل گزارش عیب‌یابی محلی (<code>service_log.txt</code>، حداکثر ۲۰۰ کیلوبایت) هرگز به‌صورت خودکار به سرور ارسال نمی‌شود.</li>
       </ul>
 
@@ -178,12 +178,12 @@
         <li><strong>Optional Account Credentials:</strong>
           <ul>
             <li><strong>Google Sign-In:</strong> Verified Google subject ID (<code>sub</code>) and email address are stored on the server linked to your internal account ID (<code>acct_id</code>). Only a masked email is displayed in the UI.</li>
-            <li><strong>Telegram Login:</strong> Verified numeric Telegram user ID and optional <code>@username</code> confirmed via <code>@Profi_car_bot</code>. Temporary login secrets (<code>poll_secret</code>) expire within 10 minutes and are stored hashed with SHA-256.</li>
+            <li><strong>Telegram Login:</strong> Verified numeric Telegram user ID and optional <code>@username</code> confirmed via <code>@ANIPriceAlert_bot</code>. Temporary login secrets (<code>poll_secret</code>) expire within 10 minutes and are stored hashed with SHA-256.</li>
             <li><strong>Session Tokens:</strong> Stored strictly as SHA-256 hashes on the server (180-day TTL) and inside encrypted platform storage on your device.</li>
           </ul>
         </li>
         <li><strong>User Alert Rules &amp; Preferences:</strong> Market symbols, exchange/feed IDs, target prices, conditions, optional alert notes, and alert notification flags needed for 24/7 monitoring.</li>
-        <li><strong>Telegram Bot Chat ID (<code>telegram_chat_id</code>):</strong> Stored when enabled in Telegram settings or auto-linked during Telegram sign-in (subject to your subscription tier) to deliver triggered alerts via <code>@Profi_car_bot</code>.</li>
+        <li><strong>Telegram Bot Chat ID (<code>telegram_chat_id</code>):</strong> Stored when enabled in Telegram settings or auto-linked during Telegram sign-in (subject to your subscription tier) to deliver triggered alerts via <code>@ANIPriceAlert_bot</code>.</li>
         <li><strong>Notification History &amp; Health Heartbeat:</strong> Up to 200 recent notification logs are stored locally on your device. The server keeps a 24-hour delivery deduplication journal and a minimal device heartbeat record (account/device ID, last 6 characters of FCM token, app version, service flags). Local diagnostic logs (<code>service_log.txt</code>, capped at 200 KB) are never uploaded automatically.</li>
       </ul>
 

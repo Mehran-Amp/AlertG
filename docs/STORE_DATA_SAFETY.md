@@ -13,7 +13,7 @@ This document maps every user-related datum handled by the AlertG Android client
 
 | Google Play Question | Answer for Current Release (Optional Guest Mode + Account System v1, `ENFORCE_SUBSCRIPTION = false`) |
 |---|---|
-| **Does your app allow users to create an account or sign in?** | **Yes — Optional sign-in** via **Google Sign-In** (if `GOOGLE_SERVER_CLIENT_ID` is configured) or **Telegram Bot Login** (`@Profi_car_bot`). Users may also use all core alerting features in **Guest mode** without signing in. |
+| **Does your app allow users to create an account or sign in?** | **Yes — Optional sign-in** via **Google Sign-In** (if `GOOGLE_SERVER_CLIENT_ID` is configured) or **Telegram Bot Login** (`@ANIPriceAlert_bot`). Users may also use all core alerting features in **Guest mode** without signing in. |
 | **Does your app collect or share any of the required user data types?** | **Yes** — Device or other IDs (`fcm_token`), App activity / user-generated financial alert rules, optional Telegram ID / chat ID, and (only if user signs in) Google email / `sub` or Telegram numeric user ID + `@username`. |
 | **Is all of the user data collected by your app encrypted in transit?** | **Yes** (`https://` REST API & `wss://` WebSocket over TLS) |
 | **Do you provide a way for users to request that their data / account is deleted?** | **Yes** — Both **in-app** (**Settings → Account → Delete Account** calling `DELETE /api/account`, and guest **Settings → Delete all my data** calling `POST /api/device/erase`) and **web/email fallback** (`docs/delete_account.html` / `mehran.aminpoor@gmail.com`). |
@@ -55,7 +55,7 @@ This document maps every user-related datum handled by the AlertG Android client
 
 ### 2.3. Telegram Login Identity & Bot Notification Chat ID ("User identifiers")
 - **What is collected:**
-  - **Optional Telegram Login (`AC3a`/`AC3b`/`AC5d`):** Verified numeric Telegram user ID (`tg_uid`) and optional Telegram username (`@username`) confirmed after the user taps Start in `@Profi_car_bot` using a single-use deep-link nonce (`https://t.me/<bot>?start=login_<nonce>`).
+  - **Optional Telegram Login (`AC3a`/`AC3b`/`AC5d`):** Verified numeric Telegram user ID (`tg_uid`) and optional Telegram username (`@username`) confirmed after the user taps Start in `@ANIPriceAlert_bot` using a single-use deep-link nonce (`https://t.me/<bot>?start=login_<nonce>`).
   - **Telegram Bot Alert Chat ID:** Numeric `telegram_chat_id` auto-bound when signing in or linking with Telegram (if permitted by subscription entitlements and not opted out) or manually connected in Settings → Telegram Notifications (`USER_PROFILES_DB[acct_id]`).
 - **Code references:**
   - Client: `lib/core/services/auth_service.dart`, `lib/core/utils/app_lifecycle_helper.dart`, `lib/features/settings/pages/subpages/telegram_settings_page.dart`, `lib/features/settings/services/settings_service.dart`.

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:bitcoin_checker/core/config.dart';
 import 'package:bitcoin_checker/core/services/auth_service.dart';
 import 'package:bitcoin_checker/core/utils/app_lifecycle_helper.dart';
 
@@ -28,7 +29,7 @@ void main() {
 
     var urlLauncherCalls = 0;
     final ok = await launchTelegramExternalUri(
-      Uri.parse('https://t.me/Profi_car_bot?start=login_abc123'),
+      Uri.parse('https://t.me/ANIPriceAlert_bot?start=login_abc123'),
       urlLauncherOverride: (uri, {LaunchMode mode = LaunchMode.platformDefault}) async {
         urlLauncherCalls++;
         return true;
@@ -40,7 +41,7 @@ void main() {
     expect(calls, hasLength(1));
     expect(calls.first.method, 'openTelegramBot');
     expect(calls.first.arguments, {
-      'bot': 'Profi_car_bot',
+      'bot': 'ANIPriceAlert_bot',
       'start': 'login_abc123',
     });
   });
@@ -52,7 +53,7 @@ void main() {
 
     final launchedUris = <Uri>[];
     final ok = await launchTelegramExternalUri(
-      Uri.parse('https://t.me/Profi_car_bot?start=login_xyz789'),
+      Uri.parse('https://t.me/ANIPriceAlert_bot?start=login_xyz789'),
       urlLauncherOverride: (uri, {LaunchMode mode = LaunchMode.platformDefault}) async {
         launchedUris.add(uri);
         if (uri.scheme == 'tg') return false; // simulate Telegram not installed
@@ -64,9 +65,9 @@ void main() {
     expect(launchedUris, hasLength(2));
     expect(launchedUris.first.scheme, 'tg');
     expect(launchedUris.first.host, 'resolve');
-    expect(launchedUris.first.queryParameters['domain'], 'Profi_car_bot');
+    expect(launchedUris.first.queryParameters['domain'], 'ANIPriceAlert_bot');
     expect(launchedUris.first.queryParameters['start'], 'login_xyz789');
-    expect(launchedUris.last.toString(), 'https://t.me/Profi_car_bot?start=login_xyz789');
+    expect(launchedUris.last.toString(), 'https://t.me/ANIPriceAlert_bot?start=login_xyz789');
   });
 
   test('AppLifecycleHelper.openTelegramBot omits start when null and includes it when provided', () async {
@@ -77,14 +78,26 @@ void main() {
       return true;
     });
 
-    await AppLifecycleHelper.openTelegramBot(bot: '@Profi_car_bot');
+    await AppLifecycleHelper.openTelegramBot(bot: '@ANIPriceAlert_bot');
     await AppLifecycleHelper.openTelegramBot(
-      bot: '@Profi_car_bot',
+      bot: '@ANIPriceAlert_bot',
       startParam: 'login_token_1',
     );
 
     expect(calls, hasLength(2));
-    expect(calls[0].arguments, {'bot': 'Profi_car_bot'});
-    expect(calls[1].arguments, {'bot': 'Profi_car_bot', 'start': 'login_token_1'});
+    expect(calls[0].arguments, {'bot': 'ANIPriceAlert_bot'});
+    expect(calls[1].arguments, {'bot': 'ANIPriceAlert_bot', 'start': 'login_token_1'});
+  });
+
+  test('AppConfig.buildTelegramBotUrl builds canonical t.me/ANIPriceAlert_bot links', () {
+    expect(AppConfig.telegramBotDomain, 'ANIPriceAlert_bot');
+    expect(AppConfig.telegramBotUsername, '@ANIPriceAlert_bot');
+    expect(AppConfig.telegramBotUrl, 'https://t.me/ANIPriceAlert_bot');
+    expect(AppConfig.buildTelegramBotUrl(), 'https://t.me/ANIPriceAlert_bot');
+    expect(
+      AppConfig.buildTelegramBotUrl(startParam: 'login_abc 123'),
+      'https://t.me/ANIPriceAlert_bot?start=login_abc+123',
+    );
+    expect(AppLifecycleHelper.telegramBotUrl, 'https://t.me/ANIPriceAlert_bot');
   });
 }

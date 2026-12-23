@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/config.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/services/server_alert_service.dart';
 import '../../../../core/theme/tokens.dart';
@@ -15,10 +16,10 @@ import '../../services/settings_service.dart';
 import '../../widgets/settings_group_widgets.dart';
 import 'account_page.dart';
 
-/// Re-implemented Telegram Bot Alert settings sub-page for `@Profi_car_bot`.
+/// Re-implemented Telegram Bot Alert settings sub-page for `@ANIPriceAlert_bot`.
 ///
 /// Works seamlessly for all users (without requiring Google Sign-In), featuring:
-/// - Official bot header card for `@Profi_car_bot` with one-tap deep-link launch & copy handle
+/// - Official bot header card for `@ANIPriceAlert_bot` with one-tap deep-link launch & copy handle
 /// - Interactive 3-step setup guide
 /// - Direct inline Chat ID input with clipboard paste, validation, and cloud sync
 /// - Connected Chat ID card, test message verification, alert toggles, and disconnect control
@@ -30,9 +31,9 @@ class TelegramSettingsPage extends StatefulWidget {
 
   final bool? subscriptionEnforceOverride;
 
-  static const String botUsername = '@Profi_car_bot';
-  static const String botDomain = 'Profi_car_bot';
-  static const String botWebUrl = 'https://t.me/Profi_car_bot';
+  static const String botUsername = AppConfig.telegramBotUsername;
+  static const String botDomain = AppConfig.telegramBotDomain;
+  static const String botWebUrl = AppConfig.telegramBotUrl;
 
   @override
   State<TelegramSettingsPage> createState() => _TelegramSettingsPageState();
@@ -76,11 +77,9 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
 
   bool _isInvalidBotSelfHandle(String value) {
     final lower = value.trim().toLowerCase();
-    return lower == '@profi_car_bot' ||
-        lower == 'profi_car_bot' ||
-        lower == '@aegkalair_bot' ||
-        lower == 'aegkalair_bot' ||
-        lower.contains('t.me/profi_car_bot');
+    return lower == AppConfig.telegramBotUsername.toLowerCase() ||
+        lower == AppConfig.telegramBotDomain.toLowerCase() ||
+        lower.contains('t.me/${AppConfig.telegramBotDomain.toLowerCase()}');
   }
 
   Future<void> _openBot(BuildContext context, bool isFa) async {
@@ -510,7 +509,7 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                 ),
                 const SizedBox(height: 14),
 
-                // Official Bot Handle Bar (@Profi_car_bot)
+                // Official Bot Handle Bar (@ANIPriceAlert_bot)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(

@@ -5,7 +5,7 @@ Unit and Integration Tests for Telegram User Privacy & Chat ID Isolation:
 - Verifies that chat IDs are strictly scoped to their respective users (user_id).
 - Confirms zero leakage of telegram_chat_id between different user accounts.
 - Confirms that users without a Telegram chat ID receive telegram_chat_id=None and is_connected=False.
-- Confirms removal of all fallbacks to other users' alerts, user_default, and @aegkalair_bot.
+- Confirms removal of all fallbacks to other users' alerts, user_default, and @ANIPriceAlert_bot.
 """
 
 import sys
@@ -94,7 +94,7 @@ class TestTelegramUserIsolation(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(status_b["is_connected"], "User B must have is_connected=False")
         self.assertNotEqual(status_b["telegram_chat_id"], "111222333")
         self.assertNotEqual(status_b["telegram_chat_id"], "999888777")
-        self.assertNotEqual(status_b["telegram_chat_id"], "@aegkalair_bot")
+        self.assertNotEqual(status_b["telegram_chat_id"], "@ANIPriceAlert_bot")
 
     async def test_alert_registration_telegram_confirmation_does_not_leak_chat_id(self):
         """When User B creates an alert without a chat ID, User A's chat ID is NEVER messaged."""
@@ -134,7 +134,7 @@ class TestTelegramUserIsolation(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(created_alert.telegram_chat_id)
 
     async def test_restore_alerts_does_not_adopt_other_user_or_bot_chat_id(self):
-        """Restoring alerts for User B must never set User B profile to User A's chat_id or @aegkalair_bot."""
+        """Restoring alerts for User B must never set User B profile to User A's chat_id or @ANIPriceAlert_bot."""
         # User A in DB
         storage.ALERTS_DB.append(Alert(
             id="alert_a_1",

@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart' hide TextDirection;
+import '../../../core/config.dart';
 import '../../../core/localization/symbol_localizer.dart';
 import '../../../core/services/asset_naming_service.dart';
 import '../../../core/utils/crypto_icons.dart';
@@ -1031,7 +1032,7 @@ class HistoryLogPresenter {
         lines.add('📝 ${vm.cleanedNote}');
       }
       lines.add('🕒 $stamp');
-      lines.add('⚡ ربات تلگرام: @aegkalair_bot');
+      lines.add('⚡ ربات تلگرام: ${AppConfig.telegramBotUsername}');
     } else {
       lines.add('🔔 ${vm.primarySymbol} Alert (${vm.exchangeLabel})');
       lines.add('📌 ${vm.conditionHeadline}');
@@ -1049,7 +1050,7 @@ class HistoryLogPresenter {
         lines.add('📝 ${vm.cleanedNote}');
       }
       lines.add('🕒 $stamp');
-      lines.add('⚡ Instant Alerts via Telegram: @aegkalair_bot');
+      lines.add('⚡ Instant Alerts via Telegram: ${AppConfig.telegramBotUsername}');
     }
 
     return lines.join('\n');

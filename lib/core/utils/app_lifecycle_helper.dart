@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import '../config.dart';
 
 /// Helper to invoke MainActivity's native Android actions (Share Image sheet,
 /// send to background, OEM Autostart settings, App settings, Battery Optimization,
@@ -68,9 +69,9 @@ class AppLifecycleHelper {
     return _invokeBool('openBatteryOptimizationSettings');
   }
 
-  static const String telegramBotUsername = '@Profi_car_bot';
-  static const String telegramBotDomain = 'Profi_car_bot';
-  static const String telegramBotUrl = 'https://t.me/Profi_car_bot';
+  static const String telegramBotUsername = AppConfig.telegramBotUsername;
+  static const String telegramBotDomain = AppConfig.telegramBotDomain;
+  static const String telegramBotUrl = AppConfig.telegramBotUrl;
 
   /// Opens the Telegram bot directly using native deep link (`tg://resolve?domain=...&start=...`) or default browser fallback
   static Future<bool> openTelegramBot({

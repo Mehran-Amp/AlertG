@@ -53,6 +53,20 @@ class AppConfig {
     defaultValue: 'com.faridamp.anipricealert',
   );
 
+  /// Canonical Telegram bot identity (single source of truth, REL15b).
+  static const String telegramBotDomain = 'ANIPriceAlert_bot';
+  static const String telegramBotUsername = '@$telegramBotDomain';
+  static const String telegramBotUrl = 'https://t.me/$telegramBotDomain';
+
+  /// Builds the canonical `https://t.me/ANIPriceAlert_bot` URL (with optional `?start=`).
+  static String buildTelegramBotUrl({String? startParam}) {
+    final cleanStart = startParam?.trim();
+    if (cleanStart != null && cleanStart.isNotEmpty) {
+      return '$telegramBotUrl?start=${Uri.encodeQueryComponent(cleanStart)}';
+    }
+    return telegramBotUrl;
+  }
+
   /// Optional universal download/landing URL used when sharing the app.
   /// If empty, falls back to the active store's web URL (Bazaar, Myket, Google Play, or App Store).
   static const String appShareUrl = String.fromEnvironment(

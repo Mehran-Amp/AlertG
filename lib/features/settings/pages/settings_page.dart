@@ -1315,8 +1315,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 iconColor: const Color(0xFF229ED9),
                 title: AppStrings.get('settings_row_telegram_title', lang),
                 subtitle: isTelegramConnected
-                    ? '${settings.telegramChatId} · @Profi_car_bot'
-                    : '@Profi_car_bot · ${AppStrings.get('telegram_connect_desc', lang)}',
+                    ? '${settings.telegramChatId} · ${AppConfig.telegramBotUsername}'
+                    : '${AppConfig.telegramBotUsername} · ${AppStrings.get('telegram_connect_desc', lang)}',
                 trailing: SettingsStatusChip(
                   label: isTelegramConnected
                       ? AppStrings.get('status_connected', lang)
