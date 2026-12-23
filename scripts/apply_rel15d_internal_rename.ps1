@@ -59,7 +59,10 @@ $replacements = @(
     @{ Old = 'res/xml/alarmer_'; New = 'res/xml/anipricealert_' },
     @{ Old = 'kotlin/com/example/bitcoin_checker/'; New = 'kotlin/com/faridamp/anipricealert/' },
     @{ Old = 'kotlin/com/example/alarmer_native/'; New = 'kotlin/com/faridamp/anipricealert_native/' },
-    @{ Old = 'plugins/alarmer_native/'; New = 'plugins/anipricealert_native/' }
+    @{ Old = 'plugins/alarmer_native/'; New = 'plugins/anipricealert_native/' },
+    @{ Old = 'bitcoin_checker:'; New = 'anipricealert:' },
+    @{ Old = 'alarmer_native'; New = 'anipricealert_native' },
+    @{ Old = 'AlarmerNative'; New = 'AniPriceAlertNative' }
 )
 
 $modifiedCount = 0

@@ -1066,7 +1066,7 @@ export default function App() {
   const handleDownloadMacroJson = () => {
     const dataList = getWallStreetMacroJson();
     const exportData = {
-      title: "Alarmer Wall Street & Macroeconomics Symbols Export",
+      title: "ANI PriceAlert Wall Street & Macroeconomics Symbols Export",
       exportedAt: new Date().toISOString(),
       totalSymbols: dataList.length,
       symbols: dataList

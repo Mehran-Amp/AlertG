@@ -18,7 +18,7 @@ from typing import Any, Dict, Optional
 
 import app.config as config
 
-logger = logging.getLogger("signalalert.transfer")
+logger = logging.getLogger("anipricealert.transfer")
 
 _lock = threading.RLock()
 _loaded_path: Optional[str] = None
