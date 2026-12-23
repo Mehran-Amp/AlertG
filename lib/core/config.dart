@@ -50,7 +50,7 @@ class AppConfig {
   /// Canonical Android applicationId from `android/app/build.gradle`.
   static const String androidPackageId = String.fromEnvironment(
     'APP_PACKAGE_ID',
-    defaultValue: 'com.faridamp.pricealarm',
+    defaultValue: 'com.faridamp.anipricealert',
   );
 
   /// Optional universal download/landing URL used when sharing the app.

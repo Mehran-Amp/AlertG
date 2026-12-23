@@ -17,10 +17,10 @@ class SubscriptionProduct {
     this.localizedPrice,
   });
 
-  static const String skuPlusMonthly = 'alertg_plus_monthly';
-  static const String skuPlusYearly = 'alertg_plus_yearly';
-  static const String skuPremiumMonthly = 'alertg_premium_monthly';
-  static const String skuPremiumYearly = 'alertg_premium_yearly';
+  static const String skuPlusMonthly = 'anipricealert_plus_monthly';
+  static const String skuPlusYearly = 'anipricealert_plus_yearly';
+  static const String skuPremiumMonthly = 'anipricealert_premium_monthly';
+  static const String skuPremiumYearly = 'anipricealert_premium_yearly';
 
   static const List<SubscriptionProduct> canonicalCatalog = [
     SubscriptionProduct(

@@ -2,7 +2,7 @@
 
 > **وضعیت:** زیرساخت غیر PR-gated (سرور، کلاینت، گارد ورود، تست‌ها) پیاده‌سازی شد — فعال‌سازی نهایی نیازمند تأیید مالک/مدیر برای ۴ فایل PR-gated و کلیدهای پیشخان است.
 > **تصمیم محصول:** انتشار در کافه‌بازار بدون پرداخت درون‌برنامه‌ای فعال انجام نمی‌شود.
-> **پکیج اندروید:** `com.faridamp.pricealarm`
+> **پکیج اندروید:** `com.faridamp.anipricealert`
 
 ---
 
@@ -22,10 +22,10 @@
   - ۳ سطح: `free` (۵ آلارم فعال)، `plus` (۲۵ آلارم فعال)، `premium` (۵۰ آلارم فعال) در `PlanEntitlements`.
 - **آداپتور و کاتالوگ SKU:** `lib/features/subscription/services/billing_adapter.dart`
   - ۴ SKU استاندارد:
-    - `alertg_plus_monthly`
-    - `alertg_plus_yearly`
-    - `alertg_premium_monthly`
-    - `alertg_premium_yearly`
+    - `anipricealert_plus_monthly`
+    - `anipricealert_plus_yearly`
+    - `anipricealert_premium_monthly`
+    - `anipricealert_premium_yearly`
   - کلاس `CafeBazaarBillingAdapter` با واسط تزریق‌پذیر `PoolakeyGateway`، خواندن `BAZAAR_RSA_KEY` از `--dart-define`، fail-safe وقتی کلید یا بریج بومی وصل نیست، پشتیبانی از `subscription` / `consumable`، `consume` صرفاً بعد از تایید سرور و بازیابی خریدها.
   - انتخاب آداپتور با `--dart-define=STORE_CHANNEL=cafebazaar` از طریق `StoreBillingRegistry.activeAdapter`.
 - **تایید رسید سمت کلاینت:** `lib/features/subscription/services/billing_verification_client.dart`
@@ -54,7 +54,7 @@
    ```json
    {
      "store": "cafebazaar",
-     "sku_id": "alertg_plus_monthly",
+     "sku_id": "anipricealert_plus_monthly",
      "purchase_token": "<token_from_poolakey>",
      "order_id": "<order_id_from_poolakey>",
      "product_type": "subscription"
@@ -88,12 +88,12 @@
 ## ۴. پیش‌نیازهای پیشخان و تغییرات PR-gated (منتظر تأیید مالک/مدیر)
 
 ### الف) پیش‌نیازهای پیشخان کافه‌بازار (توسط مالک)
-1. فعال‌سازی پرداخت درون‌برنامه‌ای برای پکیج `com.faridamp.pricealarm`.
+1. فعال‌سازی پرداخت درون‌برنامه‌ای برای پکیج `com.faridamp.anipricealert`.
 2. ساخت ۴ SKU دقیق با قیمت نهایی تومانی:
-   - `alertg_plus_monthly`
-   - `alertg_plus_yearly`
-   - `alertg_premium_monthly`
-   - `alertg_premium_yearly`
+   - `anipricealert_plus_monthly`
+   - `anipricealert_plus_yearly`
+   - `anipricealert_premium_monthly`
+   - `anipricealert_premium_yearly`
 3. تعیین نوع محصولات (**Subscription** یا **Consumable**).
 4. دریافت **کلید عمومی RSA** (برای بیلد کلاینت با `--dart-define=BAZAAR_RSA_KEY=...` — هرگز داخل git ذخیره نشود).
 5. ساخت کلاینت OAuth 2.0 در پنل پیشخان کافه‌بازار و دریافت `client_id` / `client_secret` / `refresh_token` (فقط در `.env` سرور `server360`).

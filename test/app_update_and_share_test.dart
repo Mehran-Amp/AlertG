@@ -120,7 +120,7 @@ void main() {
             utf8.encode(
               jsonEncode({
                 'status': 'ok',
-                'package_id': 'com.faridamp.pricealarm',
+                'package_id': 'com.faridamp.anipricealert',
                 'share_url': 'https://aegkala.com/alertg',
                 'stores': {
                   'cafebazaar': {
@@ -128,9 +128,9 @@ void main() {
                     'latest_build': 35,
                     'min_required_build': 0,
                     'deep_link_url':
-                        'bazaar://details?id=com.faridamp.pricealarm',
+                        'bazaar://details?id=com.faridamp.anipricealert',
                     'store_url':
-                        'https://cafebazaar.ir/app/com.faridamp.pricealarm',
+                        'https://cafebazaar.ir/app/com.faridamp.anipricealert',
                   },
                 },
               }),
@@ -202,7 +202,7 @@ void main() {
             utf8.encode(
               jsonEncode({
                 'status': 'ok',
-                'package_id': 'com.faridamp.pricealarm',
+                'package_id': 'com.faridamp.anipricealert',
                 'release_notes': {
                   'fa': 'افزایش سرعت رادار بورس و طلا + بهبود مصرف باتری',
                   'en': 'Faster Gold & Bourse radar + battery improvements',
@@ -213,9 +213,9 @@ void main() {
                     'latest_build': 36,
                     'min_required_build': 35,
                     'deep_link_url':
-                        'bazaar://details?id=com.faridamp.pricealarm',
+                        'bazaar://details?id=com.faridamp.anipricealert',
                     'store_url':
-                        'https://cafebazaar.ir/app/com.faridamp.pricealarm',
+                        'https://cafebazaar.ir/app/com.faridamp.anipricealert',
                   },
                   'googleplay': {
                     'latest_version': '3.7.0',
@@ -272,7 +272,7 @@ void main() {
           widgetCalls.where((c) => c.method == 'openExternalUrl').map(
                 (c) => (c.arguments as Map)['url'],
               ),
-          contains('bazaar://details?id=com.faridamp.pricealarm'),
+          contains('bazaar://details?id=com.faridamp.anipricealert'),
         );
       },
     );
@@ -285,7 +285,7 @@ void main() {
             utf8.encode(
               jsonEncode({
                 'status': 'ok',
-                'package_id': 'com.faridamp.pricealarm',
+                'package_id': 'com.faridamp.anipricealert',
                 'stores': {
                   'cafebazaar': {'latest_version': '3.8.0', 'latest_build': 36},
                   'myket': {'latest_version': '3.8.0', 'latest_build': 36},
@@ -320,7 +320,7 @@ void main() {
         expect(myketState.isForceUpdate, isFalse);
         expect(
           myketState.deepLinkUrl,
-          'myket://details?id=com.faridamp.pricealarm',
+          'myket://details?id=com.faridamp.anipricealert',
         );
 
         // 3. App Store has build 38 and min_required_build 36 -> force update

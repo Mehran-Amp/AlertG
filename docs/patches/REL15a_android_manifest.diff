@@ -1,0 +1,11 @@
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -18,7 +18,7 @@
+     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+ 
+     <application
+-        android:label="BitcoinChecker"
++        android:label="ANI PriceAlert"
+         android:name="${applicationName}"
+         android:icon="@mipmap/ic_launcher"
+         android:usesCleartextTraffic="false">

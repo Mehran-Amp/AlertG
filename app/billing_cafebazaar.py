@@ -35,16 +35,16 @@ import app.config as _app_config
 logger = logging.getLogger("signalalert.billing")
 
 CAFEBAZAAR_BASE_URL = "https://pardakht.cafebazaar.ir"
-DEFAULT_PACKAGE_NAME = "com.faridamp.pricealarm"
+DEFAULT_PACKAGE_NAME = "com.faridamp.anipricealert"
 SUPPORTED_STORES = frozenset({"cafebazaar"})
 SUPPORTED_PRODUCT_TYPES = frozenset({"subscription", "consumable"})
 
 # Canonical SKU catalog matching lib/features/subscription/services/billing_adapter.dart
 SKU_CATALOG: Dict[str, Dict[str, Any]] = {
-    "alertg_plus_monthly": {"tier": "plus", "period": "monthly", "duration_days": 30},
-    "alertg_plus_yearly": {"tier": "plus", "period": "yearly", "duration_days": 365},
-    "alertg_premium_monthly": {"tier": "premium", "period": "monthly", "duration_days": 30},
-    "alertg_premium_yearly": {"tier": "premium", "period": "yearly", "duration_days": 365},
+    "anipricealert_plus_monthly": {"tier": "plus", "period": "monthly", "duration_days": 30},
+    "anipricealert_plus_yearly": {"tier": "plus", "period": "yearly", "duration_days": 365},
+    "anipricealert_premium_monthly": {"tier": "premium", "period": "monthly", "duration_days": 30},
+    "anipricealert_premium_yearly": {"tier": "premium", "period": "yearly", "duration_days": 365},
 }
 
 MAX_PURCHASE_TOKEN_LEN = 1024

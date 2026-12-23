@@ -152,7 +152,7 @@ class AppUpdateService {
     String packageId = AppConfig.androidPackageId,
   }) {
     final pkg = packageId.trim().isEmpty
-        ? 'com.faridamp.pricealarm'
+        ? 'com.faridamp.anipricealert'
         : packageId.trim();
     switch (channel) {
       case StoreChannel.cafeBazaar:
@@ -174,7 +174,7 @@ class AppUpdateService {
     String packageId = AppConfig.androidPackageId,
   }) {
     final pkg = packageId.trim().isEmpty
-        ? 'com.faridamp.pricealarm'
+        ? 'com.faridamp.anipricealert'
         : packageId.trim();
     switch (channel) {
       case StoreChannel.cafeBazaar:

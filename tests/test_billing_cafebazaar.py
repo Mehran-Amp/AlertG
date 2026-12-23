@@ -15,7 +15,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         billing.reset_billing_caches_for_testing()
         self.now = datetime(2026, 12, 22, 12, 0, 0, tzinfo=timezone.utc)
         self.cfg_oauth = billing.CafeBazaarConfig(
-            package_name="com.faridamp.pricealarm",
+            package_name="com.faridamp.anipricealert",
             product_type="subscription",
             client_id="cid",
             client_secret="csecret",
@@ -49,7 +49,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         res = billing.verify_and_record_purchase(
             acct_id="acct_alice",
             store="cafebazaar",
-            sku_id="alertg_plus_monthly",
+            sku_id="anipricealert_plus_monthly",
             purchase_token="raw_secret_tok_abc",
             order_id="ord_1",
             cfg=self.cfg_oauth,
@@ -61,7 +61,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         self.assertEqual(res.tier, "plus")
         self.assertTrue(res.auto_renewing)
         self.assertFalse(res.should_consume)
-        self.assertIn("/api/applications/com.faridamp.pricealarm/subscriptions/alertg_plus_monthly/purchases/raw_secret_tok_abc", calls[1][1])
+        self.assertIn("/api/applications/com.faridamp.anipricealert/subscriptions/anipricealert_plus_monthly/purchases/raw_secret_tok_abc", calls[1][1])
         self.assertEqual(calls[1][2]["Authorization"], "Bearer acc_123")
 
         # Raw token must NEVER be written to disk.
@@ -84,7 +84,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         billing.verify_and_record_purchase(
             acct_id="acct_alice",
             store="cafebazaar",
-            sku_id="alertg_premium_yearly",
+            sku_id="anipricealert_premium_yearly",
             purchase_token="raw_secret_tok_def",
             cfg=self.cfg_oauth,
             http_get=lambda u, h, t: (200, json.dumps({"validUntilTimestampMsec": valid_until_ms_2, "autoRenewing": False})),
@@ -102,7 +102,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         billing.verify_and_record_purchase(
             acct_id="acct_a",
             store="cafebazaar",
-            sku_id="alertg_plus_monthly",
+            sku_id="anipricealert_plus_monthly",
             purchase_token="shared_tok_xyz",
             cfg=self.cfg_oauth,
             http_get=getter,
@@ -114,7 +114,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_b",
                 store="cafebazaar",
-                sku_id="alertg_plus_monthly",
+                sku_id="anipricealert_plus_monthly",
                 purchase_token="shared_tok_xyz",
                 cfg=self.cfg_oauth,
                 http_get=getter,
@@ -127,7 +127,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
 
     def test_consumable_idempotency_and_should_consume(self):
         cfg_cons = billing.CafeBazaarConfig(
-            package_name="com.faridamp.pricealarm",
+            package_name="com.faridamp.anipricealert",
             product_type="consumable",
             client_id="cid",
             client_secret="csecret",
@@ -143,7 +143,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         first = billing.verify_and_record_purchase(
             acct_id="acct_c",
             store="cafebazaar",
-            sku_id="alertg_plus_monthly",
+            sku_id="anipricealert_plus_monthly",
             purchase_token="cons_tok_1",
             cfg=cfg_cons,
             http_get=_get,
@@ -152,13 +152,13 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         )
         self.assertTrue(first.should_consume)
         self.assertFalse(first.already_processed)
-        self.assertIn("/api/validate/com.faridamp.pricealarm/inapp/alertg_plus_monthly/purchases/cons_tok_1/", calls[0])
+        self.assertIn("/api/validate/com.faridamp.anipricealert/inapp/anipricealert_plus_monthly/purchases/cons_tok_1/", calls[0])
 
         # Retry same token on same account must NOT double-extend expiry.
         second = billing.verify_and_record_purchase(
             acct_id="acct_c",
             store="cafebazaar",
-            sku_id="alertg_plus_monthly",
+            sku_id="anipricealert_plus_monthly",
             purchase_token="cons_tok_1",
             cfg=cfg_cons,
             http_get=_get,
@@ -175,7 +175,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_d",
                 store="cafebazaar",
-                sku_id="alertg_plus_monthly",
+                sku_id="anipricealert_plus_monthly",
                 purchase_token="canceled_tok",
                 product_type="consumable",
                 cfg=self.cfg_oauth,
@@ -202,7 +202,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_e",
                 store="zarinpal",
-                sku_id="alertg_plus_monthly",
+                sku_id="anipricealert_plus_monthly",
                 purchase_token="tok",
                 cfg=self.cfg_oauth,
             )
@@ -214,7 +214,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         billing.verify_and_record_purchase(
             acct_id="acct_f",
             store="cafebazaar",
-            sku_id="alertg_premium_monthly",
+            sku_id="anipricealert_premium_monthly",
             purchase_token="good_tok",
             cfg=self.cfg_oauth,
             http_get=lambda u, h, t: (200, json.dumps({"validUntilTimestampMsec": valid_until_ms})),
@@ -226,7 +226,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_f",
                 store="cafebazaar",
-                sku_id="alertg_premium_monthly",
+                sku_id="anipricealert_premium_monthly",
                 purchase_token="second_tok",
                 cfg=self.cfg_oauth,
                 http_get=lambda u, h, t: (502, "bad gateway"),
@@ -238,7 +238,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
 
     def test_unconfigured_server_fails_safe_503(self):
         empty_cfg = billing.CafeBazaarConfig(
-            package_name="com.faridamp.pricealarm",
+            package_name="com.faridamp.anipricealert",
             product_type="subscription",
             client_id="",
             client_secret="",
@@ -249,7 +249,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_g",
                 store="cafebazaar",
-                sku_id="alertg_plus_monthly",
+                sku_id="anipricealert_plus_monthly",
                 purchase_token="tok_g",
                 cfg=empty_cfg,
             )
