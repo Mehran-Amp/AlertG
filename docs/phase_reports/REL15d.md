@@ -68,25 +68,30 @@
 ## ۴. جدول `check_brand` (قبل از REL15d vs پس از بخش ایمن REL15d)
 
 - **قبل:** خروجی واقعی PC روی کامیت `0f63353` (۸۷۵ فایل اسکن‌شده).
-- **بعد (بخش ایمن):** آینه‌ی دقیق پایتون از `check_brand.ps1` (۸۷۰ فایل، بدون `docs/patches/` و `dist/` و `google-services.json` محلی؛ توجه: خود اسکریپت `scripts/apply_rel15d_internal_rename.ps1` رشته‌های مبدا را برای جایگزینی در خود دارد).
+- **بعد (خروجی واقعی PC روی کامیت `725ee7b`، ۸۸۲ فایل اسکن‌شده — شامل `docs/patches/` و `scripts/apply_rel15d_internal_rename.ps1` و `google-services.json` محلی):**
 
-| رشته | قبل — PC `0f63353` | بعد — آینه‌ی پایتون (بخش ایمن) | وضعیت پس از اعمال بسته‌ی اتمیک |
+| رشته | قبل — PC `0f63353` | بعد — PC `725ee7b` | وضعیت پس از اعمال بسته‌ی اتمیک |
 |---|---:|---:|---|
-| `BitcoinChecker` | 5 / 8 | 3 / 3 | `AndroidManifest.xml` + `APP_IDENTITY.md` + `metadata.json` |
-| `Bitcoin Checker` | **0 / 0** | **0 / 0** | ۰ |
-| `bitcoin_checker` | 129 / 742 | 129 / 748 | **۰** (با `apply_rel15d_internal_rename.ps1` + `REL15d_pubspec.diff` + حذف اسکریپت موقت) |
-| `AlertG` | 13 / 64 | 13 / 62 | فقط `AlertG1/AlertG` واقعی سرور و ۲ سابقه‌ی تاریخی (+ `REL15c_telegram.diff`) |
+| `BitcoinChecker` | 5 / 8 | 5 / 5 | `AndroidManifest.xml` + `APP_IDENTITY.md` + `metadata.json` + patchها |
+| `Bitcoin Checker` | **0 / 0** | **0 / 0** | ۰ ✅ |
+| `bitcoin_checker` | 129 / 742 | 133 / 766 | **۰** (با `apply_rel15d_internal_rename.ps1 -Apply` + `REL15d_pubspec.diff` + حذف اسکریپت موقت) |
+| `AlertG` | 13 / 64 | 15 / 66 | فقط `AlertG1/AlertG` واقعی سرور و ۲ سابقه‌ی تاریخی (+ `REL15c_telegram.diff`) |
 | `alertg` | 18 / 37 | **0 / 0** | **۰** ✅ |
 | `24Alarm` | 1 / 1 | 1 / 1 | فقط `RELEASE_ROADMAP_FOR_PROGRAMMER.md:125` (سابقه) |
-| `SignalAlert` | 3 / 17 | 2 / 9 | فقط `snapshots/baseline_phase3_...json:4` (+ `REL15c_server.diff`) |
-| `signalalert` | 30 / 45 | 3 / 4 | **۰** (پس از `REL15d_server.diff` + `REL15d_security.diff` و به‌روزرسانی یادداشت `APP_IDENTITY.md`) |
-| `Alert1` | **0 / 0** | **0 / 0** | ۰ |
-| `Alarmer` | 54 / 231 | 33 / 218 | **۰** در کد (پس از `apply_rel15d_internal_rename.ps1` + `REL15d_android_manifest.diff`) |
-| `pricealarm` | 7 / 22 | 5 / 12 | فقط `tests/test_app_version_endpoint.py` (+ `REL15d_build_gradle.diff` + `REL15a_app_config.diff`) |
+| `SignalAlert` | 3 / 17 | 3 / 17 | فقط `snapshots/baseline_phase3_...json:4` (+ `REL15c_server.diff`) |
+| `signalalert` | 30 / 45 | 5 / 7 | **۰** (پس از `REL15d_server.diff` + `REL15d_security.diff` و به‌روزرسانی یادداشت `APP_IDENTITY.md`) |
+| `Alert1` | **0 / 0** | **0 / 0** | ۰ ✅ |
+| `Alarmer` | 54 / 231 | 34 / 226 | **۰** در کد (پس از `apply_rel15d_internal_rename.ps1 -Apply` + `REL15d_android_manifest.diff`) |
+| `pricealarm` | 7 / 22 | 8 / 23 | فقط `tests/test_app_version_endpoint.py` (+ `REL15d_build_gradle.diff` + `REL15a_app_config.diff`) |
 | `Profi_car_bot` | 1 / 1 | 1 / 1 | فقط `RELEASE_ROADMAP_FOR_PROGRAMMER.md:125` (سابقه) |
-| `aegkalair` | **0 / 0** | **0 / 0** | ۰ |
-| `aegkalair_bot` | **0 / 0** | **0 / 0** | ۰ |
-| **TOTAL** | **1168** | **1058** | **کاهش ۱۱۰ خط پیش از اجرای بسته‌ی اتمیک** |
+| `aegkalair` | **0 / 0** | **0 / 0** | ۰ ✅ |
+| `aegkalair_bot` | **0 / 0** | **0 / 0** | ۰ ✅ |
+| **TOTAL** | **1168** | **1112** | **کاهش ۵۶ خط روی PC حتی با احتساب فایل‌های بسته‌ی اتمیک** |
+
+### نتایج تأییدشده‌ی بخش ایمن REL15d
+- **`server360` pytest:** **GREEN** — `35 passed, 1 warning in 0.83s`
+- **PC `check.ps1 -SkipPull` (`725ee7b`):** **GREEN** — `analyze: No issues found`, `+832 passed, 0 skipped, 0 failed`, `0 diff, 0 missing, 4 warn`, `secrets OK` (نام فایل‌های لاگ موقت: `anipricealert_check_*.log`)
+- **PC `apply_rel15d_internal_rename.ps1` (dry-run):** بدون خطا اجرا شد.
 
 ---
 
