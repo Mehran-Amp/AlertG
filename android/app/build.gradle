@@ -27,6 +27,46 @@ if (googleServicesFile.exists()) {
 }
 // --- end google-services.json guard ---
 
+// --- Release keystore signing guard (REL13) ---
+// Reads android/key.properties (gitignored). Debug builds continue without it.
+// Release/bundle builds MUST fail loudly instead of silently signing with debug key.
+def keystoreProperties = new java.util.Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+def requiredKeystoreKeys = ["storeFile", "storePassword", "keyAlias", "keyPassword"]
+def hasReleaseKeystore = false
+def releaseStoreFile = null
+
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+    def missingKeys = requiredKeystoreKeys.findAll { k ->
+        !keystoreProperties.getProperty(k)?.trim()
+    }
+    if (missingKeys.isEmpty()) {
+        def storePath = keystoreProperties.getProperty("storeFile").trim()
+        def candidate = new File(storePath)
+        releaseStoreFile = candidate.isAbsolute() ? candidate : rootProject.file(storePath)
+        if (releaseStoreFile.exists()) {
+            hasReleaseKeystore = true
+        } else if (isReleaseBuild) {
+            throw new GradleException(
+                    "keystore missing: storeFile not found at '${releaseStoreFile.path}'. " +
+                            "Check android/key.properties before building release/bundle."
+            )
+        }
+    } else if (isReleaseBuild) {
+        throw new GradleException(
+                "keystore missing: android/key.properties is missing required key(s): ${missingKeys.join(', ')}. " +
+                        "Fill all fields from android/key.properties.example before building release/bundle."
+        )
+    }
+} else if (isReleaseBuild) {
+    throw new GradleException(
+            "keystore missing: android/key.properties not found. " +
+                    "Copy android/key.properties.example to android/key.properties and fill in your release keystore details."
+    )
+}
+// --- end release keystore signing guard ---
+
 android {
     namespace = "com.example.bitcoin_checker"
     compileSdk = flutter.compileSdkVersion
@@ -51,9 +91,22 @@ android {
         multiDexEnabled = true
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile = releaseStoreFile
+                storePassword = keystoreProperties.getProperty("storePassword").trim()
+                keyAlias = keystoreProperties.getProperty("keyAlias").trim()
+                keyPassword = keystoreProperties.getProperty("keyPassword").trim()
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.release
+            }
         }
     }
 }
