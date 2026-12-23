@@ -64,25 +64,27 @@
 ## ۳. جدول `check_brand` قبل و بعد
 
 - **قبل (خروجی تأییدشده‌ی PC روی کامیت `b4e16e7`، ۸۷۳ فایل اسکن‌شده):**
-- **بعد (آینه‌ی دقیق پایتون از `scripts/check_brand.ps1` با مقایسه‌ی Ordinal و همان استثناها، بدون `docs/patches/`، ۸۶۹ فایل اسکن‌شده):**
+- **بعد (خروجی واقعی تأییدشده‌ی PC روی کامیت `0f63353`، ۸۷۵ فایل اسکن‌شده — شامل فایل‌های `docs/patches/` و `google-services.json` محلی):**
 
-| رشته | قبل (فایل / خط) | بعد (فایل / خط) | تغییر خط |
+| رشته | قبل (فایل / خط) | بعد — PC (فایل / خط) | تغییر خط |
 |---|---:|---:|---:|
-| `BitcoinChecker` | 19 / 31 | 4 / 6 | -25 |
+| `BitcoinChecker` | 19 / 31 | 5 / 8 | -23 |
 | `Bitcoin Checker` | 1 / 1 | **0 / 0** | -1 |
-| `bitcoin_checker` | 129 / 742 | 128 / 741 | -1 |
-| `AlertG` | 136 / 377 | 12 / 61 | -316 |
+| `bitcoin_checker` | 129 / 742 | 129 / 742 | 0 |
+| `AlertG` | 136 / 377 | 13 / 64 | -313 |
 | `alertg` | 18 / 37 | 18 / 37 | 0 |
 | `24Alarm` | 3 / 3 | 1 / 1 | -2 |
-| `SignalAlert` | 24 / 70 | 2 / 9 | -61 |
-| `signalalert` | 29 / 44 | 29 / 44 | 0 |
+| `SignalAlert` | 24 / 70 | 3 / 17 | -53 |
+| `signalalert` | 29 / 44 | 30 / 45 | +1 |
 | `Alert1` | 0 / 0 | 0 / 0 | 0 |
 | `Alarmer` | 55 / 232 | 54 / 231 | -1 |
-| `pricealarm` | 7 / 22 | 5 / 12 | -10 |
+| `pricealarm` | 7 / 22 | 7 / 22 | 0 |
 | `Profi_car_bot` | 1 / 1 | 1 / 1 | 0 |
 | `aegkalair` | 0 / 0 | 0 / 0 | 0 |
 | `aegkalair_bot` | 0 / 0 | 0 / 0 | 0 |
-| **TOTAL** | **1560** | **1143** | **-417** |
+| **TOTAL** | **1560** | **1168** | **-392** |
+
+> اختلاف جزئی نسبت به آینه‌ی پایتون کانتینر (`1143`) دقیقاً به دلیل این است که `check_brand.ps1` روی PC پوشه‌ی `docs/patches/` (مثل `REL15a_android_manifest.diff`، `REL15c_telegram.diff`، `REL15c_server.diff`) و `android/app/google-services.json` محلی را نیز می‌شمارد.
 
 ### تفکیک دقیق موارد باقی‌مانده از ۵ رشته‌ی REL15c
 
@@ -120,18 +122,17 @@
 
 ---
 
-## ۵. بررسی‌های انجام‌شده در محیط کانتینر
+## ۵. نتایج تأییدشده‌ی نهایی
 
-| بررسی | نتیجه |
+| محیط / بررسی | نتیجه |
 |---|---|
-| پاریتی ۱۰ زبان Flutter (`lib/core/localization/locales/*.dart`) | **OK** — 10 زبان، **670 کلید یکسان**، 0 اختلاف |
-| پاریتی ۱۰ زبان سرور (`app/i18n.py`) | **OK** — 10 زبان، **68 کلید یکسان**، 0 برند قدیمی |
-| کامپایل پایتون (`python3 -m py_compile`) | **OK** — 87 فایل پایتون بدون خطای نحو |
-| تست‌های واحد بدون وابستگی `fastapi` | **OK** — `36 tests in 2.760s — OK (skipped=3)` (`test_billing_cafebazaar.py`, `test_plans_config.py`, `test_phase3_baseline_and_catalog.py`, `test_undefined_names_static_analysis.py`) |
-| صحت patchهای PR-gated (`REL15c_telegram.diff`, `REL15c_server.diff`) | **OK** — بازسازی خط‌به‌خط بایت‌به‌بایت تأیید شد؛ فایل‌های اصلی دست‌نخورده‌اند |
-| اسکن `check_brand` (آینه‌ی پایتون) | **OK** — مجموع `1560 → 1143`؛ هیچ متن نمایشی غیر PR-gated با نام قدیم باقی نماند |
-
-> **محدودیت محیط:** در کانتینر لینوکس ابزارهای `flutter`، `dart`، `pwsh`، `fastapi`، `patch` و `.git` نصب نیستند؛ بنابراین بررسی‌های نهایی باید روی **Windows PC** و **`server360`** اجرا شوند.
+| **`server360` pytest** | **GREEN** — `44 passed, 1 warning in 2.05s` |
+| **PC `check.ps1 -SkipPull` (`0f63353`)** | **GREEN** — `analyze: No issues found`, `+832 passed, 0 skipped, 0 failed`, `0 diff, 0 missing, 4 warn`, `secrets OK` |
+| **PC `check_identity.ps1`** | **OK** — `0 diff, 0 missing, 4 warning(s)`؛ `signing=key.properties (present)`؛ `google-services.json present (alertrade-bdbcb)` |
+| **PC `check_brand.ps1`** | **OK** — `1560 → 1168` (`Bitcoin Checker = 0`؛ باقی‌مانده‌ها فقط PR-gated / مسیر واقعی سرور / `REL15d` / سوابق تاریخی / `metadata.json` / `docs/patches/`) |
+| **پاریتی ۱۰ زبان Flutter (`lib/core/localization/locales/*.dart`)** | **OK** — 10 زبان، **670 کلید یکسان**، 0 اختلاف |
+| **پاریتی ۱۰ زبان سرور (`app/i18n.py`)** | **OK** — 10 زبان، **68 کلید یکسان**، 0 برند قدیمی |
+| **صحت patchهای PR-gated (`REL15c_telegram.diff`, `REL15c_server.diff`)** | **OK** — بازسازی خط‌به‌بایت در کانتینر تأیید شد؛ `git apply --check` روی PC هنوز گزارش نشده است |
 
 ---
 
