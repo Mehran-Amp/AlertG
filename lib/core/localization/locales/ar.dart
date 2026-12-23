@@ -671,5 +671,7 @@ const Map<String, String> stringsAr = {
   'nh_hb_err_timeout': 'انتهت مهلة الطلب',
   'nh_hb_err_server': 'خطأ من الخادم ({code})',
   'nh_hb_err_unknown': 'تعذر الإرسال',
+  'widget_secondary_calendars_title': 'إظهار التقويمين الآخرين في الودجت',
+  'widget_secondary_calendars_desc': 'عرض التاريخين الآخرين بخط رفيع أسفل التاريخ الرئيسي',
 };
 

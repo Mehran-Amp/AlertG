@@ -31,6 +31,10 @@ object AlarmerCalendarHelper {
         "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
         "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"
     )
+    private val JALALI_MONTHS_SHORT_EN = arrayOf(
+        "Far", "Ord", "Kho", "Tir", "Mor", "Sha",
+        "Meh", "Aba", "Aza", "Dey", "Bah", "Esf"
+    )
     private val JALALI_MONTHS_FA = arrayOf(
         "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
         "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
@@ -236,6 +240,113 @@ object AlarmerCalendarHelper {
 
         val finalDate = if (fa) toPersianDigits(datePart) else datePart
         return Pair(weekday, finalDate)
+    }
+
+    fun readSecondaryCalendarsEnabled(
+        context: Context,
+        root: JSONObject? = null
+    ): Boolean {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        return try {
+            when {
+                prefs.contains("flutter.widget_show_secondary_calendars") ->
+                    prefs.getBoolean("flutter.widget_show_secondary_calendars", true)
+                root != null && root.has("showSecondaryCalendars") ->
+                    root.optBoolean("showSecondaryCalendars", true)
+                else -> true
+            }
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    fun formatDateOnly(
+        nowCal: Calendar,
+        calendarType: String,
+        lang: String,
+        hijriOffsetDays: Int = 0,
+        compact: Boolean = false
+    ): String {
+        val code = lang.trim().lowercase()
+        val fa = code == "fa"
+        val rtlHijri = fa || code == "ar" || code == "ckb"
+        val gYear = nowCal.get(Calendar.YEAR)
+        val gMonth = nowCal.get(Calendar.MONTH) + 1
+        val gDay = nowCal.get(Calendar.DAY_OF_MONTH)
+        val epochDay = epochDay(gYear, gMonth, gDay)
+
+        if (calendarType == "jalali") {
+            val j = jalaliFromEpochDay(epochDay)
+            val month = (if (fa) JALALI_MONTHS_FA else JALALI_MONTHS_SHORT_EN)[j[1] - 1]
+            val raw = if (compact) "${j[2]} $month" else "${j[2]} $month ${j[0]}"
+            return if (fa) toPersianDigits(raw) else raw
+        }
+
+        if (calendarType == "hijri") {
+            val off = hijriOffsetDays.coerceIn(-1, 1)
+            val h = hijriFromEpochDay(epochDay + off)
+            if (h != null) {
+                val month = (if (rtlHijri) HIJRI_MONTHS_FA else HIJRI_MONTHS_EN)[h[1] - 1]
+                val raw = if (compact) "${h[2]} $month" else "${h[2]} $month ${h[0]}"
+                return if (fa) toPersianDigits(raw) else raw
+            }
+        }
+
+        val gMonthName = GREGORIAN_MONTHS_EN[gMonth - 1]
+        return if (compact) "$gDay $gMonthName" else "$gDay $gMonthName $gYear"
+    }
+
+    fun formatSecondaryDateParts(
+        context: Context,
+        root: JSONObject? = null,
+        nowCal: Calendar = Calendar.getInstance(),
+        compact: Boolean = false
+    ): Pair<String, String> {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val lang = try {
+            if (prefs.contains("flutter.widget_lang")) {
+                prefs.getString("flutter.widget_lang", "fa") ?: "fa"
+            } else {
+                root?.optString("lang", "fa")?.ifBlank { "fa" } ?: "fa"
+            }
+        } catch (_: Exception) {
+            "fa"
+        }
+        val calPref = try {
+            if (prefs.contains("flutter.widget_calendar_pref")) {
+                prefs.getString("flutter.widget_calendar_pref", "auto") ?: "auto"
+            } else {
+                root?.optString("calendarPref", "auto")?.ifBlank { "auto" } ?: "auto"
+            }
+        } catch (_: Exception) {
+            "auto"
+        }
+        val hijriOffset = try {
+            when {
+                prefs.contains("flutter.widget_hijri_offset") -> {
+                    try {
+                        prefs.getInt("flutter.widget_hijri_offset", 0)
+                    } catch (_: ClassCastException) {
+                        prefs.getLong("flutter.widget_hijri_offset", 0L).toInt()
+                    }
+                }
+                root != null -> root.optInt("hijriOffsetDays", 0)
+                else -> 0
+            }
+        } catch (_: Exception) {
+            0
+        }.coerceIn(-1, 1)
+
+        val primary = resolveCalendarType(calPref, lang)
+        val (calFirst, calSecond) = when (primary) {
+            "jalali" -> Pair("gregorian", "hijri")
+            "gregorian" -> Pair("jalali", "hijri")
+            else -> Pair("jalali", "gregorian")
+        }
+        return Pair(
+            formatDateOnly(nowCal, calFirst, lang, hijriOffset, compact),
+            formatDateOnly(nowCal, calSecond, lang, hijriOffset, compact)
+        )
     }
 
     fun formatTitle(

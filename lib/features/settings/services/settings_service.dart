@@ -44,6 +44,7 @@ class SettingsService extends ChangeNotifier {
             persianDigits: _settings.usePersianPriceDigits,
             calendarPref: _settings.notificationCalendar,
             hijriOffsetDays: _settings.hijriOffsetDays,
+            showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
             lang: _settings.language,
           );
           BackgroundServiceManager.updateWidgetTheme(
@@ -54,6 +55,7 @@ class SettingsService extends ChangeNotifier {
             persianDigits: _settings.usePersianPriceDigits,
             calendarPref: _settings.notificationCalendar,
             hijriOffsetDays: _settings.hijriOffsetDays,
+            showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
             lang: _settings.language,
             isSilentMode: isSilentNow(_settings, DateTime.now()),
           );
@@ -84,6 +86,7 @@ class SettingsService extends ChangeNotifier {
     NativeWidgetSyncService.setCachedCalendarPref(
       _settings.notificationCalendar,
       _settings.hijriOffsetDays,
+      showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
       lang: _settings.language,
     );
   }
@@ -97,6 +100,8 @@ class SettingsService extends ChangeNotifier {
     final calendarChanged =
         _settings.notificationCalendar != newSettings.notificationCalendar ||
             _settings.hijriOffsetDays != newSettings.hijriOffsetDays ||
+            _settings.showSecondaryCalendarsInWidget !=
+                newSettings.showSecondaryCalendarsInWidget ||
             _settings.language != newSettings.language;
     final silentChanged =
         _settings.silentModeUntilUtc != newSettings.silentModeUntilUtc ||
@@ -134,6 +139,7 @@ class SettingsService extends ChangeNotifier {
           persianDigits: usePersianDigits,
           calendarPref: _settings.notificationCalendar,
           hijriOffsetDays: _settings.hijriOffsetDays,
+          showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
           lang: _settings.language,
         );
       } else if (tierChanged) {
@@ -150,6 +156,7 @@ class SettingsService extends ChangeNotifier {
         persianDigits: usePersianDigits,
         calendarPref: _settings.notificationCalendar,
         hijriOffsetDays: _settings.hijriOffsetDays,
+        showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
         lang: _settings.language,
         isSilentMode: isSilentNow(_settings, DateTime.now()),
       );
@@ -193,6 +200,11 @@ class SettingsService extends ChangeNotifier {
   /// Hijri day adjustment, clamped to -1..+1.
   Future<void> setHijriOffsetDays(int days) async {
     await update(_settings.copyWith(hijriOffsetDays: days.clamp(-1, 1).toInt()));
+  }
+
+  /// Toggles displaying the other two calendars below the primary date in the Clock & Date widget.
+  Future<void> setShowSecondaryCalendarsInWidget(bool enabled) async {
+    await update(_settings.copyWith(showSecondaryCalendarsInWidget: enabled));
   }
 
   /// Toggles visibility of Iran Markets (Tehran Bourse + Gold/Coins/FX + Iran Events) for non-Persian languages.

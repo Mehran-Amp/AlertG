@@ -65,6 +65,17 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        lastBoundStructuralState.remove(appWidgetId)
+        updateAppWidget(context, appWidgetManager, appWidgetId, forceFullRebind = true)
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -188,11 +199,31 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 }
                 val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
                 val fullDateText = AlarmerCalendarHelper.formatTodayTitle(context, root)
+                val showSecondary = AlarmerCalendarHelper.readSecondaryCalendarsEnabled(context, root)
+                val minWidthDp = try {
+                    appWidgetManager.getAppWidgetOptions(appWidgetId)
+                        .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
+                } catch (_: Exception) {
+                    300
+                }
+                val compactSecondary = minWidthDp in 1..269
+                val secondaryParts = if (showSecondary) {
+                    AlarmerCalendarHelper.formatSecondaryDateParts(
+                        context = context,
+                        root = root,
+                        compact = compactSecondary
+                    )
+                } else {
+                    null
+                }
 
                 val primaryColor = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
                 val secondaryColor = if (isDark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
+                val secondarySepColor = if (isDark) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
                 val liveColor = if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
                 val addColor = if (isDark) 0xFF38BDF8.toInt() else 0xFF0284C7.toInt()
+                val clockSp = if (showSecondary) 33.0f else 31.0f
+                val secondarySp = if (compactSecondary) 9.0f else 9.5f
 
                 val sepIdx = fullDateText.indexOf(" · ")
                 val styledDate: CharSequence = if (sepIdx > 0) {
@@ -223,13 +254,23 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 val isFa = lang.lowercase() == "fa"
                 val isLocked = AlarmerAppWidgetProvider.isWidgetLocked(context)
                 val isEmpty = activeItems.isEmpty()
-                val structuralState = "$isDark|$isLocked|$isEmpty|$lang"
+                val structuralState = "$isDark|$isLocked|$isEmpty|$lang|$showSecondary|$compactSecondary"
                 val listSig = "$isDark|${AlarmerAppWidgetProvider.computeListItemsVisualSignature(root)}"
 
                 if (!forceFullRebind && !isLocked && !isEmpty && lastBoundStructuralState[appWidgetId] == structuralState) {
                     val partialViews = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_widget_layout)
+                    partialViews.setTextViewTextSize(R.id.dt_clock, TypedValue.COMPLEX_UNIT_SP, clockSp)
                     partialViews.setTextViewText(R.id.dt_date_title, styledDate)
                     partialViews.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
+                    if (showSecondary && secondaryParts != null) {
+                        partialViews.setViewVisibility(R.id.dt_secondary_dates_row, View.VISIBLE)
+                        partialViews.setTextViewText(R.id.dt_sec_date_left, secondaryParts.first)
+                        partialViews.setTextViewText(R.id.dt_sec_date_right, secondaryParts.second)
+                        partialViews.setTextViewTextSize(R.id.dt_sec_date_left, TypedValue.COMPLEX_UNIT_SP, secondarySp)
+                        partialViews.setTextViewTextSize(R.id.dt_sec_date_right, TypedValue.COMPLEX_UNIT_SP, secondarySp)
+                    } else {
+                        partialViews.setViewVisibility(R.id.dt_secondary_dates_row, View.GONE)
+                    }
                     partialViews.setTextViewText(R.id.dt_refresh_btn, "⟳")
 
                     val nearestEvent = resolveNearestUpcomingEvent(
@@ -368,7 +409,11 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 )
 
                 views.setTextColor(R.id.dt_clock, primaryColor)
+                views.setTextViewTextSize(R.id.dt_clock, TypedValue.COMPLEX_UNIT_SP, clockSp)
                 views.setTextColor(R.id.dt_date_title, primaryColor)
+                views.setTextColor(R.id.dt_sec_date_left, secondaryColor)
+                views.setTextColor(R.id.dt_sec_date_sep, secondarySepColor)
+                views.setTextColor(R.id.dt_sec_date_right, secondaryColor)
                 views.setTextColor(R.id.dt_live_dot, liveColor)
                 views.setTextColor(R.id.dt_sub_meta, secondaryColor)
                 views.setTextColor(R.id.dt_add_btn, addColor)
@@ -376,6 +421,15 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
 
                 views.setTextViewText(R.id.dt_date_title, styledDate)
                 views.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
+                if (showSecondary && secondaryParts != null) {
+                    views.setViewVisibility(R.id.dt_secondary_dates_row, View.VISIBLE)
+                    views.setTextViewText(R.id.dt_sec_date_left, secondaryParts.first)
+                    views.setTextViewText(R.id.dt_sec_date_right, secondaryParts.second)
+                    views.setTextViewTextSize(R.id.dt_sec_date_left, TypedValue.COMPLEX_UNIT_SP, secondarySp)
+                    views.setTextViewTextSize(R.id.dt_sec_date_right, TypedValue.COMPLEX_UNIT_SP, secondarySp)
+                } else {
+                    views.setViewVisibility(R.id.dt_secondary_dates_row, View.GONE)
+                }
                 views.setTextViewText(R.id.dt_refresh_btn, "⟳")
 
                 if (isLocked) {

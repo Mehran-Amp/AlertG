@@ -671,5 +671,7 @@ const Map<String, String> stringsTr = {
   'nh_hb_err_timeout': 'İstek zaman aşımına uğradı',
   'nh_hb_err_server': 'Sunucu hatası ({code})',
   'nh_hb_err_unknown': 'Gönderim başarısız',
+  'widget_secondary_calendars_title': 'Widget\'ta Diğer 2 Takvimi Göster',
+  'widget_secondary_calendars_desc': 'Diğer iki takvim tarihini ana tarihin altında ince fontla göster',
 };
 

@@ -143,6 +143,7 @@ void main() async {
     persianDigits: settingsService.settings.usePersianPriceDigits,
     calendarPref: settingsService.settings.notificationCalendar,
     hijriOffsetDays: settingsService.settings.hijriOffsetDays,
+    showSecondaryCalendars: settingsService.settings.showSecondaryCalendarsInWidget,
     lang: settingsService.settings.language,
   );
 

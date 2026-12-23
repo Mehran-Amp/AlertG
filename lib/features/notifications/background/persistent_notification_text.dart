@@ -74,6 +74,86 @@ class PersistentNotificationText {
     return fa ? _toPersianDigits(line) : line;
   }
 
+  /// Returns the two non-primary calendars in display order for multi-calendar UI.
+  static List<NotificationCalendar> secondaryCalendars(
+    NotificationCalendar primary,
+  ) {
+    switch (primary) {
+      case NotificationCalendar.jalali:
+        return const [
+          NotificationCalendar.gregorian,
+          NotificationCalendar.hijri,
+        ];
+      case NotificationCalendar.gregorian:
+        return const [
+          NotificationCalendar.jalali,
+          NotificationCalendar.hijri,
+        ];
+      case NotificationCalendar.hijri:
+        return const [
+          NotificationCalendar.jalali,
+          NotificationCalendar.gregorian,
+        ];
+    }
+  }
+
+  /// Formats a single date without weekday, optimized for subtle secondary calendar strips.
+  /// Gregorian keeps Latin digits and short English month names (`6 Nov 2026` or `6 Nov`)
+  /// so mixed RTL/LTR typography stays crisp.
+  static String formatDateOnly(
+    DateTime now, {
+    required NotificationCalendar calendar,
+    required String lang,
+    int hijriOffsetDays = 0,
+    bool compact = false,
+  }) {
+    final code = lang.trim().toLowerCase();
+    final fa = code == 'fa';
+    final rtlHijri = fa || code == 'ar' || code == 'ckb';
+    final epochDay = _epochDay(now);
+
+    if (calendar == NotificationCalendar.jalali) {
+      final j = _jalaliFromEpochDay(epochDay);
+      final month = (fa ? _jalaliMonthsFa : _jalaliMonthsShortEn)[j[1] - 1];
+      final raw = compact ? '${j[2]} $month' : '${j[2]} $month ${j[0]}';
+      return fa ? _toPersianDigits(raw) : raw;
+    }
+
+    if (calendar == NotificationCalendar.hijri) {
+      final int off = hijriOffsetDays < -1 ? -1 : (hijriOffsetDays > 1 ? 1 : hijriOffsetDays);
+      final h = _hijriFromEpochDay(epochDay + off);
+      if (h != null) {
+        final month = (rtlHijri ? _hijriMonthsFa : _hijriMonthsEn)[h[1] - 1];
+        final raw = compact ? '${h[2]} $month' : '${h[2]} $month ${h[0]}';
+        return fa ? _toPersianDigits(raw) : raw;
+      }
+    }
+
+    final gMonth = _gregorianMonthsEn[now.month - 1];
+    return compact ? '${now.day} $gMonth' : '${now.day} $gMonth ${now.year}';
+  }
+
+  /// Returns the two formatted secondary date labels corresponding to [primary].
+  static List<String> secondaryDateLabels(
+    DateTime now, {
+    required NotificationCalendar primary,
+    required String lang,
+    int hijriOffsetDays = 0,
+    bool compact = false,
+  }) {
+    return secondaryCalendars(primary)
+        .map(
+          (cal) => formatDateOnly(
+            now,
+            calendar: cal,
+            lang: lang,
+            hijriOffsetDays: hijriOffsetDays,
+            compact: compact,
+          ),
+        )
+        .toList(growable: false);
+  }
+
   /// Second line. Honest by design: "online" is shown only while prices come
   /// from the server; otherwise the app says it is monitoring locally.
   static String statusLine({required bool isFromServer, required String lang}) {
@@ -332,6 +412,10 @@ class PersistentNotificationText {
   static const List<String> _jalaliMonthsEn = [
     'Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar',
     'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand',
+  ];
+  static const List<String> _jalaliMonthsShortEn = [
+    'Far', 'Ord', 'Kho', 'Tir', 'Mor', 'Sha',
+    'Meh', 'Aba', 'Aza', 'Dey', 'Bah', 'Esf',
   ];
   static const List<String> _jalaliMonthsFa = [
     'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',

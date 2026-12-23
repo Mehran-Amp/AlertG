@@ -671,5 +671,7 @@ const Map<String, String> stringsEn = {
   'nh_hb_err_timeout': 'Request timed out',
   'nh_hb_err_server': 'Server error ({code})',
   'nh_hb_err_unknown': 'Send failed',
+  'widget_secondary_calendars_title': 'Show Other 2 Calendars in Widget',
+  'widget_secondary_calendars_desc': 'Display the other two calendar dates below the main date',
 };
 

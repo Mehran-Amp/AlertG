@@ -778,6 +778,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     .append('|').append(root.optBoolean("persianDigits", false))
                     .append('|').append(root.optString("calendarPref", "auto"))
                     .append('|').append(root.optInt("hijriOffsetDays", 0))
+                    .append('|').append(root.optBoolean("showSecondaryCalendars", true))
                     .append('|').append(root.optString("lang", "fa"))
                     .append('|').append(root.optInt("activeCount", 0))
                     .append('|').append(root.optInt("hitCount", 0))

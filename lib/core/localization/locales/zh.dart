@@ -671,5 +671,7 @@ const Map<String, String> stringsZh = {
   'nh_hb_err_timeout': '请求超时',
   'nh_hb_err_server': '服务器错误 ({code})',
   'nh_hb_err_unknown': '发送失败',
+  'widget_secondary_calendars_title': '在小组件中显示另外 2 种历法',
+  'widget_secondary_calendars_desc': '在主日期下方以轻量小字显示其余两种历法日期',
 };
 

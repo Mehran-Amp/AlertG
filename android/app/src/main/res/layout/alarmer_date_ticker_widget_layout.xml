@@ -12,7 +12,7 @@
     android:paddingEnd="8dp"
     android:paddingBottom="7dp">
 
-    <!-- Hero Clock & Single-Line Date Frame (Clock Left | Weekday · Date Right) -->
+    <!-- Hero Clock & Multi-Calendar Date Frame (Clock Left | Primary + 2 Secondary Dates Right) -->
     <LinearLayout
         android:id="@+id/dt_clock_date_card"
         android:layout_width="match_parent"
@@ -22,9 +22,9 @@
         android:layoutDirection="ltr"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
-        android:paddingTop="7dp"
+        android:paddingTop="8dp"
         android:paddingRight="12dp"
-        android:paddingBottom="7dp">
+        android:paddingBottom="8dp">
 
         <!-- Large Live System Clock -->
         <TextClock
@@ -36,32 +36,87 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="#F8FAFC"
-            android:textSize="32sp"
+            android:textSize="33sp"
             android:textStyle="bold" />
 
         <!-- Vertical Hairline Divider -->
         <FrameLayout
             android:id="@+id/dt_clock_divider"
             android:layout_width="1.5dp"
-            android:layout_height="26dp"
+            android:layout_height="32dp"
             android:layout_marginLeft="11dp"
             android:layout_marginRight="11dp"
             android:background="#26354F" />
 
-        <!-- Single-Line Weekday + Date (Larger, crisp single line) -->
-        <TextView
-            android:id="@+id/dt_date_title"
+        <!-- Date Hierarchy Column: Primary Date + Optional 2 Secondary Calendars -->
+        <LinearLayout
+            android:id="@+id/dt_dates_column"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
             android:gravity="right|center_vertical"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="جمعه · ۱۵ آبان ۱۴۰۵"
-            android:textColor="#F8FAFC"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <!-- Single-Line Weekday + Primary Date -->
+            <TextView
+                android:id="@+id/dt_date_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="right|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="جمعه · ۱۵ آبان ۱۴۰۵"
+                android:textColor="#F8FAFC"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
+
+            <!-- Whisper Row: Other Two Calendars (BiDi-isolated TextViews) -->
+            <LinearLayout
+                android:id="@+id/dt_secondary_dates_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:gravity="right|center_vertical"
+                android:layoutDirection="ltr"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/dt_sec_date_left"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-light"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="6 Nov 2026"
+                    android:textColor="#94A3B8"
+                    android:textSize="9.5sp" />
+
+                <TextView
+                    android:id="@+id/dt_sec_date_sep"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-light"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="  •  "
+                    android:textColor="#64748B"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/dt_sec_date_right"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-light"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="۲۶ جمادی‌الاول ۱۴۴۸"
+                    android:textColor="#94A3B8"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <!-- Slim Active Alerts Control Strip -->

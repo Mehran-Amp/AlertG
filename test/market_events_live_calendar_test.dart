@@ -8,6 +8,7 @@ import 'package:bitcoin_checker/features/market_events/models/market_event.dart'
 import 'package:bitcoin_checker/features/market_events/services/market_events_service.dart';
 import 'package:bitcoin_checker/features/market_events/utils/event_schedule_formatter.dart';
 import 'package:bitcoin_checker/features/market_events/widgets/market_event_banner.dart';
+import 'package:bitcoin_checker/features/notifications/background/persistent_notification_text.dart';
 import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
 import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
 
@@ -514,6 +515,66 @@ void main() {
       } finally {
         safeDeleteDir(enDir);
       }
+    });
+  });
+
+  group('Multi-calendar widget helpers & AppSettings', () {
+    final sampleDate = DateTime(2026, 11, 6, 14, 30);
+
+    test('returns exact remaining 2 calendars for each primary calendar', () {
+      expect(
+        PersistentNotificationText.secondaryCalendars(NotificationCalendar.jalali),
+        equals(const [NotificationCalendar.gregorian, NotificationCalendar.hijri]),
+      );
+      expect(
+        PersistentNotificationText.secondaryCalendars(NotificationCalendar.gregorian),
+        equals(const [NotificationCalendar.jalali, NotificationCalendar.hijri]),
+      );
+      expect(
+        PersistentNotificationText.secondaryCalendars(NotificationCalendar.hijri),
+        equals(const [NotificationCalendar.jalali, NotificationCalendar.gregorian]),
+      );
+    });
+
+    test('formats secondary dates with Latin Gregorian numerals in fa, compact fallback, and Hijri offset', () {
+      final faSecondary = PersistentNotificationText.secondaryDateLabels(
+        sampleDate,
+        primary: NotificationCalendar.jalali,
+        lang: 'fa',
+        hijriOffsetDays: 0,
+      );
+      expect(faSecondary, equals(['6 Nov 2026', '۲۶ جمادی‌الاول ۱۴۴۸']));
+
+      final faCompact = PersistentNotificationText.secondaryDateLabels(
+        sampleDate,
+        primary: NotificationCalendar.jalali,
+        lang: 'fa',
+        hijriOffsetDays: 1,
+        compact: true,
+      );
+      expect(faCompact, equals(['6 Nov', '۲۷ جمادی‌الاول']));
+
+      final enGregorianSecondary = PersistentNotificationText.secondaryDateLabels(
+        sampleDate,
+        primary: NotificationCalendar.gregorian,
+        lang: 'en',
+        hijriOffsetDays: 0,
+      );
+      expect(enGregorianSecondary, equals(['15 Aba 1405', '26 Jumada I 1448']));
+    });
+
+    test('AppSettings showSecondaryCalendarsInWidget defaults true and round-trips through JSON', () {
+      const defaults = AppSettings();
+      expect(defaults.showSecondaryCalendarsInWidget, isTrue);
+
+      final toggledOff = defaults.copyWith(showSecondaryCalendarsInWidget: false);
+      expect(toggledOff.showSecondaryCalendarsInWidget, isFalse);
+
+      final decodedOff = AppSettings.fromJson(toggledOff.toJson());
+      expect(decodedOff.showSecondaryCalendarsInWidget, isFalse);
+
+      final decodedMissing = AppSettings.fromJson(const {});
+      expect(decodedMissing.showSecondaryCalendarsInWidget, isTrue);
     });
   });
 }

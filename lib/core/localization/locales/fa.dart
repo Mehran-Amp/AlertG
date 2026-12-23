@@ -671,5 +671,7 @@ const Map<String, String> stringsFa = {
   'nh_hb_err_timeout': 'زمان ارسال تمام شد',
   'nh_hb_err_server': 'خطای سرور ({code})',
   'nh_hb_err_unknown': 'ارسال انجام نشد',
+  'widget_secondary_calendars_title': 'نمایش دو تقویم دیگر در ویجت',
+  'widget_secondary_calendars_desc': 'دو تاریخ دیگر با فونت ظریف زیر تاریخ اصلی نمایش داده می‌شوند',
 };
 

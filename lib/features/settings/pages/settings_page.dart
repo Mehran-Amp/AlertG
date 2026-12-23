@@ -133,111 +133,300 @@ class _SettingsPageState extends State<SettingsPage> {
         builder: (ctx, _) {
           final s = settingsService.settings;
           final effective = PersistentNotificationText.resolveCalendar(s.notificationCalendar, lang);
+          final now = DateTime.now();
+          final isDark = theme.brightness == Brightness.dark;
+          final primaryDateStr = PersistentNotificationText.title(
+            now,
+            calendar: effective,
+            lang: lang,
+            hijriOffsetDays: s.hijriOffsetDays,
+          );
+          final sepIdx = primaryDateStr.indexOf(' · ');
+          final secondaryLabels = PersistentNotificationText.secondaryDateLabels(
+            now,
+            primary: effective,
+            lang: lang,
+            hijriOffsetDays: s.hijriOffsetDays,
+          );
+          final hh = now.hour.toString().padLeft(2, '0');
+          final mm = now.minute.toString().padLeft(2, '0');
           final entries = <NotificationCalendar, String>{
             NotificationCalendar.jalali: AppStrings.get('calendar_jalali', lang),
             NotificationCalendar.gregorian: AppStrings.get('calendar_gregorian', lang),
             NotificationCalendar.hijri: AppStrings.get('calendar_hijri', lang),
           };
+          final showHijriOffset =
+              effective == NotificationCalendar.hijri || s.showSecondaryCalendarsInWidget;
+
           return Directionality(
             textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            AppStrings.get('settings_row_calendar_title', lang),
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    for (final entry in entries.entries)
-                      Material(
-                        color: Colors.transparent,
-                        child: ListTile(
-                          title: Text(
-                            entry.value,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                          subtitle: Text(
-                            PersistentNotificationText.title(
-                              DateTime.now(),
-                              calendar: entry.key,
-                              lang: lang,
-                              hijriOffsetDays: s.hijriOffsetDays,
-                            ),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                            ),
-                          ),
-                          trailing: effective == entry.key
-                              ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary)
-                              : null,
-                          selected: effective == entry.key,
-                          selectedTileColor: theme.colorScheme.primary.withValues(alpha: 0.12),
-                          onTap: () async {
-                            await _setNotificationCalendar(settingsService, entry.key.name);
-                            if (entry.key != NotificationCalendar.hijri && ctx.mounted) {
-                              Navigator.pop(ctx);
-                            }
-                          },
-                        ),
-                      ),
-                    if (effective == NotificationCalendar.hijri) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        AppStrings.get('hijri_offset_title', lang),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          for (final v in const [-1, 0, 1])
-                            ChoiceChip(
-                              label: Text(v > 0 ? '+$v' : '$v'),
-                              selected: s.hijriOffsetDays == v,
-                              onSelected: (_) => _setHijriOffset(settingsService, v),
+                          Expanded(
+                            child: Text(
+                              AppStrings.get('settings_row_calendar_title', lang),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.onSurface,
+                              ),
                             ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.close_rounded,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                            ),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        isFa
-                            ? 'تاریخ هجری محاسباتی (ام‌القری) است و ممکن است با رؤیت هلال محلی یک روز تفاوت داشته باشد.'
-                            : 'Calculated (Umm al-Qura) date. It can differ by one day from local moon sighting.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                      // Live Mini Clock & Multi-Calendar Widget Preview Card
+                      Container(
+                        key: const Key('calendar_picker_widget_preview'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF0B1220)
+                              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : theme.dividerColor.withValues(alpha: 0.9),
+                          ),
+                        ),
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Text(
+                                '$hh:$mm',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.5,
+                                  color: theme.colorScheme.onSurface,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              Container(
+                                width: 1.5,
+                                height: s.showSecondaryCalendarsInWidget ? 32 : 22,
+                                margin: const EdgeInsets.symmetric(horizontal: 12),
+                                color: isDark
+                                    ? const Color(0xFF26354F)
+                                    : theme.dividerColor,
+                              ),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    if (sepIdx > 0)
+                                      RichText(
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.right,
+                                        text: TextSpan(
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: theme.colorScheme.onSurface,
+                                          ),
+                                          children: [
+                                            TextSpan(
+                                              text: primaryDateStr.substring(0, sepIdx),
+                                              style: TextStyle(
+                                                color: isDark
+                                                    ? const Color(0xFF38BDF8)
+                                                    : const Color(0xFF0284C7),
+                                              ),
+                                            ),
+                                            TextSpan(
+                                              text: primaryDateStr.substring(sepIdx, sepIdx + 3),
+                                              style: TextStyle(
+                                                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                                              ),
+                                            ),
+                                            TextSpan(
+                                              text: primaryDateStr.substring(sepIdx + 3),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    else
+                                      Text(
+                                        primaryDateStr,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: theme.colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    if (s.showSecondaryCalendarsInWidget && secondaryLabels.length == 2) ...[
+                                      const SizedBox(height: 3),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.end,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              secondaryLabels[0],
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w300,
+                                                color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            '  •  ',
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w300,
+                                              color: theme.colorScheme.onSurface.withValues(alpha: 0.42),
+                                            ),
+                                          ),
+                                          Flexible(
+                                            child: Text(
+                                              secondaryLabels[1],
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w300,
+                                                color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      for (final entry in entries.entries)
+                        Material(
+                          color: Colors.transparent,
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            title: Text(
+                              entry.value,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            subtitle: Text(
+                              PersistentNotificationText.title(
+                                now,
+                                calendar: entry.key,
+                                lang: lang,
+                                hijriOffsetDays: s.hijriOffsetDays,
+                              ),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            trailing: effective == entry.key
+                                ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary)
+                                : null,
+                            selected: effective == entry.key,
+                            selectedTileColor: theme.colorScheme.primary.withValues(alpha: 0.12),
+                            onTap: () async {
+                              await _setNotificationCalendar(settingsService, entry.key.name);
+                            },
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      Divider(
+                        height: 16,
+                        color: theme.dividerColor.withValues(alpha: 0.65),
+                      ),
+                      SwitchListTile.adaptive(
+                        key: const Key('settings_secondary_calendars_switch'),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        title: Text(
+                          AppStrings.get('widget_secondary_calendars_title', lang),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        subtitle: Text(
+                          AppStrings.get('widget_secondary_calendars_desc', lang),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
+                          ),
+                        ),
+                        value: s.showSecondaryCalendarsInWidget,
+                        onChanged: (val) =>
+                            settingsService.setShowSecondaryCalendarsInWidget(val),
+                      ),
+                      if (showHijriOffset) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          AppStrings.get('hijri_offset_title', lang),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final v in const [-1, 0, 1])
+                              ChoiceChip(
+                                label: Text(v > 0 ? '+$v' : '$v'),
+                                selected: s.hijriOffsetDays == v,
+                                onSelected: (_) => _setHijriOffset(settingsService, v),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          isFa
+                              ? 'تاریخ هجری محاسباتی (ام‌القری) است و ممکن است با رؤیت هلال محلی یک روز تفاوت داشته باشد.'
+                              : 'Calculated (Umm al-Qura) date. It can differ by one day from local moon sighting.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

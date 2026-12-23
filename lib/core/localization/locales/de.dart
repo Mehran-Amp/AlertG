@@ -671,5 +671,7 @@ const Map<String, String> stringsDe = {
   'nh_hb_err_timeout': 'Zeitüberschreitung der Anfrage',
   'nh_hb_err_server': 'Serverfehler ({code})',
   'nh_hb_err_unknown': 'Senden fehlgeschlagen',
+  'widget_secondary_calendars_title': 'Weitere 2 Kalender im Widget anzeigen',
+  'widget_secondary_calendars_desc': 'Die beiden anderen Kalenderdaten dezent unter dem Hauptdatum anzeigen',
 };
 

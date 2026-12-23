@@ -671,5 +671,7 @@ const Map<String, String> stringsRu = {
   'nh_hb_err_timeout': 'Время ожидания истекло',
   'nh_hb_err_server': 'Ошибка сервера ({code})',
   'nh_hb_err_unknown': 'Не удалось отправить',
+  'widget_secondary_calendars_title': 'Показать еще 2 календаря в виджете',
+  'widget_secondary_calendars_desc': 'Отображать две другие даты тонким шрифтом под основной',
 };
 

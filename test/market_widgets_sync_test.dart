@@ -428,9 +428,29 @@ void main() {
 
       expect(dateTickerLayout, contains('@+id/dt_clock'));
       expect(dateTickerLayout, contains('@+id/dt_date_title'));
+      expect(dateTickerLayout, contains('@+id/dt_secondary_dates_row'));
+      expect(dateTickerLayout, contains('@+id/dt_sec_date_left'));
+      expect(dateTickerLayout, contains('@+id/dt_sec_date_sep'));
+      expect(dateTickerLayout, contains('@+id/dt_sec_date_right'));
       expect(dateTickerLayout, contains('@+id/dt_rows_container'));
       expect(dateTickerLayout, contains('@+id/dt_listview'));
       expect(dateTickerLayout, isNot(contains('dt_pager_group')));
+
+      expect(dateTickerProvider, contains('AlarmerCalendarHelper.readSecondaryCalendarsEnabled'));
+      expect(dateTickerProvider, contains('AlarmerCalendarHelper.formatSecondaryDateParts'));
+      expect(dateTickerProvider, contains('onAppWidgetOptionsChanged'));
+      expect(dateTickerProvider, contains('R.id.dt_secondary_dates_row'));
+
+      final nativePluginSrc = File(
+        'plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt',
+      ).readAsStringSync();
+      final mainActivitySrc = File(
+        'android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt',
+      ).readAsStringSync();
+      expect(nativePluginSrc, contains('flutter.widget_show_secondary_calendars'));
+      expect(nativePluginSrc, contains('showSecondaryCalendarsExplicit'));
+      expect(mainActivitySrc, contains('flutter.widget_show_secondary_calendars'));
+      expect(mainActivitySrc, contains('showSecondaryCalendarsExplicit'));
 
       expect(dateTickerRowItem, contains('@+id/dt_row_root'));
       expect(dateTickerRowItem, contains('@+id/dt_row_accent'));
@@ -463,6 +483,8 @@ void main() {
       expect(ktSrc, contains('2741, 1706'));
       expect(dartSrc, contains('-61, 9, 38, 199, 426'));
       expect(ktSrc, contains('-61, 9, 38, 199, 426'));
+      expect(dartSrc, contains("'Far', 'Ord', 'Kho', 'Tir', 'Mor', 'Sha'"));
+      expect(ktSrc, contains('"Far", "Ord", "Kho", "Tir", "Mor", "Sha"'));
     });
   });
 }

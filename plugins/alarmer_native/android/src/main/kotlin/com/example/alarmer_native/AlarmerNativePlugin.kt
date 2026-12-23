@@ -100,6 +100,8 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val explicitCalendarPref = call.argument<String>("calendarPref")
                 val hijriOffsetExplicit = call.argument<Boolean>("hijriOffsetExplicit") ?: false
                 val explicitHijriOffset = call.argument<Int>("hijriOffsetDays")
+                val secondaryCalendarsExplicit = call.argument<Boolean>("showSecondaryCalendarsExplicit") ?: false
+                val explicitShowSecondaryCalendars = call.argument<Boolean>("showSecondaryCalendars")
                 val langExplicit = call.argument<Boolean>("langExplicit") ?: false
                 val explicitLang = call.argument<String>("lang")
                 val themeOnly = call.argument<Boolean>("themeOnly") ?: false
@@ -215,6 +217,31 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                         }
                     }
 
+                    val resolvedShowSecondaryCalendars: Boolean = when {
+                        secondaryCalendarsExplicit && explicitShowSecondaryCalendars != null -> {
+                            editor.putBoolean(
+                                "flutter.widget_show_secondary_calendars",
+                                explicitShowSecondaryCalendars
+                            )
+                            explicitShowSecondaryCalendars
+                        }
+                        prefs.contains("flutter.widget_show_secondary_calendars") -> {
+                            prefs.getBoolean("flutter.widget_show_secondary_calendars", true)
+                        }
+                        else -> {
+                            try {
+                                val parsed = org.json.JSONObject(json)
+                                if (parsed.has("showSecondaryCalendars")) {
+                                    parsed.optBoolean("showSecondaryCalendars", true)
+                                } else {
+                                    explicitShowSecondaryCalendars ?: true
+                                }
+                            } catch (_: Exception) {
+                                explicitShowSecondaryCalendars ?: true
+                            }
+                        }
+                    }
+
                     val existingJson = prefs.getString("flutter.widget_alerts_json", null)
                     val finalJson = try {
                         val baseJson = if (themeOnly && !existingJson.isNullOrEmpty()) existingJson else json
@@ -225,6 +252,7 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                             root.put("persianDigits", resolvedPersianDigits)
                             root.put("calendarPref", resolvedCalendarPref)
                             root.put("hijriOffsetDays", resolvedHijriOffset)
+                            root.put("showSecondaryCalendars", resolvedShowSecondaryCalendars)
                             root.put("lang", resolvedLang)
                             if (themeOnly && json.isNotEmpty()) {
                                 try {

@@ -671,5 +671,7 @@ const Map<String, String> stringsCkb = {
   'nh_hb_err_timeout': 'کاتی ناردن تەواو بوو',
   'nh_hb_err_server': 'هەڵەی سێرڤەر ({code})',
   'nh_hb_err_unknown': 'ناردن شکستی هێنا',
+  'widget_secondary_calendars_title': 'پیشاندانی دوو ڕۆژژمێرەکەی تر لە ویجێتدا',
+  'widget_secondary_calendars_desc': 'دوو بەروارەکەی تر بە فۆنتێکی بچووک لە ژێر بەرواری سەرەکی پیشان دەدرێن',
 };
 

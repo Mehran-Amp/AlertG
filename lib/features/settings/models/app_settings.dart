@@ -50,6 +50,9 @@ class AppSettings {
   final String notificationCalendar;
   /// Day adjustment (-1, 0, +1) for the Hijri date (moon-sighting differences).
   final int hijriOffsetDays;
+  /// Whether the Date & Ticker home widget displays the other two calendars
+  /// in smaller, lighter typography below the primary selected calendar.
+  final bool showSecondaryCalendarsInWidget;
   /// Opt-in flag to show Iran Markets (Iran Bourse + Gold/Coins/FX) when app language is not Persian ('fa').
   /// For Persian ('fa'), Iran Markets are always enabled via [showIranMarkets].
   final bool iranMarketsEnabledForNonPersian;
@@ -104,6 +107,7 @@ class AppSettings {
     this.eventsIranEnabled = true,
     this.notificationCalendar = 'auto',
     this.hijriOffsetDays = 0,
+    this.showSecondaryCalendarsInWidget = true,
     this.iranMarketsEnabledForNonPersian = false,
     this.persianPriceDigits = true,
     this.silentModeUntilUtc,
@@ -228,6 +232,7 @@ class AppSettings {
     bool? eventsIranEnabled,
     String? notificationCalendar,
     int? hijriOffsetDays,
+    bool? showSecondaryCalendarsInWidget,
     bool? iranMarketsEnabledForNonPersian,
     bool? persianPriceDigits,
     Object? silentModeUntilUtc = _sentinel,
@@ -273,6 +278,8 @@ class AppSettings {
       eventsIranEnabled: eventsIranEnabled ?? this.eventsIranEnabled,
       notificationCalendar: notificationCalendar ?? this.notificationCalendar,
       hijriOffsetDays: hijriOffsetDays ?? this.hijriOffsetDays,
+      showSecondaryCalendarsInWidget:
+          showSecondaryCalendarsInWidget ?? this.showSecondaryCalendarsInWidget,
       iranMarketsEnabledForNonPersian: iranMarketsEnabledForNonPersian ?? this.iranMarketsEnabledForNonPersian,
       persianPriceDigits: persianPriceDigits ?? this.persianPriceDigits,
       silentModeUntilUtc: identical(silentModeUntilUtc, _sentinel)
@@ -324,6 +331,7 @@ class AppSettings {
         'eventsIranEnabled': eventsIranEnabled,
         'notificationCalendar': notificationCalendar,
         'hijriOffsetDays': hijriOffsetDays,
+        'showSecondaryCalendarsInWidget': showSecondaryCalendarsInWidget,
         'iranMarketsEnabledForNonPersian': iranMarketsEnabledForNonPersian,
         'persianPriceDigits': persianPriceDigits,
         'silentModeUntilUtc': silentModeUntilUtc?.toUtc().toIso8601String(),
@@ -403,6 +411,8 @@ class AppSettings {
       eventsIranEnabled: (json['eventsIranEnabled'] as bool?) ?? true,
       notificationCalendar: _sanitizeCalendarPref(json['notificationCalendar']),
       hijriOffsetDays: ((json['hijriOffsetDays'] as num?)?.toInt() ?? 0).clamp(-1, 1).toInt(),
+      showSecondaryCalendarsInWidget:
+          (json['showSecondaryCalendarsInWidget'] as bool?) ?? true,
       iranMarketsEnabledForNonPersian: (json['iranMarketsEnabledForNonPersian'] as bool?) ?? false,
       persianPriceDigits: (json['persianPriceDigits'] as bool?) ?? true,
       silentModeUntilUtc: () {

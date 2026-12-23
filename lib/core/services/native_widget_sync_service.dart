@@ -68,6 +68,7 @@ class NativeWidgetSyncService {
   static bool _persianPriceDigits = false;
   static String _calendarPref = PersistentNotificationText.prefAuto;
   static int _hijriOffsetDays = 0;
+  static bool _showSecondaryCalendars = true;
   static String _language = 'fa';
   static bool _showMarketEventsBanner = true;
   static bool _eventsCryptoEnabled = true;
@@ -129,6 +130,9 @@ class NativeWidgetSyncService {
   /// Current resolved Hijri offset days (-1..+1).
   static int get currentHijriOffsetDays => _hijriOffsetDays;
 
+  /// Current resolved multi-calendar widget toggle.
+  static bool get currentShowSecondaryCalendars => _showSecondaryCalendars;
+
   /// Current resolved widget display language code.
   static String get currentLanguage => _language;
 
@@ -153,9 +157,13 @@ class NativeWidgetSyncService {
     String calendarPref,
     int hijriOffsetDays, {
     String? lang,
+    bool? showSecondaryCalendars,
   }) {
     _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
     _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
+    if (showSecondaryCalendars != null) {
+      _showSecondaryCalendars = showSecondaryCalendars;
+    }
     if (lang != null && lang.trim().isNotEmpty) {
       _language = lang.trim();
     }
@@ -1259,6 +1267,7 @@ class NativeWidgetSyncService {
     String? lang,
     String? calendarPref,
     int? hijriOffsetDays,
+    bool? showSecondaryCalendars,
     bool themeOnly = false,
   }) async {
     try {
@@ -1287,6 +1296,10 @@ class NativeWidgetSyncService {
       final bool hijriOffsetExplicit = hijriOffsetDays != null;
       if (hijriOffsetDays != null) {
         _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
+      }
+      final bool showSecondaryCalendarsExplicit = showSecondaryCalendars != null;
+      if (showSecondaryCalendars != null) {
+        _showSecondaryCalendars = showSecondaryCalendars;
       }
       final bool langExplicit = lang != null && lang.trim().isNotEmpty;
       if (langExplicit) {
@@ -1383,6 +1396,8 @@ class NativeWidgetSyncService {
         'calendarExplicit': calendarExplicit,
         'hijriOffsetDays': _hijriOffsetDays,
         'hijriOffsetExplicit': hijriOffsetExplicit,
+        'showSecondaryCalendars': _showSecondaryCalendars,
+        'showSecondaryCalendarsExplicit': showSecondaryCalendarsExplicit,
         'lang': _language,
         'langExplicit': langExplicit,
         'theme': buildWidgetThemeMap(isDark: _isDarkTheme),
@@ -1403,6 +1418,8 @@ class NativeWidgetSyncService {
         'calendarPref': _calendarPref,
         'hijriOffsetExplicit': hijriOffsetExplicit,
         'hijriOffsetDays': _hijriOffsetDays,
+        'showSecondaryCalendarsExplicit': showSecondaryCalendarsExplicit,
+        'showSecondaryCalendars': _showSecondaryCalendars,
         'langExplicit': langExplicit,
         'lang': _language,
         'themeOnly': themeOnly,
@@ -1461,14 +1478,18 @@ class NativeWidgetSyncService {
     );
   }
 
-  /// Sync calendar preference, Hijri offset, and display language for the Date Widget.
+  /// Sync calendar preference, Hijri offset, secondary-dates visibility, and display language for the Date Widget.
   static Future<void> syncCalendarPref({
     required String calendarPref,
     required int hijriOffsetDays,
+    bool? showSecondaryCalendars,
     String? lang,
   }) async {
     _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
     _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
+    if (showSecondaryCalendars != null) {
+      _showSecondaryCalendars = showSecondaryCalendars;
+    }
     if (lang != null && lang.trim().isNotEmpty) {
       _language = lang.trim();
     }
@@ -1476,6 +1497,7 @@ class NativeWidgetSyncService {
       _cachedRules,
       calendarPref: _calendarPref,
       hijriOffsetDays: _hijriOffsetDays,
+      showSecondaryCalendars: showSecondaryCalendars,
       lang: _language,
       themeOnly: _cachedRules.isEmpty,
     );
@@ -1489,6 +1511,7 @@ class NativeWidgetSyncService {
     bool? persianDigits,
     String? calendarPref,
     int? hijriOffsetDays,
+    bool? showSecondaryCalendars,
     String? lang,
   }) async {
     _isDarkTheme = isDarkPalette(palette);
@@ -1503,6 +1526,9 @@ class NativeWidgetSyncService {
     if (hijriOffsetDays != null) {
       _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
     }
+    if (showSecondaryCalendars != null) {
+      _showSecondaryCalendars = showSecondaryCalendars;
+    }
     if (lang != null && lang.trim().isNotEmpty) {
       _language = lang.trim();
     }
@@ -1514,6 +1540,7 @@ class NativeWidgetSyncService {
       persianDigits: persianDigits,
       calendarPref: calendarPref,
       hijriOffsetDays: hijriOffsetDays,
+      showSecondaryCalendars: showSecondaryCalendars,
       lang: lang,
       themeOnly: _cachedRules.isEmpty,
     );

@@ -248,6 +248,7 @@ class BackgroundServiceManager {
     bool? persianDigits,
     String? calendarPref,
     int? hijriOffsetDays,
+    bool? showSecondaryCalendars,
     String? lang,
     bool? isSilentMode,
   }) {
@@ -279,10 +280,15 @@ class BackgroundServiceManager {
           enabled: persianDigits,
         );
       }
-      if (calendarPref != null || hijriOffsetDays != null || lang != null) {
+      if (calendarPref != null ||
+          hijriOffsetDays != null ||
+          showSecondaryCalendars != null ||
+          lang != null) {
         NativeWidgetSyncService.setCachedCalendarPref(
           calendarPref ?? NativeWidgetSyncService.currentCalendarPref,
           hijriOffsetDays ?? NativeWidgetSyncService.currentHijriOffsetDays,
+          showSecondaryCalendars: showSecondaryCalendars ??
+              NativeWidgetSyncService.currentShowSecondaryCalendars,
           lang: lang ?? _lastLang,
         );
       }
@@ -309,6 +315,8 @@ class BackgroundServiceManager {
         if (persianDigits != null) 'persianDigits': persianDigits,
         if (calendarPref != null) 'calendarPref': calendarPref,
         if (hijriOffsetDays != null) 'hijriOffsetDays': hijriOffsetDays,
+        if (showSecondaryCalendars != null)
+          'showSecondaryCalendars': showSecondaryCalendars,
         if (lang != null) 'lang': lang,
         if (isSilentMode != null) 'isSilentMode': isSilentMode,
       });
@@ -588,12 +596,17 @@ class BackgroundServiceManager {
           if (event['isSilentMode'] is bool) {
             _isSilentMode = event['isSilentMode'] as bool;
           }
+          final showSecondary = event['showSecondaryCalendars'] is bool
+              ? event['showSecondaryCalendars'] as bool
+              : null;
           if (event['calendarPref'] is String ||
               event['hijriOffsetDays'] is num ||
+              showSecondary != null ||
               eventLang != null) {
             NativeWidgetSyncService.setCachedCalendarPref(
               _calendarPref,
               _hijriOffset,
+              showSecondaryCalendars: showSecondary,
               lang: _lastLang,
             );
           }
