@@ -51,3 +51,26 @@ bash scripts/check_server.sh
 **معیار قبول (۲ ساعت پس از restart، بعد از اجرای دوره‌ای `crypto_catalog_sync_job`):**
 - فایل‌های `tabdeal.json` و `kifpool.json` هر دو تازه‌سازی شوند.
 - در `/health`: `stale_count=0` و `status=ok`.
+
+---
+
+## ۴. نتایج واقعی تأییدشده روی `server360` (کامیت `d069576`)
+
+```text
+pytest -q:
+1159 passed, 1 skipped, 8 warnings, 48 subtests passed in 75.76s (0:01:15)
+
+scripts/check_server.sh:
+commit : d069576 (0 new commit(s) pulled)
+[OK]   test           : 1159 passed, 1 skipped, 8 warnings, 48 subtests passed in 75.51s (0:01:15)
+[OK]   secrets        : no secret/key/user-data files tracked
+[OK]   single_process : 1 active uvicorn process (PID 2173021)
+time   : 1m 18s
+RESULT : GREEN
+
+./run_server.sh restart:
+[OK] ANI PriceAlert Server & All Sub-services started successfully!
+  PID : 2314262
+```
+
+- **وضعیت نهایی:** در انتظار اجرای دوره‌ی بعدی `crypto_catalog_sync_job` (۲ ساعت بعد) برای تأیید `stale_count=0` و `status=ok` در `/health`.
