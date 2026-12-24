@@ -384,6 +384,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const Key('settings_nav_transfer_device')), findsNothing);
+        expect(find.byKey(const Key('settings_action_clear_history')), findsNothing);
+
         final deleteRow = find.byKey(const Key('settings_action_delete_all_data'));
         await tester.scrollUntilVisible(
           deleteRow,
