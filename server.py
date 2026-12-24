@@ -30,7 +30,7 @@ from app.security import (
 )
 import logging
 import sys
-logger = logging.getLogger("signalalert")
+logger = logging.getLogger("anipricealert")
 logger.setLevel(logging.INFO)
 if not logger.handlers:
     _sh = logging.StreamHandler(sys.stdout)
@@ -38,7 +38,7 @@ if not logger.handlers:
     _sh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"))
     logger.addHandler(_sh)
 _mask_filter = AccessLogMaskFilter()
-for _logger_name in ("uvicorn.access", "uvicorn", "fastapi", "", "signalalert"):
+for _logger_name in ("uvicorn.access", "uvicorn", "fastapi", "", "anipricealert"):
     logging.getLogger(_logger_name).addFilter(_mask_filter)
 from app.models import (
     AlertCreate, Alert, AlertPublic,
@@ -326,7 +326,7 @@ async def lifespan(app: FastAPI):
 
     setup_scheduler_jobs(scheduler)
     scheduler.start()
-    print("🚀 [SignalAlert Engine] Online (2s Price Scheduler, Daily Macro Job, Telegram Bot & Connection Pool Ready).")
+    print("🚀 [ANI PriceAlert Engine] Online (2s Price Scheduler, Daily Macro Job, Telegram Bot & Connection Pool Ready).")
 
     # Background task for refresh_market_events (kept in strong-ref set, exceptions logged)
     bg_market_task = asyncio.create_task(_run_background_market_refresh(state.http_client))
@@ -422,13 +422,13 @@ async def lifespan(app: FastAPI):
 
     if state.http_client:
         await state.http_client.aclose()
-    print("🛑 [SignalAlert Engine] Gracefully stopped.")
+    print("🛑 [ANI PriceAlert Engine] Gracefully stopped.")
 
 class UTF8JSONResponse(JSONResponse):
     media_type = "application/json; charset=utf-8"
 
 app = FastAPI(
-    title="SignalAlert Production Engine",
+    title="ANI PriceAlert Production Engine",
     version=APP_VERSION,
     default_response_class=UTF8JSONResponse,
     lifespan=lifespan
@@ -464,7 +464,7 @@ def read_root():
     uptime = int(time.time() - METRICS["start_time"])
     return {
         "status": "online",
-        "engine": f"SignalAlert Enterprise Engine v{APP_VERSION}",
+        "engine": f"ANI PriceAlert Enterprise Engine v{APP_VERSION}",
         "uptime_seconds": uptime,
     }
 
@@ -573,7 +573,7 @@ def cli_start():
         f.write(str(proc.pid))
     time.sleep(1.5)
     if _is_process_running(proc.pid):
-        print(f"✅ [OK] SignalAlert Server & All Sub-services started successfully!")
+        print(f"✅ [OK] ANI PriceAlert Server & All Sub-services started successfully!")
         print(f"   PID : {proc.pid}")
         print(f"   Log : {LOG_FILE}")
         print(f"   URL : http://0.0.0.0:8000")
@@ -598,7 +598,7 @@ def cli_stop():
         pid = None
 
     if pid and _is_process_running(pid):
-        print(f"🛑 Stopping SignalAlert server (PID: {pid})...")
+        print(f"🛑 Stopping ANI PriceAlert server (PID: {pid})...")
         try:
             os.kill(pid, 15)  # SIGTERM
             for _ in range(10):
@@ -627,7 +627,7 @@ def cli_status():
             with open(PID_FILE, "r") as f:
                 pid = int(f.read().strip())
             if _is_process_running(pid):
-                print(f"✅ [OK] SignalAlert Server is RUNNING (PID: {pid})")
+                print(f"✅ [OK] ANI PriceAlert Server is RUNNING (PID: {pid})")
                 print(f"   URL: http://0.0.0.0:8000")
                 print("   Coordinated background components active:")
                 print("     • Price Alert Scheduler (2s interval)")
@@ -657,7 +657,7 @@ if __name__ == "__main__":
             port = int(os.environ.get("PORT", 8000))
             host = os.environ.get("HOST", "0.0.0.0")
             print("=" * 72)
-            print(f"🚀 SignalAlert Unified Production Engine v{APP_VERSION} Starting...")
+            print(f"🚀 ANI PriceAlert Unified Production Engine v{APP_VERSION} Starting...")
             print(f"📍 Web & API URL       : http://{host}:{port}")
             print(f"⚡ Price Check Interval: 2.0s (All active alerts)")
             print(f"🏛️ Macro Check Interval: 24h (Daily)")

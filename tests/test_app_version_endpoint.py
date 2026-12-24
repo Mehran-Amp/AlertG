@@ -24,7 +24,7 @@ def test_app_version_endpoint_defaults(monkeypatch):
     assert res.status_code == 200
     data = res.json()
     assert data["status"] == "ok"
-    assert data["package_id"] == "com.faridamp.pricealarm"
+    assert data["package_id"] == "com.faridamp.anipricealert"
     stores = data["stores"]
     assert set(stores.keys()) == {
         "googleplay",
@@ -33,12 +33,12 @@ def test_app_version_endpoint_defaults(monkeypatch):
         "appstore",
         "direct",
     }
-    assert stores["cafebazaar"]["deep_link_url"] == "bazaar://details?id=com.faridamp.pricealarm"
-    assert stores["cafebazaar"]["store_url"] == "https://cafebazaar.ir/app/com.faridamp.pricealarm"
-    assert stores["myket"]["deep_link_url"] == "myket://details?id=com.faridamp.pricealarm"
-    assert stores["myket"]["store_url"] == "https://myket.ir/app/com.faridamp.pricealarm"
-    assert stores["googleplay"]["deep_link_url"] == "market://details?id=com.faridamp.pricealarm"
-    assert stores["googleplay"]["store_url"] == "https://play.google.com/store/apps/details?id=com.faridamp.pricealarm"
+    assert stores["cafebazaar"]["deep_link_url"] == "bazaar://details?id=com.faridamp.anipricealert"
+    assert stores["cafebazaar"]["store_url"] == "https://cafebazaar.ir/app/com.faridamp.anipricealert"
+    assert stores["myket"]["deep_link_url"] == "myket://details?id=com.faridamp.anipricealert"
+    assert stores["myket"]["store_url"] == "https://myket.ir/app/com.faridamp.anipricealert"
+    assert stores["googleplay"]["deep_link_url"] == "market://details?id=com.faridamp.anipricealert"
+    assert stores["googleplay"]["store_url"] == "https://play.google.com/store/apps/details?id=com.faridamp.anipricealert"
     assert stores["cafebazaar"]["latest_build"] == 0
 
 

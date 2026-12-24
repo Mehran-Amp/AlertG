@@ -78,7 +78,7 @@ MAX_WEBHOOK_LEN = 500
 SERVICE_ACCOUNT_FILE = os.path.join(DATA_DIR, "serviceAccountKey.json") if DATA_DIR != "." else "serviceAccountKey.json"
 
 GOOGLE_CLIENT_IDS = [c.strip() for c in os.getenv("GOOGLE_CLIENT_IDS", "").split(",") if c.strip()]
-TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
+TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "ANIPriceAlert_bot").strip().lstrip("@") or "ANIPriceAlert_bot"
 # AC4a: Mandatory session enforcement for non-guest user_id (set 0 only for emergency rollback)
 AUTH_ENFORCE = os.getenv("AUTH_ENFORCE", "1").strip().lower() not in ("0", "false", "no", "off")
 
@@ -165,7 +165,7 @@ IRAN_BOURSE_OUTAGE_REPEAT_SECONDS = max(300.0, float(os.getenv("IRAN_BOURSE_OUTA
 
 
 # 4-Store App Release Metadata & Share Links (Google Play, Cafe Bazaar, Myket, Apple App Store)
-APP_ANDROID_PACKAGE_ID = os.getenv("APP_ANDROID_PACKAGE_ID", "com.faridamp.pricealarm").strip() or "com.faridamp.pricealarm"
+APP_ANDROID_PACKAGE_ID = os.getenv("APP_ANDROID_PACKAGE_ID", "com.faridamp.anipricealert").strip() or "com.faridamp.anipricealert"
 
 
 def _safe_int_env(key: str, default: int = 0) -> int:
@@ -183,7 +183,7 @@ def get_store_release_metadata() -> Dict[str, Any]:
     Returns per-store release version metadata and canonical store / share URLs
     dynamically from environment variables so operators can update `.env` without code changes.
     """
-    pkg = os.getenv("APP_ANDROID_PACKAGE_ID", APP_ANDROID_PACKAGE_ID).strip() or "com.faridamp.pricealarm"
+    pkg = os.getenv("APP_ANDROID_PACKAGE_ID", APP_ANDROID_PACKAGE_ID).strip() or "com.faridamp.anipricealert"
     default_ver = os.getenv("APP_RELEASE_VERSION", "").strip()
     default_build = _safe_int_env("APP_RELEASE_BUILD", 0)
     default_min_build = _safe_int_env("APP_MIN_REQUIRED_BUILD", 0)
