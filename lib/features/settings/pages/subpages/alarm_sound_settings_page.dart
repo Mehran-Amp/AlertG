@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/services/tts_service.dart';
@@ -10,7 +11,9 @@ import '../../services/sound_manager.dart';
 import '../../utils/quiet_hours.dart';
 import '../../widgets/settings_group_widgets.dart';
 
-/// Dedicated sub-page for Alarm Sound, Volume, Global Master Switches, Quiet Hours, and Audio/Voice Tests.
+/// Dedicated sub-page for Alarm Sound (Phone Tones, Custom Sounds, App Presets),
+/// Global Master Switches, Quiet Hours, and Audio/Voice Tests.
+/// Loudness strictly follows the phone's own alarm volume setting.
 class AlarmSoundSettingsPage extends StatefulWidget {
   /// Optional override for [showTimePicker] used in widget tests.
   final Future<TimeOfDay?> Function(BuildContext context, TimeOfDay initialTime)?
@@ -324,154 +327,25 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
   void _showSoundPicker(
     BuildContext context,
     SettingsService settingsService,
-    String currentSoundId,
-    String lang,
-  ) {
+    String lang, {
+    int initialTabIndex = 0,
+  }) {
     final theme = Theme.of(context);
     final isRtl = AppStrings.isRtl(lang);
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: theme.colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Directionality(
-          textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Icon(Icons.music_note_rounded, size: 20, color: theme.colorScheme.primary),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              AppStrings.get('select_alarm_sound', lang),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-                      onPressed: () {
-                        SoundManager().stop();
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: SoundManager.presets.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor),
-                    itemBuilder: (context, index) {
-                      final preset = SoundManager.presets[index];
-                      final isSelected = settingsService.settings.soundName == preset.id;
-                      final isPlaying = SoundManager().isSoundPlaying(preset.id);
-                      final title = preset.getTitle(lang);
-
-                      return InkWell(
-                        onTap: () async {
-                          await SoundManager().playPreset(preset.id, volume: settingsService.settings.alarmVolume);
-                          await settingsService.setSoundName(preset.id);
-                          if (ctx.mounted) {
-                            setModalState(() {});
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? theme.colorScheme.primary.withValues(alpha: 0.1)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                            border: isSelected
-                                ? Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.35))
-                                : null,
-                          ),
-                          child: Row(
-                            children: [
-                              Text(preset.icon, style: const TextStyle(fontSize: 22)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                    color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
-                                  color: isPlaying ? AppTokens.negative : theme.colorScheme.primary,
-                                  size: 28,
-                                ),
-                                onPressed: () async {
-                                  if (isPlaying) {
-                                    await SoundManager().stop();
-                                  } else {
-                                    await SoundManager().playPreset(
-                                      preset.id,
-                                      volume: settingsService.settings.alarmVolume,
-                                    );
-                                  }
-                                  if (ctx.mounted) setModalState(() {});
-                                },
-                              ),
-                              if (isSelected)
-                                Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 22),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      SoundManager().stop();
-                      Navigator.pop(ctx);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    child: Text(
-                      AppStrings.get('confirm_sound_btn', lang),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+      builder: (ctx) => Directionality(
+        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+        child: _SoundPickerSheet(
+          settingsService: settingsService,
+          lang: lang,
+          initialTabIndex: initialTabIndex,
         ),
       ),
     ).whenComplete(() {
@@ -491,7 +365,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
       title: '🟢 BTC/USDT +3.52% \$87,420.00 ▲',
       body: '📝 ${AppStrings.get('test_alert_body', lang)}',
       soundName: settingsService.settings.soundName,
-      volume: settingsService.settings.alarmVolume,
+      volume: 1.0,
       soundEnabled: settingsService.settings.soundEnabled,
       vibrationEnabled: settingsService.settings.vibrationEnabled,
       respectSilentMode: false,
@@ -518,12 +392,18 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
     final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
     final theme = Theme.of(context);
 
-    final currentPreset = SoundManager.presets.firstWhere(
-      (p) => p.id == settings.soundName,
-      orElse: () => SoundManager.presets.first,
+    final activeSoundId = settings.soundName;
+    final soundTitle = SoundManager.resolveSoundTitle(
+      activeSoundId,
+      lang,
+      savedDisplayName: settings.soundDisplayName,
+      customSounds: settings.customSounds,
     );
-    final soundTitle = currentPreset.getTitle(lang);
-    final isPlaying = SoundManager().isSoundPlaying(currentPreset.id);
+    final soundIcon = SoundManager.resolveSoundIcon(activeSoundId);
+    final isPlaying = SoundManager().isSoundPlaying(activeSoundId);
+    final initialTab = SoundManager.isCustomSound(activeSoundId)
+        ? 1
+        : (SoundManager.isSystemSound(activeSoundId) ? 0 : 2);
 
     return SettingsSubPageScaffold(
       title: AppStrings.get('sound_page_title', lang),
@@ -544,7 +424,13 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   InkWell(
-                    onTap: () => _showSoundPicker(context, settingsService, settings.soundName, lang),
+                    key: const Key('sound_selected_card'),
+                    onTap: () => _showSoundPicker(
+                      context,
+                      settingsService,
+                      lang,
+                      initialTabIndex: initialTab,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.all(12),
@@ -555,7 +441,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                       ),
                       child: Row(
                         children: [
-                          Text(currentPreset.icon, style: const TextStyle(fontSize: 22)),
+                          Text(soundIcon, style: const TextStyle(fontSize: 22)),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -592,10 +478,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                               if (isPlaying) {
                                 await SoundManager().stop();
                               } else {
-                                await SoundManager().playPreset(
-                                  currentPreset.id,
-                                  volume: settings.alarmVolume,
-                                );
+                                await SoundManager().playPreset(activeSoundId);
                               }
                               if (mounted) setState(() {});
                             },
@@ -619,49 +502,90 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
+                  // Quick entry buttons for Phone Tones & Custom Sounds
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Icon(Icons.volume_up_rounded, size: 18, color: theme.colorScheme.primary),
-                          const SizedBox(width: 6),
-                          Text(
-                            AppStrings.get('alarm_volume_label', lang),
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
-                            ),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('sound_quick_phone_btn'),
+                          onPressed: () => _showSoundPicker(
+                            context,
+                            settingsService,
+                            lang,
+                            initialTabIndex: 0,
                           ),
-                        ],
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          icon: const Icon(Icons.phone_android_rounded, size: 15),
+                          label: Text(
+                            AppStrings.get('sound_tab_phone', lang),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
                       ),
-                      Text(
-                        '${(settings.alarmVolume * 100).toInt()}%',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'monospace',
-                          color: theme.colorScheme.primary,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('sound_quick_custom_btn'),
+                          onPressed: () => _showSoundPicker(
+                            context,
+                            settingsService,
+                            lang,
+                            initialTabIndex: 1,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          icon: const Icon(Icons.library_music_rounded, size: 15),
+                          label: Text(
+                            '${AppStrings.get('sound_tab_custom', lang)} (${settings.customSounds.length}/${SoundManager.kMaxCustomSounds})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: theme.colorScheme.primary,
-                      thumbColor: theme.colorScheme.primary,
-                      inactiveTrackColor: theme.dividerColor,
-                      trackHeight: 4,
-                    ),
-                    child: Slider(
-                      value: settings.alarmVolume,
-                      min: 0.1,
-                      max: 1.0,
-                      divisions: 9,
-                      onChanged: (val) => settingsService.setAlarmVolume(val),
-                    ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.volume_up_outlined,
+                        size: 16,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          AppStrings.get('sound_follows_device_volume', lang),
+                          key: const Key('sound_follows_device_volume_note'),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.68),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('sound_open_device_volume_btn'),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => SoundManager().openSystemSoundSettings(),
+                        child: Text(
+                          AppStrings.get('sound_open_device_volume_btn', lang),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -783,6 +707,513 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SoundPickerSheet extends StatefulWidget {
+  final SettingsService settingsService;
+  final String lang;
+  final int initialTabIndex;
+
+  const _SoundPickerSheet({
+    required this.settingsService,
+    required this.lang,
+    required this.initialTabIndex,
+  });
+
+  @override
+  State<_SoundPickerSheet> createState() => _SoundPickerSheetState();
+}
+
+class _SoundPickerSheetState extends State<_SoundPickerSheet>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  List<DeviceRingtone> _deviceRingtones = const [];
+  bool _loadingRingtones = true;
+  bool _isPickingCustom = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 2),
+    );
+    _loadRingtones();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadRingtones() async {
+    final tones = await SoundManager().getDeviceRingtones();
+    if (!mounted) return;
+    setState(() {
+      _deviceRingtones = tones;
+      _loadingRingtones = false;
+    });
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppTokens.negative : null,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _addCustomSound() async {
+    final lang = widget.lang;
+    final current = widget.settingsService.settings.customSounds;
+    if (current.length >= SoundManager.kMaxCustomSounds) {
+      _showSnack(AppStrings.get('sound_custom_limit_reached', lang), isError: true);
+      return;
+    }
+
+    setState(() => _isPickingCustom = true);
+    try {
+      final picked = await SoundManager().pickCustomSound();
+      if (picked == null) return;
+      final added = await widget.settingsService.addCustomSound(
+        picked,
+        maxCount: SoundManager.kMaxCustomSounds,
+      );
+      if (added) {
+        _showSnack(AppStrings.get('sound_custom_added_snack', lang));
+        await SoundManager().playPreset(picked.id);
+      } else {
+        await SoundManager().deleteCustomSoundFile(picked.path);
+        _showSnack(AppStrings.get('sound_custom_limit_reached', lang), isError: true);
+      }
+      if (mounted) setState(() {});
+    } on PlatformException catch (e) {
+      if (e.code == 'FILE_TOO_LARGE') {
+        _showSnack(AppStrings.get('sound_custom_too_large', lang), isError: true);
+      } else {
+        _showSnack(AppStrings.get('sound_custom_invalid', lang), isError: true);
+      }
+    } catch (_) {
+      _showSnack(AppStrings.get('sound_custom_invalid', lang), isError: true);
+    } finally {
+      if (mounted) setState(() => _isPickingCustom = false);
+    }
+  }
+
+  Future<void> _renameCustomSound(CustomAlarmSound sound) async {
+    final controller = TextEditingController(text: sound.name);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        title: Text(AppStrings.get('sound_custom_rename_title', widget.lang)),
+        content: TextField(
+          controller: controller,
+          maxLength: 40,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dlgCtx),
+            child: Text(MaterialLocalizations.of(dlgCtx).cancelButtonLabel),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dlgCtx, controller.text.trim()),
+            child: Text(MaterialLocalizations.of(dlgCtx).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newName != null && newName.isNotEmpty) {
+      await widget.settingsService.renameCustomSound(sound.id, newName);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _deleteCustomSound(CustomAlarmSound sound) async {
+    await SoundManager().stop();
+    await widget.settingsService.removeCustomSound(sound.id);
+    await SoundManager().deleteCustomSoundFile(sound.path);
+    _showSnack(AppStrings.get('sound_custom_deleted_snack', widget.lang));
+    if (mounted) setState(() {});
+  }
+
+  String _ringtoneTypeLabel(String type) {
+    switch (type) {
+      case 'alarm':
+        return AppStrings.get('sound_phone_type_alarm', widget.lang);
+      case 'notification':
+        return AppStrings.get('sound_phone_type_notification', widget.lang);
+      default:
+        return AppStrings.get('sound_phone_type_ringtone', widget.lang);
+    }
+  }
+
+  Widget _buildSoundRow({
+    required ThemeData theme,
+    required String icon,
+    required String title,
+    String? subtitle,
+    required String soundId,
+    required bool isSelected,
+    String? displayNameForSave,
+    Widget? extraActions,
+  }) {
+    final isPlaying = SoundManager().isSoundPlaying(soundId);
+    return InkWell(
+      onTap: () async {
+        await SoundManager().playPreset(soundId);
+        await widget.settingsService.setSoundName(
+          soundId,
+          displayName: displayNameForSave,
+        );
+        if (mounted) setState(() {});
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? theme.colorScheme.primary.withValues(alpha: 0.10)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: isSelected
+              ? Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.35))
+              : null,
+        ),
+        child: Row(
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 21)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  if (subtitle != null && subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
+                color: isPlaying ? AppTokens.negative : theme.colorScheme.primary,
+                size: 26,
+              ),
+              onPressed: () async {
+                if (isPlaying) {
+                  await SoundManager().stop();
+                } else {
+                  await SoundManager().playPreset(soundId);
+                }
+                if (mounted) setState(() {});
+              },
+            ),
+            if (extraActions != null) extraActions,
+            if (isSelected)
+              Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneTonesTab(ThemeData theme, String selectedSoundId) {
+    if (_loadingRingtones) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+    }
+    if (_deviceRingtones.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            AppStrings.get('sound_phone_empty', widget.lang),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+              fontSize: 13,
+            ),
+          ),
+        ),
+      );
+    }
+    return ListView.separated(
+      itemCount: _deviceRingtones.length,
+      separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor),
+      itemBuilder: (context, index) {
+        final tone = _deviceRingtones[index];
+        return _buildSoundRow(
+          theme: theme,
+          icon: tone.icon,
+          title: tone.title,
+          subtitle: _ringtoneTypeLabel(tone.type),
+          soundId: tone.soundId,
+          displayNameForSave: tone.title,
+          isSelected: selectedSoundId == tone.soundId,
+        );
+      },
+    );
+  }
+
+  Widget _buildCustomSoundsTab(ThemeData theme, AppSettings settings) {
+    final items = settings.customSounds;
+    final canAddMore = items.length < SoundManager.kMaxCustomSounds;
+
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.18)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                AppStrings.get('sound_custom_hint', widget.lang),
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.35,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                key: const Key('sound_add_custom_btn'),
+                onPressed: _isPickingCustom
+                    ? null
+                    : () {
+                        if (!canAddMore) {
+                          _showSnack(
+                            AppStrings.get('sound_custom_limit_reached', widget.lang),
+                            isError: true,
+                          );
+                          return;
+                        }
+                        _addCustomSound();
+                      },
+                icon: _isPickingCustom
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.add_rounded, size: 18),
+                label: Text(
+                  '${AppStrings.get('sound_custom_add_btn', widget.lang)} (${items.length}/${SoundManager.kMaxCustomSounds})',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                ),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? Center(
+                  child: Text(
+                    AppStrings.get('sound_custom_empty', widget.lang),
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      fontSize: 13,
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor),
+                  itemBuilder: (context, index) {
+                    final sound = items[index];
+                    final kb = (sound.sizeBytes / 1024).round();
+                    final sizeLabel = kb >= 1024
+                        ? '${(sound.sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+                        : '${kb > 0 ? kb : 1} KB';
+                    return _buildSoundRow(
+                      theme: theme,
+                      icon: '🎵',
+                      title: sound.name,
+                      subtitle: sizeLabel,
+                      soundId: sound.id,
+                      displayNameForSave: sound.name,
+                      isSelected: settings.soundName == sound.id,
+                      extraActions: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                            ),
+                            onPressed: () => _renameCustomSound(sound),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 19,
+                              color: AppTokens.negative,
+                            ),
+                            onPressed: () => _deleteCustomSound(sound),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAppPresetsTab(ThemeData theme, String selectedSoundId) {
+    return ListView.separated(
+      itemCount: SoundManager.presets.length,
+      separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor),
+      itemBuilder: (context, index) {
+        final preset = SoundManager.presets[index];
+        return _buildSoundRow(
+          theme: theme,
+          icon: preset.icon,
+          title: preset.getTitle(widget.lang),
+          soundId: preset.id,
+          displayNameForSave: null,
+          isSelected: selectedSoundId == preset.id,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lang = widget.lang;
+    final settings = widget.settingsService.settings;
+
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.72,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.music_note_rounded, size: 20, color: theme.colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          AppStrings.get('select_alarm_sound', lang),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
+                  onPressed: () {
+                    SoundManager().stop();
+                    Navigator.pop(context);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TabBar(
+              controller: _tabController,
+              key: const Key('sound_picker_tabs'),
+              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              tabs: [
+                Tab(text: AppStrings.get('sound_tab_phone', lang)),
+                Tab(text: AppStrings.get('sound_tab_custom', lang)),
+                Tab(text: AppStrings.get('sound_tab_app', lang)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildPhoneTonesTab(theme, settings.soundName),
+                  _buildCustomSoundsTab(theme, settings),
+                  _buildAppPresetsTab(theme, settings.soundName),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  SoundManager().stop();
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: Text(
+                  AppStrings.get('confirm_sound_btn', lang),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

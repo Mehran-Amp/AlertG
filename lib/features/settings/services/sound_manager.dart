@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/localization/app_strings.dart';
+import '../models/app_settings.dart';
 
 class AlarmSoundPreset {
   final String id;
@@ -30,17 +32,50 @@ class AlarmSoundPreset {
   }
 }
 
-/// High-Performance Audio Engine for Market Alerts
-/// Features native asset-based playback + local synthesis fail-safe.
+class DeviceRingtone {
+  final String uri;
+  final String title;
+  final String type; // 'alarm' | 'notification' | 'ringtone'
+
+  const DeviceRingtone({
+    required this.uri,
+    required this.title,
+    required this.type,
+  });
+
+  String get soundId => 'system:$uri';
+
+  String get icon {
+    switch (type) {
+      case 'alarm':
+        return '⏰';
+      case 'notification':
+        return '🔔';
+      default:
+        return '📱';
+    }
+  }
+}
+
+/// High-Performance Audio Engine for Market Alerts.
+/// Supports built-in presets, device ringtones (`system:<uri>`), and user-imported
+/// custom audio files (`custom:<path>`). Loudness always follows device alarm volume.
 class SoundManager {
   static final SoundManager _instance = SoundManager._internal();
   factory SoundManager() => _instance;
   SoundManager._internal();
 
+  static const MethodChannel _nativeChannel =
+      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+
+  static const int kMaxCustomSounds = 5;
+  static const int kMaxCustomSoundBytes = 3 * 1024 * 1024; // 3 MB
+
   AudioPlayer? _playerInstance;
   AudioPlayer get _player => _playerInstance ??= AudioPlayer();
   bool _isPlaying = false;
   String? _currentlyPlayingId;
+  Timer? _nativePreviewTimer;
 
   static const List<AlarmSoundPreset> presets = [
     AlarmSoundPreset(
@@ -117,20 +152,146 @@ class SoundManager {
     ),
   ];
 
+  static bool isSystemSound(String soundId) => soundId.startsWith('system:');
+  static bool isCustomSound(String soundId) => soundId.startsWith('custom:');
+
+  /// Preserves `system:` URIs and `custom:` file paths verbatim while normalizing raw preset names.
+  static String normalizeSoundId(String? rawSound) {
+    final trimmed = (rawSound ?? '').trim();
+    if (trimmed.isEmpty) return 'alarm_siren';
+    if (isSystemSound(trimmed) || isCustomSound(trimmed)) {
+      return trimmed;
+    }
+    return trimmed.replaceAll('.wav', '').replaceAll('.mp3', '').toLowerCase();
+  }
+
+  static String resolveSoundTitle(
+    String soundId,
+    String lang, {
+    String? savedDisplayName,
+    List<CustomAlarmSound> customSounds = const [],
+  }) {
+    if (isCustomSound(soundId)) {
+      for (final c in customSounds) {
+        if (c.id == soundId) return c.name;
+      }
+      if (savedDisplayName != null && savedDisplayName.trim().isNotEmpty) {
+        return savedDisplayName.trim();
+      }
+      return AppStrings.get('sound_custom_fallback_title', lang);
+    }
+    if (isSystemSound(soundId)) {
+      if (savedDisplayName != null && savedDisplayName.trim().isNotEmpty) {
+        return savedDisplayName.trim();
+      }
+      return AppStrings.get('sound_system_fallback_title', lang);
+    }
+    final preset = presets.firstWhere(
+      (p) => p.id == soundId,
+      orElse: () => presets.first,
+    );
+    return preset.getTitle(lang);
+  }
+
+  static String resolveSoundIcon(String soundId) {
+    if (isCustomSound(soundId)) return '🎵';
+    if (isSystemSound(soundId)) return '📱';
+    final preset = presets.firstWhere(
+      (p) => p.id == soundId,
+      orElse: () => presets.first,
+    );
+    return preset.icon;
+  }
+
   bool isSoundPlaying(String id) => _isPlaying && _currentlyPlayingId == id;
 
-  /// Plays synthesized audio with 100% Android/iOS hardware speaker compatibility
+  /// Lists device alarm, notification, and ringtone entries via Android RingtoneManager.
+  Future<List<DeviceRingtone>> getDeviceRingtones() async {
+    try {
+      final raw = await _nativeChannel.invokeMethod<List<dynamic>>('getDeviceRingtones');
+      if (raw == null) return const [];
+      final out = <DeviceRingtone>[];
+      for (final item in raw) {
+        if (item is Map) {
+          final uri = item['uri']?.toString() ?? '';
+          final title = item['title']?.toString() ?? '';
+          final type = item['type']?.toString() ?? 'alarm';
+          if (uri.isNotEmpty && title.isNotEmpty) {
+            out.add(DeviceRingtone(uri: uri, title: title, type: type));
+          }
+        }
+      }
+      return out;
+    } catch (e) {
+      debugPrint('getDeviceRingtones note: $e');
+      return const [];
+    }
+  }
+
+  /// Opens Android ACTION_OPEN_DOCUMENT for audio files, copies the selected file
+  /// safely into internal app storage, and returns the resulting [CustomAlarmSound].
+  /// Throws a [PlatformException] with codes `FILE_TOO_LARGE` / `INVALID_AUDIO` on rejection.
+  Future<CustomAlarmSound?> pickCustomSound() async {
+    final res = await _nativeChannel.invokeMethod<Map<dynamic, dynamic>>('pickCustomSound');
+    if (res == null) return null;
+    final map = Map<String, dynamic>.from(res);
+    final sound = CustomAlarmSound.fromJson(map);
+    if (sound.path.isEmpty) return null;
+    return sound;
+  }
+
+  Future<bool> deleteCustomSoundFile(String soundIdOrPath) async {
+    try {
+      final ok = await _nativeChannel.invokeMethod<bool>('deleteCustomSound', {
+        'path': soundIdOrPath,
+      });
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> openSystemSoundSettings() async {
+    try {
+      final ok = await _nativeChannel.invokeMethod<bool>('openSoundSettings');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Plays any preset, device ringtone (`system:`), or custom audio (`custom:`)
+  /// using the device's own alarm volume setting (1.0 internal stream multiplier).
   Future<void> playPreset(String soundId, {double volume = 1.0, bool loop = false}) async {
     try {
       await stop();
+      await HapticFeedback.mediumImpact();
+
+      // Route device ringtones and custom imported files through the native
+      // STREAM_ALARM MediaPlayer so content:// URIs and internal files work identically
+      // to real triggered alarms.
+      if (isSystemSound(soundId) || isCustomSound(soundId)) {
+        _isPlaying = true;
+        _currentlyPlayingId = soundId;
+        await _nativeChannel.invokeMethod('playAlarm', {
+          'sound': soundId,
+          'vibrate': false,
+          'soundEnabled': true,
+          'volume': 1.0,
+        });
+        _nativePreviewTimer = Timer(const Duration(seconds: 20), () {
+          if (_currentlyPlayingId == soundId) {
+            _isPlaying = false;
+            _currentlyPlayingId = null;
+          }
+        });
+        return;
+      }
 
       final preset = presets.firstWhere(
         (p) => p.id == soundId,
         orElse: () => presets.first,
       );
-
-      // Trigger immediate tactile haptic
-      await HapticFeedback.mediumImpact();
 
       // Configure AudioContext for direct alarm speaker routing
       await _player.setAudioContext(AudioContext(
@@ -149,22 +310,17 @@ class SoundManager {
         ),
       ));
 
-      await _player.setVolume(volume.clamp(0.1, 1.0));
-      if (loop) {
-        await _player.setReleaseMode(ReleaseMode.loop);
-      } else {
-        await _player.setReleaseMode(ReleaseMode.release);
-      }
+      // Always 1.0 so loudness strictly follows the device's own alarm volume.
+      await _player.setVolume(1.0);
+      await _player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.release);
 
       _isPlaying = true;
       _currentlyPlayingId = soundId;
 
       try {
-        // 1. Try bundled asset playback
         await _player.play(AssetSource('sounds/${preset.id}.wav'));
       } catch (assetErr) {
         debugPrint('Asset playback error: $assetErr, trying file synthesis...');
-        // 2. Fallback to temp file synthesis
         final tempDir = await getTemporaryDirectory();
         final soundFile = File('${tempDir.path}/alarmer_${preset.id}.wav');
         if (!await soundFile.exists()) {
@@ -193,6 +349,14 @@ class SoundManager {
   }
 
   Future<void> stop() async {
+    _nativePreviewTimer?.cancel();
+    _nativePreviewTimer = null;
+    if (_currentlyPlayingId != null &&
+        (isSystemSound(_currentlyPlayingId!) || isCustomSound(_currentlyPlayingId!))) {
+      try {
+        await _nativeChannel.invokeMethod('stopAlarm');
+      } catch (_) {}
+    }
     try {
       await _playerInstance?.stop();
     } catch (_) {}
@@ -219,8 +383,8 @@ class SoundManager {
     buffer.setUint8(2, 0x46); // 'F'
     buffer.setUint8(3, 0x46); // 'F'
     buffer.setUint32(4, fileSize - 8, Endian.little);
-    buffer.setUint8(8, 0x57);  // 'W'
-    buffer.setUint8(9, 0x41);  // 'A'
+    buffer.setUint8(8, 0x57); // 'W'
+    buffer.setUint8(9, 0x41); // 'A'
     buffer.setUint8(10, 0x56); // 'V'
     buffer.setUint8(11, 0x45); // 'E'
 
