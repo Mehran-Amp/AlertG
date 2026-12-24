@@ -7,7 +7,7 @@ import '../alert_engine/repositories/json_alert_rule_repository.dart';
 
 /// Modern 4×2 Scrollable Bento Grid Home Screen Widget preview for ANI PriceAlert.
 ///
-/// Matches the native Android `AlarmerBentoWidgetProvider` 1:1:
+/// Matches the native Android `AniPriceAlertBentoWidgetProvider` 1:1:
 /// - Automatically adapts to Obsidian Dark / Crisp Light 2-theme widget styling
 /// - Ultra-slim live header with status dot, Quick Add (`+`), and Silent Refresh (`⟳`)
 /// - Zero pagination buttons or tabs — vertically scrollable 2-column Bento rows

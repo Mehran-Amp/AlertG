@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -10,12 +10,12 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /**
- * Universal Native Text-To-Speech Engine for Alarmer.
+ * Universal Native Text-To-Speech Engine for ANI PriceAlert.
  * Operates across Main Activity, Background Isolates, and Firebase Cloud Messaging Services.
  * Routes audio through USAGE_ALARM / STREAM_ALARM for maximum audibility,
  * and maintains a CPU WakeLock while speech is in progress.
  */
-object AlarmerTtsEngine : TextToSpeech.OnInitListener {
+object AniPriceAlertTtsEngine : TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var isReady = false
     private val pendingQueue = mutableListOf<TtsRequest>()
@@ -91,7 +91,7 @@ object AlarmerTtsEngine : TextToSpeech.OnInitListener {
                 tts?.setLanguage(Locale.US)
             }
 
-            val utteranceId = "AlarmerSpeech_${System.currentTimeMillis()}"
+            val utteranceId = "AniPriceAlertSpeech_${System.currentTimeMillis()}"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 val params = Bundle().apply {
                     putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
@@ -114,7 +114,7 @@ object AlarmerTtsEngine : TextToSpeech.OnInitListener {
         try {
             if (wakeLock == null) {
                 val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bitcoin_checker:tts_wake_lock")
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "anipricealert:tts_wake_lock")
             }
             wakeLock?.acquire(12000) // 12 seconds auto release
         } catch (_: Exception) {}

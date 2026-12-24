@@ -4,17 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/utils/app_lifecycle_helper.dart';
-import 'package:bitcoin_checker/features/notifications/models/notification_log.dart';
-import 'package:bitcoin_checker/features/notifications/pages/notification_history_page.dart';
-import 'package:bitcoin_checker/features/notifications/repositories/notification_repository.dart';
-import 'package:bitcoin_checker/features/notifications/utils/history_log_presenter.dart';
-import 'package:bitcoin_checker/features/notifications/utils/notification_banner_presenter.dart';
-import 'package:bitcoin_checker/features/notifications/widgets/history_group_header.dart';
-import 'package:bitcoin_checker/features/notifications/widgets/social_alert_card.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/utils/app_lifecycle_helper.dart';
+import 'package:anipricealert/features/notifications/models/notification_log.dart';
+import 'package:anipricealert/features/notifications/pages/notification_history_page.dart';
+import 'package:anipricealert/features/notifications/repositories/notification_repository.dart';
+import 'package:anipricealert/features/notifications/utils/history_log_presenter.dart';
+import 'package:anipricealert/features/notifications/utils/notification_banner_presenter.dart';
+import 'package:anipricealert/features/notifications/widgets/history_group_header.dart';
+import 'package:anipricealert/features/notifications/widgets/social_alert_card.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 void main() {
   group('NotificationLog backwards-compatible serialization & repo deduplication', () {
@@ -65,7 +65,7 @@ void main() {
     });
 
     test('repository deduplicates by deliveryId and deletes individual entries', () async {
-      final dir = Directory.systemTemp.createTempSync('alarmer_hist_repo_');
+      final dir = Directory.systemTemp.createTempSync('anipricealert_hist_repo_');
       addTearDown(() {
         if (dir.existsSync()) dir.deleteSync(recursive: true);
       });
@@ -295,7 +295,7 @@ void main() {
 
   group('NotificationHistoryPage integration & Visual Share Studio sheet', () {
     testWidgets('renders cards, filters suppressed, searches logs, and opens Share Studio', (tester) async {
-      final dir = Directory.systemTemp.createTempSync('alarmer_hist_page_');
+      final dir = Directory.systemTemp.createTempSync('anipricealert_hist_page_');
       addTearDown(() {
         if (dir.existsSync()) dir.deleteSync(recursive: true);
       });
@@ -391,7 +391,7 @@ void main() {
     });
 
     test('AppLifecycleHelper.shareAlertImage invokes MainActivity widget channel and falls back to app_lifecycle', () async {
-      const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+      const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
       String? calledMethod;
       Map<dynamic, dynamic>? calledArgs;
 

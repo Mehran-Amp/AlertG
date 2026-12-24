@@ -5,14 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/alarm_sound_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/appearance_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/market_events_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/reliability_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/telegram_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/alarm_sound_settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/appearance_settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/market_events_settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/reliability_settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/telegram_settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -177,7 +177,7 @@ void main() {
     });
 
     testWidgets('TelegramSettingsPage displays @ANIPriceAlert_bot, opens bot, connects Chat ID without Google sign-in, and disconnects', (WidgetTester tester) async {
-      const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+      const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
       final List<MethodCall> widgetCalls = <MethodCall>[];
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(widgetChannel, (call) async {

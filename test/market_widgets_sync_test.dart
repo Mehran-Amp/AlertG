@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/market_events/models/market_event.dart';
-import 'package:bitcoin_checker/features/notifications/background/persistent_notification_text.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
+import 'package:anipricealert/core/services/native_widget_sync_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/market_events/models/market_event.dart';
+import 'package:anipricealert/features/notifications/background/persistent_notification_text.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/subscription/models/subscription_tier.dart';
 
 AlertRule _rule({
   String uuid = 'r1',
@@ -151,8 +151,8 @@ void main() {
   });
 
   group('NativeWidgetSyncService — active-only flag & single shared payload sync', () {
-    const lifecycleChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
-    const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+    const lifecycleChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
+    const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
 
     tearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -337,27 +337,27 @@ void main() {
       final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       final strings = File('android/app/src/main/res/values/strings.xml').readAsStringSync();
       final listProvider = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertAppWidgetProvider.kt',
       ).readAsStringSync();
       final marketSupport = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/MarketWidgetSupport.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/MarketWidgetSupport.kt',
       ).readAsStringSync();
       final dateTickerProvider = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerDateTickerWidgetProvider.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertDateTickerWidgetProvider.kt',
       ).readAsStringSync();
       final marketLayout = File(
-        'android/app/src/main/res/layout/alarmer_market_widget_layout.xml',
+        'android/app/src/main/res/layout/anipricealert_market_widget_layout.xml',
       ).readAsStringSync();
       final dateTickerLayout = File(
-        'android/app/src/main/res/layout/alarmer_date_ticker_widget_layout.xml',
+        'android/app/src/main/res/layout/anipricealert_date_ticker_widget_layout.xml',
       ).readAsStringSync();
 
       const expectedProviders = [
-        '.AlarmerCryptoWidgetProvider',
-        '.AlarmerStocksWidgetProvider',
-        '.AlarmerBourseWidgetProvider',
-        '.AlarmerGoldFxWidgetProvider',
-        '.AlarmerDateTickerWidgetProvider',
+        '.AniPriceAlertCryptoWidgetProvider',
+        '.AniPriceAlertStocksWidgetProvider',
+        '.AniPriceAlertBourseWidgetProvider',
+        '.AniPriceAlertGoldFxWidgetProvider',
+        '.AniPriceAlertDateTickerWidgetProvider',
       ];
       for (final p in expectedProviders) {
         expect(manifest, contains('android:name="$p"'));
@@ -365,13 +365,13 @@ void main() {
       }
 
       const allSevenXmlInfos = [
-        'android/app/src/main/res/xml/alarmer_widget_info.xml',
-        'android/app/src/main/res/xml/alarmer_bento_widget_info.xml',
-        'android/app/src/main/res/xml/alarmer_crypto_widget_info.xml',
-        'android/app/src/main/res/xml/alarmer_stocks_widget_info.xml',
-        'android/app/src/main/res/xml/alarmer_bourse_widget_info.xml',
-        'android/app/src/main/res/xml/alarmer_gold_fx_widget_info.xml',
-        'android/app/src/main/res/xml/alarmer_date_ticker_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_bento_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_crypto_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_stocks_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_bourse_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_gold_fx_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_date_ticker_widget_info.xml',
       ];
       for (final path in allSevenXmlInfos) {
         final file = File(path);
@@ -384,8 +384,8 @@ void main() {
 
       expect(File('android/app/src/main/res/drawable/widget_preview_date_ticker.xml').existsSync(), isTrue);
       expect(File('android/app/src/main/res/drawable/widget_preview_bento.xml').existsSync(), isTrue);
-      expect(File('android/app/src/main/res/layout/alarmer_date_ticker_widget_preview.xml').existsSync(), isTrue);
-      expect(File('android/app/src/main/res/layout/alarmer_appwidget_preview.xml').existsSync(), isTrue);
+      expect(File('android/app/src/main/res/layout/anipricealert_date_ticker_widget_preview.xml').existsSync(), isTrue);
+      expect(File('android/app/src/main/res/layout/anipricealert_appwidget_preview.xml').existsSync(), isTrue);
 
       expect(strings, contains('widget_crypto_name'));
       expect(strings, contains('widget_stocks_name'));
@@ -395,13 +395,13 @@ void main() {
 
       // Shared zero-extra-load refresh cooldown & active-only filtering
       expect(marketSupport, contains('isTrulyActiveItem'));
-      expect(marketSupport, contains('AlarmerAppWidgetProvider.refreshPricesInBackground'));
-      expect(marketSupport, contains('AlarmerAppWidgetProvider.remainingManualCooldownSec'));
+      expect(marketSupport, contains('AniPriceAlertAppWidgetProvider.refreshPricesInBackground'));
+      expect(marketSupport, contains('AniPriceAlertAppWidgetProvider.remainingManualCooldownSec'));
       expect(marketSupport, isNot(contains('HttpURLConnection')));
 
-      expect(dateTickerProvider, contains('AlarmerCalendarHelper.formatTodayTitle'));
-      expect(dateTickerProvider, contains('AlarmerAppWidgetProvider.refreshPricesInBackground'));
-      expect(dateTickerProvider, contains('AlarmerAppWidgetProvider.remainingManualCooldownSec'));
+      expect(dateTickerProvider, contains('AniPriceAlertCalendarHelper.formatTodayTitle'));
+      expect(dateTickerProvider, contains('AniPriceAlertAppWidgetProvider.refreshPricesInBackground'));
+      expect(dateTickerProvider, contains('AniPriceAlertAppWidgetProvider.remainingManualCooldownSec'));
       expect(dateTickerProvider, contains('resolveNearestUpcomingEvent'));
       expect(dateTickerProvider, contains('formatCompactEventCountdown'));
       expect(dateTickerProvider, contains('localizeKnownEventTitle'));
@@ -420,10 +420,10 @@ void main() {
       expect(marketLayout, isNot(contains('mkt_pager_group')));
 
       final dateTickerRowItem = File(
-        'android/app/src/main/res/layout/alarmer_date_ticker_row_item.xml',
+        'android/app/src/main/res/layout/anipricealert_date_ticker_row_item.xml',
       ).readAsStringSync();
       final widgetServiceSrc = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertWidgetService.kt',
       ).readAsStringSync();
 
       expect(dateTickerLayout, contains('@+id/dt_clock'));
@@ -436,16 +436,16 @@ void main() {
       expect(dateTickerLayout, contains('@+id/dt_listview'));
       expect(dateTickerLayout, isNot(contains('dt_pager_group')));
 
-      expect(dateTickerProvider, contains('AlarmerCalendarHelper.readSecondaryCalendarsEnabled'));
-      expect(dateTickerProvider, contains('AlarmerCalendarHelper.formatSecondaryDateParts'));
+      expect(dateTickerProvider, contains('AniPriceAlertCalendarHelper.readSecondaryCalendarsEnabled'));
+      expect(dateTickerProvider, contains('AniPriceAlertCalendarHelper.formatSecondaryDateParts'));
       expect(dateTickerProvider, contains('onAppWidgetOptionsChanged'));
       expect(dateTickerProvider, contains('R.id.dt_secondary_dates_row'));
 
       final nativePluginSrc = File(
-        'plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt',
+        'plugins/alarmer_native/android/src/main/kotlin/com/faridamp/anipricealert_native/AniPriceAlertNativePlugin.kt',
       ).readAsStringSync();
       final mainActivitySrc = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/MainActivity.kt',
       ).readAsStringSync();
       expect(nativePluginSrc, contains('flutter.widget_show_secondary_calendars'));
       expect(nativePluginSrc, contains('showSecondaryCalendarsExplicit'));
@@ -466,12 +466,12 @@ void main() {
       expect(widgetServiceSrc, contains('DateTickerRemoteViewsFactory'));
     });
 
-    test('AlarmerCalendarHelper.kt keeps exact Umm al-Qura and Jalali lookup tables synced with Dart', () {
+    test('AniPriceAlertCalendarHelper.kt keeps exact Umm al-Qura and Jalali lookup tables synced with Dart', () {
       final dartSrc = File(
         'lib/features/notifications/background/persistent_notification_text.dart',
       ).readAsStringSync();
       final ktSrc = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerCalendarHelper.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertCalendarHelper.kt',
       ).readAsStringSync();
 
       // Spot check boundary constants shared verbatim between Dart & Kotlin

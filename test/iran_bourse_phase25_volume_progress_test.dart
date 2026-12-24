@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
-import 'package:bitcoin_checker/features/watchlist/pages/watchlist_page.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/features/watchlist/pages/watchlist_page.dart';
 
 AlertRule _makeVolumeAboveRule({
   double targetVolume = 10000000,

@@ -1,13 +1,13 @@
 import 'package:flutter/services.dart';
 
-/// Thin Dart wrapper around the native alarmer_native plugin.
+/// Thin Dart wrapper around the native anipricealert_native plugin.
 ///
-/// The plugin registers `com.example.bitcoin_checker/app_lifecycle` on every
+/// The plugin registers `com.faridamp.anipricealert/app_lifecycle` on every
 /// FlutterEngine, so this wrapper works from the main UI isolate, the FCM
 /// background isolate, and the foreground-service isolate alike.
-class AlarmerNative {
+class AniPriceAlertNative {
   static const MethodChannel _channel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   static Future<void> speak({
     required String text,

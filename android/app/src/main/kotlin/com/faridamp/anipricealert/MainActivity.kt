@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.ComponentName
 import android.content.Context
@@ -14,23 +14,23 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Main Activity for Alarmer.
+ * Main Activity for ANI PriceAlert.
  * Handles App Lifecycle, Background Minification, Widget State, Native Text-To-Speech (TTS),
  * and 1-Tap Direct OEM Autostart Launchers for Xiaomi, Samsung, Huawei, Oppo, Vivo, etc.
  */
 class MainActivity : FlutterActivity() {
     // Only widget/settings/activity methods live here. TTS/alarm/vibrate are
-    // handled by AlarmerNativePlugin on app_lifecycle (registered on every
+    // handled by AniPriceAlertNativePlugin on app_lifecycle (registered on every
     // engine by GeneratedPluginRegistrant), so MainActivity must NOT use that
     // channel — otherwise it overwrites the plugin handler and playAlarm/speak
     // throw MissingPluginException.
-    private val WIDGET_CHANNEL = "com.example.bitcoin_checker/widget"
+    private val WIDGET_CHANNEL = "com.faridamp.anipricealert/widget"
     private var widgetMethodChannel: MethodChannel? = null
     private var pendingWidgetAction: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // TTS init is handled by AlarmerNativePlugin.onAttachedToEngine,
+        // TTS init is handled by AniPriceAlertNativePlugin.onAttachedToEngine,
         // which runs on every FlutterEngine (UI + background isolates).
         captureWidgetIntent(intent, dispatchNow = false)
     }
@@ -44,8 +44,8 @@ class MainActivity : FlutterActivity() {
     private fun captureWidgetIntent(intent: Intent?, dispatchNow: Boolean) {
         if (intent == null) return
         val isOpenPlans =
-            intent.action == AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS ||
-                intent.getBooleanExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, false)
+            intent.action == AniPriceAlertAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS ||
+                intent.getBooleanExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, false)
         if (isOpenPlans) {
             pendingWidgetAction = "open_subscription_plans"
             if (dispatchNow) {
@@ -56,8 +56,8 @@ class MainActivity : FlutterActivity() {
             return
         }
         val isOpenCreate =
-            intent.action == AlarmerAppWidgetProvider.ACTION_OPEN_CREATE_ALERT ||
-                intent.getBooleanExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, false)
+            intent.action == AniPriceAlertAppWidgetProvider.ACTION_OPEN_CREATE_ALERT ||
+                intent.getBooleanExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, false)
         if (isOpenCreate) {
             pendingWidgetAction = "open_create_alert"
             if (dispatchNow) {
@@ -391,14 +391,14 @@ class MainActivity : FlutterActivity() {
                         secondaryCalendarsExplicit ||
                         langExplicit ||
                         themeOnly
-                    val previousVisualSig = AlarmerAppWidgetProvider.computeVisualSignature(existingJson)
-                    val newVisualSig = AlarmerAppWidgetProvider.computeVisualSignature(finalJson)
+                    val previousVisualSig = AniPriceAlertAppWidgetProvider.computeVisualSignature(existingJson)
+                    val newVisualSig = AniPriceAlertAppWidgetProvider.computeVisualSignature(finalJson)
 
                     if (hasExplicitSettingChange) {
-                        AlarmerAppWidgetProvider.invalidateBoundState()
-                        AlarmerAppWidgetProvider.updateAllWidgets(this)
+                        AniPriceAlertAppWidgetProvider.invalidateBoundState()
+                        AniPriceAlertAppWidgetProvider.updateAllWidgets(this)
                     } else if (previousVisualSig != newVisualSig) {
-                        AlarmerAppWidgetProvider.updateAllWidgets(this)
+                        AniPriceAlertAppWidgetProvider.updateAllWidgets(this)
                     }
                     result.success(true)
                 }
@@ -418,7 +418,7 @@ class MainActivity : FlutterActivity() {
                         .putString("flutter.widget_status", status)
                         .apply()
 
-                    AlarmerAppWidgetProvider.updateAllWidgets(this)
+                    AniPriceAlertAppWidgetProvider.updateAllWidgets(this)
                     result.success(true)
                 }
                 else -> {

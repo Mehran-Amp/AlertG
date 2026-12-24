@@ -197,16 +197,16 @@ class NotificationService implements NotificationServiceInterface {
       FlutterLocalNotificationsPlugin();
 
   // Kept for old callers; points at a channel that really exists.
-  static const String channelId = 'alarmer_channel_sound_vibrate_v5';
+  static const String channelId = 'anipricealert_channel_sound_vibrate_v5';
   static const String channelName = 'Price Alerts (Sound & Vibration)';
   static const String channelDescription =
       'High-priority urgent alerts when crypto or market price targets and percentage changes occur.';
 
   // Channel ids (must match AndroidManifest default_notification_channel_id).
-  static const String chSoundVibrate = 'alarmer_channel_sound_vibrate_v5';
-  static const String chSoundOnly = 'alarmer_channel_sound_only_v5';
-  static const String chVibrateOnly = 'alarmer_channel_vibrate_only_v5';
-  static const String chSilentVoice = 'alarmer_channel_silent_voice_v5';
+  static const String chSoundVibrate = 'anipricealert_channel_sound_vibrate_v5';
+  static const String chSoundOnly = 'anipricealert_channel_sound_only_v5';
+  static const String chVibrateOnly = 'anipricealert_channel_vibrate_only_v5';
+  static const String chSilentVoice = 'anipricealert_channel_silent_voice_v5';
 
   /// Emits the payload (alert id) of a tapped notification.
   static final StreamController<String?> tapStream =
@@ -750,7 +750,7 @@ class NotificationService implements NotificationServiceInterface {
     if (effFlash) {
       unawaited(() async {
         try {
-          const mChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+          const mChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
           await mChannel.invokeMethod('startFlashSOS');
           await ServiceLogger.log('flash.start', 'startFlashSOS OK');
           // FLASH-1: auto-stop SOS flash after 5 seconds
@@ -770,7 +770,7 @@ class NotificationService implements NotificationServiceInterface {
     if (effSound || effVibration) {
       unawaited(() async {
         try {
-          const mChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+          const mChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
           await mChannel.invokeMethod('playAlarm', {
             'sound': cleanSound,
             'vibrate': effVibration,
@@ -794,7 +794,7 @@ class NotificationService implements NotificationServiceInterface {
   /// FLASH-1: stop the SOS flash pattern (call when notification is dismissed).
   static Future<void> stopFlash() async {
     try {
-      const mChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      const mChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
       await mChannel.invokeMethod('stopFlashSOS');
     } catch (e) {
       debugPrint('⚠️ [NotificationService] stopFlashSOS note: $e');

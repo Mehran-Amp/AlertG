@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -19,23 +19,23 @@ import java.util.concurrent.ConcurrentHashMap
  * Modern 4x2 Scrollable Bento Grid Home Screen AppWidget Provider for ANI PriceAlert.
  *
  * - Vertical scrollable ListView (`bento_listview`) of 2-column Bento pair rows
- *   (`alarmer_bento_row_item.xml`) with fixed standard row height (`76dp`)
+ *   (`anipricealert_bento_row_item.xml`) with fixed standard row height (`76dp`)
  * - Zero pagination buttons or tabs
  * - Ultra-slim header with live indicator, Quick Add (`＋`), and Silent Parallel Refresh (`⟳`)
  * - Anti-flicker partial header updates + single `notifyAppWidgetViewDataChanged`
  * - Full Obsidian Dark & Crisp Light theme parity synced automatically from app settings
  */
-class AlarmerBentoWidgetProvider : AppWidgetProvider() {
+class AniPriceAlertBentoWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_BENTO_REFRESH -> {
-                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
-                    AlarmerAppWidgetProvider.updateAllWidgets(context)
+                if (AniPriceAlertAppWidgetProvider.isWidgetLocked(context)) {
+                    AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                     return
                 }
-                val cooldownSec = AlarmerAppWidgetProvider.remainingManualCooldownSec(context)
+                val cooldownSec = AniPriceAlertAppWidgetProvider.remainingManualCooldownSec(context)
                 if (cooldownSec > 0) {
                     showCooldownHint(context)
                     return
@@ -44,17 +44,17 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 val pendingResult = goAsync()
                 Thread {
                     try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
+                        AniPriceAlertAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
                     } catch (_: Exception) {
                     } finally {
-                        AlarmerAppWidgetProvider.updateAllWidgets(context)
+                        AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                         try {
                             pendingResult.finish()
                         } catch (_: Exception) {}
                     }
                 }.start()
             }
-            AlarmerAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
+            AniPriceAlertAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
                 updateAllWidgets(context)
             }
         }
@@ -70,7 +70,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
             updateAppWidget(context, appWidgetManager, appWidgetId, forceFullRebind = true)
         }
 
-        if (AlarmerAppWidgetProvider.shouldAutoRefresh(context)) {
+        if (AniPriceAlertAppWidgetProvider.shouldAutoRefresh(context)) {
             val pendingResult = try {
                 goAsync()
             } catch (_: Exception) {
@@ -80,11 +80,11 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 Thread {
                     var changed = false
                     try {
-                        changed = AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
+                        changed = AniPriceAlertAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
                         if (changed) {
-                            AlarmerAppWidgetProvider.updateAllWidgets(context)
+                            AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                         }
                         try {
                             pendingResult.finish()
@@ -96,7 +96,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        const val ACTION_BENTO_REFRESH = "com.example.bitcoin_checker.ACTION_BENTO_REFRESH"
+        const val ACTION_BENTO_REFRESH = "com.faridamp.anipricealert.ACTION_BENTO_REFRESH"
 
         private val lastBoundStructuralState = ConcurrentHashMap<Int, String>()
         private val lastNotifiedListSignature = ConcurrentHashMap<Int, String>()
@@ -110,11 +110,11 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(
-                    ComponentName(context, AlarmerBentoWidgetProvider::class.java)
+                    ComponentName(context, AniPriceAlertBentoWidgetProvider::class.java)
                 )
                 if (ids != null && ids.isNotEmpty()) {
                     for (id in ids) {
-                        val views = RemoteViews(context.packageName, R.layout.alarmer_bento_widget_layout)
+                        val views = RemoteViews(context.packageName, R.layout.anipricealert_bento_widget_layout)
                         views.setTextViewText(R.id.bento_refresh_btn, if (refreshing) "…" else "⟳")
                         manager.partiallyUpdateAppWidget(id, views)
                     }
@@ -126,11 +126,11 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(
-                    ComponentName(context, AlarmerBentoWidgetProvider::class.java)
+                    ComponentName(context, AniPriceAlertBentoWidgetProvider::class.java)
                 )
                 if (ids != null && ids.isNotEmpty()) {
                     for (id in ids) {
-                        val views = RemoteViews(context.packageName, R.layout.alarmer_bento_widget_layout)
+                        val views = RemoteViews(context.packageName, R.layout.anipricealert_bento_widget_layout)
                         views.setTextViewText(R.id.bento_refresh_btn, "⏳")
                         manager.partiallyUpdateAppWidget(id, views)
                     }
@@ -145,7 +145,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(
-                    ComponentName(context, AlarmerBentoWidgetProvider::class.java)
+                    ComponentName(context, AniPriceAlertBentoWidgetProvider::class.java)
                 )
                 if (ids != null && ids.isNotEmpty()) {
                     for (id in ids) {
@@ -195,10 +195,10 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                     } catch (_: Exception) {}
                 }
 
-                val isLocked = AlarmerAppWidgetProvider.isWidgetLocked(context)
+                val isLocked = AniPriceAlertAppWidgetProvider.isWidgetLocked(context)
                 val isEmpty = items.length() == 0
                 val structuralState = "$isDark|$isLocked|$isEmpty"
-                val listSig = "$isDark|${AlarmerAppWidgetProvider.computeListItemsVisualSignature(root)}"
+                val listSig = "$isDark|${AniPriceAlertAppWidgetProvider.computeListItemsVisualSignature(root)}"
                 val metaSuffix = if (lastUpdated.isNotEmpty()) {
                     "• $activeCount فعال • $lastUpdated"
                 } else {
@@ -206,7 +206,7 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 }
 
                 if (!forceFullRebind && !isLocked && !isEmpty && lastBoundStructuralState[appWidgetId] == structuralState) {
-                    val partialViews = RemoteViews(context.packageName, R.layout.alarmer_bento_widget_layout)
+                    val partialViews = RemoteViews(context.packageName, R.layout.anipricealert_bento_widget_layout)
                     partialViews.setTextViewText(R.id.bento_header_title, headerTitle)
                     partialViews.setTextViewText(R.id.bento_time_text, metaSuffix)
                     partialViews.setTextViewText(R.id.bento_refresh_btn, "⟳")
@@ -218,10 +218,10 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                     return
                 }
 
-                val views = RemoteViews(context.packageName, R.layout.alarmer_bento_widget_layout)
+                val views = RemoteViews(context.packageName, R.layout.anipricealert_bento_widget_layout)
 
                 // PendingIntents: Refresh, Quick Add, Open App
-                val refreshIntent = Intent(context, AlarmerBentoWidgetProvider::class.java).apply {
+                val refreshIntent = Intent(context, AniPriceAlertBentoWidgetProvider::class.java).apply {
                     action = ACTION_BENTO_REFRESH
                 }
                 val refreshPending = PendingIntent.getBroadcast(
@@ -233,8 +233,8 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.bento_refresh_btn, refreshPending)
 
                 val addIntent = Intent(context, MainActivity::class.java).apply {
-                    action = AlarmerAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
-                    putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
+                    action = AniPriceAlertAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
+                    putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -296,8 +296,8 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 // Free-plan lock state: hide live tiles/controls and deep-link to SubscriptionPlansPage
                 if (isLocked) {
                     val openPlansIntent = Intent(context, MainActivity::class.java).apply {
-                        action = AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
-                        putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
+                        action = AniPriceAlertAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
+                        putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or
                             Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -359,9 +359,9 @@ class AlarmerBentoWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.bento_empty_container, View.GONE)
                 views.setViewVisibility(R.id.bento_grid_container, View.VISIBLE)
 
-                val serviceIntent = Intent(context, AlarmerWidgetService::class.java).apply {
+                val serviceIntent = Intent(context, AniPriceAlertWidgetService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                    putExtra(AlarmerWidgetService.EXTRA_WIDGET_MODE, AlarmerWidgetService.MODE_BENTO)
+                    putExtra(AniPriceAlertWidgetService.EXTRA_WIDGET_MODE, AniPriceAlertWidgetService.MODE_BENTO)
                     data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
                 }
                 views.setRemoteAdapter(R.id.bento_listview, serviceIntent)

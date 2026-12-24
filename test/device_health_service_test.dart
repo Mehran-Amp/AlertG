@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/device_health_service.dart';
-import 'package:bitcoin_checker/core/utils/oem_reliability_guide.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/device_health_service.dart';
+import 'package:anipricealert/core/utils/oem_reliability_guide.dart';
 
 Future<List<String>> _captureHealthLogs(Future<void> Function() action) async {
   final captured = <String>[];

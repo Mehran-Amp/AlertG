@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/exchanges/stocks/iran_domestic_exchange.dart';
+import 'package:anipricealert/core/services/native_widget_sync_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/exchanges/stocks/iran_domestic_exchange.dart';
 
 AlertRule _buildGoldRule(String symbol) {
   return AlertRule(

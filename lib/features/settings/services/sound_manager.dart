@@ -166,7 +166,7 @@ class SoundManager {
         debugPrint('Asset playback error: $assetErr, trying file synthesis...');
         // 2. Fallback to temp file synthesis
         final tempDir = await getTemporaryDirectory();
-        final soundFile = File('${tempDir.path}/alarmer_${preset.id}.wav');
+        final soundFile = File('${tempDir.path}/anipricealert_${preset.id}.wav');
         if (!await soundFile.exists()) {
           final wavBytes = _generateWavBytes(
             freq1: preset.baseFreq,

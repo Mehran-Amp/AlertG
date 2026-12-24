@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_board.dart';
-import 'package:bitcoin_checker/features/iran_bourse/widgets/bourse_board_row.dart';
-import 'package:bitcoin_checker/features/iran_bourse/widgets/bourse_session_banner.dart';
+import 'package:anipricealert/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_board.dart';
+import 'package:anipricealert/features/iran_bourse/widgets/bourse_board_row.dart';
+import 'package:anipricealert/features/iran_bourse/widgets/bourse_session_banner.dart';
 
 /// IB-16c-1: list row and the "last price, not live" banner.
 const String ayarId = '34144395039913458';

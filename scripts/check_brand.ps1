@@ -91,8 +91,8 @@ foreach ($rel in $scanFiles) {
     }
     for ($idx = 0; $idx -lt $lines.Count; $idx++) {
         $line = $lines[$idx]
-        # Ignore host domain aisocialfeed.com as specified
-        $sanitized = $line.Replace('aisocialfeed.com', '')
+        # Ignore host domain aisocialfeed.com and substring collision in AniPriceAlertGoldFx*
+        $sanitized = $line.Replace('aisocialfeed.com', '').Replace('AniPriceAlertGoldFx', '')
         foreach ($t in $terms) {
             if ($sanitized.IndexOf($t, [System.StringComparison]::Ordinal) -ge 0) {
                 [void]$fileSets[$t].Add($rel)

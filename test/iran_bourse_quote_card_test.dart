@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
-import 'package:bitcoin_checker/features/iran_bourse/widgets/bourse_quote_card.dart';
-import 'package:bitcoin_checker/features/iran_bourse/widgets/bourse_state_badge.dart';
+import 'package:anipricealert/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/features/iran_bourse/widgets/bourse_quote_card.dart';
+import 'package:anipricealert/features/iran_bourse/widgets/bourse_state_badge.dart';
 
 /// IB-11c: the quote card and the state badge (real capture values, Ayar gold fund).
 const String ayarId = '34144395039913458';

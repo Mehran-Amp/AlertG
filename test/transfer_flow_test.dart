@@ -8,14 +8,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/device_transfer_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/fcm_notification_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/device_transfer_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 const String _kOldPhoneToken =
     'fcm_test_old_phone_token_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

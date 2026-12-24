@@ -2,15 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:bitcoin_checker/core/config.dart';
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/core/utils/app_lifecycle_helper.dart';
+import 'package:anipricealert/core/config.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/core/utils/app_lifecycle_helper.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
-  const lifecycleChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+  const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
+  const lifecycleChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   tearDown(() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

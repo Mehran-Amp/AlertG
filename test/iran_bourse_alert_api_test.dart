@@ -4,12 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_api.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart';
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
-import 'package:bitcoin_checker/features/iran_bourse/services/iran_bourse_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_api.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart';
+import 'package:anipricealert/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:anipricealert/features/iran_bourse/services/iran_bourse_service.dart';
 
 /// IB-11d-2: creating / removing Bourse alerts on the server and explaining refusals.
 const String ayarId = '34144395039913458';

@@ -6,15 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
-import 'package:bitcoin_checker/core/utils/format_utils.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/notifications/models/notification_log.dart';
-import 'package:bitcoin_checker/features/notifications/utils/history_log_presenter.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/native_widget_sync_service.dart';
+import 'package:anipricealert/core/utils/format_utils.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/notifications/models/notification_log.dart';
+import 'package:anipricealert/features/notifications/utils/history_log_presenter.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 void _safeDeleteDir(Directory dir) {
   try {
@@ -73,12 +73,12 @@ void main() {
     NativeWidgetSyncService.setCachedPersianPriceDigits(false);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.example.bitcoin_checker/app_lifecycle'),
+      const MethodChannel('com.faridamp.anipricealert/app_lifecycle'),
       null,
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.example.bitcoin_checker/widget'),
+      const MethodChannel('com.faridamp.anipricealert/widget'),
       null,
     );
   });
@@ -276,7 +276,7 @@ void main() {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        const MethodChannel('com.example.bitcoin_checker/app_lifecycle'),
+        const MethodChannel('com.faridamp.anipricealert/app_lifecycle'),
         (call) async {
           calls.add(call);
           return true;
@@ -411,13 +411,13 @@ void main() {
 
     test('Kotlin widget providers & plugin wire authoritative flutter.widget_persian_digits', () {
       final pluginSrc = File(
-        'plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt',
+        'plugins/alarmer_native/android/src/main/kotlin/com/faridamp/anipricealert_native/AniPriceAlertNativePlugin.kt',
       ).readAsStringSync();
       final mainActivitySrc = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/MainActivity.kt',
       ).readAsStringSync();
       final providerSrc = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertAppWidgetProvider.kt',
       ).readAsStringSync();
 
       expect(pluginSrc, contains('flutter.widget_persian_digits'));

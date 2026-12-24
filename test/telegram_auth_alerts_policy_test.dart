@@ -8,12 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/telegram_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/settings/pages/subpages/telegram_settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/subscription/models/subscription_tier.dart';
 
 class _MemAuthStorage implements AuthSecureStorage {
   final Map<String, String> _map = <String, String>{};
@@ -56,7 +56,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
-  const lifecycleChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+  const lifecycleChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
   const notificationsChannel = MethodChannel('dexterous.com/flutter_local_notifications');
 
   late Directory tempDir;

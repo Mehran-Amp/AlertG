@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/scheduler/scheduler_service.dart';
-import 'package:bitcoin_checker/features/exchanges/registry/exchange_registry.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart'
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/scheduler/scheduler_service.dart';
+import 'package:anipricealert/features/exchanges/registry/exchange_registry.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart'
     show bourseExchangeId;
-import 'package:bitcoin_checker/features/watchlist/utils/check_now_feedback_helper.dart';
+import 'package:anipricealert/features/watchlist/utils/check_now_feedback_helper.dart';
 
 AlertRule _sampleRule({
   String exchangeId = ExchangeRegistry.globalStocksId,

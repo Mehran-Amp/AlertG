@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/alert_engine/scheduler/scheduler_service.dart';
-import 'package:bitcoin_checker/features/exchanges/base/exchange.dart';
-import 'package:bitcoin_checker/features/exchanges/registry/exchange_registry.dart';
-import 'package:bitcoin_checker/features/notifications/models/alert_dispatch_result.dart';
-import 'package:bitcoin_checker/features/notifications/services/notification_service_interface.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/alert_engine/scheduler/scheduler_service.dart';
+import 'package:anipricealert/features/exchanges/base/exchange.dart';
+import 'package:anipricealert/features/exchanges/registry/exchange_registry.dart';
+import 'package:anipricealert/features/notifications/models/alert_dispatch_result.dart';
+import 'package:anipricealert/features/notifications/services/notification_service_interface.dart';
 
 class _SpyNotificationService implements NotificationServiceInterface {
   int callCount = 0;

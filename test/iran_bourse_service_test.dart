@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
-import 'package:bitcoin_checker/features/iran_bourse/services/iran_bourse_service.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/features/iran_bourse/services/iran_bourse_service.dart';
 
 /// IB-11a: the Bourse service against a fake server (no network).
 const String ayarId = '34144395039913458';

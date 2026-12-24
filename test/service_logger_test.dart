@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bitcoin_checker/core/services/service_logger.dart';
+import 'package:anipricealert/core/services/service_logger.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

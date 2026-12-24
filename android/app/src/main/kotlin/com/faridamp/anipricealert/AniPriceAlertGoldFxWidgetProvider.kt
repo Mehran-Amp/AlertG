@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.Context
 
@@ -6,12 +6,12 @@ import android.content.Context
  * Home Screen Widget 4: Gold, Coin & FX Active Alerts Only (`gold_fx`).
  * Zero extra server load — filters shared cached widget JSON client-side.
  */
-class AlarmerGoldFxWidgetProvider : BaseMarketWidgetProvider() {
+class AniPriceAlertGoldFxWidgetProvider : BaseMarketWidgetProvider() {
 
     override val marketSpec: MarketWidgetSupport.MarketSpec = SPEC
 
     companion object {
-        const val ACTION_REFRESH = "com.example.bitcoin_checker.ACTION_GOLDFX_REFRESH"
+        const val ACTION_REFRESH = "com.faridamp.anipricealert.ACTION_GOLDFX_REFRESH"
 
         val SPEC = MarketWidgetSupport.MarketSpec(
             group = MarketWidgetSupport.MARKET_GOLD_FX,
@@ -26,7 +26,7 @@ class AlarmerGoldFxWidgetProvider : BaseMarketWidgetProvider() {
         fun updateAllWidgets(context: Context) {
             MarketWidgetSupport.updateAllWidgets(
                 context,
-                AlarmerGoldFxWidgetProvider::class.java,
+                AniPriceAlertGoldFxWidgetProvider::class.java,
                 SPEC
             )
         }

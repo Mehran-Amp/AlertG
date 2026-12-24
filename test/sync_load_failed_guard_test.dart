@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
 import 'package:http/http.dart' as http;
 
 /// Simple counting HTTP client that records how many requests were made and

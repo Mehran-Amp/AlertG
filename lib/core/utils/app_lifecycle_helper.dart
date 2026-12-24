@@ -3,13 +3,13 @@ import '../config.dart';
 
 /// Helper to invoke MainActivity's native Android actions (Share Image sheet,
 /// send to background, OEM Autostart settings, App settings, Battery Optimization,
-/// and Telegram bot deep-link) on the `com.example.bitcoin_checker/widget` channel,
-/// with automatic fallback to `com.example.bitcoin_checker/app_lifecycle`.
+/// and Telegram bot deep-link) on the `com.faridamp.anipricealert/widget` channel,
+/// with automatic fallback to `com.faridamp.anipricealert/app_lifecycle`.
 class AppLifecycleHelper {
   static const MethodChannel _widgetChannel =
-      MethodChannel('com.example.bitcoin_checker/widget');
+      MethodChannel('com.faridamp.anipricealert/widget');
   static const MethodChannel _lifecycleChannel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   static Future<bool> _invokeBool(
     String method, [

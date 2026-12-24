@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_filters.dart';
-import 'package:bitcoin_checker/features/iran_bourse/utils/bourse_format.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_filters.dart';
+import 'package:anipricealert/features/iran_bourse/utils/bourse_format.dart';
 
 /// IB-11c: filter options built from the classification, and the Tehran time helper.
 Map<String, dynamic> classification() => {

@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -27,17 +27,17 @@ import java.util.concurrent.ConcurrentHashMap
  *   row shares the exact same minimal height while preserving current symbol/price/badge font sizes.
  * - Zero extra server load: shares the single cached `flutter.widget_alerts_json` and global 60s cooldown.
  */
-class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
+class AniPriceAlertDateTickerWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_DATE_TICKER_REFRESH -> {
-                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
-                    AlarmerAppWidgetProvider.updateAllWidgets(context)
+                if (AniPriceAlertAppWidgetProvider.isWidgetLocked(context)) {
+                    AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                     return
                 }
-                val cooldownSec = AlarmerAppWidgetProvider.remainingManualCooldownSec(context)
+                val cooldownSec = AniPriceAlertAppWidgetProvider.remainingManualCooldownSec(context)
                 if (cooldownSec > 0) {
                     showCooldownHint(context)
                     return
@@ -46,10 +46,10 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 val pendingResult = goAsync()
                 Thread {
                     try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
+                        AniPriceAlertAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
                     } catch (_: Exception) {
                     } finally {
-                        AlarmerAppWidgetProvider.updateAllWidgets(context)
+                        AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                         try {
                             pendingResult.finish()
                         } catch (_: Exception) {}
@@ -59,7 +59,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             Intent.ACTION_DATE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            AlarmerAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
+            AniPriceAlertAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
                 updateAllWidgets(context)
             }
         }
@@ -85,7 +85,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             lastBoundStructuralState.remove(appWidgetId)
             updateAppWidget(context, appWidgetManager, appWidgetId, forceFullRebind = true)
         }
-        if (AlarmerAppWidgetProvider.shouldAutoRefresh(context)) {
+        if (AniPriceAlertAppWidgetProvider.shouldAutoRefresh(context)) {
             val pendingResult = try {
                 goAsync()
             } catch (_: Exception) {
@@ -95,11 +95,11 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 Thread {
                     var changed = false
                     try {
-                        changed = AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
+                        changed = AniPriceAlertAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
                         if (changed) {
-                            AlarmerAppWidgetProvider.updateAllWidgets(context)
+                            AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                         }
                         try {
                             pendingResult.finish()
@@ -111,7 +111,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        const val ACTION_DATE_TICKER_REFRESH = "com.example.bitcoin_checker.ACTION_DATE_TICKER_REFRESH"
+        const val ACTION_DATE_TICKER_REFRESH = "com.faridamp.anipricealert.ACTION_DATE_TICKER_REFRESH"
         private const val REQUEST_CODE_BASE = 500000
         private val lastBoundStructuralState = ConcurrentHashMap<Int, String>()
         private val lastNotifiedListSignature = ConcurrentHashMap<Int, String>()
@@ -125,11 +125,11 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(
-                    ComponentName(context, AlarmerDateTickerWidgetProvider::class.java)
+                    ComponentName(context, AniPriceAlertDateTickerWidgetProvider::class.java)
                 )
                 if (ids != null && ids.isNotEmpty()) {
                     for (id in ids) {
-                        val views = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_widget_layout)
+                        val views = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_widget_layout)
                         views.setTextViewText(R.id.dt_refresh_btn, if (refreshing) "…" else "⟳")
                         manager.partiallyUpdateAppWidget(id, views)
                     }
@@ -141,11 +141,11 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(
-                    ComponentName(context, AlarmerDateTickerWidgetProvider::class.java)
+                    ComponentName(context, AniPriceAlertDateTickerWidgetProvider::class.java)
                 )
                 if (ids != null && ids.isNotEmpty()) {
                     for (id in ids) {
-                        val views = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_widget_layout)
+                        val views = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_widget_layout)
                         views.setTextViewText(R.id.dt_refresh_btn, "⏳")
                         manager.partiallyUpdateAppWidget(id, views)
                     }
@@ -160,7 +160,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(
-                    ComponentName(context, AlarmerDateTickerWidgetProvider::class.java)
+                    ComponentName(context, AniPriceAlertDateTickerWidgetProvider::class.java)
                 )
                 if (ids != null && ids.isNotEmpty()) {
                     for (id in ids) {
@@ -198,8 +198,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     "fa"
                 }
                 val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
-                val fullDateText = AlarmerCalendarHelper.formatTodayTitle(context, root)
-                val showSecondary = AlarmerCalendarHelper.readSecondaryCalendarsEnabled(context, root)
+                val fullDateText = AniPriceAlertCalendarHelper.formatTodayTitle(context, root)
+                val showSecondary = AniPriceAlertCalendarHelper.readSecondaryCalendarsEnabled(context, root)
                 val minWidthDp = try {
                     appWidgetManager.getAppWidgetOptions(appWidgetId)
                         .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
@@ -208,7 +208,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 }
                 val compactSecondary = minWidthDp in 1..269
                 val secondaryParts = if (showSecondary) {
-                    AlarmerCalendarHelper.formatSecondaryDateParts(
+                    AniPriceAlertCalendarHelper.formatSecondaryDateParts(
                         context = context,
                         root = root,
                         compact = compactSecondary
@@ -252,13 +252,13 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 }
 
                 val isFa = lang.lowercase() == "fa"
-                val isLocked = AlarmerAppWidgetProvider.isWidgetLocked(context)
+                val isLocked = AniPriceAlertAppWidgetProvider.isWidgetLocked(context)
                 val isEmpty = activeItems.isEmpty()
                 val structuralState = "$isDark|$isLocked|$isEmpty|$lang|$showSecondary|$compactSecondary"
-                val listSig = "$isDark|${AlarmerAppWidgetProvider.computeListItemsVisualSignature(root)}"
+                val listSig = "$isDark|${AniPriceAlertAppWidgetProvider.computeListItemsVisualSignature(root)}"
 
                 if (!forceFullRebind && !isLocked && !isEmpty && lastBoundStructuralState[appWidgetId] == structuralState) {
-                    val partialViews = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_widget_layout)
+                    val partialViews = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_widget_layout)
                     partialViews.setTextViewTextSize(R.id.dt_clock, TypedValue.COMPLEX_UNIT_SP, clockSp)
                     partialViews.setTextViewText(R.id.dt_date_title, styledDate)
                     partialViews.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
@@ -311,8 +311,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                         partialViews.setTextColor(R.id.dt_sub_meta, secondaryColor)
                         val rawCount = activeItems.size.toString()
                         val showFaDigits = isFa && usePersianDigits
-                        val countStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
-                        val timeStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
+                        val countStr = if (showFaDigits) AniPriceAlertCalendarHelper.toPersianDigits(rawCount) else rawCount
+                        val timeStr = if (showFaDigits) AniPriceAlertCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
                         val meta = if (isFa) {
                             if (timeStr.isNotEmpty()) {
                                 "$countStr آلارم فعال • بروزرسانی $timeStr"
@@ -337,9 +337,9 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     return
                 }
 
-                val views = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_widget_layout)
+                val views = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_widget_layout)
 
-                val refreshIntent = Intent(context, AlarmerDateTickerWidgetProvider::class.java).apply {
+                val refreshIntent = Intent(context, AniPriceAlertDateTickerWidgetProvider::class.java).apply {
                     action = ACTION_DATE_TICKER_REFRESH
                 }
                 val refreshPending = PendingIntent.getBroadcast(
@@ -351,8 +351,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.dt_refresh_btn, refreshPending)
 
                 val addIntent = Intent(context, MainActivity::class.java).apply {
-                    action = AlarmerAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
-                    putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
+                    action = AniPriceAlertAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
+                    putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -434,8 +434,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
 
                 if (isLocked) {
                     val openPlansIntent = Intent(context, MainActivity::class.java).apply {
-                        action = AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
-                        putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
+                        action = AniPriceAlertAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
+                        putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or
                             Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -532,8 +532,8 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                     views.setTextColor(R.id.dt_sub_meta, secondaryColor)
                     val rawCount = activeItems.size.toString()
                     val showFaDigits = isFa && usePersianDigits
-                    val countStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
-                    val timeStr = if (showFaDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
+                    val countStr = if (showFaDigits) AniPriceAlertCalendarHelper.toPersianDigits(rawCount) else rawCount
+                    val timeStr = if (showFaDigits) AniPriceAlertCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
                     val meta = if (isFa) {
                         if (timeStr.isNotEmpty()) {
                             "$countStr آلارم فعال • بروزرسانی $timeStr"
@@ -576,11 +576,11 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.dt_empty_container, View.GONE)
                 views.setViewVisibility(R.id.dt_rows_container, View.VISIBLE)
 
-                val serviceIntent = Intent(context, AlarmerWidgetService::class.java).apply {
+                val serviceIntent = Intent(context, AniPriceAlertWidgetService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                     putExtra(
-                        AlarmerWidgetService.EXTRA_WIDGET_MODE,
-                        AlarmerWidgetService.MODE_DATE_TICKER
+                        AniPriceAlertWidgetService.EXTRA_WIDGET_MODE,
+                        AniPriceAlertWidgetService.MODE_DATE_TICKER
                     )
                     data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
                 }
@@ -732,7 +732,7 @@ class AlarmerDateTickerWidgetProvider : AppWidgetProvider() {
             val useFaDigits = code == "fa"
             fun fmtNum(n: Long): String {
                 val s = n.toString()
-                return if (useFaDigits) AlarmerCalendarHelper.toPersianDigits(s) else s
+                return if (useFaDigits) AniPriceAlertCalendarHelper.toPersianDigits(s) else s
             }
 
             if (remainingSec < 3600L) {

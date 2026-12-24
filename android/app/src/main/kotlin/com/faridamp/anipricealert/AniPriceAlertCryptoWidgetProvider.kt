@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.Context
 
@@ -6,12 +6,12 @@ import android.content.Context
  * Home Screen Widget 1: Crypto Market Active Alerts Only (`crypto`).
  * Zero extra server load — filters shared cached widget JSON client-side.
  */
-class AlarmerCryptoWidgetProvider : BaseMarketWidgetProvider() {
+class AniPriceAlertCryptoWidgetProvider : BaseMarketWidgetProvider() {
 
     override val marketSpec: MarketWidgetSupport.MarketSpec = SPEC
 
     companion object {
-        const val ACTION_REFRESH = "com.example.bitcoin_checker.ACTION_CRYPTO_REFRESH"
+        const val ACTION_REFRESH = "com.faridamp.anipricealert.ACTION_CRYPTO_REFRESH"
 
         val SPEC = MarketWidgetSupport.MarketSpec(
             group = MarketWidgetSupport.MARKET_CRYPTO,
@@ -26,7 +26,7 @@ class AlarmerCryptoWidgetProvider : BaseMarketWidgetProvider() {
         fun updateAllWidgets(context: Context) {
             MarketWidgetSupport.updateAllWidgets(
                 context,
-                AlarmerCryptoWidgetProvider::class.java,
+                AniPriceAlertCryptoWidgetProvider::class.java,
                 SPEC
             )
         }

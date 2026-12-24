@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 class _FakeAuthSecureStorage implements AuthSecureStorage {
   final Map<String, String> data = <String, String>{};

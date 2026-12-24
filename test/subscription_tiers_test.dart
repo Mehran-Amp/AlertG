@@ -5,16 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
-import 'package:bitcoin_checker/features/subscription/pages/subscription_plans_page.dart';
-import 'package:bitcoin_checker/features/subscription/services/billing_adapter.dart';
-import 'package:bitcoin_checker/features/subscription/services/billing_verification_client.dart';
-import 'package:bitcoin_checker/features/subscription/services/subscription_policy.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/subscription/models/subscription_tier.dart';
+import 'package:anipricealert/features/subscription/pages/subscription_plans_page.dart';
+import 'package:anipricealert/features/subscription/services/billing_adapter.dart';
+import 'package:anipricealert/features/subscription/services/billing_verification_client.dart';
+import 'package:anipricealert/features/subscription/services/subscription_policy.dart';
 
 class _InMemoryAuthStorage implements AuthSecureStorage {
   final Map<String, String> _data = {};
