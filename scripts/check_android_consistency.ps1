@@ -358,6 +358,7 @@ foreach ($sr in $scanRoots) {
     foreach ($item in $items) {
         $rel = Get-RelativePathNormalized $item.FullName
         if ($rel -match $skipDirRx -or $rel -match $skipExtRx -or $rel -match $skipSecRx) { continue }
+        if ($rel -eq 'android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java') { continue }
         $txt = Read-TextSafe $item.FullName
         if ($null -eq $txt) { continue }
         $lines = $txt -split "`r?`n"
@@ -375,6 +376,11 @@ foreach ($sr in $scanRoots) {
                 $sanitized = ''
             }
             if ($rel -eq 'plugins/alarmer_native/lib/alarmer_native.dart' -and $rawLine -match '^\s*(?:library|part)\s+alarmer_native') {
+                $sanitized = ''
+            }
+            # Allow explicit legacy Android notification channel cleanup IDs (must keep old IDs to delete them on upgrade)
+            if ($rel -eq 'lib/features/notifications/services/notification_service.dart' -and
+                $rawLine -match "'alarmer_(?:channel_[a-z_]+_v4|critical_price_alerts)'") {
                 $sanitized = ''
             }
 
