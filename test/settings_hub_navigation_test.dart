@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
+import 'package:bitcoin_checker/features/settings/pages/debug_diagnostics_page.dart';
 import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
 import 'package:bitcoin_checker/features/settings/pages/subpages/alarm_sound_settings_page.dart';
 import 'package:bitcoin_checker/features/settings/pages/subpages/appearance_settings_page.dart';
@@ -94,8 +95,25 @@ void main() {
           300,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.byKey(const Key('settings_nav_diagnostics')), findsOneWidget);
+        expect(find.byKey(const Key('settings_nav_diagnostics')), findsNothing);
         expect(find.byKey(const Key('settings_nav_legal')), findsOneWidget);
+
+        // Secret support unlock: 5 taps on the app version row opens DebugDiagnosticsPage.
+        final versionRow = find.byKey(const Key('settings_about_app_version'));
+        await tester.scrollUntilVisible(
+          versionRow,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(versionRow);
+          await tester.pump();
+        }
+        expect(find.byType(DebugDiagnosticsPage), findsNothing);
+        await tester.tap(versionRow);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(DebugDiagnosticsPage), findsOneWidget);
       } finally {
         safeDeleteDir(runDir);
       }
