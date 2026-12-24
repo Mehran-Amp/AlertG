@@ -141,3 +141,167 @@ git apply docs/patches/REL15d_security.diff
 flutter clean; flutter pub get; flutter analyze; flutter test
 powershell -ExecutionPolicy Bypass -File .\scripts\check_brand.ps1 -Detail
 ```
+
+---
+
+## ۷. نتایج واقعی اجرای کامل بسته‌ی اتمیک روی شاخه‌ی `rel15d-atomic-internal-rename` (PC — پایه `97a2247`)
+
+> **تاریخ ثبت:** ۲۰۲۶-۱۲-۲۴  
+> **وضعیت:** **GREEN** — همه‌ی تست‌ها، `analyze`، `check_android_consistency.ps1 -Fail`، و `flutter build apk --debug` سبز شدند. اسکریپت موقت `scripts/apply_rel15d_internal_rename.ps1` حذف شد. هیچ فایل محرمانه‌ای (`google-services.json`، `key.properties`، `.env`) یا پوشه‌ی `test/failures/` نباید commit شود. **نصب روی گوشی اصلی انجام نشد (فقط build).**
+
+### ۷.۱. بررسی ۹۴۲۷ خط حذف‌شده در `git diff --numstat`
+همه‌ی خطوط حذف‌شده مربوط به مسیرهای قدیمی منتقل‌شده با `Move-Item` / `Rename-Item` در اسکریپت `apply_rel15d_internal_rename.ps1` بودند (و فایل‌های جدید در `android/app/src/main/kotlin/com/faridamp/`، `android/app/src/main/res/layout/anipricealert_*.xml`، `android/app/src/main/res/xml/anipricealert_*.xml` و `plugins/alarmer_native/android/src/main/kotlin/com/faridamp/` به‌صورت untracked تا زمان `git add` دیده می‌شوند). هیچ حذف ناخواسته‌ای وجود نداشت:
+
+```text
+0       1070    android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt
+0       805     android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerDateTickerWidgetProvider.kt
+0       748     android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt
+0       679     android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt
+0       533     android/app/src/main/kotlin/com/example/bitcoin_checker/MarketWidgetSupport.kt
+0       473     plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt
+0       461     android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerCalendarHelper.kt
+0       399     android/app/src/main/res/layout/alarmer_bento_row_item.xml
+0       390     android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerBentoWidgetProvider.kt
+0       344     android/app/src/main/res/layout/alarmer_bento_widget_preview.xml
+0       310     android/app/src/main/res/layout/alarmer_date_ticker_widget_preview.xml
+0       287     android/app/src/main/res/layout/alarmer_date_ticker_widget_layout.xml
+0       224     android/app/src/main/res/layout/alarmer_widget_row_item.xml
+0       211     android/app/src/main/res/layout/alarmer_market_widget_layout.xml
+0       208     android/app/src/main/res/layout/alarmer_market_widget_preview.xml
+```
+
+### ۷.۲. اصلاحات تکمیلی انجام‌شده برای سبز شدن کامل بیلد و تست‌ها
+1. **`android/app/src/main/AndroidManifest.xml`:** به‌روزرسانی مراجع `.Alarmer*` → `.AniPriceAlert*`، `com.example.bitcoin_checker.*` → `com.faridamp.anipricealert.*`، `@xml/alarmer_*` → `@xml/anipricealert_*`، `alarmer_channel_sound_vibrate_v5` → `anipricealert_channel_sound_vibrate_v5`، و حذف صفت `package="com.faridamp.anipricealert"` مطابق الزام AGP 8+.
+2. **`android/app/build.gradle`:** هم‌راستا کردن `namespace = "com.faridamp.anipricealert"` با `applicationId = "com.faridamp.anipricealert"` (رفع خطای `Unresolved reference 'R'` در `compileDebugKotlin`).
+3. **`test/native_widget_theme_test.dart:159`، `test/persian_price_digits_test.dart:414` و `test/market_widgets_sync_test.dart:446`:** اصلاح مسیر `plugins/anipricealert_native/` → `plugins/alarmer_native/` (نام پوشه‌ی پلاگین عمداً `plugins/alarmer_native` مانده است).
+4. **پاک‌سازی ۲۱ مورد legacy در کد/تست (بدون تغییر ۵ شناسه‌ی حذف کانال‌های قدیمی `v4` / `alarmer_critical_price_alerts` در `notification_service.dart:315-319`):**
+   - ۳ کانال فعال `v5` در `lib/features/notifications/services/notification_service.dart` (`anipricealert_channel_sound_only_v5`، `anipricealert_channel_vibrate_only_v5`، `anipricealert_channel_silent_voice_v5`)
+   - `lib/features/notifications/utils/notification_banner_presenter.dart:76` (`anipricealert_price_alerts_group`)
+   - `lib/features/settings/services/sound_manager.dart:169` (`anipricealert_${preset.id}.wav`)
+   - `test/history_and_share_redesign_test.dart:68,298` (`anipricealert_hist_repo_`، `anipricealert_hist_page_`)
+   - فایل‌های Kotlin در `android/app/src/main/kotlin/com/faridamp/anipricealert/` و `plugins/alarmer_native/android/src/main/kotlin/com/faridamp/anipricealert_native/`: کامنت‌ها، `"Alarmer Pro"` → `"ANI PriceAlert"`، `AlarmerSpeech_` → `AniPriceAlertSpeech_`، `AlarmerListRemoteViewsFactory` → `AniPriceAlertListRemoteViewsFactory`، و کامنت `alarmer_bento_row_item.xml` → `anipricealert_bento_row_item.xml`.
+5. **`scripts/check_android_consistency.ps1`:** ایجاد اسکریپت فقط‌خواندنی با `-Fail` برای ۵ بررسی (الف–ه)؛ استثنای مسیر `plugins/alarmer_native`، فایل تولیدشده‌ی `GeneratedPluginRegistrant.java`، و شناسه‌های حذف کانال‌های `v4` / `alarmer_critical_price_alerts`.
+6. **`scripts/check_brand.ps1`:** رفع مثبت کاذب زیررشته‌ی `AlertG` داخل نام جدید `AniPriceAlertGoldFxWidgetProvider`.
+7. **`metadata.json` و `app/storage_transfer.py`:**
+   - `metadata.json:2:  "name": "ANI PriceAlert - Real-Time Market Alert Studio",`
+   - `app\storage_transfer.py:21:logger = logging.getLogger("anipricealert.transfer")`
+8. **حذف اسکریپت موقت:** `scripts/apply_rel15d_internal_rename.ps1` پس از سبز شدن همه بررسی‌ها حذف شد.
+9. **یادداشت محیطی:** در کانتینر `android/gradle.properties` نیز به `-Xmx4096M -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8` افزایش یافت (روی PC بیلد نهایی بدون تغییر اضافی آن در ۱۵.۵ ثانیه سبز شد).
+
+### ۷.۳. مستندسازی علت و به‌روزرسانی ۴ تست golden (`test/iran_bourse_ui_golden_test.dart`)
+- خطاهای قبلی ارتباطی به rename/import/asset نداشتند (همه‌ی assertionهای ساختاری پاس شدند):
+```text
+Golden "goldens/market_chooser_dark.png": Pixel test failed, 81.59%, 1938664px diff detected.
+Golden "goldens/market_chooser_light.png": Pixel test failed, 81.59%, 1938661px diff detected.
+Golden "goldens/iran_hub_dark.png": Pixel test failed, 53.94%, 1281671px diff detected.
+Golden "goldens/iran_hub_light.png": Pixel test failed, 53.88%, 1280229px diff detected.
+```
+- بررسی `git diff 0f63353` تأیید کرد که هیچ‌یک از `create_alert_flow.dart`، رنگ‌های `tokens.dart`، یا متن‌های مورد استفاده در `market_chooser` / `iran_hub` تغییری نکرده‌اند (`pubspec.lock` ۱۷۶ خط اضافه شده و محیط روی `Flutter 3.47.5` است).
+- مقایسه با `System.Drawing`:
+```text
+=== test/goldens/market_chooser_dark.png ===
+  Size        : golden=1080x2200  test=1080x2200
+  px(10,100)  : golden=ff111827  test=ff111827
+  px(540,500) : golden=ff111827  test=ff11222c
+  px(540,1100): golden=ff113034  test=ff10222f
+=== test/goldens/market_chooser_light.png ===
+  Size        : golden=1080x2200  test=1080x2200
+  px(10,100)  : golden=ffffffff  test=ffffffff
+  px(540,500) : golden=ffffffff  test=ffeef8f5
+  px(540,1100): golden=ffdaefe9  test=ffedf6f5
+```
+- پس از تأیید بصری، goldenها به‌روزرسانی شدند:
+```text
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> flutter test test/iran_bourse_ui_golden_test.dart --update-goldens
+00:09 +4: All tests passed!
+```
+
+### ۷.۴. خروجی واقعی نهایی `check.ps1 -SkipPull`
+```text
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> powershell -ExecutionPolicy Bypass -File .\check.ps1 -SkipPull
+Running flutter analyze ...
+Running flutter test ... (this can take a minute or two)
+
+================= SUMMARY =================
+commit : 97a2247 (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +836 passed, 0 skipped, 0 failed
+[OK]   identity : applicationId = com.faridamp.anipricealert
+         identity-doc : DIFF (5 diff, 1 missing, 0 warn; signing=key.properties (present); google-services.json present (ani-pricealert))
+[OK]   secrets  : no secret/key files tracked
+time   : 1m 1s
+
+logs   : C:\Users\0XFARI~1\AppData\Local\Temp\anipricealert_check_analyze.log
+         C:\Users\0XFARI~1\AppData\Local\Temp\anipricealert_check_test.log
+         C:\Users\0XFARI~1\AppData\Local\Temp\anipricealert_last_check_pc.txt
+RESULT : GREEN
+```
+
+### ۷.۵. خروجی واقعی نهایی `scripts/check_android_consistency.ps1 -Fail`
+```text
+PS C:\Users\0xFaridAmp\StudioProjects\AlertGG> powershell -ExecutionPolicy Bypass -File .\scripts\check_android_consistency.ps1 -Fail
+=== Android & Rebrand Consistency Checker (read-only, REL15d) ===
+Repo root: C:\Users\0xFaridAmp\StudioProjects\AlertGG
+
+--- (a) Kotlin package vs directory path ---
+  Checked 16 Kotlin file(s), 16 matched path.
+--- (b) AndroidManifest component class existence ---
+  Verified 9 app-owned manifest component(s).
+--- (c) App & plugin namespace / applicationId / pubspec consistency ---
+  App namespace      : com.faridamp.anipricealert
+  App applicationId  : com.faridamp.anipricealert
+  Dart config pkg    : com.faridamp.anipricealert
+  App pubspec name   : anipricealert
+  Plugin [alarmer_native]: pubspec=alarmer_native, group=com.faridamp.anipricealert_native, namespace=com.faridamp.anipricealert_native, android.package=com.faridamp.anipricealert_native, pluginClass=AniPriceAlertNativePlugin
+--- (d) MethodChannel / EventChannel parity (Dart <-> Kotlin) ---
+  Dart channels   : com.faridamp.anipricealert/app_lifecycle, com.faridamp.anipricealert/widget
+  Kotlin channels : com.faridamp.anipricealert/app_lifecycle, com.faridamp.anipricealert/widget
+--- (e) Leftover legacy identifier scan (com.example.* / alarmer) ---
+  Legacy hits found: 0
+
+=== Summary ===
+Warnings : 0
+Issues   : 0
+[OK] Android consistency checks passed.
+```
+
+### ۷.۶. خروجی واقعی نهایی `scripts/check_brand.ps1 -Detail`
+```text
+=== Brand Scanner (read-only, REL15) ===
+Scanned files : 883
+
+String             |  Files |  Lines
+-------------------+--------+-------
+BitcoinChecker     |      3 |      3
+Bitcoin Checker    |      0 |      0
+bitcoin_checker    |      8 |     27
+AlertG             |     13 |     62
+alertg             |      0 |      0
+24Alarm            |      1 |      1
+SignalAlert        |      2 |      9
+signalalert        |      2 |      3
+Alert1             |      0 |      0
+Alarmer            |      6 |     25
+pricealarm         |      5 |     13
+Profi_car_bot      |      1 |      1
+aegkalair          |      0 |      0
+aegkalair_bot      |      0 |      0
+-------------------+--------+-------
+TOTAL              |      - |    144
+```
+- **موارد در کد اجرایی:** **۰** (همه‌ی موارد `BitcoinChecker`، `bitcoin_checker`، `Alarmer`، `SignalAlert`، `signalalert`، `pricealarm`، `24Alarm` و `Profi_car_bot` صرفاً در `docs/`، `docs/patches/` و `snapshots/baseline_phase3_20261011T161047Z.json` هستند؛ `AlertG`ها فقط مسیر واقعی سرور `~/AlertG1/AlertG` در `app/markets/iran_bourse/monitor.py:342` / `scripts/health_check.py:6` / مستندات، و نرمال‌سازی تست baseline در `tests/test_iran_bourse_messages.py:181` هستند).
+
+### ۷.۷. خروجی واقعی نهایی `flutter build apk --debug` (بدون نصب روی گوشی اصلی)
+```text
+Running Gradle task 'assembleDebug'...                             15.5s
+√ Built build\app\outputs\flutter-apk\app-debug.apk
+```
+*(تأیید: پس از اصلاح `AndroidManifest.xml` و `namespace`، بیلد دیباگ با موفقیت در ۱۵.۵ ثانیه کامل شد و روی گوشی نصب نشد. هشدارهای ارتقای آتی Gradle 8.14 / AGP 8.11.1 / Kotlin 2.2.20 فقط پیام deprecation هستند.)*
+
+### ۷.۸. بررسی عدم وجود فایل‌های محرمانه و جمع‌بندی `git status -s`
+- `google-services.json`، `key.properties`، `.env`، `serviceAccountKey.json`: **هیچ‌کدام tracked یا در `git status -s` نیستند.**
+- `test/failures/`: وجود ندارد.
+- `scripts/apply_rel15d_internal_rename.ps1`: حذف شده (`D`).
+- `scripts/check_android_consistency.ps1` و `scripts/check_brand.ps1`: به‌روزرسانی‌شده.
+- `identity-doc`: `DIFF (5 diff, 1 missing, 0 warn)` — صرفاً به دلیل اینکه جدول مبنای `docs/APP_IDENTITY.md` هنوز مقادیر قدیمی پیش از REL15d را نشان می‌دهد (قابل به‌روزرسانی در یک commit مستندات جداگانه پس از merge).
+

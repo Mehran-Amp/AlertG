@@ -105,6 +105,8 @@ except ImportError:
 
 from app.markets.crypto_catalog import (
     SUPPORTED_CRYPTO_EXCHANGES,
+    get_supported_crypto_exchanges,
+    get_syncable_crypto_exchanges,
     get_exchange_adapter,
     get_catalog_path,
     load_exchange_catalog,
@@ -317,19 +319,22 @@ class TestCryptoCatalogBuilder(unittest.IsolatedAsyncioTestCase):
                 adapter.fetch_symbols = AsyncMock(return_value=(symbols, None, None))
             return adapter
 
+        expected_exchanges = get_syncable_crypto_exchanges()
         with patch("app.markets.crypto_catalog.get_exchange_adapter", side_effect=fake_get_adapter):
             report = await sync_all_crypto_catalogs(override_dir=self.test_dir)
 
-        self.assertEqual(report["total_exchanges"], 16)
-        self.assertEqual(report["success_count"], 15)
+        self.assertEqual(report["total_exchanges"], len(expected_exchanges))
+        self.assertEqual(report["success_count"], len(expected_exchanges) - 1)
 
         # LBank failed gracefully
         self.assertFalse(report["results"]["lbank"]["success"])
         self.assertEqual(report["results"]["lbank"]["error_code"], "RATE_LIMITED")
 
-        # Other 15 exchanges succeeded
-        for ex in ["binance", "mexc", "kucoin", "gateio", "okx", "kraken", "bybit", "bitget", "htx", "bingx", "xt", "toobit", "poloniex", "coinbase", "bitfinex"]:
-            self.assertTrue(report["results"][ex]["success"])
+        # All other syncable exchanges (global + iran_crypto) succeeded
+        for ex in expected_exchanges:
+            if ex == "lbank":
+                continue
+            self.assertTrue(report["results"][ex]["success"], f"Expected {ex} to succeed")
             self.assertEqual(report["results"][ex]["total_pairs"], 25)
 
 
@@ -428,6 +433,106 @@ class TestCryptoCatalogBuilder(unittest.IsolatedAsyncioTestCase):
             status_res = get_crypto_catalogs_status()
             self.assertIn("total_exchanges", status_res)
             self.assertEqual(status_res["total_exchanges"], 10)
+
+
+    async def test_13_sync_all_calls_all_syncable_exchanges(self):
+        """CAT-IRAN1 (a): sync_all_crypto_catalogs invokes every active global + iran_crypto exchange."""
+        called_exchanges = []
+        expected_syncable = get_syncable_crypto_exchanges()
+
+        def fake_get_adapter(ex_id):
+            called_exchanges.append(ex_id)
+            adapter = MagicMock()
+            adapter.display_name = ex_id.upper()
+            symbols = [
+                SymbolInfo(
+                    base=f"{ex_id.upper()}_{i}",
+                    quote="USDT",
+                    market_symbol=f"{ex_id.upper()}_{i}-USDT",
+                    is_active=True,
+                    is_etf=False,
+                    min_price=0.01,
+                    min_qty=1.0,
+                    raw={}
+                )
+                for i in range(25)
+            ]
+            adapter.fetch_symbols = AsyncMock(return_value=(symbols, None, None))
+            return adapter
+
+        with patch("app.markets.crypto_catalog.get_exchange_adapter", side_effect=fake_get_adapter):
+            report = await sync_all_crypto_catalogs(override_dir=self.test_dir)
+
+        self.assertEqual(set(called_exchanges), set(expected_syncable))
+        self.assertEqual(len(called_exchanges), len(expected_syncable))
+        self.assertEqual(report["total_exchanges"], len(expected_syncable))
+        self.assertEqual(report["success_count"], len(expected_syncable))
+        self.assertIn("tabdeal", report["results"])
+        self.assertIn("kifpool", report["results"])
+        self.assertTrue(report["results"]["tabdeal"]["success"])
+        self.assertTrue(report["results"]["kifpool"]["success"])
+
+    async def test_14_sync_all_tabdeal_failure_isolated(self):
+        """CAT-IRAN1 (b): exception/failure in tabdeal never blocks kifpool or global exchanges."""
+        expected_syncable = get_syncable_crypto_exchanges()
+
+        def fake_get_adapter(ex_id):
+            adapter = MagicMock()
+            adapter.display_name = ex_id.upper()
+            if ex_id == "tabdeal":
+                adapter.fetch_symbols = AsyncMock(side_effect=RuntimeError("Simulated tabdeal outage"))
+            else:
+                symbols = [
+                    SymbolInfo(
+                        base=f"{ex_id.upper()}_{i}",
+                        quote="USDT",
+                        market_symbol=f"{ex_id.upper()}_{i}-USDT",
+                        is_active=True,
+                        is_etf=False,
+                        min_price=0.01,
+                        min_qty=1.0,
+                        raw={}
+                    )
+                    for i in range(25)
+                ]
+                adapter.fetch_symbols = AsyncMock(return_value=(symbols, None, None))
+            return adapter
+
+        with patch("app.markets.crypto_catalog.get_exchange_adapter", side_effect=fake_get_adapter):
+            report = await sync_all_crypto_catalogs(override_dir=self.test_dir)
+
+        self.assertEqual(report["total_exchanges"], len(expected_syncable))
+        self.assertEqual(report["success_count"], len(expected_syncable) - 1)
+        self.assertFalse(report["results"]["tabdeal"]["success"])
+        self.assertEqual(report["results"]["tabdeal"]["error_code"], "INTERNAL_ERROR")
+        for ex in expected_syncable:
+            if ex == "tabdeal":
+                continue
+            self.assertTrue(report["results"][ex]["success"], f"Expected {ex} to succeed despite tabdeal failure")
+        self.assertTrue(report["results"]["kifpool"]["success"])
+
+    def test_15_supported_crypto_exchanges_excludes_iran_crypto(self):
+        """CAT-IRAN1 (c): get_supported_crypto_exchanges() and SUPPORTED_CRYPTO_EXCHANGES stay global-only (16)."""
+        from app.markets.crypto_registry import _CRYPTO_EXCHANGES
+
+        global_expected = [
+            e.id for e in _CRYPTO_EXCHANGES.values()
+            if e.status == "active" and e.category != "iran_crypto"
+        ]
+        iran_expected = [
+            e.id for e in _CRYPTO_EXCHANGES.values()
+            if e.status == "active" and e.category == "iran_crypto"
+        ]
+        supported = get_supported_crypto_exchanges()
+        syncable = get_syncable_crypto_exchanges()
+
+        self.assertEqual(len(supported), 16)
+        self.assertEqual(supported, global_expected)
+        self.assertEqual(SUPPORTED_CRYPTO_EXCHANGES, global_expected)
+        for iran_ex in iran_expected:
+            self.assertNotIn(iran_ex, supported)
+            self.assertIn(iran_ex, syncable)
+        self.assertEqual(len(syncable), len(global_expected) + len(iran_expected))
 
 
 if __name__ == '__main__':

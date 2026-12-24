@@ -58,6 +58,17 @@ SUPPORTED_CRYPTO_EXCHANGES = get_supported_crypto_exchanges()
 DEFAULT_SYNC_HOURS = 2
 
 
+def get_syncable_crypto_exchanges() -> List[str]:
+    """Returns dynamic list of all active syncable crypto exchange IDs (global + iran_crypto)."""
+    from app.markets.crypto_registry import _CRYPTO_EXCHANGES
+    global_ids = get_supported_crypto_exchanges()
+    iran_ids = [
+        e.id for e in _CRYPTO_EXCHANGES.values()
+        if e.status == 'active' and e.category == 'iran_crypto'
+    ]
+    return global_ids + iran_ids
+
+
 class CryptoCatalogSafetyError(Exception):
     """Raised when an incoming catalog fails safety ceiling checks."""
     pass
@@ -475,12 +486,12 @@ async def sync_all_crypto_catalogs(
     override_dir: Optional[str] = None
 ) -> Dict[str, Any]:
     """
-    Synchronizes symbol catalogs for all supported active crypto exchanges.
+    Synchronizes symbol catalogs for all active syncable crypto exchanges (global + iran_crypto).
     Strict failure isolation: an exception or error in one exchange NEVER impedes others.
     """
     results: Dict[str, Any] = {}
     success_count = 0
-    supported = get_supported_crypto_exchanges()
+    syncable = get_syncable_crypto_exchanges()
 
     own_client = False
     if client is None:
@@ -488,7 +499,7 @@ async def sync_all_crypto_catalogs(
         own_client = True
 
     try:
-        for ex_id in supported:
+        for ex_id in syncable:
             try:
                 res = await sync_exchange_catalog(
                     ex_id,
@@ -517,7 +528,7 @@ async def sync_all_crypto_catalogs(
 
         return {
             "timestamp": int(time.time()),
-            "total_exchanges": len(supported),
+            "total_exchanges": len(syncable),
             "success_count": success_count,
             "results": results
         }
