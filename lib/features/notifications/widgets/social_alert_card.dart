@@ -23,7 +23,7 @@ enum ShareCardTheme { dark, light, accent }
 
 /// Cohesive, multi-market Visual Share Card aligned with the redesigned History & Watchlist cards.
 /// Supports 1:1 Post (440x440) and 9:16 Story (360x640), Dark/Light/Gradient themes,
-/// Persian (RTL + Jalali + Rial/Toman) & English (LTR) layouts, and zero-overflow virtual scaling.
+/// full localization matching the active app language (RTL/LTR), and zero-overflow virtual scaling.
 class SocialAlertCard extends StatelessWidget {
   final NotificationLog log;
   final GlobalKey? repaintKey;
@@ -51,7 +51,6 @@ class SocialAlertCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = HistoryLogPresenter.present(log, lang: cardLang);
-    final isFa = cardLang == 'fa';
     final isRtl = AppStrings.isRtl(cardLang);
     final isStory = ratio == ShareCardRatio.story;
 
@@ -218,7 +217,7 @@ class SocialAlertCard extends StatelessWidget {
                                         borderRadius: BorderRadius.circular(5),
                                       ),
                                       child: Text(
-                                        isFa ? 'رادار قیمت' : 'PRICE RADAR',
+                                        AppStrings.get('share_card_radar_badge', cardLang),
                                         style: TextStyle(
                                           color: palette.textSecondary,
                                           fontSize: 8.5,
@@ -251,7 +250,7 @@ class SocialAlertCard extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  isFa ? 'هشدار لحظه‌ای' : 'LIVE ALERT',
+                                  AppStrings.get('share_card_live_alert', cardLang),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 9,
@@ -520,9 +519,7 @@ class SocialAlertCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                isFa
-                                    ? 'هشدار لحظه‌ای ارز دیجیتال، بورس ایران، طلا و بازارهای جهانی'
-                                    : 'Instant multi-market alerts for crypto, stocks, bourse, gold & forex.',
+                                AppStrings.get('share_card_promo_tagline', cardLang),
                                 maxLines: isStory ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -550,15 +547,13 @@ class SocialAlertCard extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  isFa
-                                      ? 'دریافت هشدارها در موبایل و ربات تلگرام:'
-                                      : 'Get Instant Alerts on Mobile & Telegram Bot:',
+                                  AppStrings.get('share_card_download_cta', cardLang),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 9,
-                                    fontWeight: FontWeight.w700,
-                                    color: palette.textSecondary,
+                                    fontWeight: FontWeight.w800,
+                                    color: palette.textPrimary,
                                   ),
                                 ),
                               ),
@@ -571,7 +566,7 @@ class SocialAlertCard extends StatelessWidget {
                                 child: _buildFooterPill(
                                   icon: Icons.play_arrow_rounded,
                                   iconColor: const Color(0xFF10B981),
-                                  label: 'Google Play',
+                                  label: AppStrings.get('store_name_googleplay', cardLang),
                                   palette: palette,
                                 ),
                               ),
@@ -580,7 +575,7 @@ class SocialAlertCard extends StatelessWidget {
                                 child: _buildFooterPill(
                                   icon: Icons.apple_rounded,
                                   iconColor: palette.textPrimary,
-                                  label: 'App Store',
+                                  label: AppStrings.get('store_name_appstore', cardLang),
                                   palette: palette,
                                 ),
                               ),
@@ -605,6 +600,7 @@ class SocialAlertCard extends StatelessWidget {
                                           fit: BoxFit.scaleDown,
                                           child: Text(
                                             AppConfig.telegramBotUsername,
+                                            textDirection: TextDirection.ltr,
                                             maxLines: 1,
                                             style: TextStyle(
                                               fontSize: 9,
@@ -650,7 +646,7 @@ class SocialAlertCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    isFa ? 'پایش بدون تأخیر' : 'Zero Delay Engine',
+                                    AppStrings.get('share_card_engine_badge', cardLang),
                                     style: TextStyle(
                                       fontSize: 8.5,
                                       fontWeight: FontWeight.w800,
@@ -936,8 +932,8 @@ class _CardPalette {
 }
 
 /// Opens the Visual Share Card Studio bottom sheet with 1:1 / 9:16 ratio selector,
-/// Dark / Light / Gradient themes, FA / EN card language switch, privacy toggles,
-/// HD PNG export, and Copy Caption action.
+/// Dark / Light / Gradient themes, privacy toggles, HD PNG export, and Copy Caption action.
+/// The card language always follows the app's selected language.
 void showSocialShareSheet(BuildContext context, NotificationLog log) {
   SettingsService? settingsService;
   try {
@@ -945,7 +941,6 @@ void showSocialShareSheet(BuildContext context, NotificationLog log) {
   } catch (_) {}
   final settings = settingsService?.settings ?? const AppSettings();
   final uiLang = settings.language;
-  final initialCardLang = uiLang == 'fa' ? 'fa' : 'en';
   final isUiDark = Theme.of(context).brightness == Brightness.dark;
 
   showModalBottomSheet(
@@ -957,7 +952,6 @@ void showSocialShareSheet(BuildContext context, NotificationLog log) {
       child: _VisualShareStudioSheet(
         log: log,
         uiLang: uiLang,
-        initialCardLang: initialCardLang,
         initialTheme: isUiDark ? ShareCardTheme.dark : ShareCardTheme.light,
         calendarPref: settings.notificationCalendar,
         hijriOffsetDays: settings.hijriOffsetDays,
@@ -969,7 +963,6 @@ void showSocialShareSheet(BuildContext context, NotificationLog log) {
 class _VisualShareStudioSheet extends StatefulWidget {
   final NotificationLog log;
   final String uiLang;
-  final String initialCardLang;
   final ShareCardTheme initialTheme;
   final String calendarPref;
   final int hijriOffsetDays;
@@ -977,7 +970,6 @@ class _VisualShareStudioSheet extends StatefulWidget {
   const _VisualShareStudioSheet({
     required this.log,
     required this.uiLang,
-    required this.initialCardLang,
     required this.initialTheme,
     required this.calendarPref,
     required this.hijriOffsetDays,
@@ -991,7 +983,6 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
   final GlobalKey _repaintKey = GlobalKey();
   late ShareCardRatio _ratio = ShareCardRatio.square;
   late ShareCardTheme _cardTheme = widget.initialTheme;
-  late String _cardLang = widget.initialCardLang;
   bool _showNote = true;
   bool _showReference = true;
   bool _isExporting = false;
@@ -1001,7 +992,7 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final uiLang = widget.uiLang;
-    final vm = HistoryLogPresenter.present(widget.log, lang: _cardLang);
+    final vm = HistoryLogPresenter.present(widget.log, lang: uiLang);
     final hasRef = vm.formattedPreviousPrice != null ||
         vm.formattedTargetText != null ||
         (vm.formattedVolumeText != null &&
@@ -1091,7 +1082,7 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
                         repaintKey: _repaintKey,
                         ratio: _ratio,
                         cardTheme: _cardTheme,
-                        cardLang: _cardLang,
+                        cardLang: uiLang,
                         showNote: _showNote,
                         showReference: _showReference,
                         calendarPref: widget.calendarPref,
@@ -1102,65 +1093,36 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
                 ),
                 const SizedBox(height: 14),
 
-                // Ratio & Card Language Switch Row
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: SegmentedButton<ShareCardRatio>(
-                        key: const Key('share_studio_ratio_segment'),
-                        showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                        ),
-                        segments: [
-                          ButtonSegment(
-                            value: ShareCardRatio.square,
-                            label: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(AppStrings.get('share_ratio_square', uiLang)),
-                            ),
-                          ),
-                          ButtonSegment(
-                            value: ShareCardRatio.story,
-                            label: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(AppStrings.get('share_ratio_story', uiLang)),
-                            ),
-                          ),
-                        ],
-                        selected: {_ratio},
-                        onSelectionChanged: (sel) => setState(() => _ratio = sel.first),
-                      ),
+                // Aspect Ratio Selector
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ShareCardRatio>(
+                    key: const Key('share_studio_ratio_segment'),
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: SegmentedButton<String>(
-                        key: const Key('share_studio_lang_segment'),
-                        showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    segments: [
+                      ButtonSegment(
+                        value: ShareCardRatio.square,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(AppStrings.get('share_ratio_square', uiLang)),
                         ),
-                        segments: const [
-                          ButtonSegment(
-                            value: 'fa',
-                            label: FittedBox(fit: BoxFit.scaleDown, child: Text('فارسی')),
-                          ),
-                          ButtonSegment(
-                            value: 'en',
-                            label: FittedBox(fit: BoxFit.scaleDown, child: Text('EN')),
-                          ),
-                        ],
-                        selected: {_cardLang},
-                        onSelectionChanged: (sel) => setState(() => _cardLang = sel.first),
                       ),
-                    ),
-                  ],
+                      ButtonSegment(
+                        value: ShareCardRatio.story,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(AppStrings.get('share_ratio_story', uiLang)),
+                        ),
+                      ),
+                    ],
+                    selected: {_ratio},
+                    onSelectionChanged: (sel) => setState(() => _ratio = sel.first),
+                  ),
                 ),
                 const SizedBox(height: 10),
 
@@ -1246,7 +1208,7 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
                         onPressed: () {
                           final caption = HistoryLogPresenter.buildShareCaption(
                             vm,
-                            cardLang: _cardLang,
+                            cardLang: uiLang,
                             includeNote: _showNote,
                             includeReference: _showReference,
                             calendarPref: widget.calendarPref,
@@ -1309,7 +1271,7 @@ class _VisualShareStudioSheetState extends State<_VisualShareStudioSheet> {
 
       final shareText = HistoryLogPresenter.buildShareCaption(
         vm,
-        cardLang: _cardLang,
+        cardLang: widget.uiLang,
         includeNote: _showNote,
         includeReference: _showReference,
         calendarPref: widget.calendarPref,

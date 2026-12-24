@@ -1032,7 +1032,7 @@ class HistoryLogPresenter {
         lines.add('📝 ${vm.cleanedNote}');
       }
       lines.add('🕒 $stamp');
-      lines.add('⚡ ربات تلگرام: ${AppConfig.telegramBotUsername}');
+      lines.add('⚡ اپ ANI PriceAlert | ربات تلگرام: ${AppConfig.telegramBotUsername}');
     } else {
       lines.add('🔔 ${vm.primarySymbol} Alert (${vm.exchangeLabel})');
       lines.add('📌 ${vm.conditionHeadline}');
@@ -1050,7 +1050,7 @@ class HistoryLogPresenter {
         lines.add('📝 ${vm.cleanedNote}');
       }
       lines.add('🕒 $stamp');
-      lines.add('⚡ Instant Alerts via Telegram: ${AppConfig.telegramBotUsername}');
+      lines.add('⚡ ANI PriceAlert App | Telegram Bot: ${AppConfig.telegramBotUsername}');
     }
 
     return lines.join('\n');

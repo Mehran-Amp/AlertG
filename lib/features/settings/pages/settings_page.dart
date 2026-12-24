@@ -63,7 +63,41 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  static const int _diagnosticsTapTarget = 5;
   bool _isBatteryExempt = false;
+  int _versionTapCount = 0;
+  DateTime? _lastVersionTapAt;
+
+  void _handleVersionRowTap({
+    required BuildContext context,
+    required String lang,
+    required bool hasUpdate,
+    required bool isForceUpdate,
+  }) {
+    if (hasUpdate) {
+      AppUpdateBottomSheet.show(
+        context,
+        lang: lang,
+        isForceUpdate: isForceUpdate,
+      );
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastVersionTapAt == null ||
+        now.difference(_lastVersionTapAt!) > const Duration(seconds: 2)) {
+      _versionTapCount = 1;
+    } else {
+      _versionTapCount++;
+    }
+    _lastVersionTapAt = now;
+    if (_versionTapCount >= _diagnosticsTapTarget) {
+      _versionTapCount = 0;
+      _lastVersionTapAt = null;
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const DebugDiagnosticsPage()),
+      );
+    }
+  }
 
   final List<Map<String, String>> _supportedLanguages = const [
     {'code': 'fa', 'name': 'Persian', 'native': 'فارسی', 'flag': '🇮🇷'},
@@ -1593,20 +1627,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     onTap: () => AppUpdateService.instance.shareApp(lang: lang),
                   ),
                   SettingsNavRow(
-                    key: const Key('settings_nav_diagnostics'),
-                    icon: Icons.health_and_safety_rounded,
-                    iconColor: theme.colorScheme.primary,
-                    title: AppStrings.get('settings_row_diagnostics_title', lang),
-                    subtitle: (lang == 'fa' || lang == 'ar' || lang == 'ckb')
-                        ? 'بررسی سلامت سیستم، تحویل اعلان‌ها، نبض سلامت و تست سخت‌افزار'
-                        : 'System checks, notification delivery health, heartbeat & hardware tests',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const DebugDiagnosticsPage()),
-                      );
-                    },
-                  ),
-                  SettingsNavRow(
                     key: const Key('settings_nav_legal'),
                     icon: Icons.gavel_rounded,
                     iconColor: Colors.amber,
@@ -1689,15 +1709,12 @@ class _SettingsPageState extends State<SettingsPage> {
                               )
                             : null,
                         showChevron: hasUpdate,
-                        onTap: () {
-                          if (hasUpdate) {
-                            AppUpdateBottomSheet.show(
-                              context,
-                              lang: lang,
-                              isForceUpdate: isForce,
-                            );
-                          }
-                        },
+                        onTap: () => _handleVersionRowTap(
+                          context: context,
+                          lang: lang,
+                          hasUpdate: hasUpdate,
+                          isForceUpdate: isForce,
+                        ),
                       );
                     },
                   ),
