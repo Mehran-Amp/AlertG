@@ -174,6 +174,11 @@ def _load_head_telegram():
     spec = importlib.util.spec_from_loader("telegram_head", loader=None)
     mod = importlib.util.module_from_spec(spec)
     exec(compile(src, "telegram_head.py", "exec"), mod.__dict__)
+    # Brand rename (REL15): the pinned baseline predates "ANI PriceAlert"; normalise its brand text only.
+    for _name in ("format_alert_registered_telegram_msg", "format_telegram_history_card"):
+        _fn = getattr(mod, _name, None)
+        if _fn is not None:
+            setattr(mod, _name, (lambda f: (lambda *a, **k: f(*a, **k).replace("AlertG", "ANI PriceAlert")))(_fn))
     return mod
 
 

@@ -367,6 +367,97 @@ class PersistentNotificationText {
     return '$datePart \u00b7 $streamPart';
   }
 
+  /// Ultra-minimal status + date title for the 2-line persistent notification (ID 777):
+  ///   online:  `🟢 جمعه · ۱۵ آبان ۱۴۰۵`
+  ///   offline: `🟠 جمعه · ۱۵ آبان ۱۴۰۵`
+  ///   silent:  `🌙 جمعه · ۱۵ آبان ۱۴۰۵`
+  static String compactStatusTitle(
+    DateTime now, {
+    required NotificationCalendar calendar,
+    required String lang,
+    required bool isFromServer,
+    bool isSilentMode = false,
+    int hijriOffsetDays = 0,
+    bool? persianDigits,
+  }) {
+    final String indicator = isSilentMode
+        ? '🌙'
+        : (isFromServer ? '🟢' : '🟠');
+    final datePart = localizedDateLine(
+      now,
+      calendar: calendar,
+      lang: lang,
+      hijriOffsetDays: hijriOffsetDays,
+      persianDigits: persianDigits,
+    );
+    return '$indicator $datePart';
+  }
+
+  /// Short count/status badge placed in the notification header (`subText`)
+  /// beside the app name so the card stays 2-line with no third body line
+  /// and never truncates across all 10 supported languages.
+  static String compactHeaderBadge({
+    required String lang,
+    int? activeAlertCount,
+    bool? persianDigits,
+  }) {
+    final code = lang.trim().toLowerCase();
+    final isFa = code == 'fa';
+    final useFaDigits = persianDigits ?? isFa;
+    final count = activeAlertCount ?? 0;
+    final countStr = useFaDigits ? _toPersianDigits('$count') : '$count';
+
+    if (count <= 0) {
+      switch (code) {
+        case 'fa':
+          return 'آماده';
+        case 'ar':
+          return 'جاهز';
+        case 'ckb':
+          return 'ئامادە';
+        case 'tr':
+          return 'Hazır';
+        case 'de':
+          return 'Bereit';
+        case 'fr':
+          return 'Prêt';
+        case 'es':
+          return 'Listo';
+        case 'ru':
+          return 'Готов';
+        case 'zh':
+          return '就绪';
+        case 'en':
+        default:
+          return 'Ready';
+      }
+    }
+
+    switch (code) {
+      case 'fa':
+        return '$countStr آلارم';
+      case 'ar':
+        return '$countStr تنبيه';
+      case 'ckb':
+        return '$countStr ئاگاداری';
+      case 'tr':
+        return '$countStr alarm';
+      case 'de':
+        return '$countStr ${count == 1 ? 'Alarm' : 'Alarme'}';
+      case 'fr':
+        return '$countStr ${count == 1 ? 'alerte' : 'alertes'}';
+      case 'es':
+        return '$countStr ${count == 1 ? 'alerta' : 'alertas'}';
+      case 'ru':
+        return '$countStr алерт.';
+      case 'zh':
+        return '$countStr 提醒';
+      case 'en':
+      default:
+        return '$countStr ${count == 1 ? 'alert' : 'alerts'}';
+    }
+  }
+
   // ---------------------------------------------------------------- tables
 
   static const List<String> _weekdaysEn = [

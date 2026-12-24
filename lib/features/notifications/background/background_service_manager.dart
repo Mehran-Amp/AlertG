@@ -42,17 +42,20 @@ class BackgroundServiceManager {
   static bool _isSilentMode = false;
   static ServiceInstance? _currentServiceInstance;
 
-  /// Posts a sleek, minimal Android 14+ ongoing status pill notification on ID 777
-  /// (no elapsed-time counter, silent, emerald/amber status tint, compact header date).
+  /// Posts a sleek, minimal 2-line Android 14+ ongoing status pill notification on ID 777
+  /// (header: app name + short alert count badge; title: status dot + date; no 3rd body line).
   static void _postMinimalForegroundPill({
     required String titleText,
-    required String contentText,
     required String subText,
     required bool isSilentMode,
+    required bool isFromServer,
   }) {
     if (kIsWeb) return;
     try {
       final plugin = FlutterLocalNotificationsPlugin();
+      final Color accentColor = isSilentMode
+          ? const Color(0xFFF59E0B)
+          : (isFromServer ? const Color(0xFF10B981) : const Color(0xFFF97316));
       final androidDetails = AndroidNotificationDetails(
         notificationChannelId,
         'ANI PriceAlert Service',
@@ -69,21 +72,21 @@ class BackgroundServiceManager {
         onlyAlertOnce: true,
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.service,
-        color: isSilentMode ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
+        color: accentColor,
         subText: subText,
       );
       plugin
           .show(
             notificationId,
             titleText,
-            contentText,
+            null,
             NotificationDetails(android: androidDetails),
           )
           .ignore();
     } catch (_) {}
   }
 
-  /// Applies the permanent notification (777) using the modern minimal pill layout
+  /// Applies the permanent notification (777) using the ultra-minimal 2-line layout
   /// in the user's selected app language and calendar.
   /// The 10-second service tick and settings listeners call this so language,
   /// active alert count, silent mode, and midnight date rollovers stay in sync.
@@ -109,25 +112,18 @@ class BackgroundServiceManager {
 
     final now = DateTime.now();
     final calendar = PersistentNotificationText.resolveCalendar(_calendarPref, _lastLang);
-    final titleText = PersistentNotificationText.minimalPillTitle(
-      lang: _lastLang,
-      activeAlertCount: _activeAlertCount,
-      isSilentMode: _isSilentMode,
-      persianDigits: _persianDigits,
-    );
-    final contentText = PersistentNotificationText.minimalPillSubtitle(
+    final titleText = PersistentNotificationText.compactStatusTitle(
       now,
       calendar: calendar,
       lang: _lastLang,
       isFromServer: isFromServer,
+      isSilentMode: _isSilentMode,
       hijriOffsetDays: _hijriOffset,
       persianDigits: _persianDigits,
     );
-    final dateHeader = PersistentNotificationText.localizedDateLine(
-      now,
-      calendar: calendar,
+    final headerBadge = PersistentNotificationText.compactHeaderBadge(
       lang: _lastLang,
-      hijriOffsetDays: _hijriOffset,
+      activeAlertCount: _activeAlertCount,
       persianDigits: _persianDigits,
     );
 
@@ -136,17 +132,17 @@ class BackgroundServiceManager {
       try {
         service.setForegroundNotificationInfo(
           title: titleText,
-          content: contentText,
+          content: '',
         );
         _postMinimalForegroundPill(
           titleText: titleText,
-          contentText: contentText,
-          subText: dateHeader,
+          subText: headerBadge,
           isSilentMode: _isSilentMode,
+          isFromServer: isFromServer,
         );
         ServiceLogger.log(
           'bg.notification',
-          'notification 777 minimal pill applied: lang=$_lastLang, isFromServer=$isFromServer, title="$titleText", text="$contentText"',
+          'notification 777 minimal 2-line applied: lang=$_lastLang, isFromServer=$isFromServer, badge="$headerBadge", title="$titleText"',
         ).ignore();
       } catch (e, st) {
         ServiceLogger.logError('applyNotificationInfo', e, st).ignore();
@@ -155,9 +151,9 @@ class BackgroundServiceManager {
       // Also update notification 777 directly from UI isolate so language/calendar changes reflect instantaneously
       _postMinimalForegroundPill(
         titleText: titleText,
-        contentText: contentText,
-        subText: dateHeader,
+        subText: headerBadge,
         isSilentMode: _isSilentMode,
+        isFromServer: isFromServer,
       );
     }
   }
@@ -394,15 +390,13 @@ class BackgroundServiceManager {
             notificationChannelId: notificationChannelId,
             // Replaced within moments by _applyNotificationInfo() once the
             // service isolate starts (no disk I/O is allowed before that).
-            initialNotificationTitle: PersistentNotificationText.title(
+            initialNotificationTitle: PersistentNotificationText.compactStatusTitle(
               DateTime.now(),
               calendar: NotificationCalendar.gregorian,
               lang: 'en',
-            ),
-            initialNotificationContent: PersistentNotificationText.statusLine(
               isFromServer: false,
-              lang: 'en',
             ),
+            initialNotificationContent: '',
             foregroundServiceNotificationId: notificationId,
           ),
           iosConfiguration: IosConfiguration(

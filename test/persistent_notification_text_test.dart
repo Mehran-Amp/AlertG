@@ -171,5 +171,75 @@ void main() {
       );
       expect(subEn, 'Friday \u00b7 6 Nov 2026 \u00b7 Cloud stream active');
     });
+
+    test('compactStatusTitle and compactHeaderBadge format ultra-minimal 2-line notification across all 10 locales', () {
+      expect(
+        PersistentNotificationText.compactStatusTitle(
+          friday,
+          calendar: NotificationCalendar.jalali,
+          lang: 'fa',
+          isFromServer: true,
+        ),
+        '🟢 جمعه \u00b7 ۱۵ آبان ۱۴۰۵',
+      );
+      expect(
+        PersistentNotificationText.compactStatusTitle(
+          friday,
+          calendar: NotificationCalendar.jalali,
+          lang: 'fa',
+          isFromServer: false,
+        ),
+        '🟠 جمعه \u00b7 ۱۵ آبان ۱۴۰۵',
+      );
+      expect(
+        PersistentNotificationText.compactStatusTitle(
+          friday,
+          calendar: NotificationCalendar.jalali,
+          lang: 'fa',
+          isFromServer: true,
+          isSilentMode: true,
+        ),
+        '🌙 جمعه \u00b7 ۱۵ آبان ۱۴۰۵',
+      );
+      expect(
+        PersistentNotificationText.compactStatusTitle(
+          friday,
+          calendar: NotificationCalendar.gregorian,
+          lang: 'en',
+          isFromServer: true,
+        ),
+        '🟢 Friday \u00b7 6 Nov 2026',
+      );
+
+      expect(
+        PersistentNotificationText.compactHeaderBadge(lang: 'fa', activeAlertCount: 2),
+        '۲ آلارم',
+      );
+      expect(
+        PersistentNotificationText.compactHeaderBadge(lang: 'fa', activeAlertCount: 0),
+        'آماده',
+      );
+      expect(
+        PersistentNotificationText.compactHeaderBadge(lang: 'en', activeAlertCount: 1),
+        '1 alert',
+      );
+      expect(
+        PersistentNotificationText.compactHeaderBadge(lang: 'en', activeAlertCount: 3),
+        '3 alerts',
+      );
+      for (final code in const ['fa', 'en', 'ckb', 'ar', 'tr', 'de', 'es', 'fr', 'ru', 'zh']) {
+        final active = PersistentNotificationText.compactHeaderBadge(
+          lang: code,
+          activeAlertCount: 2,
+        );
+        final idle = PersistentNotificationText.compactHeaderBadge(
+          lang: code,
+          activeAlertCount: 0,
+        );
+        expect(active.trim().isNotEmpty, isTrue);
+        expect(idle.trim().isNotEmpty, isTrue);
+        expect(active.length, lessThanOrEqualTo(16));
+      }
+    });
   });
 }

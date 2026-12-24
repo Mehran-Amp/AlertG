@@ -12,7 +12,7 @@ from app.config import (
 import app.accounts as accounts
 import app.config as config
 
-logger = logging.getLogger("signalalert.security")
+logger = logging.getLogger("anipricealert.security")
 
 def _key_matches(provided: Optional[str], expected: str) -> bool:
     return bool(provided) and bool(expected) and hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
