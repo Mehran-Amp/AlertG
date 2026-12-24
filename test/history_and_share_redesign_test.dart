@@ -287,6 +287,29 @@ void main() {
             expect(tester.takeException(), isNull, reason: 'Failed on $ratio / $theme / $lang');
             expect(find.text('@ANIPriceAlert_bot'), findsOneWidget);
             expect(find.text('فولاد'), findsAtLeastNWidgets(1));
+            expect(
+              find.text(AppStrings.get('share_card_download_cta', lang)),
+              findsOneWidget,
+            );
+            expect(
+              find.text(AppStrings.get('store_name_googleplay', lang)),
+              findsOneWidget,
+            );
+            expect(
+              find.text(AppStrings.get('store_name_appstore', lang)),
+              findsOneWidget,
+            );
+            expect(
+              find.text(AppStrings.get('share_card_live_alert', lang)),
+              findsOneWidget,
+            );
+            if (lang == 'fa') {
+              expect(find.text('PRICE RADAR'), findsNothing);
+              expect(find.text('LIVE ALERT'), findsNothing);
+              expect(find.text('Zero Delay Engine'), findsNothing);
+              expect(find.text('Google Play'), findsNothing);
+              expect(find.text('App Store'), findsNothing);
+            }
           }
         }
       }
@@ -387,6 +410,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
       expect(find.text(AppStrings.get('share_studio_title', 'fa')), findsOneWidget);
+      expect(find.byKey(const Key('share_studio_lang_segment')), findsNothing);
+      expect(find.textContaining('ANI PriceAlert'), findsWidgets);
       expect(find.text('@ANIPriceAlert_bot'), findsOneWidget);
     });
 
