@@ -219,7 +219,7 @@ class NotificationService implements NotificationServiceInterface {
   Future<void> initializeLight() async {
     if (_initialized) return;
     const initSettings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_notification'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
