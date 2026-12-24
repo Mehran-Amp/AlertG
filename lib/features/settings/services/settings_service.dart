@@ -309,8 +309,53 @@ class SettingsService extends ChangeNotifier {
     await update(_settings.copyWith(ttsEnabled: val));
   }
 
-  Future<void> setSoundName(String soundId) async {
-    await update(_settings.copyWith(soundName: soundId));
+  Future<void> setSoundName(String soundId, {String? displayName}) async {
+    await update(_settings.copyWith(
+      soundName: soundId,
+      soundDisplayName: displayName,
+    ));
+  }
+
+  Future<bool> addCustomSound(CustomAlarmSound sound, {int maxCount = 5}) async {
+    final existing = List<CustomAlarmSound>.from(_settings.customSounds);
+    final idx = existing.indexWhere((c) => c.id == sound.id || c.path == sound.path);
+    if (idx >= 0) {
+      existing[idx] = sound;
+    } else {
+      if (existing.length >= maxCount) return false;
+      existing.add(sound);
+    }
+    await update(_settings.copyWith(
+      customSounds: existing,
+      soundName: sound.id,
+      soundDisplayName: sound.name,
+    ));
+    return true;
+  }
+
+  Future<void> renameCustomSound(String soundId, String newName) async {
+    final clean = newName.trim();
+    if (clean.isEmpty) return;
+    final updated = _settings.customSounds
+        .map((c) => c.id == soundId ? c.copyWith(name: clean) : c)
+        .toList(growable: false);
+    await update(_settings.copyWith(
+      customSounds: updated,
+      soundDisplayName:
+          _settings.soundName == soundId ? clean : _settings.soundDisplayName,
+    ));
+  }
+
+  Future<void> removeCustomSound(String soundId) async {
+    final updated = _settings.customSounds
+        .where((c) => c.id != soundId)
+        .toList(growable: false);
+    final isCurrent = _settings.soundName == soundId;
+    await update(_settings.copyWith(
+      customSounds: updated,
+      soundName: isCurrent ? 'alarm_siren' : _settings.soundName,
+      soundDisplayName: isCurrent ? null : _settings.soundDisplayName,
+    ));
   }
 
   Future<void> setAlarmVolume(double volume) async {

@@ -16,6 +16,66 @@ enum AppThemePalette {
   lightSapphire,
 }
 
+class CustomAlarmSound {
+  final String id;
+  final String name;
+  final String path;
+  final int sizeBytes;
+
+  const CustomAlarmSound({
+    required this.id,
+    required this.name,
+    required this.path,
+    this.sizeBytes = 0,
+  });
+
+  CustomAlarmSound copyWith({
+    String? id,
+    String? name,
+    String? path,
+    int? sizeBytes,
+  }) {
+    return CustomAlarmSound(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      path: path ?? this.path,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'path': path,
+        'sizeBytes': sizeBytes,
+      };
+
+  factory CustomAlarmSound.fromJson(Map<String, dynamic> json) {
+    final path = (json['path'] as String?)?.trim() ?? '';
+    final id = (json['id'] as String?)?.trim() ?? 'custom:$path';
+    final name = (json['name'] as String?)?.trim() ?? 'Custom Alarm';
+    final sizeBytes = (json['sizeBytes'] as num?)?.toInt() ?? 0;
+    return CustomAlarmSound(
+      id: id,
+      name: name.isEmpty ? 'Custom Alarm' : name,
+      path: path,
+      sizeBytes: sizeBytes < 0 ? 0 : sizeBytes,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CustomAlarmSound &&
+          id == other.id &&
+          name == other.name &&
+          path == other.path &&
+          sizeBytes == other.sizeBytes;
+
+  @override
+  int get hashCode => Object.hash(id, name, path, sizeBytes);
+}
+
 class AppSettings {
   final AppThemePalette themePalette;
   final String language;
@@ -24,6 +84,8 @@ class AppSettings {
   final bool vibrationEnabled;
   final bool ttsEnabled;
   final String soundName;
+  final String? soundDisplayName;
+  final List<CustomAlarmSound> customSounds;
   final double alarmVolume;
   final int alarmDurationSec;
   final bool hasCompletedLanguageSetup;
@@ -84,6 +146,8 @@ class AppSettings {
     this.vibrationEnabled = true,
     this.ttsEnabled = true,
     this.soundName = 'alarm_siren',
+    this.soundDisplayName,
+    this.customSounds = const [],
     this.alarmVolume = 1.0,
     this.alarmDurationSec = 5,
     this.hasCompletedLanguageSetup = false,
@@ -209,6 +273,8 @@ class AppSettings {
     bool? vibrationEnabled,
     bool? ttsEnabled,
     String? soundName,
+    Object? soundDisplayName = _sentinel,
+    List<CustomAlarmSound>? customSounds,
     double? alarmVolume,
     int? alarmDurationSec,
     bool? hasCompletedLanguageSetup,
@@ -252,6 +318,10 @@ class AppSettings {
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
       ttsEnabled: ttsEnabled ?? this.ttsEnabled,
       soundName: soundName ?? this.soundName,
+      soundDisplayName: identical(soundDisplayName, _sentinel)
+          ? this.soundDisplayName
+          : (soundDisplayName as String?),
+      customSounds: customSounds ?? this.customSounds,
       alarmVolume: alarmVolume ?? this.alarmVolume,
       alarmDurationSec: alarmDurationSec ?? this.alarmDurationSec,
       hasCompletedLanguageSetup: hasCompletedLanguageSetup ?? this.hasCompletedLanguageSetup,
@@ -307,6 +377,9 @@ class AppSettings {
         'vibrationEnabled': vibrationEnabled,
         'ttsEnabled': ttsEnabled,
         'soundName': soundName,
+        if (soundDisplayName != null) 'soundDisplayName': soundDisplayName,
+        if (customSounds.isNotEmpty)
+          'customSounds': customSounds.map((c) => c.toJson()).toList(),
         'alarmVolume': alarmVolume,
         'alarmDurationSec': alarmDurationSec,
         'hasCompletedLanguageSetup': hasCompletedLanguageSetup,
@@ -388,6 +461,18 @@ class AppSettings {
       vibrationEnabled: (json['vibrationEnabled'] as bool?) ?? true,
       ttsEnabled: (json['ttsEnabled'] as bool?) ?? true,
       soundName: (json['soundName'] as String?) ?? 'alarm_siren',
+      soundDisplayName: (json['soundDisplayName'] as String?)?.trim().isNotEmpty == true
+          ? (json['soundDisplayName'] as String).trim()
+          : null,
+      customSounds: () {
+        final raw = json['customSounds'];
+        if (raw is! List) return const <CustomAlarmSound>[];
+        return raw
+            .whereType<Map>()
+            .map((m) => CustomAlarmSound.fromJson(Map<String, dynamic>.from(m)))
+            .where((c) => c.path.isNotEmpty)
+            .toList(growable: false);
+      }(),
       alarmVolume: (json['alarmVolume'] as num?)?.toDouble() ?? 1.0,
       alarmDurationSec: (json['alarmDurationSec'] as int?) ?? 5,
       hasCompletedLanguageSetup: (json['hasCompletedLanguageSetup'] as bool?) ?? false,

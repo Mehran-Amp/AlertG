@@ -521,7 +521,7 @@ class NotificationService implements NotificationServiceInterface {
     final effTts =
         !isSilentMode && (master['ttsEnabled'] as bool? ?? true) && ttsEnabled;
     final effFlash = !isSilentMode && flashEnabled;
-    final vol = (master['alarmVolume'] as num?)?.toDouble() ?? volume;
+    const vol = 1.0;
     final sound = soundName ?? master['soundName'] as String? ?? 'alarm_siren';
 
     onDispatchFeedbackForTesting?.call(
@@ -619,11 +619,14 @@ class NotificationService implements NotificationServiceInterface {
     final String channelId = chSilentVoice;
     final String channelName = 'Price Alerts (Silent & Voice Only)';
 
-    final cleanSound = (soundName.isNotEmpty ? soundName : 'alarm_siren')
-        .replaceAll('.wav', '')
-        .replaceAll('.mp3', '')
-        .toLowerCase()
-        .trim();
+    final trimmedSound = soundName.trim();
+    final cleanSound = (trimmedSound.startsWith('system:') ||
+            trimmedSound.startsWith('custom:'))
+        ? trimmedSound
+        : (trimmedSound.isNotEmpty ? trimmedSound : 'alarm_siren')
+            .replaceAll('.wav', '')
+            .replaceAll('.mp3', '')
+            .toLowerCase();
 
     final banner = NotificationBannerPresenter.present(
       title: title,
@@ -775,7 +778,7 @@ class NotificationService implements NotificationServiceInterface {
             'sound': cleanSound,
             'vibrate': effVibration,
             'soundEnabled': effSound,
-            'volume': volume,
+            'volume': 1.0,
           });
           await ServiceLogger.log('alarm.play', 'playAlarm OK sound=$cleanSound vibrate=$effVibration');
         } catch (e, st) {

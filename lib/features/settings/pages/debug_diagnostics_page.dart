@@ -188,8 +188,8 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
     if (reasons.isEmpty) {
       _silenceState = _CheckState.pass;
       _silenceDetail = isFa
-          ? 'صدا (${(settings.alarmVolume * 100).round()}%) و تنظیمات هشدار بدون محدودیت آماده هستند.'
-          : 'Alarm sound (${(settings.alarmVolume * 100).round()}%) and haptics are active with no mute overrides.';
+          ? 'صدای هشدار (مطابق با صدای آلارم گوشی) و ویبره بدون محدودیت آماده هستند.'
+          : 'Alarm sound (follows device alarm volume) and haptics are active with no mute overrides.';
     } else {
       _silenceState = _CheckState.warn;
       _silenceDetail = reasons.join(' • ');
@@ -418,7 +418,7 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
       'Sync: ${_syncState.name} (pending=$_syncPending, transferred=$_deviceTransferred, lastOk=${_lastSyncOk?.toIso8601String() ?? "never"})',
       'Permissions: notif=$_notifGranted, batteryUnrestricted=$_batteryExempt, fgsRunning=$_fgsRunning',
       'Heartbeat: ageSec=${_heartbeatAgeSec ?? "unknown"}, pendingAcks=$_pendingAcksCount',
-      'Audio/Mute: sound=${settings.soundEnabled}, vibrate=${settings.vibrationEnabled}, tts=${settings.ttsEnabled}, vol=${(settings.alarmVolume * 100).round()}%, silentMode=${settings.isSilentModeActive}, quietHours=${settings.quietHoursEnabled}',
+      'Audio/Mute: sound=${settings.soundEnabled}, vibrate=${settings.vibrationEnabled}, tts=${settings.ttsEnabled}, vol=device, silentMode=${settings.isSilentModeActive}, quietHours=${settings.quietHoursEnabled}',
     ];
 
     await Clipboard.setData(ClipboardData(text: lines.join('\n')));
@@ -513,7 +513,7 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
       await _nativeChannel.invokeMethod('playAlarm', {
         'sound': settings.soundName,
         'vibrate': true,
-        'volume': settings.alarmVolume,
+        'volume': 1.0,
       });
       _showFeedback(
         isFa ? 'آژیر تست در حال پخش است. برای قطع دکمه توقف را بزنید.' : 'Playing test alarm. Tap Stop to silence.',
@@ -1422,8 +1422,8 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
           iconColor: AppTokens.warning,
           title: isFa ? 'آژیر صوتی و ویبره' : 'Audible Alarm & Vibration',
           description: isFa
-              ? 'پخش زنگ انتخابی فعلی (${settings.soundName}) با بلندی ${(settings.alarmVolume * 100).round()}%.'
-              : 'Plays your selected alarm (${settings.soundName}) at ${(settings.alarmVolume * 100).round()}% volume.',
+              ? 'پخش زنگ انتخابی فعلی (${settings.soundDisplayName ?? settings.soundName}) مطابق با صدای آلارم گوشی.'
+              : 'Plays your selected alarm (${settings.soundDisplayName ?? settings.soundName}) using device alarm volume.',
           child: Row(
             children: [
               Expanded(

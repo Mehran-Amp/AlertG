@@ -1,18 +1,38 @@
 package com.faridamp.anipricealert_native
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
+import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Registers the com.faridamp.anipricealert/app_lifecycle channel on every
  * FlutterEngine (main UI, FCM background, foreground service). This is what
  * MainActivity used to do, but only for its own engine.
  */
-class AniPriceAlertNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+class AniPriceAlertNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
+    ActivityAware, PluginRegistry.ActivityResultListener {
     private var channel: MethodChannel? = null
     private var context: Context? = null
+    private var activityBinding: ActivityPluginBinding? = null
+    private var pendingSoundPickResult: MethodChannel.Result? = null
+
+    private companion object {
+        const val REQ_PICK_CUSTOM_SOUND = 44019
+        const val MAX_CUSTOM_SOUND_BYTES = 3L * 1024L * 1024L // 3 MB
+        val ALLOWED_EXTENSIONS = setOf("mp3", "wav", "ogg", "m4a", "aac", "flac")
+    }
 
     // FLASH-3: SOS flash pattern state (native, survives FCM isolate teardown)
     private var flashHandler: android.os.Handler? = null
@@ -43,6 +63,162 @@ class AniPriceAlertNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler
         stopFlashSOS()
     }
 
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activityBinding = binding
+        binding.addActivityResultListener(this)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        activityBinding?.removeActivityResultListener(this)
+        activityBinding = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        activityBinding = binding
+        binding.addActivityResultListener(this)
+    }
+
+    override fun onDetachedFromActivity() {
+        activityBinding?.removeActivityResultListener(this)
+        activityBinding = null
+        pendingSoundPickResult?.success(null)
+        pendingSoundPickResult = null
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQ_PICK_CUSTOM_SOUND) return false
+        val pending = pendingSoundPickResult
+        pendingSoundPickResult = null
+        if (pending == null) return true
+
+        val ctx = context
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || ctx == null || uri == null) {
+            pending.success(null)
+            return true
+        }
+
+        try {
+            val saved = copyCustomSoundToInternalStorage(ctx, uri)
+            if (saved == null) {
+                pending.error("INVALID_AUDIO", "Unsupported or empty audio file.", null)
+            } else {
+                pending.success(saved)
+            }
+        } catch (e: IllegalArgumentException) {
+            pending.error(e.message ?: "FILE_TOO_LARGE", "Audio file exceeds size limit.", null)
+        } catch (e: Exception) {
+            pending.error("COPY_FAILED", e.localizedMessage ?: "Failed to import audio file.", null)
+        }
+        return true
+    }
+
+    private fun copyCustomSoundToInternalStorage(ctx: Context, uri: Uri): Map<String, Any>? {
+        val resolver = ctx.contentResolver
+        var displayName = "Custom Alarm"
+        var declaredSize = -1L
+
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                    displayName = cursor.getString(nameIdx) ?: displayName
+                }
+                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                    declaredSize = cursor.getLong(sizeIdx)
+                }
+            }
+        }
+
+        if (declaredSize > MAX_CUSTOM_SOUND_BYTES) {
+            throw IllegalArgumentException("FILE_TOO_LARGE")
+        }
+
+        val mimeType = resolver.getType(uri)?.lowercase() ?: ""
+        val extFromName = displayName.substringAfterLast('.', "").lowercase()
+        val ext = when {
+            extFromName in ALLOWED_EXTENSIONS -> extFromName
+            mimeType.contains("mpeg") || mimeType.contains("mp3") -> "mp3"
+            mimeType.contains("wav") -> "wav"
+            mimeType.contains("ogg") -> "ogg"
+            mimeType.contains("mp4") || mimeType.contains("m4a") -> "m4a"
+            mimeType.contains("aac") -> "aac"
+            mimeType.contains("flac") -> "flac"
+            else -> return null
+        }
+
+        val cleanLabel = displayName.substringBeforeLast('.')
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .trim()
+            .ifEmpty { "Custom Alarm" }
+            .take(40)
+
+        val dir = File(ctx.filesDir, "custom_sounds").apply { mkdirs() }
+        val safeBase = cleanLabel.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifEmpty { "alarm" }.take(24)
+        val outFile = File(dir, "${System.currentTimeMillis()}_${safeBase}.$ext")
+
+        var totalBytes = 0L
+        try {
+            resolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(outFile).use { output ->
+                    val buffer = ByteArray(8192)
+                    var read: Int
+                    while (input.read(buffer).also { read = it } != -1) {
+                        totalBytes += read
+                        if (totalBytes > MAX_CUSTOM_SOUND_BYTES) {
+                            throw IllegalArgumentException("FILE_TOO_LARGE")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+            } ?: return null
+        } catch (e: Exception) {
+            try { outFile.delete() } catch (_: Exception) {}
+            throw e
+        }
+
+        if (totalBytes <= 0L) {
+            try { outFile.delete() } catch (_: Exception) {}
+            return null
+        }
+
+        return mapOf(
+            "id" to "custom:${outFile.absolutePath}",
+            "name" to cleanLabel,
+            "path" to outFile.absolutePath,
+            "sizeBytes" to totalBytes.toInt()
+        )
+    }
+
+    private fun queryDeviceRingtones(ctx: Context): List<Map<String, String>> {
+        val seenUris = LinkedHashSet<String>()
+        val results = ArrayList<Map<String, String>>()
+        val types = listOf(
+            RingtoneManager.TYPE_ALARM to "alarm",
+            RingtoneManager.TYPE_NOTIFICATION to "notification",
+            RingtoneManager.TYPE_RINGTONE to "ringtone"
+        )
+        for ((typeFlag, label) in types) {
+            try {
+                val manager = RingtoneManager(ctx)
+                manager.setType(typeFlag)
+                manager.cursor?.use { cursor ->
+                    var countForType = 0
+                    while (cursor.moveToNext() && countForType < 40) {
+                        val title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX)?.trim()
+                        val uri = manager.getRingtoneUri(cursor.position)?.toString()
+                        if (!title.isNullOrEmpty() && !uri.isNullOrEmpty() && seenUris.add(uri)) {
+                            results.add(mapOf("uri" to uri, "title" to title, "type" to label))
+                            countForType++
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return results
+    }
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "speak" -> {
@@ -63,11 +239,91 @@ class AniPriceAlertNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler
                 val soundName = call.argument<String>("sound") ?: "alarm_siren"
                 val vibrate = call.argument<Boolean>("vibrate") ?: true
                 val soundEnabled = call.argument<Boolean>("soundEnabled") ?: true
-                val volume = (call.argument<Double>("volume") ?: 1.0).toFloat()
                 context?.let { ctx ->
-                    AniPriceAlertAlertPlayer.playAlarm(ctx, soundName, vibrate, volume, soundEnabled)
+                    // Always 1.0f so alarm loudness strictly follows the device's Alarm Volume.
+                    AniPriceAlertAlertPlayer.playAlarm(ctx, soundName, vibrate, 1.0f, soundEnabled)
                 }
                 result.success(true)
+            }
+            "getDeviceRingtones" -> {
+                val ctx = context
+                if (ctx == null) {
+                    result.success(emptyList<Map<String, String>>())
+                } else {
+                    result.success(queryDeviceRingtones(ctx))
+                }
+            }
+            "pickCustomSound" -> {
+                val activity = activityBinding?.activity
+                if (activity == null) {
+                    result.error("NO_ACTIVITY", "Activity not attached.", null)
+                    return
+                }
+                if (pendingSoundPickResult != null) {
+                    pendingSoundPickResult?.success(null)
+                    pendingSoundPickResult = null
+                }
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "audio/*"
+                        putExtra(
+                            Intent.EXTRA_MIME_TYPES,
+                            arrayOf(
+                                "audio/mpeg",
+                                "audio/mp3",
+                                "audio/wav",
+                                "audio/x-wav",
+                                "audio/ogg",
+                                "audio/mp4",
+                                "audio/x-m4a",
+                                "audio/aac",
+                                "audio/flac"
+                            )
+                        )
+                    }
+                    pendingSoundPickResult = result
+                    activity.startActivityForResult(intent, REQ_PICK_CUSTOM_SOUND)
+                } catch (e: Exception) {
+                    pendingSoundPickResult = null
+                    result.error("PICKER_FAILED", e.localizedMessage ?: "Cannot open audio picker.", null)
+                }
+            }
+            "deleteCustomSound" -> {
+                val ctx = context
+                val rawPath = call.argument<String>("path")?.removePrefix("custom:")?.trim() ?: ""
+                if (ctx == null || rawPath.isEmpty()) {
+                    result.success(false)
+                    return
+                }
+                try {
+                    val allowedRoot = File(ctx.filesDir, "custom_sounds").canonicalPath + File.separator
+                    val target = File(rawPath)
+                    val deleted = if (target.canonicalPath.startsWith(allowedRoot) && target.exists()) {
+                        target.delete()
+                    } else {
+                        false
+                    }
+                    result.success(deleted)
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+            "openSoundSettings" -> {
+                val ctx = context
+                if (ctx == null) {
+                    result.success(false)
+                    return
+                }
+                try {
+                    val intent = Intent(Settings.ACTION_SOUND_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    ctx.startActivity(intent)
+                    result.success(true)
+                } catch (_: Exception) {
+                    result.success(false)
+                }
             }
             "vibrate" -> {
                 context?.let { ctx ->

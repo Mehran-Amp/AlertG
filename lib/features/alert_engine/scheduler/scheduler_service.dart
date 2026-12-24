@@ -340,7 +340,7 @@ class SchedulerService {
         soundName: rule.resolveSoundForDirection(
           isUpward: result.isUpward ?? (rule.direction != AlertDirection.below),
         ),
-        volume: settings?.alarmVolume ?? 1.0,
+        volume: 1.0,
         soundEnabled: effectiveSound,
         vibrationEnabled: effectiveVibration,
         flashEnabled: effectiveFlash,

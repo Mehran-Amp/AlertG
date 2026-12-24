@@ -1332,11 +1332,12 @@ class _SettingsPageState extends State<SettingsPage> {
     );
 
     // Live summaries for Hub rows
-    final currentPreset = SoundManager.presets.firstWhere(
-      (p) => p.id == settings.soundName,
-      orElse: () => SoundManager.presets.first,
+    final soundSubtitle = SoundManager.resolveSoundTitle(
+      settings.soundName,
+      lang,
+      savedDisplayName: settings.soundDisplayName,
+      customSounds: settings.customSounds,
     );
-    final soundSubtitle = '${currentPreset.getTitle(lang)} · ${(settings.alarmVolume * 100).toInt()}%';
 
     final isTelegramConnected = settings.isTelegramConnected;
 
