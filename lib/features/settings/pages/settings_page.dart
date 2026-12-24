@@ -33,7 +33,6 @@ import '../../subscription/models/subscription_tier.dart';
 import '../../subscription/pages/subscription_plans_page.dart';
 import '../../subscription/services/subscription_policy.dart';
 import 'subpages/account_page.dart';
-import 'subpages/device_transfer_page.dart';
 import 'subpages/telegram_settings_page.dart';
 
 /// Clean, grouped mobile Settings Hub.
@@ -615,63 +614,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
-  }
-
-  Future<void> _clearHistory(BuildContext context, String lang) async {
-    final theme = Theme.of(context);
-    final isRtl = AppStrings.isRtl(lang);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-        child: AlertDialog(
-          backgroundColor: theme.colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            AppStrings.get('clear_history', lang),
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: theme.colorScheme.onSurface),
-          ),
-          content: Text(
-            AppStrings.get('clear_history_confirm', lang),
-            style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                AppStrings.get('cancel', lang),
-                style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTokens.negative,
-                foregroundColor: Colors.white,
-              ),
-              child: Text(AppStrings.get('clear_history_btn', lang)),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (confirmed == true && context.mounted) {
-      final repo = context.read<NotificationRepository>();
-      await repo.clearAllLogs();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppStrings.get('clear_history_success', lang)),
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-    }
   }
 
   /// Phase D2 (42): Two-step confirmation to permanently erase all server and local data
@@ -1630,42 +1572,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 20),
 
-          // Group 3: Data & Backup
-          SettingsSectionTitle(title: AppStrings.get('settings_group_data', lang)),
-          SettingsCardGroup(
-            children: [
-              SettingsNavRow(
-                key: const Key('settings_nav_transfer_device'),
-                icon: Icons.phonelink_setup_rounded,
-                iconColor: theme.colorScheme.primary,
-                title: AppStrings.get('transfer_device_title', lang),
-                subtitle: AppStrings.get('transfer_device_subtitle', lang),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const DeviceTransferPage()),
-                  );
-                },
-              ),
-              SettingsNavRow(
-                key: const Key('settings_action_clear_history'),
-                icon: Icons.delete_outline_rounded,
-                iconColor: AppTokens.negative,
-                title: AppStrings.get('clear_history', lang),
-                subtitle: AppStrings.get('clear_history_desc', lang),
-                onTap: () => _clearHistory(context, lang),
-              ),
-              SettingsNavRow(
-                key: const Key('settings_action_delete_all_data'),
-                icon: Icons.delete_forever_rounded,
-                iconColor: AppTokens.negative,
-                title: AppStrings.get('delete_all_data_title', lang),
-                subtitle: AppStrings.get('delete_all_data_subtitle', lang),
-                onTap: () => _deleteAllMyData(context, settingsService, lang),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
           // Group 4: Advanced & Legal (About)
           SettingsSectionTitle(title: AppStrings.get('settings_group_about', lang)),
           Builder(
@@ -1735,6 +1641,14 @@ class _SettingsPageState extends State<SettingsPage> {
                       subtitle: deleteAccountUrl,
                       onTap: () => AppLifecycleHelper.openExternalUrl(deleteAccountUrl),
                     ),
+                  SettingsNavRow(
+                    key: const Key('settings_action_delete_all_data'),
+                    icon: Icons.delete_forever_rounded,
+                    iconColor: AppTokens.negative,
+                    title: AppStrings.get('delete_all_data_title', lang),
+                    subtitle: AppStrings.get('delete_all_data_subtitle', lang),
+                    onTap: () => _deleteAllMyData(context, settingsService, lang),
+                  ),
                   if (supportEmail.isNotEmpty)
                     SettingsNavRow(
                       key: const Key('settings_about_support_email'),

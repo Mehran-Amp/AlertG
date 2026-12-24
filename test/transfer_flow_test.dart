@@ -13,7 +13,6 @@ import 'package:anipricealert/core/services/fcm_notification_service.dart';
 import 'package:anipricealert/core/services/server_alert_service.dart';
 import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
 import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:anipricealert/features/settings/pages/settings_page.dart';
 import 'package:anipricealert/features/settings/pages/subpages/device_transfer_page.dart';
 import 'package:anipricealert/features/settings/services/settings_service.dart';
 
@@ -445,43 +444,7 @@ void main() {
     });
   });
 
-  group('Phase C3 — Settings & DeviceTransferPage widget tests', () {
-    testWidgets('SettingsPage shows "انتقال به گوشی جدید" and opens DeviceTransferPage', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      final settings = SettingsService(activeDocsDir.path);
-      await tester.runAsync(() => settings.setLanguage('fa'));
-      final repo = JsonAlertRuleRepository(activeDocsDir.path);
-      await tester.runAsync(() => repo.load());
-
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<SettingsService>.value(value: settings),
-            Provider<JsonAlertRuleRepository>.value(value: repo),
-          ],
-          child: const MaterialApp(home: SettingsPage()),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-
-      final tileFinder = find.byKey(const Key('settings_nav_transfer_device'));
-      await tester.scrollUntilVisible(tileFinder, 300);
-      expect(tileFinder, findsOneWidget);
-      expect(find.text('انتقال به گوشی جدید'), findsOneWidget);
-
-      await tester.tap(tileFinder);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.byType(DeviceTransferPage), findsOneWidget);
-      expect(find.byKey(const Key('transfer_create_code_btn')), findsOneWidget);
-      expect(find.byKey(const Key('transfer_redeem_btn')), findsOneWidget);
-    });
+  group('Phase C3 — DeviceTransferPage widget tests', () {
 
     testWidgets('Create code shows large formatted code, live Persian-digit countdown, and copy button', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
