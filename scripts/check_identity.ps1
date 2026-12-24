@@ -193,6 +193,8 @@ foreach ($k in $keysToCheck) {
         $status = 'MISSING_LOCAL'
     } elseif ($k -in @('privacy_policy_url', 'terms_url', 'delete_account_url') -and $liveVal -eq 'UNSET' -and $docVal -eq 'UNSET') {
         $status = 'UNSET'
+    } elseif ($k -eq 'manifest_package' -and $docVal -eq 'REMOVED_AGP8' -and -not $liveVal) {
+        $status = 'OK'
     } elseif (-not $docVal -or -not $liveVal) {
         $status = 'MISSING'
         $missing++

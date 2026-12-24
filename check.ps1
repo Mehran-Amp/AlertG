@@ -220,6 +220,17 @@ if (ShouldRun 'secrets') {
     $summary += '[SKIP] secrets  : not selected'
 }
 
+# ---------------- 4b) Android consistency gate (REL15d) ----------------
+if (-not $Only -and (Test-Path 'scripts/check_android_consistency.ps1')) {
+    & '.\scripts\check_android_consistency.ps1' -Fail | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $allGreen = $false
+        $summary += '[FAIL] android  : consistency check failed (run scripts/check_android_consistency.ps1 -Fail)'
+    } else {
+        $summary += '[OK]   android  : consistency check passed (0 warnings, 0 issues)'
+    }
+}
+
 # ---------------- 5) summary ----------------
 $timer.Stop()
 $secs = [int]$timer.Elapsed.TotalSeconds
