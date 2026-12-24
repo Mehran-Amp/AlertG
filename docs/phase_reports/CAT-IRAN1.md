@@ -73,4 +73,15 @@ RESULT : GREEN
   PID : 2314262
 ```
 
-- **وضعیت نهایی:** در انتظار اجرای دوره‌ی بعدی `crypto_catalog_sync_job` (۲ ساعت بعد) برای تأیید `stale_count=0` و `status=ok` در `/health`.
+- **وضعیت نهایی:** **قبول‌شده (ACCEPTED) روی `server360` ✅**
+
+---
+
+## ۵. تأیید نهایی `/health` و تازه‌سازی کاتالوگ‌های ایرانی روی `server360` (۲۰۲۶-۱۲-۲۴)
+
+- `status`: **`"healthy"`**
+- `total_exchanges` (global compat): **`16`**
+- `total_active_exchanges`: **`18`** (`total_global_exchanges: 16`, `total_iran_exchanges: 2`)
+- `healthy_count`: **`18`** | `stale_count`: **`0`** | `oldest_catalog_age_minutes`: **`26.1`**
+- `tabdeal`: `file_exists: true`, `total_pairs: 1021`, `updated_at: "2026-12-24T10:42:12Z"`, `is_stale: false`, `error: null` (`463K Dec 24 11:42 /home/aisocial/b/crypto_catalogs/tabdeal.json`)
+- `kifpool`: `file_exists: true`, `total_pairs: 2382`, `updated_at: "2026-12-24T10:42:12Z"`, `is_stale: false`, `error: null` (`1.1M Dec 24 11:42 /home/aisocial/b/crypto_catalogs/kifpool.json`)

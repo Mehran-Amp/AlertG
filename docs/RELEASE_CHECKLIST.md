@@ -6,53 +6,40 @@ Audit-verified against `android/app/build.gradle`, `android/settings.gradle`, `a
 
 ---
 
-## 1. Release Signing & Keystore (CRITICAL BLOCKER TODAY)
+## 1. Release Signing & Keystore (REL13 — Wired & Ready)
 
-**Current finding (`android/app/build.gradle:54-58`):**
-```groovy
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.debug
-        }
-    }
-```
-Today `release` builds are signed with the **debug keystore** — Google Play, Cafe Bazaar, and Myket reject debug-signed APKs/AABs.
+`android/app/build.gradle` already reads git-ignored `android/key.properties` and fails loudly on `release`/`bundle` builds if `key.properties` or the keystore is missing. On the owner's PC, `scripts/check_identity.ps1` confirmed `android/key.properties` is present locally (gitignored) and no `key.properties` / `*.jks` / `*.keystore` files are tracked in git.
 
-### Steps before first release build:
-1. **Generate an upload/release keystore (outside the git repo, e.g. `%USERPROFILE%\keys\anipricealert-upload.jks`):**
+### Pre-upload checks:
+1. **Back up the release keystore + passwords** in at least 2 offline/encrypted locations (losing it prevents future updates on Cafe Bazaar/Myket).
+2. **Verify release SHA-1 / SHA-256 in Firebase Console (`ani-pricealert`):**
    ```powershell
-   keytool -genkey -v -keystore "$env:USERPROFILE\keys\anipricealert-upload.jks" `
-     -keyalg RSA -keysize 2048 -validity 10000 -alias anipricealert_release
+   keytool -list -v -keystore "<PATH_TO_KEYSTORE>.jks" -alias <KEY_ALIAS>
    ```
-2. **Back up the keystore + passwords immediately in at least 2 offline/encrypted locations** (password manager + offline USB). Losing this key prevents future updates on Cafe Bazaar/Myket (and requires Play App Signing upload-key reset on Google Play).
-3. **Create git-ignored `android/key.properties`:**
-   ```properties
-   storePassword=<KEYSTORE_PASSWORD>
-   keyPassword=<KEY_PASSWORD>
-   keyAlias=anipricealert_release
-   storeFile=C:/Users/<YOU>/keys/anipricealert-upload.jks
-   ```
-4. **Confirm `.gitignore` ignores `*.jks`, `*.keystore`, and `android/key.properties`**, then wire `signingConfigs.release` in `android/app/build.gradle` before building the store bundle.
-5. **Firebase SHA fingerprints:** Once generated, run `keytool -list -v -keystore ...` and add the **release** SHA-1 / SHA-256 (plus Google Play App Signing SHA-1 if enrolled in Play App Signing) in Firebase Console → Project Settings → Android App, then re-download `android/app/google-services.json`.
+   Add the **release** SHA-1 / SHA-256 (and Play App Signing SHA-1 if enrolled) to Firebase app `com.faridamp.anipricealert`, then re-download `android/app/google-services.json` locally (never commit).
+3. **Launcher Icons (`mipmap-*`):** Currently only `mipmap-anydpi-v26` adaptive vector XML exists (gold bell on `#0D1117`). Because `minSdk = 24`, add PNG launcher icons (`mipmap-mdpi`..`xxxhdpi`) and final store icon (`512×512`) / splash before uploading to Cafe Bazaar or Google Play.
 
 ---
 
 ## 2. Version Bump & Compile-Time Constants
 
-1. **Bump version consistently in BOTH files:**
-   - `pubspec.yaml:4`: `version: 3.7.0+35` → increment versionName & build number (e.g. `3.7.0+36` or `3.8.0+36`).
-   - `lib/core/config.dart:34`: `static const String appVersionBuild = '3.7.0+35';` → **must match `pubspec.yaml`** (shown in Settings → About).
-   - **Important (applicationId check):** `android/app/build.gradle:31,46` currently uses `com.example.bitcoin_checker`. Confirm whether you intend to publish under `com.example.bitcoin_checker` (which Google Play allows as long as unique, though Cafe Bazaar/Play prefer your own domain like `com.faridamp.anipricealert`) — changing `applicationId` requires updating Firebase `google-services.json` + AndroidManifest/FileProvider/MethodChannel references. Decide **before** the very first store upload (cannot be changed after publishing!).
+1. **Version & Identity (`check_identity.ps1` = `0 diff, 0 missing, 0 warn`):**
+   - `pubspec.yaml:4`: `version: 3.7.0+35`
+   - `lib/core/config.dart:46`: `appVersionBuild = '3.7.0+35'` (must match `pubspec.yaml` when bumping)
+   - `applicationId` / `namespace`: `com.faridamp.anipricealert` (`android/app/build.gradle:71,86`, AGP 8+ `package` attribute removed from `AndroidManifest.xml`).
+   - Cafe Bazaar SKUs (`anipricealert_*` in `lib/features/subscription/services/billing_adapter.dart` & `app/billing_cafebazaar.py`):
+     `anipricealert_plus_monthly`, `anipricealert_plus_yearly`, `anipricealert_premium_monthly`, `anipricealert_premium_yearly`.
 2. **Subscription Paywall Flag (`ENFORCE_SUBSCRIPTION`):**
-   - `lib/features/subscription/services/subscription_policy.dart:10-11` defaults to **`false`** (`kSubscriptionPaywallEnforced = false`).
-   - **Keep `ENFORCE_SUBSCRIPTION=false`** (do not pass `true`) for v1 release so pricing/buy UI stays hidden per Phase A4 and Master Plan §2.
+   - `lib/features/subscription/services/subscription_policy.dart:12` defaults to **`false`**.
+   - Keep `ENFORCE_SUBSCRIPTION=false` for v1 release unless Cafe Bazaar Poolakey SKUs and RSA key (`BAZAAR_RSA_KEY`) are live and tested.
 3. **API Key & About Section Defines (MUST be supplied via `--dart-define`):**
-   - `SERVER_URL`: defaults to `'https://aisocialfeed.com'` (`lib/core/services/server_alert_service.dart:76`).
-   - `API_KEY`: defaults to **empty string `''`** (`server_alert_service.dart:77`) — omitting `--dart-define=API_KEY=...` breaks all server API calls with `HTTP 401`!
-   - `PRIVACY_POLICY_URL`, `TERMS_URL`, `SUPPORT_EMAIL`: empty by default (`lib/core/config.dart:20-31`) — pass your live URLs & email for store compliance (`NEEDS_USER` from Phase D1).
-   - `STORE_CHANNEL`: optional store tag (`defaultValue: 'direct'`, `lib/features/subscription/models/subscription_tier.dart:95`) — pass `play`, `bazaar`, `myket`, or `direct`.
+   - `SERVER_URL`: defaults to `'https://aisocialfeed.com'` (`lib/core/services/server_alert_service.dart:80`).
+   - `API_KEY`: defaults to **empty string `''`** (`server_alert_service.dart:81`) — omitting `--dart-define=API_KEY=...` breaks all server API calls with `HTTP 401`!
+   - `PRIVACY_POLICY_URL`, `TERMS_URL`, `DELETE_ACCOUNT_URL`: empty by default (`lib/core/config.dart:20-31`) — pass live URLs for store compliance (`SUPPORT_EMAIL` defaults to `mehran.aminpoor@gmail.com`).
+   - `STORE_CHANNEL`: optional store tag (`defaultValue: 'direct'`, `subscription_tier.dart:95`) — pass `play`, `bazaar`, `myket`, or `direct`.
+   - `GOOGLE_SERVER_CLIENT_ID`, `BAZAAR_RSA_KEY`, `BAZAAR_PRODUCT_TYPE`: optional depending on enabled features.
 4. **`google-services.json` Guard:**
-   - Ensure the real `android/app/google-services.json` (git-ignored) is present; `android/app/build.gradle:16-20` aborts release/bundle builds if missing.
+   - Ensure the real `android/app/google-services.json` (git-ignored, project `ani-pricealert`) is present; `android/app/build.gradle:16-20` aborts release/bundle builds if missing.
 
 ---
 
@@ -96,8 +83,8 @@ flutter build apk --release --split-per-abi `
 **If enabling R8 (`minifyEnabled true` + `shrinkResources true`) before release:**
 1. Create `android/app/proguard-rules.pro` and reference it via `proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'`.
 2. Verify consumer ProGuard rules shipped inside `firebase-messaging`, `firebase-common`, `flutter_local_notifications`, `flutter_background_service`, and `audioplayers` are preserved, and add explicit `-keep` rules for:
-   - `com.example.bitcoin_checker.**` (`MainActivity`, `AlarmerBentoWidgetProvider`, receivers/services declared in `AndroidManifest.xml`)
-   - `com.example.alarmer_native.**` (`plugins/alarmer_native`)
+   - `com.faridamp.anipricealert.**` (`MainActivity`, `AniPriceAlert*WidgetProvider`, receivers/services declared in `AndroidManifest.xml`)
+   - `com.faridamp.anipricealert_native.**` (`plugins/alarmer_native`)
    - `com.google.firebase.**` / `com.google.android.gms.**` (`@Keep` / messaging callbacks)
    - Keep raw audio notification resources if referenced dynamically by `flutter_local_notifications` (`res/raw/*` via `res/raw/keep.xml` `<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/*" />` so `shrinkResources true` does NOT strip notification ringtones!).
 3. **Mandatory test after enabling R8:** Install the **minified release APK** (`flutter install --release`) on Android 14 + Android 15 and test FCM push arrival, custom alarm ringtones, background isolate execution, Bento home widget tap, and Share Studio `FileProvider` intent — never upload an R8 build without real-device release testing!
