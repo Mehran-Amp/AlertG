@@ -246,11 +246,12 @@ def get_app_version_info():
     and canonical share/store URLs so the mobile app only shows an update badge when a newer
     build is actually published on the user's distribution store.
     """
-    from app.config import get_store_release_metadata
+    from app.config import get_active_announcement, get_store_release_metadata
 
     meta = get_store_release_metadata()
     return {
         "status": "ok",
         **meta,
+        "announcement": get_active_announcement(),
     }
 

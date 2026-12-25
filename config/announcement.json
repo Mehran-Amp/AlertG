@@ -1,0 +1,20 @@
+{
+  "enabled": false,
+  "id": "sample_announcement_001",
+  "severity": "info",
+  "title": {
+    "fa": "",
+    "en": ""
+  },
+  "body": {
+    "fa": "",
+    "en": ""
+  },
+  "action_url": "",
+  "action_label": {
+    "fa": "",
+    "en": ""
+  },
+  "expires_at": "",
+  "languages": []
+}

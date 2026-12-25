@@ -328,6 +328,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
     BuildContext context,
     SettingsService settingsService,
     String lang, {
+    required bool isUpward,
     int initialTabIndex = 0,
   }) {
     final theme = Theme.of(context);
@@ -345,6 +346,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
         child: _SoundPickerSheet(
           settingsService: settingsService,
           lang: lang,
+          isUpward: isUpward,
           initialTabIndex: initialTabIndex,
         ),
       ),
@@ -354,20 +356,27 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
     });
   }
 
-  Future<void> _testAlarm(BuildContext context, String lang) async {
+  Future<void> _testAlarm(
+    BuildContext context,
+    String lang, {
+    required bool isUpward,
+  }) async {
     final notifService = context.read<NotificationService>();
     final settingsService = context.read<SettingsService>();
     final theme = Theme.of(context);
+    final settings = settingsService.settings;
 
     await notifService.requestPermissions();
     await notifService.showCriticalAlert(
-      id: 99999,
-      title: '🟢 BTC/USDT +3.52% \$87,420.00 ▲',
+      id: isUpward ? 99999 : 99998,
+      title: isUpward
+          ? '🟢 BTC/USDT +3.52% \$87,420.00 ▲'
+          : '🔴 BTC/USDT -3.52% \$81,420.00 ▼',
       body: '📝 ${AppStrings.get('test_alert_body', lang)}',
-      soundName: settingsService.settings.soundName,
+      soundName: settings.resolveTrendSound(isUpward: isUpward),
       volume: 1.0,
-      soundEnabled: settingsService.settings.soundEnabled,
-      vibrationEnabled: settingsService.settings.vibrationEnabled,
+      soundEnabled: settings.soundEnabled,
+      vibrationEnabled: settings.vibrationEnabled,
       respectSilentMode: false,
     );
 
@@ -384,6 +393,137 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
     }
   }
 
+  Widget _buildTrendSoundCard({
+    required BuildContext context,
+    required Key cardKey,
+    required Key playBtnKey,
+    required bool isUpward,
+    required String label,
+    required String soundId,
+    required String soundTitle,
+    required String soundIcon,
+    required Color accentColor,
+    required SettingsService settingsService,
+    required ThemeData theme,
+    required String lang,
+  }) {
+    final isPlaying = SoundManager().isSoundPlaying(soundId);
+    final initialTab = SoundManager.isCustomSound(soundId)
+        ? 1
+        : (SoundManager.isSystemSound(soundId) ? 0 : 2);
+
+    return InkWell(
+      key: cardKey,
+      onTap: () => _showSoundPicker(
+        context,
+        settingsService,
+        lang,
+        isUpward: isUpward,
+        initialTabIndex: initialTab,
+      ),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: accentColor.withValues(alpha: 0.28)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                isUpward
+                    ? Icons.trending_up_rounded
+                    : Icons.trending_down_rounded,
+                color: accentColor,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Text(soundIcon, style: const TextStyle(fontSize: 14)),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          soundTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: playBtnKey,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                isPlaying
+                    ? Icons.stop_circle_rounded
+                    : Icons.play_circle_filled_rounded,
+                color: isPlaying ? AppTokens.negative : accentColor,
+                size: 27,
+              ),
+              onPressed: () async {
+                if (isPlaying) {
+                  await SoundManager().stop();
+                } else {
+                  await SoundManager().playPreset(soundId);
+                }
+                if (mounted) setState(() {});
+              },
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: accentColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                AppStrings.get('change_sound_btn', lang),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settingsService = context.watch<SettingsService>();
@@ -392,18 +532,23 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
     final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
     final theme = Theme.of(context);
 
-    final activeSoundId = settings.soundName;
-    final soundTitle = SoundManager.resolveSoundTitle(
-      activeSoundId,
+    final upSoundId = settings.resolveTrendSound(isUpward: true);
+    final upSoundTitle = SoundManager.resolveSoundTitle(
+      upSoundId,
       lang,
-      savedDisplayName: settings.soundDisplayName,
+      savedDisplayName: settings.soundUpDisplayName,
       customSounds: settings.customSounds,
     );
-    final soundIcon = SoundManager.resolveSoundIcon(activeSoundId);
-    final isPlaying = SoundManager().isSoundPlaying(activeSoundId);
-    final initialTab = SoundManager.isCustomSound(activeSoundId)
-        ? 1
-        : (SoundManager.isSystemSound(activeSoundId) ? 0 : 2);
+    final upSoundIcon = SoundManager.resolveSoundIcon(upSoundId);
+
+    final downSoundId = settings.resolveTrendSound(isUpward: false);
+    final downSoundTitle = SoundManager.resolveSoundTitle(
+      downSoundId,
+      lang,
+      savedDisplayName: settings.soundDownDisplayName,
+      customSounds: settings.customSounds,
+    );
+    final downSoundIcon = SoundManager.resolveSoundIcon(downSoundId);
 
     return SettingsSubPageScaffold(
       title: AppStrings.get('sound_page_title', lang),
@@ -423,87 +568,49 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  InkWell(
-                    key: const Key('sound_selected_card'),
-                    onTap: () => _showSoundPicker(
-                      context,
-                      settingsService,
-                      lang,
-                      initialTabIndex: initialTab,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.24)),
-                      ),
-                      child: Row(
-                        children: [
-                          Text(soundIcon, style: const TextStyle(fontSize: 22)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppStrings.get('selected_sound_label', lang),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  soundTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
-                              color: isPlaying ? AppTokens.negative : theme.colorScheme.primary,
-                              size: 28,
-                            ),
-                            onPressed: () async {
-                              if (isPlaying) {
-                                await SoundManager().stop();
-                              } else {
-                                await SoundManager().playPreset(activeSoundId);
-                              }
-                              if (mounted) setState(() {});
-                            },
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              AppStrings.get('change_sound_btn', lang),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
+                  _buildTrendSoundCard(
+                    context: context,
+                    cardKey: const Key('sound_up_card'),
+                    playBtnKey: const Key('sound_up_play_btn'),
+                    isUpward: true,
+                    label: AppStrings.get('sound_trend_up_title', lang),
+                    soundId: upSoundId,
+                    soundTitle: upSoundTitle,
+                    soundIcon: upSoundIcon,
+                    accentColor: AppTokens.positive,
+                    settingsService: settingsService,
+                    theme: theme,
+                    lang: lang,
+                  ),
+                  const SizedBox(height: 10),
+                  _buildTrendSoundCard(
+                    context: context,
+                    cardKey: const Key('sound_down_card'),
+                    playBtnKey: const Key('sound_down_play_btn'),
+                    isUpward: false,
+                    label: AppStrings.get('sound_trend_down_title', lang),
+                    soundId: downSoundId,
+                    soundTitle: downSoundTitle,
+                    soundIcon: downSoundIcon,
+                    accentColor: AppTokens.negative,
+                    settingsService: settingsService,
+                    theme: theme,
+                    lang: lang,
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Text(
+                      AppStrings.get('sound_global_override_hint', lang),
+                      key: const Key('sound_global_override_hint'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
                       ),
                     ),
                   ),
                   const SizedBox(height: 10),
-                  // Quick entry buttons for Phone Tones & Custom Sounds
                   Row(
                     children: [
                       Expanded(
@@ -513,6 +620,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                             context,
                             settingsService,
                             lang,
+                            isUpward: true,
                             initialTabIndex: 0,
                           ),
                           style: OutlinedButton.styleFrom(
@@ -536,6 +644,7 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
                             context,
                             settingsService,
                             lang,
+                            isUpward: true,
                             initialTabIndex: 1,
                           ),
                           style: OutlinedButton.styleFrom(
@@ -652,59 +761,81 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
             children: [
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () => _testAlarm(context, lang),
-                  icon: const Icon(Icons.notifications_active_rounded, size: 16),
+                  key: const Key('sound_test_up_btn'),
+                  onPressed: () => _testAlarm(context, lang, isUpward: true),
+                  icon: const Icon(Icons.trending_up_rounded, size: 16),
                   label: Text(
-                    AppStrings.get('test_sound_button', lang),
+                    AppStrings.get('sound_test_up_btn', lang),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
+                    backgroundColor: AppTokens.positive,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await TtsService.instance.testVoice();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            isFa
-                                ? 'پخش گفتار صوتی: Bitcoin 87,420 dollars'
-                                : 'Speaking voice announcement: Bitcoin 87,420 dollars',
-                          ),
-                          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                          behavior: SnackBarBehavior.floating,
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.record_voice_over_rounded, size: 16),
+                child: ElevatedButton.icon(
+                  key: const Key('sound_test_down_btn'),
+                  onPressed: () => _testAlarm(context, lang, isUpward: false),
+                  icon: const Icon(Icons.trending_down_rounded, size: 16),
                   label: Text(
-                    AppStrings.get('tts_test_button', lang),
+                    AppStrings.get('sound_test_down_btn', lang),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.colorScheme.primary,
-                    side: BorderSide(color: theme.colorScheme.primary),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTokens.negative,
+                    foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                   ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                await TtsService.instance.testVoice();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isFa
+                            ? 'پخش گفتار صوتی: Bitcoin 87,420 dollars'
+                            : 'Speaking voice announcement: Bitcoin 87,420 dollars',
+                      ),
+                      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                      behavior: SnackBarBehavior.floating,
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.record_voice_over_rounded, size: 16),
+              label: Text(
+                AppStrings.get('tts_test_button', lang),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.primary,
+                side: BorderSide(color: theme.colorScheme.primary),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
           ),
         ],
       ),
@@ -715,11 +846,13 @@ class _AlarmSoundSettingsPageState extends State<AlarmSoundSettingsPage> {
 class _SoundPickerSheet extends StatefulWidget {
   final SettingsService settingsService;
   final String lang;
+  final bool isUpward;
   final int initialTabIndex;
 
   const _SoundPickerSheet({
     required this.settingsService,
     required this.lang,
+    required this.isUpward,
     required this.initialTabIndex,
   });
 
@@ -788,6 +921,7 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
       final added = await widget.settingsService.addCustomSound(
         picked,
         maxCount: SoundManager.kMaxCustomSounds,
+        applyToUpward: widget.isUpward,
       );
       if (added) {
         _showSnack(AppStrings.get('sound_custom_added_snack', lang));
@@ -869,14 +1003,17 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
     String? displayNameForSave,
     Widget? extraActions,
   }) {
+    final accent = widget.isUpward ? AppTokens.positive : AppTokens.negative;
     final isPlaying = SoundManager().isSoundPlaying(soundId);
     return InkWell(
       onTap: () async {
-        await SoundManager().playPreset(soundId);
-        await widget.settingsService.setSoundName(
-          soundId,
+        await widget.settingsService.setTrendSound(
+          isUpward: widget.isUpward,
+          soundId: soundId,
           displayName: displayNameForSave,
         );
+        if (mounted) setState(() {});
+        await SoundManager().playPreset(soundId);
         if (mounted) setState(() {});
       },
       borderRadius: BorderRadius.circular(12),
@@ -884,11 +1021,11 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? theme.colorScheme.primary.withValues(alpha: 0.10)
+              ? accent.withValues(alpha: 0.10)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: isSelected
-              ? Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.35))
+              ? Border.all(color: accent.withValues(alpha: 0.35))
               : null,
         ),
         child: Row(
@@ -1075,7 +1212,7 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
                       subtitle: sizeLabel,
                       soundId: sound.id,
                       displayNameForSave: sound.name,
-                      isSelected: settings.soundName == sound.id,
+                      isSelected: settings.resolveTrendSound(isUpward: widget.isUpward) == sound.id,
                       extraActions: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1130,6 +1267,12 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
     final theme = Theme.of(context);
     final lang = widget.lang;
     final settings = widget.settingsService.settings;
+    final activeSoundId = settings.resolveTrendSound(isUpward: widget.isUpward);
+    final accent = widget.isUpward ? AppTokens.positive : AppTokens.negative;
+    final sheetTitle = AppStrings.get(
+      widget.isUpward ? 'sound_trend_up_title' : 'sound_trend_down_title',
+      lang,
+    );
 
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.72,
@@ -1143,15 +1286,21 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
                 Expanded(
                   child: Row(
                     children: [
-                      Icon(Icons.music_note_rounded, size: 20, color: theme.colorScheme.primary),
+                      Icon(
+                        widget.isUpward
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded,
+                        size: 21,
+                        color: accent,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          AppStrings.get('select_alarm_sound', lang),
+                          sheetTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 15.5,
                             fontWeight: FontWeight.bold,
                             color: theme.colorScheme.onSurface,
                           ),
@@ -1173,6 +1322,8 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
             TabBar(
               controller: _tabController,
               key: const Key('sound_picker_tabs'),
+              indicatorColor: accent,
+              labelColor: accent,
               labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
               unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               tabs: [
@@ -1186,9 +1337,9 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  _buildPhoneTonesTab(theme, settings.soundName),
+                  _buildPhoneTonesTab(theme, activeSoundId),
                   _buildCustomSoundsTab(theme, settings),
-                  _buildAppPresetsTab(theme, settings.soundName),
+                  _buildAppPresetsTab(theme, activeSoundId),
                 ],
               ),
             ),
@@ -1201,7 +1352,7 @@ class _SoundPickerSheetState extends State<_SoundPickerSheet>
                   Navigator.pop(context);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primary,
+                  backgroundColor: accent,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   padding: const EdgeInsets.symmetric(vertical: 12),

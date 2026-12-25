@@ -1,7 +1,10 @@
 import os
 import re
 import json
-from typing import Dict, Any
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, Any, Optional, List
+from urllib.parse import urlparse
 
 APP_VERSION = "3.9.2"
 
@@ -250,5 +253,158 @@ def get_store_release_metadata() -> Dict[str, Any]:
         },
         "stores": stores,
     }
+
+
+_DEFAULT_ANNOUNCEMENT_FILE = str(
+    Path(__file__).resolve().parent.parent / "config" / "announcement.json"
+)
+_MAX_ANNOUNCEMENT_FILE_BYTES = 65536
+_MAX_ANNOUNCEMENT_URL_LENGTH = 512
+_ALLOWED_ANNOUNCEMENT_SEVERITIES = ("info", "warning", "success", "promo")
+_ANNOUNCEMENT_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+_ANNOUNCEMENT_LANG_RE = re.compile(r"^[a-z]{2,8}(?:[-_][a-zA-Z]{2,8})?$")
+
+
+def _sanitize_announcement_url(raw: Any) -> str:
+    if not isinstance(raw, str):
+        return ""
+    url = raw.strip()
+    if not url or len(url) > _MAX_ANNOUNCEMENT_URL_LENGTH:
+        return ""
+    if any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in url):
+        return ""
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return ""
+    scheme = (parsed.scheme or "").lower()
+    if scheme in ("https", "http"):
+        if not parsed.netloc:
+            return ""
+        return url
+    if scheme == "tg":
+        if not (parsed.netloc or parsed.path.strip("/")):
+            return ""
+        return url
+    return ""
+
+
+def _sanitize_localized_text(raw: Any, max_len: int) -> Dict[str, str]:
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return {}
+        clipped = text[:max_len]
+        return {"fa": clipped, "en": clipped}
+    if isinstance(raw, dict):
+        cleaned: Dict[str, str] = {}
+        for k, v in raw.items():
+            if not isinstance(k, str) or not isinstance(v, str):
+                continue
+            key = k.strip().lower()
+            if not _ANNOUNCEMENT_LANG_RE.match(key):
+                continue
+            val = v.strip()
+            if val:
+                cleaned[key] = val[:max_len]
+        return cleaned
+    return {}
+
+
+def _parse_iso_utc(raw: Any) -> Optional[datetime]:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except Exception:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def get_active_announcement(now_utc: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
+    """
+    Reads the optional in-app announcement JSON file live from disk (no restart required).
+    Path comes exclusively from `APP_ANNOUNCEMENT_FILE` or `<repo_root>/config/announcement.json`.
+    Returns a strictly sanitized dict when enabled and unexpired, or `None` otherwise.
+    """
+    path = os.getenv("APP_ANNOUNCEMENT_FILE", "").strip() or _DEFAULT_ANNOUNCEMENT_FILE
+    try:
+        if not os.path.isfile(path):
+            return None
+        if os.path.getsize(path) > _MAX_ANNOUNCEMENT_FILE_BYTES:
+            return None
+        with open(path, "rb") as f:
+            raw_bytes = f.read(_MAX_ANNOUNCEMENT_FILE_BYTES + 1)
+        if len(raw_bytes) > _MAX_ANNOUNCEMENT_FILE_BYTES:
+            return None
+        data = json.loads(raw_bytes.decode("utf-8"))
+    except Exception:
+        return None
+
+    if not isinstance(data, dict):
+        return None
+    if data.get("enabled") is not True:
+        return None
+
+    raw_id = data.get("id")
+    if not isinstance(raw_id, str):
+        return None
+    ann_id = raw_id.strip()
+    if not _ANNOUNCEMENT_ID_RE.match(ann_id):
+        return None
+
+    ref_now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    raw_expires = data.get("expires_at")
+    expires_iso = ""
+    if isinstance(raw_expires, str) and raw_expires.strip():
+        expires_dt = _parse_iso_utc(raw_expires)
+        if expires_dt is None or expires_dt <= ref_now:
+            return None
+        expires_iso = expires_dt.isoformat()
+
+    title = _sanitize_localized_text(data.get("title"), max_len=120)
+    body = _sanitize_localized_text(data.get("body"), max_len=400)
+    if not title and not body:
+        return None
+
+    raw_severity = data.get("severity")
+    severity = (
+        raw_severity.strip().lower()
+        if isinstance(raw_severity, str)
+        else "info"
+    )
+    if severity not in _ALLOWED_ANNOUNCEMENT_SEVERITIES:
+        severity = "info"
+
+    action_url = _sanitize_announcement_url(data.get("action_url"))
+    action_label = _sanitize_localized_text(data.get("action_label"), max_len=48) if action_url else {}
+
+    languages: List[str] = []
+    raw_langs = data.get("languages")
+    if isinstance(raw_langs, list):
+        for item in raw_langs[:16]:
+            if isinstance(item, str):
+                code = item.strip().lower()
+                if code and _ANNOUNCEMENT_LANG_RE.match(code) and code not in languages:
+                    languages.append(code)
+
+    return {
+        "id": ann_id,
+        "severity": severity,
+        "title": title,
+        "body": body,
+        "action_url": action_url,
+        "action_label": action_label,
+        "expires_at": expires_iso,
+        "languages": languages,
+    }
+
 
 

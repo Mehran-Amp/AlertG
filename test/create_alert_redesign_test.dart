@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,7 +15,6 @@ import 'package:anipricealert/features/exchanges/base/currency_pair.dart';
 import 'package:anipricealert/features/exchanges/registry/exchange_registry.dart';
 import 'package:anipricealert/features/settings/models/app_settings.dart';
 import 'package:anipricealert/features/settings/services/settings_service.dart';
-import 'package:anipricealert/features/settings/services/sound_manager.dart';
 import 'package:anipricealert/features/watchlist/pages/create_alert_flow.dart';
 
 class _FakeSettingsService extends SettingsService {
@@ -340,48 +339,14 @@ void main() {
         await tester.pump();
         expect(find.byKey(const Key('tts_test_voice_btn')), findsOneWidget);
 
-        // 5. Dual Up/Down ringtones visible in Both Ways mode with DIFFERENT default presets
-        final upPreset = SoundManager.presets.firstWhere((p) => p.id == 'bullish_rise');
-        final downPreset = SoundManager.presets.firstWhere((p) => p.id == 'alarm_siren');
-        await tester.ensureVisible(find.byKey(const Key('ringtone_down_tile')));
+        // 5. Per-rule ringtone pickers removed; alerts follow global Settings trend sounds
+        await tester.ensureVisible(find.byKey(const Key('global_trend_sound_hint')));
         await tester.pump();
-        expect(find.byKey(const Key('ringtone_up_tile')), findsOneWidget);
-        expect(find.byKey(const Key('ringtone_down_tile')), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('ringtone_up_tile')),
-            matching: find.text(upPreset.getTitle('en')),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('ringtone_down_tile')),
-            matching: find.text(downPreset.getTitle('en')),
-          ),
-          findsOneWidget,
-        );
-
-        // Switch direction to Above Only -> only Up tile visible
-        final aboveLabel = AppStrings.get('above_only', 'en');
-        await tester.ensureVisible(find.text(aboveLabel));
-        await tester.tap(find.text(aboveLabel));
-        await tester.pump();
-        await tester.ensureVisible(find.byKey(const Key('ringtone_up_tile')));
-        await tester.pump();
-        expect(find.byKey(const Key('ringtone_up_tile')), findsOneWidget);
+        expect(find.byKey(const Key('global_trend_sound_hint')), findsOneWidget);
+        expect(find.byKey(const Key('ringtone_up_tile')), findsNothing);
         expect(find.byKey(const Key('ringtone_down_tile')), findsNothing);
 
-        // Switch direction to Below Only -> only Down tile visible
-        final belowLabel = AppStrings.get('below_only', 'en');
-        await tester.ensureVisible(find.text(belowLabel));
-        await tester.tap(find.text(belowLabel));
-        await tester.pump();
-        await tester.ensureVisible(find.byKey(const Key('ringtone_down_tile')));
-        await tester.pump();
-        expect(find.byKey(const Key('ringtone_up_tile')), findsNothing);
-        expect(find.byKey(const Key('ringtone_down_tile')), findsOneWidget);
-
+        final aboveLabel = AppStrings.get('above_only', 'en');
         // Switch to Price Target (Above Only) so offline save works without live price, then tap Sticky Save
         await tester.ensureVisible(find.byKey(const Key('condition_tab_price_target')));
         await tester.tap(find.byKey(const Key('condition_tab_price_target')));
@@ -404,8 +369,8 @@ void main() {
         final saved = repo.allRules.first;
         expect(saved.checkIntervalSeconds, 2 * 86400);
         expect(saved.targetPrice, 150.0);
-        expect(saved.upperSound, 'bullish_rise');
-        expect(saved.lowerSound, 'alarm_siren');
+        expect(saved.upperSound, isNull);
+        expect(saved.lowerSound, isNull);
         expect(saved.ttsEnabled, isTrue);
         expect(tester.takeException(), isNull);
       },
@@ -426,10 +391,11 @@ void main() {
         expect(find.byKey(const Key('unit_segmented_control')), findsOneWidget);
         expect(find.byKey(const Key('condition_segmented_control')), findsOneWidget);
         expect(find.byKey(const Key('sticky_save_alert_btn')), findsOneWidget);
-        await tester.ensureVisible(find.byKey(const Key('ringtone_down_tile')));
+        await tester.ensureVisible(find.byKey(const Key('global_trend_sound_hint')));
         await tester.pump();
-        expect(find.byKey(const Key('ringtone_up_tile')), findsOneWidget);
-        expect(find.byKey(const Key('ringtone_down_tile')), findsOneWidget);
+        expect(find.byKey(const Key('global_trend_sound_hint')), findsOneWidget);
+        expect(find.byKey(const Key('ringtone_up_tile')), findsNothing);
+        expect(find.byKey(const Key('ringtone_down_tile')), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

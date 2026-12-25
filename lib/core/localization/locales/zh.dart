@@ -698,5 +698,11 @@ const Map<String, String> stringsZh = {
   'nh_hb_err_unknown': '发送失败',
   'widget_secondary_calendars_title': '在小组件中显示另外 2 种历法',
   'widget_secondary_calendars_desc': '在主日期下方以轻量小字显示其余两种历法日期',
+  'sound_trend_up_title': '价格上涨 / 正向趋势提示音',
+  'sound_trend_down_title': '价格下跌 / 负向趋势提示音',
+  'sound_global_override_hint': '所有警报将自动使用这两个提示音。中性警报默认使用正向趋势提示音。',
+  'sound_test_up_btn': '测试上涨提示',
+  'sound_test_down_btn': '测试下跌提示',
+  'alert_uses_global_sound_hint': '警报提示音统一遵循设置中的正向/负向趋势提示音 (↑ / ↓)。',
 };
 

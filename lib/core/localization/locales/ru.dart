@@ -698,5 +698,11 @@ const Map<String, String> stringsRu = {
   'nh_hb_err_unknown': 'Не удалось отправить',
   'widget_secondary_calendars_title': 'Показать еще 2 календаря в виджете',
   'widget_secondary_calendars_desc': 'Отображать две другие даты тонким шрифтом под основной',
+  'sound_trend_up_title': 'Рост цены / Позитивный тренд',
+  'sound_trend_down_title': 'Падение цены / Негативный тренд',
+  'sound_global_override_hint': 'Все оповещения автоматически используют эти два звука. Нейтральные используют звук позитивного тренда.',
+  'sound_test_up_btn': 'Тест роста',
+  'sound_test_down_btn': 'Тест падения',
+  'alert_uses_global_sound_hint': 'Звук сигнала следует общим звукам тренда в Настройках (↑ / ↓).',
 };
 

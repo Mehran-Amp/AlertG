@@ -1332,12 +1332,19 @@ class _SettingsPageState extends State<SettingsPage> {
     );
 
     // Live summaries for Hub rows
-    final soundSubtitle = SoundManager.resolveSoundTitle(
-      settings.soundName,
+    final upSoundTitle = SoundManager.resolveSoundTitle(
+      settings.resolveTrendSound(isUpward: true),
       lang,
-      savedDisplayName: settings.soundDisplayName,
+      savedDisplayName: settings.soundUpDisplayName,
       customSounds: settings.customSounds,
     );
+    final downSoundTitle = SoundManager.resolveSoundTitle(
+      settings.resolveTrendSound(isUpward: false),
+      lang,
+      savedDisplayName: settings.soundDownDisplayName,
+      customSounds: settings.customSounds,
+    );
+    final soundSubtitle = '↑ $upSoundTitle · ↓ $downSoundTitle';
 
     final isTelegramConnected = settings.isTelegramConnected;
 

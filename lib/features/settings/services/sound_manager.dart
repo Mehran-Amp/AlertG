@@ -162,7 +162,7 @@ class SoundManager {
     if (isSystemSound(trimmed) || isCustomSound(trimmed)) {
       return trimmed;
     }
-    return trimmed.replaceAll('.wav', '').replaceAll('.mp3', '').toLowerCase();
+    return trimmed.toLowerCase().replaceAll('.wav', '').replaceAll('.mp3', '');
   }
 
   static String resolveSoundTitle(

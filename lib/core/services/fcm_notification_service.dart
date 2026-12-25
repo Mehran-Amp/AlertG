@@ -12,6 +12,7 @@ import '../../features/notifications/models/alert_dispatch_result.dart';
 import '../../features/notifications/models/notification_log.dart';
 import '../../features/notifications/repositories/notification_repository.dart';
 import '../../features/notifications/utils/notification_banner_presenter.dart';
+import '../../features/settings/models/app_settings.dart';
 import 'auth_service.dart';
 import 'delivery_ack_service.dart';
 import 'server_alert_service.dart';
@@ -168,6 +169,15 @@ Future<void> handleAlertDataMap(
     rawTitle: bannerTitle,
   );
   debugPrint('🔍 [FCM] flash_enabled = ${d['flash_enabled']}');
+  final masterSettingsMap = await loadMasterSettingsFromDisk();
+  final masterSettings = AppSettings.fromJson(masterSettingsMap);
+  final dirStr = (d['direction'] as String?)?.trim().toLowerCase();
+  final ctype = (d['condition_type'] as String?)?.trim();
+  final bool? trendIsUp = (dirStr == 'below' || ctype == 'queueSell')
+      ? false
+      : (dirStr == 'above' || ctype == 'queueBuy' ? true : null);
+  final resolvedTrendSound = masterSettings.resolveTrendSound(isUpward: trendIsUp);
+
   final dispatch = await ns.enqueueCriticalAlert(
     // Use alert_id (stable per rule) for the notification id so repeated
     // pushes for the same alert REPLACE the banner instead of stacking.
@@ -179,7 +189,7 @@ Future<void> handleAlertDataMap(
     body: effectiveBody,
     payload: alertId.isNotEmpty ? alertId : null,
     dedupeKey: deliveryId.isNotEmpty ? deliveryId : null,
-    soundName: d['sound'] as String?,
+    soundName: resolvedTrendSound,
     soundEnabled: _parseFcmBool(d['sound_enabled'], defaultValue: true),
     vibrationEnabled: _parseFcmBool(d['vibration_enabled'], defaultValue: true),
     flashEnabled: _parseFcmBool(d['flash_enabled'], defaultValue: false),

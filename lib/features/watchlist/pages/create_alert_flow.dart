@@ -16,7 +16,6 @@ import '../../exchanges/stocks/global_stocks_exchange.dart';
 import '../../exchanges/stocks/iran_domestic_exchange.dart';
 import '../../iran_bourse/alerts/bourse_alert_flow.dart';
 import '../../settings/services/settings_service.dart';
-import '../../settings/services/sound_manager.dart';
 import '../../../core/services/catalog_sync_service.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/services/server_alert_service.dart';
@@ -116,8 +115,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
   // Custom Notification, Sound & Note
   late final TextEditingController _customNoteController;
-  String _selectedUpperSound = 'bullish_rise';
-  String _selectedLowerSound = 'alarm_siren';
   bool _soundEnabled = true;
   bool _ttsEnabled = false;
   bool _vibrationEnabled = true;
@@ -135,8 +132,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       _direction = rule.direction;
       _bothWayBehavior = rule.bothWayBehavior;
       _currentPrice = rule.currentDisplayPrice;
-      _selectedUpperSound = rule.upperSound ?? rule.customSound ?? 'bullish_rise';
-      _selectedLowerSound = rule.lowerSound ?? rule.customSound ?? 'alarm_siren';
       _soundEnabled = rule.soundEnabled;
       _ttsEnabled = rule.ttsEnabled;
       _vibrationEnabled = rule.vibrationEnabled;
@@ -245,8 +240,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       _lowerPriceController = TextEditingController();
       _lowerNoteController = TextEditingController();
       _customNoteController = TextEditingController();
-      _selectedUpperSound = 'bullish_rise';
-      _selectedLowerSound = 'alarm_siren';
       _soundEnabled = true;
       _vibrationEnabled = true;
       _flashEnabled = false;
@@ -939,9 +932,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                   _direction != AlertDirection.bothSides))
           ? TriggerMode.oneShot
           : TriggerMode.recurring;
-      final primarySound = _direction == AlertDirection.above
-          ? _selectedUpperSound
-          : _selectedLowerSound;
       final updatedRule = widget.initialRule!.copyWith(
         baseCurrency: pair.baseCurrency,
         counterCurrency: pair.counterCurrency,
@@ -967,9 +957,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         lowerNote: lowerNote,
         clearLowerNote: lowerNote == null,
         customNote: customNote,
-        customSound: primarySound,
-        upperSound: _selectedUpperSound,
-        lowerSound: _selectedLowerSound,
         language: lang,
         soundEnabled: _soundEnabled,
         ttsEnabled: _ttsEnabled,
@@ -1014,15 +1001,9 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
         ttsEnabled: _ttsEnabled,
-        sound: primarySound,
-        upperSound: _selectedUpperSound,
-        lowerSound: _selectedLowerSound,
         rawRule: updatedRule.toJson(),
       );
     } else {
-      final primarySound = _direction == AlertDirection.above
-          ? _selectedUpperSound
-          : _selectedLowerSound;
       debugPrint('🔍 [Create] _flashEnabled = $_flashEnabled');
       final newRule = AlertRule.create(
         pair: pair,
@@ -1039,9 +1020,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         lowerTargetPrice: lowerTargetPrice,
         lowerNote: lowerNote,
         customNote: customNote,
-        customSound: primarySound,
-        upperSound: _selectedUpperSound,
-        lowerSound: _selectedLowerSound,
         language: lang,
         soundEnabled: _soundEnabled,
         ttsEnabled: _ttsEnabled,
@@ -1082,9 +1060,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         vibrationEnabled: _vibrationEnabled,
         flashEnabled: _flashEnabled,
         ttsEnabled: _ttsEnabled,
-        sound: primarySound,
-        upperSound: _selectedUpperSound,
-        lowerSound: _selectedLowerSound,
         rawRule: newRule.toJson(),
       );
       await _maybePromptSignInAfterCreate();
@@ -4434,54 +4409,40 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
                   ),
                 ],
 
-                // 3.2 Smart Dual Up / Down Ringtone Selectors
+                // 3.2 Global Trend Sound Notice (per-rule sound picker removed)
                 const SizedBox(height: 10),
                 Opacity(
                   opacity: _soundEnabled ? 1.0 : 0.45,
-                  child: Column(
-                    children: [
-                      if (_direction == AlertDirection.bothSides || _direction == AlertDirection.above)
-                        _buildDirectionalSoundTile(
-                          key: const Key('ringtone_up_tile'),
-                          playButtonKey: const Key('ringtone_up_play_btn'),
-                          directionSymbol: '▲',
-                          label: AppStrings.get('ringtone_up_label', lang),
-                          soundId: _selectedUpperSound,
-                          accentColor: AppTokens.positive,
-                          theme: theme,
-                          lang: lang,
-                          onTap: () => _showSoundPickerModal(
-                            context,
-                            theme,
-                            lang,
-                            currentSoundId: _selectedUpperSound,
-                            titleOverride: AppStrings.get('ringtone_up_label', lang),
-                            accentColor: AppTokens.positive,
-                            onSelected: (id) => setState(() => _selectedUpperSound = id),
+                  child: Container(
+                    key: const Key('global_trend_sound_hint'),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.music_note_rounded,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            AppStrings.get('alert_uses_global_sound_hint', lang),
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1.35,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                            ),
                           ),
                         ),
-                      if (_direction == AlertDirection.bothSides) const SizedBox(height: 8),
-                      if (_direction == AlertDirection.bothSides || _direction == AlertDirection.below)
-                        _buildDirectionalSoundTile(
-                          key: const Key('ringtone_down_tile'),
-                          playButtonKey: const Key('ringtone_down_play_btn'),
-                          directionSymbol: '▼',
-                          label: AppStrings.get('ringtone_down_label', lang),
-                          soundId: _selectedLowerSound,
-                          accentColor: AppTokens.negative,
-                          theme: theme,
-                          lang: lang,
-                          onTap: () => _showSoundPickerModal(
-                            context,
-                            theme,
-                            lang,
-                            currentSoundId: _selectedLowerSound,
-                            titleOverride: AppStrings.get('ringtone_down_label', lang),
-                            accentColor: AppTokens.negative,
-                            onSelected: (id) => setState(() => _selectedLowerSound = id),
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -4703,263 +4664,6 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
         ),
       ),
     );
-  }
-
-  Widget _buildDirectionalSoundTile({
-    required Key key,
-    required Key playButtonKey,
-    required String directionSymbol,
-    required String label,
-    required String soundId,
-    required Color accentColor,
-    required ThemeData theme,
-    required String lang,
-    required VoidCallback onTap,
-  }) {
-    final currentPreset = SoundManager.presets.firstWhere(
-      (p) => p.id == soundId,
-      orElse: () => SoundManager.presets.first,
-    );
-    final soundTitle = currentPreset.getTitle(lang);
-    final isPlaying = SoundManager().isSoundPlaying(currentPreset.id);
-
-    return InkWell(
-      key: key,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: accentColor.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: accentColor.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Text(
-                directionSymbol,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentColor),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: accentColor,
-                    ),
-                  ),
-                  Text(
-                    soundTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              key: playButtonKey,
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-              icon: Icon(
-                isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
-                color: isPlaying ? AppTokens.negative : accentColor,
-                size: 22,
-              ),
-              onPressed: () async {
-                if (isPlaying) {
-                  await SoundManager().stop();
-                } else {
-                  await SoundManager().playPreset(currentPreset.id);
-                }
-                if (mounted) setState(() {});
-              },
-            ),
-            Icon(
-              Icons.navigate_next_rounded,
-              size: 18,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showSoundPickerModal(
-    BuildContext context,
-    ThemeData theme,
-    String lang, {
-    required String currentSoundId,
-    required ValueChanged<String> onSelected,
-    String? titleOverride,
-    Color? accentColor,
-  }) {
-    final isRtl = AppStrings.isRtl(lang);
-    final effectiveAccent = accentColor ?? theme.colorScheme.primary;
-    var activeSelection = currentSoundId;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Directionality(
-          textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Icon(Icons.music_note_rounded, size: 22, color: effectiveAccent),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              titleOverride ?? AppStrings.get('select_alarm_sound', lang),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-                      onPressed: () {
-                        SoundManager().stop();
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: SoundManager.presets.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor),
-                    itemBuilder: (context, index) {
-                      final preset = SoundManager.presets[index];
-                      final isSelected = activeSelection == preset.id;
-                      final isPlaying = SoundManager().isSoundPlaying(preset.id);
-                      final title = preset.getTitle(lang);
-
-                      return InkWell(
-                        onTap: () async {
-                          await SoundManager().playPreset(preset.id);
-                          activeSelection = preset.id;
-                          onSelected(preset.id);
-                          setModalState(() {});
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? effectiveAccent.withValues(alpha: 0.1)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                            border: isSelected
-                                ? Border.all(color: effectiveAccent.withValues(alpha: 0.35))
-                                : null,
-                          ),
-                          child: Row(
-                            children: [
-                              Text(preset.icon, style: const TextStyle(fontSize: 22)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                    color: isSelected ? effectiveAccent : theme.colorScheme.onSurface,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  isPlaying ? Icons.stop_circle_rounded : Icons.play_circle_filled_rounded,
-                                  color: isPlaying ? AppTokens.negative : effectiveAccent,
-                                  size: 28,
-                                ),
-                                onPressed: () async {
-                                  if (isPlaying) {
-                                    await SoundManager().stop();
-                                  } else {
-                                    await SoundManager().playPreset(preset.id);
-                                  }
-                                  setModalState(() {});
-                                },
-                              ),
-                              if (isSelected)
-                                Icon(Icons.check_circle_rounded, color: effectiveAccent, size: 22),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      SoundManager().stop();
-                      Navigator.pop(ctx);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: effectiveAccent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    child: Text(AppStrings.get('confirm_sound_btn', lang), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ).whenComplete(() {
-      SoundManager().stop();
-    });
   }
 
   Widget _buildDirectionChip(String label, AlertDirection dir, ThemeData theme) {
