@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -206,6 +206,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
         expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('sound_picker_tabs')),
+            matching: find.text(AppStrings.get('sound_tab_phone', 'fa')),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
         expect(find.text('Morning Chime'), findsOneWidget);
         expect(find.text('Soft Ping'), findsOneWidget);
 
@@ -225,6 +233,14 @@ void main() {
         await tester.tap(find.byKey(const Key('sound_down_card')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const Key('sound_picker_tabs')),
+            matching: find.text(AppStrings.get('sound_tab_phone', 'fa')),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
         await tester.tap(find.text('Soft Ping'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
@@ -234,7 +250,7 @@ void main() {
         expect(service.settings.soundUpName, 'system:content://media/internal/audio/media/10');
 
         // Switch to My Sounds tab
-        await tester.tap(find.text(AppStrings.get('sound_tab_custom', 'fa')));
+        await tester.tap(find.descendant(of: find.byKey(const Key('sound_picker_tabs')), matching: find.text(AppStrings.get('sound_tab_custom', 'fa'))));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
         expect(find.byKey(const Key('sound_add_custom_btn')), findsOneWidget);
