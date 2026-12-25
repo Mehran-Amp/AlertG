@@ -85,6 +85,10 @@ class AppSettings {
   final bool ttsEnabled;
   final String soundName;
   final String? soundDisplayName;
+  final String soundUpName;
+  final String? soundUpDisplayName;
+  final String soundDownName;
+  final String? soundDownDisplayName;
   final List<CustomAlarmSound> customSounds;
   final double alarmVolume;
   final int alarmDurationSec;
@@ -138,6 +142,10 @@ class AppSettings {
   final int signInPromptDismissCount;
   final int signInPromptDismissedAtAlertCount;
 
+  /// IDs of server-driven announcements explicitly dismissed by the user.
+  /// Capped to the most recent 50 IDs in `settings.json`.
+  final List<String> dismissedAnnouncementIds;
+
   const AppSettings({
     this.themePalette = AppThemePalette.lightPurpleBlue,
     this.language = 'en',
@@ -147,6 +155,10 @@ class AppSettings {
     this.ttsEnabled = true,
     this.soundName = 'alarm_siren',
     this.soundDisplayName,
+    this.soundUpName = 'bullish_rise',
+    this.soundUpDisplayName,
+    this.soundDownName = 'alarm_siren',
+    this.soundDownDisplayName,
     this.customSounds = const [],
     this.alarmVolume = 1.0,
     this.alarmDurationSec = 5,
@@ -182,6 +194,7 @@ class AppSettings {
     this.signInPromptDismissedAtUtc,
     this.signInPromptDismissCount = 0,
     this.signInPromptDismissedAtAlertCount = 0,
+    this.dismissedAnnouncementIds = const [],
   });
 
   /// Helper whether user is logged in with Google
@@ -243,6 +256,19 @@ class AppSettings {
   String get effectiveTtsLanguage =>
       ttsVoiceLanguage == 'app_default' ? language : ttsVoiceLanguage;
 
+  /// Resolves the global alarm sound ID for the given price trend direction.
+  /// Neutral / non-directional alerts (`isUpward == null`) default to the positive trend sound.
+  String resolveTrendSound({bool? isUpward}) {
+    final candidate = (isUpward ?? true) ? soundUpName : soundDownName;
+    final clean = candidate.trim();
+    if (clean.isNotEmpty) return clean;
+    return (isUpward ?? true) ? 'bullish_rise' : 'alarm_siren';
+  }
+
+  /// Resolves the saved display name (if any) for the given trend sound.
+  String? resolveTrendSoundDisplayName({bool? isUpward}) =>
+      (isUpward ?? true) ? soundUpDisplayName : soundDownDisplayName;
+
   /// Store-agnostic snapshot of the persisted subscription state.
   SubscriptionSnapshot get subscriptionSnapshot {
     final raw = (subscriptionTier == SubscriptionTier.free && isPremium)
@@ -274,6 +300,10 @@ class AppSettings {
     bool? ttsEnabled,
     String? soundName,
     Object? soundDisplayName = _sentinel,
+    String? soundUpName,
+    Object? soundUpDisplayName = _sentinel,
+    String? soundDownName,
+    Object? soundDownDisplayName = _sentinel,
     List<CustomAlarmSound>? customSounds,
     double? alarmVolume,
     int? alarmDurationSec,
@@ -309,6 +339,7 @@ class AppSettings {
     Object? signInPromptDismissedAtUtc = _sentinel,
     int? signInPromptDismissCount,
     int? signInPromptDismissedAtAlertCount,
+    List<String>? dismissedAnnouncementIds,
   }) {
     return AppSettings(
       themePalette: themePalette ?? this.themePalette,
@@ -321,6 +352,14 @@ class AppSettings {
       soundDisplayName: identical(soundDisplayName, _sentinel)
           ? this.soundDisplayName
           : (soundDisplayName as String?),
+      soundUpName: soundUpName ?? this.soundUpName,
+      soundUpDisplayName: identical(soundUpDisplayName, _sentinel)
+          ? this.soundUpDisplayName
+          : (soundUpDisplayName as String?),
+      soundDownName: soundDownName ?? this.soundDownName,
+      soundDownDisplayName: identical(soundDownDisplayName, _sentinel)
+          ? this.soundDownDisplayName
+          : (soundDownDisplayName as String?),
       customSounds: customSounds ?? this.customSounds,
       alarmVolume: alarmVolume ?? this.alarmVolume,
       alarmDurationSec: alarmDurationSec ?? this.alarmDurationSec,
@@ -366,6 +405,8 @@ class AppSettings {
           signInPromptDismissCount ?? this.signInPromptDismissCount,
       signInPromptDismissedAtAlertCount: signInPromptDismissedAtAlertCount ??
           this.signInPromptDismissedAtAlertCount,
+      dismissedAnnouncementIds:
+          dismissedAnnouncementIds ?? this.dismissedAnnouncementIds,
     );
   }
 
@@ -378,6 +419,10 @@ class AppSettings {
         'ttsEnabled': ttsEnabled,
         'soundName': soundName,
         if (soundDisplayName != null) 'soundDisplayName': soundDisplayName,
+        'soundUpName': soundUpName,
+        if (soundUpDisplayName != null) 'soundUpDisplayName': soundUpDisplayName,
+        'soundDownName': soundDownName,
+        if (soundDownDisplayName != null) 'soundDownDisplayName': soundDownDisplayName,
         if (customSounds.isNotEmpty)
           'customSounds': customSounds.map((c) => c.toJson()).toList(),
         'alarmVolume': alarmVolume,
@@ -421,6 +466,8 @@ class AppSettings {
           'signInPromptDismissCount': signInPromptDismissCount,
         if (signInPromptDismissedAtAlertCount > 0)
           'signInPromptDismissedAtAlertCount': signInPromptDismissedAtAlertCount,
+        if (dismissedAnnouncementIds.isNotEmpty)
+          'dismissedAnnouncementIds': dismissedAnnouncementIds,
       };
 
   static String _sanitizeCalendarPref(Object? v) {
@@ -464,6 +511,48 @@ class AppSettings {
       soundDisplayName: (json['soundDisplayName'] as String?)?.trim().isNotEmpty == true
           ? (json['soundDisplayName'] as String).trim()
           : null,
+      soundUpName: () {
+        final explicit = (json['soundUpName'] as String?)?.trim();
+        if (explicit != null && explicit.isNotEmpty) return explicit;
+        final legacy = (json['soundName'] as String?)?.trim();
+        if (legacy != null && legacy.isNotEmpty && legacy != 'alarm_siren') {
+          return legacy;
+        }
+        return 'bullish_rise';
+      }(),
+      soundUpDisplayName: () {
+        final explicitId = (json['soundUpName'] as String?)?.trim();
+        if (explicitId != null && explicitId.isNotEmpty) {
+          final disp = (json['soundUpDisplayName'] as String?)?.trim();
+          return (disp != null && disp.isNotEmpty) ? disp : null;
+        }
+        final legacy = (json['soundName'] as String?)?.trim();
+        if (legacy != null && legacy.isNotEmpty && legacy != 'alarm_siren') {
+          final disp = (json['soundDisplayName'] as String?)?.trim();
+          return (disp != null && disp.isNotEmpty) ? disp : null;
+        }
+        return null;
+      }(),
+      soundDownName: () {
+        final explicit = (json['soundDownName'] as String?)?.trim();
+        if (explicit != null && explicit.isNotEmpty) return explicit;
+        final legacy = (json['soundName'] as String?)?.trim();
+        if (legacy != null && legacy.isNotEmpty) return legacy;
+        return 'alarm_siren';
+      }(),
+      soundDownDisplayName: () {
+        final explicitId = (json['soundDownName'] as String?)?.trim();
+        if (explicitId != null && explicitId.isNotEmpty) {
+          final disp = (json['soundDownDisplayName'] as String?)?.trim();
+          return (disp != null && disp.isNotEmpty) ? disp : null;
+        }
+        final legacy = (json['soundName'] as String?)?.trim();
+        if (legacy != null && legacy.isNotEmpty) {
+          final disp = (json['soundDisplayName'] as String?)?.trim();
+          return (disp != null && disp.isNotEmpty) ? disp : null;
+        }
+        return null;
+      }(),
       customSounds: () {
         final raw = json['customSounds'];
         if (raw is! List) return const <CustomAlarmSound>[];
@@ -525,6 +614,25 @@ class AppSettings {
           ((json['signInPromptDismissedAtAlertCount'] as num?)?.toInt() ?? 0)
               .clamp(0, 100000)
               .toInt(),
+      dismissedAnnouncementIds: () {
+        final raw = json['dismissedAnnouncementIds'];
+        if (raw is! List) return const <String>[];
+        final seen = <String>{};
+        final cleaned = <String>[];
+        for (final item in raw) {
+          if (item is! String) continue;
+          final id = item.trim();
+          if (id.isEmpty || id.length > 64 || !seen.add(id)) continue;
+          cleaned.add(id);
+        }
+        const maxIds = 50;
+        if (cleaned.length > maxIds) {
+          return List<String>.unmodifiable(
+            cleaned.sublist(cleaned.length - maxIds),
+          );
+        }
+        return List<String>.unmodifiable(cleaned);
+      }(),
     );
   }
 

@@ -698,5 +698,11 @@ const Map<String, String> stringsFa = {
   'nh_hb_err_unknown': 'ارسال انجام نشد',
   'widget_secondary_calendars_title': 'نمایش دو تقویم دیگر در ویجت',
   'widget_secondary_calendars_desc': 'دو تاریخ دیگر با فونت ظریف زیر تاریخ اصلی نمایش داده می‌شوند',
+  'sound_trend_up_title': 'صدای افزایش قیمت / روند مثبت',
+  'sound_trend_down_title': 'صدای کاهش قیمت / روند منفی',
+  'sound_global_override_hint': 'همه آلارم‌ها به صورت خودکار از این دو صدا استفاده می‌کنند. هشدارهای خنثی از صدای روند مثبت پخش می‌شوند.',
+  'sound_test_up_btn': 'تست روند مثبت',
+  'sound_test_down_btn': 'تست روند منفی',
+  'alert_uses_global_sound_hint': 'صدای هشدار تابع تنظیمات کلی روند مثبت و منفی در بخش تنظیمات صدا است (↑ / ↓).',
 };
 

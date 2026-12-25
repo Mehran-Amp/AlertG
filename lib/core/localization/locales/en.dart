@@ -698,5 +698,11 @@ const Map<String, String> stringsEn = {
   'nh_hb_err_unknown': 'Send failed',
   'widget_secondary_calendars_title': 'Show Other 2 Calendars in Widget',
   'widget_secondary_calendars_desc': 'Display the other two calendar dates below the main date',
+  'sound_trend_up_title': 'Price Increase / Positive Trend',
+  'sound_trend_down_title': 'Price Decrease / Negative Trend',
+  'sound_global_override_hint': 'All alerts follow these two sounds automatically. Neutral alerts use the positive trend sound.',
+  'sound_test_up_btn': 'Test Up Alert',
+  'sound_test_down_btn': 'Test Down Alert',
+  'alert_uses_global_sound_hint': 'Alert sound follows your global trend sounds in Settings (↑ / ↓).',
 };
 

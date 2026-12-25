@@ -507,11 +507,15 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
     }
   }
 
-  Future<void> _runTestAlarm(AppSettings settings, bool isFa) async {
+  Future<void> _runTestAlarm(
+    AppSettings settings,
+    bool isFa, {
+    bool isUpward = true,
+  }) async {
     setState(() => _isPlayingAlarm = true);
     try {
       await _nativeChannel.invokeMethod('playAlarm', {
-        'sound': settings.soundName,
+        'sound': settings.resolveTrendSound(isUpward: isUpward),
         'vibrate': true,
         'volume': 1.0,
       });
@@ -1422,35 +1426,52 @@ class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
           iconColor: AppTokens.warning,
           title: isFa ? 'آژیر صوتی و ویبره' : 'Audible Alarm & Vibration',
           description: isFa
-              ? 'پخش زنگ انتخابی فعلی (${settings.soundDisplayName ?? settings.soundName}) مطابق با صدای آلارم گوشی.'
-              : 'Plays your selected alarm (${settings.soundDisplayName ?? settings.soundName}) using device alarm volume.',
-          child: Row(
+              ? 'روند مثبت: ${settings.soundUpDisplayName ?? settings.soundUpName} • روند منفی: ${settings.soundDownDisplayName ?? settings.soundDownName} (مطابق با صدای آلارم گوشی).'
+              : 'Up trend: ${settings.soundUpDisplayName ?? settings.soundUpName} • Down trend: ${settings.soundDownDisplayName ?? settings.soundDownName} (device alarm volume).',
+          child: Column(
             children: [
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  key: const Key('diag_test_alarm_btn'),
-                  onPressed: () => _runTestAlarm(settings, isFa),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                  label: Text(isFa ? 'پخش آژیر تست' : 'Play Alarm'),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      key: const Key('diag_test_alarm_btn'),
+                      onPressed: () => _runTestAlarm(settings, isFa, isUpward: true),
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                      icon: const Icon(Icons.trending_up_rounded, size: 18, color: AppTokens.positive),
+                      label: Text(isFa ? 'تست مثبت' : 'Play Up'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      key: const Key('diag_test_alarm_down_btn'),
+                      onPressed: () => _runTestAlarm(settings, isFa, isUpward: false),
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                      icon: const Icon(Icons.trending_down_rounded, size: 18, color: AppTokens.negative),
+                      label: Text(isFa ? 'تست منفی' : 'Play Down'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                key: const Key('diag_stop_alarm_btn'),
-                onPressed: () => _stopTestAlarm(isFa),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  foregroundColor: AppTokens.negative,
-                  side: _isPlayingAlarm
-                      ? const BorderSide(color: AppTokens.negative, width: 1.5)
-                      : null,
-                ),
-                icon: const Icon(Icons.stop_rounded, size: 19),
-                label: Text(
-                  _isPlayingAlarm
-                      ? (isFa ? 'توقف آژیر' : 'Stop Alarm')
-                      : (isFa ? 'توقف' : 'Stop'),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('diag_stop_alarm_btn'),
+                  onPressed: () => _stopTestAlarm(isFa),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 42),
+                    foregroundColor: AppTokens.negative,
+                    side: _isPlayingAlarm
+                        ? const BorderSide(color: AppTokens.negative, width: 1.5)
+                        : null,
+                  ),
+                  icon: const Icon(Icons.stop_rounded, size: 19),
+                  label: Text(
+                    _isPlayingAlarm
+                        ? (isFa ? 'توقف آژیر' : 'Stop Alarm')
+                        : (isFa ? 'توقف' : 'Stop'),
+                  ),
                 ),
               ),
             ],

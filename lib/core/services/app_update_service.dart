@@ -7,8 +7,187 @@ import '../utils/app_lifecycle_helper.dart';
 import '../../features/subscription/models/subscription_tier.dart';
 import 'server_alert_service.dart';
 
+/// Immutable, validated server-driven in-app announcement loaded from `GET /api/app-version`.
+class AppAnnouncement {
+  static const int maxUrlLength = 512;
+  static const int maxTitleLength = 120;
+  static const int maxBodyLength = 400;
+  static const int maxActionLabelLength = 48;
+  static const Set<String> allowedSeverities = {
+    'info',
+    'warning',
+    'success',
+    'promo',
+  };
+  static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9._:-]{1,64}$');
+  static final RegExp _whitespacePattern = RegExp(r'\s');
+
+  final String id;
+  final String severity;
+  final Map<String, String> titles;
+  final Map<String, String> bodies;
+  final String actionUrl;
+  final Map<String, String> actionLabels;
+  final DateTime? expiresAtUtc;
+  final List<String> languages;
+
+  const AppAnnouncement({
+    required this.id,
+    this.severity = 'info',
+    this.titles = const {},
+    this.bodies = const {},
+    this.actionUrl = '',
+    this.actionLabels = const {},
+    this.expiresAtUtc,
+    this.languages = const [],
+  });
+
+  /// Strictly allows only `https://`, `http://` (with non-empty host), or `tg://`
+  /// deep links. Rejects control characters, whitespace, and dangerous schemes.
+  static bool isValidActionUrl(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty || clean.length > maxUrlLength) return false;
+    if (_whitespacePattern.hasMatch(clean)) return false;
+    for (final codeUnit in clean.codeUnits) {
+      if (codeUnit < 32 || codeUnit == 127) return false;
+    }
+    final uri = Uri.tryParse(clean);
+    if (uri == null) return false;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'https' || scheme == 'http') {
+      return uri.host.trim().isNotEmpty;
+    }
+    if (scheme == 'tg') {
+      return uri.host.trim().isNotEmpty ||
+          uri.path.replaceAll('/', '').trim().isNotEmpty;
+    }
+    return false;
+  }
+
+  bool get hasValidActionUrl => isValidActionUrl(actionUrl);
+
+  bool isExpiredAt(DateTime nowUtc) {
+    final expiry = expiresAtUtc;
+    if (expiry == null) return false;
+    return !nowUtc.toUtc().isBefore(expiry.toUtc());
+  }
+
+  bool matchesLanguage(String lang) {
+    if (languages.isEmpty) return true;
+    return languages.contains(lang.trim().toLowerCase());
+  }
+
+  String _pickLocalized(Map<String, String> map, String lang) {
+    if (map.isEmpty) return '';
+    final norm = lang.trim().toLowerCase();
+    final exact = map[norm];
+    if (exact != null && exact.trim().isNotEmpty) return exact.trim();
+    final isRtl = norm == 'fa' || norm == 'ar' || norm == 'ckb';
+    if (isRtl) {
+      final fa = map['fa'];
+      if (fa != null && fa.trim().isNotEmpty) return fa.trim();
+    }
+    final en = map['en'];
+    if (en != null && en.trim().isNotEmpty) return en.trim();
+    for (final value in map.values) {
+      if (value.trim().isNotEmpty) return value.trim();
+    }
+    return '';
+  }
+
+  String titleForLang(String lang) => _pickLocalized(titles, lang);
+  String bodyForLang(String lang) => _pickLocalized(bodies, lang);
+  String actionLabelForLang(String lang) => _pickLocalized(actionLabels, lang);
+
+  bool isVisibleFor({
+    required String lang,
+    required Iterable<String> dismissedIds,
+    DateTime? nowUtc,
+  }) {
+    if (id.trim().isEmpty) return false;
+    if (dismissedIds.contains(id)) return false;
+    if (isExpiredAt(nowUtc ?? DateTime.now().toUtc())) return false;
+    if (!matchesLanguage(lang)) return false;
+    if (titleForLang(lang).isEmpty && bodyForLang(lang).isEmpty) return false;
+    return true;
+  }
+
+  static Map<String, String> _parseLocalizedMap(dynamic raw, int maxLen) {
+    if (raw is String) {
+      final clean = raw.trim();
+      if (clean.isEmpty) return const {};
+      final clipped = clean.length > maxLen ? clean.substring(0, maxLen) : clean;
+      return {'fa': clipped, 'en': clipped};
+    }
+    if (raw is Map) {
+      final out = <String, String>{};
+      raw.forEach((k, v) {
+        if (k == null || v == null) return;
+        final key = k.toString().trim().toLowerCase();
+        final val = v.toString().trim();
+        if (key.isEmpty || val.isEmpty) return;
+        out[key] = val.length > maxLen ? val.substring(0, maxLen) : val;
+      });
+      return Map.unmodifiable(out);
+    }
+    return const {};
+  }
+
+  static AppAnnouncement? tryFromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    if (raw['enabled'] == false) return null;
+
+    final id = (raw['id']?.toString() ?? '').trim();
+    if (!_idPattern.hasMatch(id)) return null;
+
+    DateTime? expiresAt;
+    final rawExpires = raw['expires_at']?.toString().trim() ?? '';
+    if (rawExpires.isNotEmpty) {
+      expiresAt = DateTime.tryParse(rawExpires)?.toUtc();
+      if (expiresAt == null) return null;
+    }
+
+    final titles = _parseLocalizedMap(raw['title'], maxTitleLength);
+    final bodies = _parseLocalizedMap(raw['body'], maxBodyLength);
+    if (titles.isEmpty && bodies.isEmpty) return null;
+
+    final rawSeverity = (raw['severity']?.toString() ?? 'info').trim().toLowerCase();
+    final severity = allowedSeverities.contains(rawSeverity) ? rawSeverity : 'info';
+
+    final rawUrl = (raw['action_url']?.toString() ?? '').trim();
+    final safeUrl = isValidActionUrl(rawUrl) ? rawUrl : '';
+    final labels = safeUrl.isNotEmpty
+        ? _parseLocalizedMap(raw['action_label'], maxActionLabelLength)
+        : const <String, String>{};
+
+    final langs = <String>[];
+    final rawLangs = raw['languages'];
+    if (rawLangs is List) {
+      for (final item in rawLangs.take(16)) {
+        final code = (item?.toString() ?? '').trim().toLowerCase();
+        if (code.isNotEmpty && !langs.contains(code)) {
+          langs.add(code);
+        }
+      }
+    }
+
+    return AppAnnouncement(
+      id: id,
+      severity: severity,
+      titles: titles,
+      bodies: bodies,
+      actionUrl: safeUrl,
+      actionLabels: labels,
+      expiresAtUtc: expiresAt,
+      languages: List.unmodifiable(langs),
+    );
+  }
+}
+
 /// Immutable snapshot of the 4-store app version & update status.
 class AppUpdateState {
+  static const Object _announcementSentinel = Object();
+
   final StoreChannel channel;
   final String installedVersion;
   final int installedBuild;
@@ -20,6 +199,7 @@ class AppUpdateState {
   final String shareUrl;
   final String releaseNotesFa;
   final String releaseNotesEn;
+  final AppAnnouncement? announcement;
   final bool isChecking;
 
   const AppUpdateState({
@@ -34,6 +214,7 @@ class AppUpdateState {
     this.shareUrl = '',
     this.releaseNotesFa = '',
     this.releaseNotesEn = '',
+    this.announcement,
     this.isChecking = false,
   });
 
@@ -80,6 +261,7 @@ class AppUpdateState {
     String? shareUrl,
     String? releaseNotesFa,
     String? releaseNotesEn,
+    Object? announcement = _announcementSentinel,
     bool? isChecking,
   }) {
     return AppUpdateState(
@@ -94,6 +276,9 @@ class AppUpdateState {
       shareUrl: shareUrl ?? this.shareUrl,
       releaseNotesFa: releaseNotesFa ?? this.releaseNotesFa,
       releaseNotesEn: releaseNotesEn ?? this.releaseNotesEn,
+      announcement: identical(announcement, _announcementSentinel)
+          ? this.announcement
+          : (announcement as AppAnnouncement?),
       isChecking: isChecking ?? this.isChecking,
     );
   }
@@ -350,6 +535,8 @@ class AppUpdateService {
       }
     }
 
+    final announcement = AppAnnouncement.tryFromJson(data['announcement']);
+
     return AppUpdateState(
       channel: channel,
       installedVersion: AppConfig.appVersionName,
@@ -362,6 +549,7 @@ class AppUpdateService {
       shareUrl: topShareUrl,
       releaseNotesFa: notesFa,
       releaseNotesEn: notesEn,
+      announcement: announcement,
       isChecking: false,
     );
   }

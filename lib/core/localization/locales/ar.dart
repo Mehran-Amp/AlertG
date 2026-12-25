@@ -698,5 +698,11 @@ const Map<String, String> stringsAr = {
   'nh_hb_err_unknown': 'تعذر الإرسال',
   'widget_secondary_calendars_title': 'إظهار التقويمين الآخرين في الودجت',
   'widget_secondary_calendars_desc': 'عرض التاريخين الآخرين بخط رفيع أسفل التاريخ الرئيسي',
+  'sound_trend_up_title': 'صوت ارتفاع السعر / الاتجاه الإيجابي',
+  'sound_trend_down_title': 'صوت انخفاض السعر / الاتجاه السلبي',
+  'sound_global_override_hint': 'تتبع جميع التنبيهات هذين الصوتين تلقائياً. تستخدم التنبيهات المحايدة صوت الاتجاه الإيجابي.',
+  'sound_test_up_btn': 'اختبار تنبيه إيجابي',
+  'sound_test_down_btn': 'اختبار تنبيه سلبي',
+  'alert_uses_global_sound_hint': 'يتبع صوت التنبيه أصوات الاتجاه الإيجابي والسلبي في الإعدادات (↑ / ↓).',
 };
 

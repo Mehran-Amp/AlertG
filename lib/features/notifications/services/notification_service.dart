@@ -522,7 +522,9 @@ class NotificationService implements NotificationServiceInterface {
         !isSilentMode && (master['ttsEnabled'] as bool? ?? true) && ttsEnabled;
     final effFlash = !isSilentMode && flashEnabled;
     const vol = 1.0;
-    final sound = soundName ?? master['soundName'] as String? ?? 'alarm_siren';
+    final sound = (soundName != null && soundName.trim().isNotEmpty)
+        ? soundName
+        : settings.resolveTrendSound(isUpward: true);
 
     onDispatchFeedbackForTesting?.call(
       soundEnabled: effSound,
@@ -624,9 +626,9 @@ class NotificationService implements NotificationServiceInterface {
             trimmedSound.startsWith('custom:'))
         ? trimmedSound
         : (trimmedSound.isNotEmpty ? trimmedSound : 'alarm_siren')
+            .toLowerCase()
             .replaceAll('.wav', '')
-            .replaceAll('.mp3', '')
-            .toLowerCase();
+            .replaceAll('.mp3', '');
 
     final banner = NotificationBannerPresenter.present(
       title: title,

@@ -313,10 +313,38 @@ class SettingsService extends ChangeNotifier {
     await update(_settings.copyWith(
       soundName: soundId,
       soundDisplayName: displayName,
+      soundUpName: soundId,
+      soundUpDisplayName: displayName,
+      soundDownName: soundId,
+      soundDownDisplayName: displayName,
     ));
   }
 
-  Future<bool> addCustomSound(CustomAlarmSound sound, {int maxCount = 5}) async {
+  Future<void> setTrendSound({
+    required bool isUpward,
+    required String soundId,
+    String? displayName,
+  }) async {
+    if (isUpward) {
+      await update(_settings.copyWith(
+        soundUpName: soundId,
+        soundUpDisplayName: displayName,
+      ));
+    } else {
+      await update(_settings.copyWith(
+        soundDownName: soundId,
+        soundDownDisplayName: displayName,
+        soundName: soundId,
+        soundDisplayName: displayName,
+      ));
+    }
+  }
+
+  Future<bool> addCustomSound(
+    CustomAlarmSound sound, {
+    int maxCount = 5,
+    bool? applyToUpward,
+  }) async {
     final existing = List<CustomAlarmSound>.from(_settings.customSounds);
     final idx = existing.indexWhere((c) => c.id == sound.id || c.path == sound.path);
     if (idx >= 0) {
@@ -325,11 +353,31 @@ class SettingsService extends ChangeNotifier {
       if (existing.length >= maxCount) return false;
       existing.add(sound);
     }
-    await update(_settings.copyWith(
-      customSounds: existing,
-      soundName: sound.id,
-      soundDisplayName: sound.name,
-    ));
+    if (applyToUpward == true) {
+      await update(_settings.copyWith(
+        customSounds: existing,
+        soundUpName: sound.id,
+        soundUpDisplayName: sound.name,
+      ));
+    } else if (applyToUpward == false) {
+      await update(_settings.copyWith(
+        customSounds: existing,
+        soundDownName: sound.id,
+        soundDownDisplayName: sound.name,
+        soundName: sound.id,
+        soundDisplayName: sound.name,
+      ));
+    } else {
+      await update(_settings.copyWith(
+        customSounds: existing,
+        soundName: sound.id,
+        soundDisplayName: sound.name,
+        soundUpName: sound.id,
+        soundUpDisplayName: sound.name,
+        soundDownName: sound.id,
+        soundDownDisplayName: sound.name,
+      ));
+    }
     return true;
   }
 
@@ -343,6 +391,10 @@ class SettingsService extends ChangeNotifier {
       customSounds: updated,
       soundDisplayName:
           _settings.soundName == soundId ? clean : _settings.soundDisplayName,
+      soundUpDisplayName:
+          _settings.soundUpName == soundId ? clean : _settings.soundUpDisplayName,
+      soundDownDisplayName:
+          _settings.soundDownName == soundId ? clean : _settings.soundDownDisplayName,
     ));
   }
 
@@ -350,11 +402,17 @@ class SettingsService extends ChangeNotifier {
     final updated = _settings.customSounds
         .where((c) => c.id != soundId)
         .toList(growable: false);
-    final isCurrent = _settings.soundName == soundId;
+    final isCurrentLegacy = _settings.soundName == soundId;
+    final isCurrentUp = _settings.soundUpName == soundId;
+    final isCurrentDown = _settings.soundDownName == soundId;
     await update(_settings.copyWith(
       customSounds: updated,
-      soundName: isCurrent ? 'alarm_siren' : _settings.soundName,
-      soundDisplayName: isCurrent ? null : _settings.soundDisplayName,
+      soundName: isCurrentLegacy ? 'alarm_siren' : _settings.soundName,
+      soundDisplayName: isCurrentLegacy ? null : _settings.soundDisplayName,
+      soundUpName: isCurrentUp ? 'bullish_rise' : _settings.soundUpName,
+      soundUpDisplayName: isCurrentUp ? null : _settings.soundUpDisplayName,
+      soundDownName: isCurrentDown ? 'alarm_siren' : _settings.soundDownName,
+      soundDownDisplayName: isCurrentDown ? null : _settings.soundDownDisplayName,
     ));
   }
 
@@ -559,6 +617,21 @@ class SettingsService extends ChangeNotifier {
             totalAlertCount < 0 ? 0 : totalAlertCount,
       ),
     );
+  }
+
+  /// Marks a server-driven announcement ID as dismissed so the card stays hidden
+  /// until the server publishes an announcement with a new ID.
+  Future<void> dismissAnnouncement(String id) async {
+    final clean = id.trim();
+    if (clean.isEmpty || clean.length > 64) return;
+    final current = settings.dismissedAnnouncementIds;
+    if (current.contains(clean)) return;
+    final updated = <String>[...current, clean];
+    const maxIds = 50;
+    final capped = updated.length > maxIds
+        ? updated.sublist(updated.length - maxIds)
+        : updated;
+    await update(_settings.copyWith(dismissedAnnouncementIds: List.unmodifiable(capped)));
   }
 
   /// Phase D2: Wipes `settings.json` and resets all in-memory settings to factory

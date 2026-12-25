@@ -9,6 +9,7 @@ import '../../notifications/services/notification_service_interface.dart';
 import '../../notifications/models/alert_dispatch_result.dart';
 import '../../notifications/background/background_service_manager.dart';
 import '../../notifications/utils/notification_banner_presenter.dart';
+import '../../settings/models/app_settings.dart';
 import '../../settings/services/settings_service.dart';
 import '../models/alert_rule.dart';
 import '../repositories/json_alert_rule_repository.dart';
@@ -337,7 +338,7 @@ class SchedulerService {
         title: result.title,
         body: finalBody,
         payload: rule.uuid,
-        soundName: rule.resolveSoundForDirection(
+        soundName: (settings ?? const AppSettings()).resolveTrendSound(
           isUpward: result.isUpward ?? (rule.direction != AlertDirection.below),
         ),
         volume: 1.0,
