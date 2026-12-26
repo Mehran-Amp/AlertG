@@ -48,6 +48,9 @@ dependencies:
   google_sign_in: ^6.2.1
   url_launcher: ^6.3.1
 
+  # --- 10. In-App Billing (CafeBazaar Poolakey) ---
+  flutter_poolakey: ^2.2.0+1.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

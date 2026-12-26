@@ -1,10 +1,4 @@
-"""FastAPI routes for CafeBazaar In-App Billing receipt verification & entitlements.
-
-NOTE: `server.py` is PR-gated and has NOT been modified yet. Once approved by the owner,
-register this router with:
-    from app.routes import billing as billing_routes
-    app.include_router(billing_routes.router)
-"""
+"""FastAPI routes for CafeBazaar In-App Billing receipt verification & entitlements."""
 
 from __future__ import annotations
 

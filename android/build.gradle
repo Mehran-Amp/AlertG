@@ -41,6 +41,7 @@ def applyRepositories = { repos ->
     }
     repos.google()
     repos.mavenCentral()
+    repos.maven { url 'https://jitpack.io' }
 }
 
 allprojects { p ->
@@ -51,7 +52,27 @@ subprojects { sub ->
     applyRepositories(sub.buildscript.repositories)
 }
 
-
+// AGP 8+ requires every Android library subproject to declare a namespace.
+// Older plugins (such as flutter_poolakey 2.2.0+1.0.0) omit it; assign a safe
+// fallback only when missing so modern plugins are untouched.
+subprojects { sub ->
+    if (!sub.state.executed) {
+        sub.afterEvaluate { p ->
+            if (p.hasProperty('android')) {
+                def androidExt = p.extensions.findByName('android')
+                if (androidExt != null &&
+                    androidExt.respondsTo('getNamespace') &&
+                    (androidExt.namespace == null || androidExt.namespace.toString().trim().isEmpty())) {
+                    def fallbackNs = p.group?.toString()?.trim()
+                    if (!fallbackNs) {
+                        fallbackNs = "com.faridamp.plugin.${p.name.replaceAll(/[^A-Za-z0-9_]/, '_')}"
+                    }
+                    androidExt.namespace = fallbackNs
+                }
+            }
+        }
+    }
+}
 
 rootProject.buildDir = "../build"
 subprojects {

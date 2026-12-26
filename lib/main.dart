@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path_provider/path_provider.dart';
@@ -20,11 +21,22 @@ import 'features/notifications/background/background_service_manager.dart';
 import 'features/notifications/repositories/notification_repository.dart';
 import 'features/notifications/services/notification_service.dart';
 import 'features/settings/services/settings_service.dart';
+import 'features/subscription/models/subscription_tier.dart';
+import 'features/subscription/services/billing_adapter.dart';
+import 'features/subscription/services/billing_verification_client.dart';
+import 'features/subscription/services/flutter_poolakey_gateway.dart';
 import 'features/subscription/services/plan_config_service.dart';
 
 void main() async {
   // 1. Ensure Flutter engine and native bindings are fully initialized
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Register native CafeBazaar Poolakey gateway on Android CafeBazaar builds.
+  if (!kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      StoreChannel.currentBuildChannel == StoreChannel.cafeBazaar) {
+    StoreBillingRegistry.registerPoolakeyGateway(FlutterPoolakeyGateway());
+  }
 
   // 2. Initialize System Notification Service & Background Foreground Service
   final notificationService = NotificationService();
@@ -91,6 +103,39 @@ void main() async {
     await PlanConfigService.instance.initialize(dir.path); // plan limits: disk cache + background refresh
   } catch (e) {
     debugPrint('⚠️ [Main] PlanConfigService init failed: $e');
+  }
+
+  // Sync server-verified subscription entitlement for signed-in users without
+  // blocking startup or downgrading on transient offline errors.
+  final startupSessionToken = (AuthService.instance.sessionToken ?? '').trim();
+  if (AuthService.instance.isSignedIn && startupSessionToken.isNotEmpty) {
+    () async {
+      try {
+        final ent = await BillingVerificationClient.instance.fetchEntitlement(
+          sessionToken: startupSessionToken,
+        );
+        if (!ent.ok) return;
+        if (!AuthService.instance.isSignedIn ||
+            (AuthService.instance.sessionToken ?? '').trim() != startupSessionToken) {
+          return;
+        }
+        final cur = settingsService.settings;
+        final resolvedStore = ent.source != null && ent.source!.trim().isNotEmpty
+            ? StoreChannel.fromStorage(ent.source)
+            : cur.subscriptionStoreChannel;
+        final tierChanged = cur.effectiveSubscriptionTier != ent.tier;
+        final expiryChanged = cur.subscriptionExpiresAtUtc != ent.expiresAtUtc;
+        if (tierChanged || expiryChanged) {
+          await settingsService.setSubscriptionTier(
+            ent.tier,
+            expiresAtUtc: ent.expiresAtUtc,
+            storeChannel: resolvedStore,
+          );
+        }
+      } catch (e) {
+        debugPrint('⚠️ [Main] Entitlement refresh failed: $e');
+      }
+    }();
   }
 
   // Wire token rotation callback BEFORE initialization so any new token is synced immediately to server

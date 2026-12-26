@@ -631,7 +631,6 @@ class SettingsService extends ChangeNotifier {
       userEmail: email,
       userDisplayName: displayName,
       userPhotoUrl: photoUrl,
-      isPremium: true, // Google sign-in unlocks Premium perks!
     ));
   }
 

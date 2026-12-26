@@ -431,4 +431,48 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
     });
   });
+
+  group('CafeBazaar Poolakey static wiring', () {
+    test('pubspec, Gradle, AndroidManifest, main.dart, and server.py are wired', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, contains('flutter_poolakey:'));
+
+      final rootGradle = File('android/build.gradle').readAsStringSync();
+      expect(rootGradle, contains('https://jitpack.io'));
+      expect(rootGradle, contains('androidExt.namespace = fallbackNs'));
+
+      final manifest =
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      expect(
+        manifest,
+        contains('com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR'),
+      );
+      expect(manifest, contains('android:name="com.farsitel.bazaar"'));
+
+      final mainDart = File('lib/main.dart').readAsStringSync();
+      expect(
+        mainDart,
+        contains('StoreBillingRegistry.registerPoolakeyGateway(FlutterPoolakeyGateway())'),
+      );
+      expect(mainDart, contains('StoreChannel.cafeBazaar'));
+      expect(mainDart, contains('BillingVerificationClient.instance.fetchEntitlement'));
+
+      final settingsService =
+          File('lib/features/settings/services/settings_service.dart')
+              .readAsStringSync();
+      expect(settingsService, isNot(contains('isPremium: true')));
+
+      final serverPy = File('server.py').readAsStringSync();
+      expect(serverPy, contains('from app.routes.billing import router as billing_router'));
+      expect(serverPy, contains('app.include_router(billing_router)'));
+    });
+
+    test('FlutterPoolakeyGateway does not log secrets or purchase tokens', () {
+      final gatewayDart =
+          File('lib/features/subscription/services/flutter_poolakey_gateway.dart')
+              .readAsStringSync();
+      expect(gatewayDart, isNot(contains('print(')));
+      expect(gatewayDart, isNot(contains('debugPrint(')));
+    });
+  });
 }
