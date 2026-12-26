@@ -305,3 +305,69 @@ Running Gradle task 'assembleDebug'...                             15.5s
 - `scripts/check_android_consistency.ps1` و `scripts/check_brand.ps1`: به‌روزرسانی‌شده.
 - `identity-doc`: `DIFF (5 diff, 1 missing, 0 warn)` — صرفاً به دلیل اینکه جدول مبنای `docs/APP_IDENTITY.md` هنوز مقادیر قدیمی پیش از REL15d را نشان می‌دهد (قابل به‌روزرسانی در یک commit مستندات جداگانه پس از merge).
 
+---
+
+## ۸. نتایج واقعی بازتولید تمیز `REL15d-REBASE` روی شاخه‌ی `rel15d-v2` (PC — پایه `origin/main` `8772bc6`)
+
+> **تاریخ ثبت:** ۲۰۲۶-۱۲-۲۶  
+> **شاخه:** `rel15d-v2` (ساخته‌شده مستقیماً از `origin/main` کامیت `8772bc6` بدون حل دستی تداخل‌های `rel15d-atomic-internal-rename`)  
+> **وضعیت:** **`RESULT : GREEN`** — بدون کامیت روی `main`، آماده برای `push` و PR به `main`.
+
+### ۸.۱. اقدامات انجام‌شده روی `rel15d-v2`
+1. بکاپ تغییر محلی `android/app/src/main/AndroidManifest.xml` در `%TEMP%\local_manifest_backup.diff` و ساخت `git checkout -B rel15d-v2 origin/main`.
+2. انتقال صرفاً ۵ فایل غیرمکانیکی از `rel15d-atomic-internal-rename`:
+   - `pubspec.yaml`، `android/app/build.gradle`، `android/app/src/main/AndroidManifest.xml`، `plugins/alarmer_native/pubspec.yaml`، `plugins/alarmer_native/android/build.gradle`
+   - (`scripts/check_android_consistency.ps1`، `scripts/check_brand.ps1` و `check.ps1` از قبل با `origin/main` یکسان بودند و `REL15d_server.diff` / `REL15d_security.diff` نیز از قبل روی `origin/main` اعمال شده بودند.)
+3. اجرای مجدد `scripts/apply_rel15d_internal_rename.ps1 -Apply` (`Text files matched : 134`)، حذف فایل‌های تکراری قدیمی `alarmer_*.xml`، تکمیل انتقال ۳ فایل Kotlin پلاگین به `plugins/alarmer_native/android/src/main/kotlin/com/faridamp/anipricealert_native/`، حفظ مسیر `plugins/alarmer_native/` در ۳ تست، اصلاح ایمن ۲۰ مورد legacy باقی‌مانده با `[ordered]@{}` (بدون تغییر شناسه‌های حذف کانال‌های `v4`) و انتقال ۴ تصویر golden تأییدشده (`test/goldens/{market_chooser_dark,market_chooser_light,iran_hub_dark,iran_hub_light}.png`).
+
+### ۸.۲. خروجی واقعی `scripts/check_android_consistency.ps1 -Fail`
+```text
+--- (a) Kotlin package vs directory path ---
+  Checked 16 Kotlin file(s), 16 matched path.
+--- (b) AndroidManifest component class existence ---
+  Verified 9 app-owned manifest component(s).
+--- (c) App & plugin namespace / applicationId / pubspec consistency ---
+  App namespace      : com.faridamp.anipricealert
+  App applicationId  : com.faridamp.anipricealert
+  Dart config pkg    : com.faridamp.anipricealert
+  App pubspec name   : anipricealert
+  Plugin [alarmer_native]: pubspec=alarmer_native, group=com.faridamp.anipricealert_native, namespace=com.faridamp.anipricealert_native, android.package=com.faridamp.anipricealert_native, pluginClass=AniPriceAlertNativePlugin
+--- (d) MethodChannel / EventChannel parity (Dart <-> Kotlin) ---
+  Dart channels   : com.faridamp.anipricealert/app_lifecycle, com.faridamp.anipricealert/widget
+  Kotlin channels : com.faridamp.anipricealert/app_lifecycle, com.faridamp.anipricealert/widget
+--- (e) Leftover legacy identifier scan (com.example.* / alarmer) ---
+  Legacy hits found: 0
+
+=== Summary ===
+Warnings : 0
+Issues   : 0
+[OK] Android consistency checks passed.
+```
+
+### ۸.۳. خروجی واقعی `scripts/check_brand.ps1` (۸۸۷ فایل اسکن‌شده)
+- **`bitcoin_checker`:** `7 files / 29 lines` — **۰ مورد در کد اجرایی** (فقط `docs/patches/*`، `docs/PLAY_PERMISSIONS.md`، `docs/WIDGET_SMOKE_TEST.md` و `scripts/apply_rel15d_internal_rename.ps1`).
+- **`Alarmer`:** `5 files / 42 lines` — **۰ مورد در کد اجرایی** (فقط `docs/patches/*`، `docs/*.md` و `scripts/apply_rel15d_internal_rename.ps1`).
+
+### ۸.۴. خروجی واقعی `check.ps1 -SkipPull`
+```text
+commit : 8772bc6 (pull skipped)
+[OK]   analyze : No issues found
+[OK]   test    : +843 passed, 0 skipped, 0 failed
+[OK]   identity : applicationId = com.faridamp.anipricealert
+         identity-doc : OK (0 diff, 0 missing, 0 warn; signing=key.properties (present); google-services.json present (ani-pricealert))
+[OK]   secrets  : no secret/key files tracked
+[OK]   android  : consistency check passed (0 warnings, 0 issues)
+time   : 0m 43s
+RESULT : GREEN
+```
+
+### ۸.۵. خروجی واقعی `flutter build apk --debug`
+```text
+Running Gradle task 'assembleDebug'...                             16.6s
+√ Built build\app\outputs\flutter-apk\app-debug.apk
+```
+*(هشدارهای Gradle 8.14.0 / AGP 8.11.1 / Kotlin 2.2.20 صرفاً پیام‌های deprecation برای نسخه‌های آینده Flutter هستند.)*
+
+### ۸.۶. گام نهایی پیش از Merge
+- تأیید `git rev-list --count HEAD..origin/main` برابر `0` پیش از `git push -u origin rel15d-v2`.
+- ادغام Pull Request از `rel15d-v2` به `main` برای هم‌نام‌سازی دائمی دو محیط و توقف همیشگی تداخل‌های rename.

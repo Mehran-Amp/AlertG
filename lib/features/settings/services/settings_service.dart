@@ -184,12 +184,22 @@ class SettingsService extends ChangeNotifier {
       includeIran: _settings.showIranMarkets,
     );
     final targetUid = _resolvedCloudUserId;
+    final hasTelegram = _settings.telegramAlertsEnabled &&
+        (_settings.telegramChatId?.isNotEmpty ?? false);
     ServerAlertService.saveUserTelegramStatus(
       userId: targetUid,
       chatId: _settings.telegramChatId,
-      isConnected: _settings.telegramAlertsEnabled && (_settings.telegramChatId?.isNotEmpty ?? false),
+      isConnected: hasTelegram,
       language: langCode,
     );
+    if (targetUid != 'user_default') {
+      ServerAlertService.saveUserTelegramStatus(
+        userId: 'user_default',
+        chatId: _settings.telegramChatId,
+        isConnected: hasTelegram,
+        language: langCode,
+      );
+    }
   }
 
   /// Calendar of the permanent notification title: 'auto' | 'jalali' | 'gregorian' | 'hijri'.

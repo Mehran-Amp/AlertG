@@ -329,13 +329,17 @@ async def create_alert(
             storage.ALERTS_DB.append(new_alert)
 
         if alert_in.telegram_chat_id and alert_in.user_id.lower() != 'user_default':
-            storage.USER_PROFILES_DB[alert_in.user_id.lower()] = {
-                "user_id": alert_in.user_id.lower(),
-                "telegram_chat_id": alert_in.telegram_chat_id,
-                "is_connected": True,
-                "updated_at": datetime.now(timezone.utc).isoformat()
-            }
-            await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
+            uid_key = alert_in.user_id.lower()
+            existing_prof = storage.USER_PROFILES_DB.get(uid_key) or {}
+            if not existing_prof.get("telegram_alerts_opted_out", False):
+                storage.USER_PROFILES_DB[uid_key] = {
+                    **existing_prof,
+                    "user_id": uid_key,
+                    "telegram_chat_id": alert_in.telegram_chat_id,
+                    "is_connected": True,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+                await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
     await save_alerts_to_disk_async(storage.ALERTS_DB)
     print(f"📩 [API] New Alert Created/Updated: {new_alert.symbol} ({new_alert.exchange}) | ID: {new_alert.id} | Target: {new_alert.target_price} | Interval: {new_alert.check_interval_seconds}s")
 
@@ -657,13 +661,17 @@ async def sync_user_alerts(
         if user_id.lower() != 'user_default':
             first_chat = next((i.get('telegram_chat_id') for i in alerts_data if i.get('telegram_chat_id')), None)
             if first_chat:
-                storage.USER_PROFILES_DB[user_id.lower()] = {
-                    "user_id": user_id.lower(),
-                    "telegram_chat_id": str(first_chat).strip(),
-                    "is_connected": True,
-                    "updated_at": datetime.now(timezone.utc).isoformat()
-                }
-                await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
+                uid_key = user_id.lower()
+                existing_prof = storage.USER_PROFILES_DB.get(uid_key) or {}
+                if not existing_prof.get("telegram_alerts_opted_out", False):
+                    storage.USER_PROFILES_DB[uid_key] = {
+                        **existing_prof,
+                        "user_id": uid_key,
+                        "telegram_chat_id": str(first_chat).strip(),
+                        "is_connected": True,
+                        "updated_at": datetime.now(timezone.utc).isoformat()
+                    }
+                    await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
 
     # SYNC-1a-fix: write backup OUTSIDE the lock.
     if backup_snapshot:
@@ -803,12 +811,19 @@ async def get_user_alerts(
         if clean_uid and clean_uid != 'user_default':
             first_chat = next((a.telegram_chat_id for a in results if a.telegram_chat_id and a.user_id.lower() == clean_uid), None)
             if first_chat:
-                profile_update = {
-                    "user_id": clean_uid,
-                    "telegram_chat_id": str(first_chat).strip(),
-                    "is_connected": True,
-                    "updated_at": datetime.now(timezone.utc).isoformat()
-                }
+                existing_prof = storage.USER_PROFILES_DB.get(clean_uid) or {}
+                chat_str = str(first_chat).strip()
+                if not existing_prof.get("telegram_alerts_opted_out", False) and (
+                    existing_prof.get("telegram_chat_id") != chat_str
+                    or not existing_prof.get("is_connected")
+                ):
+                    profile_update = {
+                        **existing_prof,
+                        "user_id": clean_uid,
+                        "telegram_chat_id": chat_str,
+                        "is_connected": True,
+                        "updated_at": datetime.now(timezone.utc).isoformat()
+                    }
 
     # I/O OUTSIDE the lock to avoid deadlock with save_alerts_to_disk_async
     if profile_update:

@@ -34,15 +34,18 @@ async def get_user_telegram_status(
 
         # 3. No fallbacks to other users, user_default, or bots
         if saved_chat:
-            profile = {
-                "user_id": clean_uid,
-                "telegram_chat_id": saved_chat,
-                "is_connected": True,
-                "updated_at": datetime.now(timezone.utc).isoformat()
-            }
-            storage.USER_PROFILES_DB[clean_uid] = profile
-            await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
-            return profile
+            existing_prof = profile if isinstance(profile, dict) else {}
+            if not existing_prof.get("telegram_alerts_opted_out", False):
+                profile = {
+                    **existing_prof,
+                    "user_id": clean_uid,
+                    "telegram_chat_id": saved_chat,
+                    "is_connected": True,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+                storage.USER_PROFILES_DB[clean_uid] = profile
+                await save_user_profiles_to_disk_async(storage.USER_PROFILES_DB)
+                return profile
 
         if profile:
             return {
