@@ -22,7 +22,7 @@ Facts you need:
 - Gateway source: `C:\tsetmc-gateway\tsetmc_gateway\` on the owner's PC (python >= 3.10, **no dependencies**). Run as `python -m tsetmc_gateway`.
   Config only through environment: `TSETMC_HOST`, `TSETMC_PORT` (default 8080), `TSETMC_API_KEY`, `TSETMC_BASE_URL`, `TSETMC_HTTP_TIMEOUT` (default 20), `TSETMC_POLL_INTERVAL` (5), `TSETMC_IDLE_INTERVAL` (60).
   It requests `<BASE_URL>/MarketWatchInit.aspx?h=0&r=0` and `<BASE_URL>/MarketWatchPlus.aspx?h=<n>&r=<n>`.
-- server360: user `aisocial`, SSH port **8443**, host `aisocialfeed.com`; Python 3.11.11 whose real path is `~/.pyenv/versions/miniconda3-3.11-24.11.1-0/bin/python3` (the path `~/.pyenv/versions/3.11.11/...` does NOT exist; cron has no shims; disk is small, about 1 GB free of 2.9 GB); ANI PriceAlert in `~/AlertG1/AlertG`
+- server360: user `aisocial`, SSH port **8443**, host `aisocialfeed.com`; Python 3.11.11 whose real path is `~/.pyenv/versions/miniconda3-3.11-24.11.1-0/bin/python3` (the path `~/.pyenv/versions/3.11.11/...` does NOT exist; cron has no shims; disk is small, about 1 GB free of 2.9 GB); ANI PriceAlert in `~/b`
   on branch `feat/server-price-gateway` (update with `git pull origin main` then `./run_server.sh restart`; **never `git checkout main` there**).
 - Gateway endpoints (header `X-API-Key`): `/health`, `/v1/market`, `/v1/symbols?q=...`, `/v1/changes?since=0`.
 - Server endpoints: `/api/iran-bourse/status?probe=true` (header `X-Admin-Key`), `/api/iran-bourse/board`.
@@ -33,7 +33,7 @@ Facts you need:
 1. **Isolation:** never change code of other markets (crypto, stocks, Iranian exchanges). Only Bourse files, scripts and docs.
 2. **Secrets:** never print, commit or paste keys/tokens/passwords. In every command shown to the owner use placeholders:
    `000000` = API_KEY, `111111` = ADMIN_KEY, `222222` = gateway key, `333333` = TSETMC_API_KEY (same secret as 222222), `444444` = bridge token.
-   On the server read keys from files, e.g. `K=$(grep '^IRAN_BOURSE_GATEWAY_KEY=' ~/AlertG1/AlertG/.env | cut -d= -f2-)`.
+   On the server read keys from files, e.g. `K=$(grep '^IRAN_BOURSE_GATEWAY_KEY=' ~/b/.env | cut -d= -f2-)`.
 3. **Label every command** with where it runs: **(server360)**, **(PC)** or **(aegkala)**.
 4. **One concern per step.** Stop at the first failing acceptance test and report it; do not improvise around it.
 5. Python changes need tests (pytest); the full suite must equal the baseline measured on server360 with `IRAN_BOURSE_ENABLED=0`: 925 passed, 0 failed, 1 skipped (the 4 old catalog tests were updated for Crypto V2; the skipped test checks the default of `IRAN_BOURSE_ENABLED`, which is 1 in the live `.env`).
@@ -56,12 +56,12 @@ Facts you need:
 
 ### 18c-2 Create the gateway environment file
 - Goal: `~/tsetmc-gateway/gateway.env`, mode 600, owner `aisocial`, containing the five variables, **without printing any secret**.
-- PROMPT: "Create `gateway.env` on server360 with `TSETMC_HOST=127.0.0.1`, `TSETMC_PORT=8098`, `TSETMC_HTTP_TIMEOUT=30`, `TSETMC_API_KEY` copied from `IRAN_BOURSE_GATEWAY_KEY` in `~/AlertG1/AlertG/.env`, and `TSETMC_BASE_URL=https://aegkala.com/tse-forward.php/<BRIDGE_TOKEN>` where the token is typed by the owner at a hidden prompt (`read -rs`). Never echo values."
+- PROMPT: "Create `gateway.env` on server360 with `TSETMC_HOST=127.0.0.1`, `TSETMC_PORT=8098`, `TSETMC_HTTP_TIMEOUT=30`, `TSETMC_API_KEY` copied from `IRAN_BOURSE_GATEWAY_KEY` in `~/b/.env`, and `TSETMC_BASE_URL=https://aegkala.com/tse-forward.php/<BRIDGE_TOKEN>` where the token is typed by the owner at a hidden prompt (`read -rs`). Never echo values."
 - Acceptance: **(server360)**
   - `stat -c '%a %U' ~/tsetmc-gateway/gateway.env` -> `600 aisocial`
   - `cut -d= -f1 ~/tsetmc-gateway/gateway.env | sort` -> exactly `TSETMC_API_KEY, TSETMC_BASE_URL, TSETMC_HOST, TSETMC_HTTP_TIMEOUT, TSETMC_PORT`
   - `grep -c '^TSETMC_BASE_URL=https://aegkala.com/tse-forward.php/.\{24,\}$' ~/tsetmc-gateway/gateway.env` -> `1`
-  - `[ "$(grep '^TSETMC_API_KEY=' ~/tsetmc-gateway/gateway.env | cut -d= -f2-)" = "$(grep '^IRAN_BOURSE_GATEWAY_KEY=' ~/AlertG1/AlertG/.env | cut -d= -f2-)" ] && echo same || echo DIFFERENT` -> `same`
+  - `[ "$(grep '^TSETMC_API_KEY=' ~/tsetmc-gateway/gateway.env | cut -d= -f2-)" = "$(grep '^IRAN_BOURSE_GATEWAY_KEY=' ~/b/.env | cut -d= -f2-)" ] && echo same || echo DIFFERENT` -> `same`
 - If it fails: fix the file; never paste its content anywhere.
 
 ### 18c-3 `scripts/bourse/run_gateway.sh`
@@ -75,7 +75,7 @@ Facts you need:
 
 ### 18c-4 Start on port 8098 and compare with the PC gateway
 - Acceptance (all **(server360)**):
-  1. `~/AlertG1/AlertG/scripts/bourse/run_gateway.sh start && sleep 20 && ~/AlertG1/AlertG/scripts/bourse/run_gateway.sh status` -> `running`.
+  1. `~/b/scripts/bourse/run_gateway.sh start && sleep 20 && ~/b/scripts/bourse/run_gateway.sh status` -> `running`.
   2. `K=$(grep '^TSETMC_API_KEY=' ~/tsetmc-gateway/gateway.env | cut -d= -f2-); curl -s -m 10 -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" http://127.0.0.1:8098/health` -> `200` (a `503` in the first 1-2 minutes is "still loading": retry every 20 s up to 3 minutes).
   3. `curl -s -m 10 -H "X-API-Key: $K" http://127.0.0.1:8098/health | python3 -m json.tool` shows about **3700+ instruments** (PC gateway showed 3778-3882) and not stale.
   4. `curl -s -m 20 -H "X-API-Key: $K" "http://127.0.0.1:8098/v1/symbols?q=%D8%B9%DB%8C%D8%A7%D8%B1"` (q = عیار) returns an instrument with id `34144395039913458` (a String).
@@ -87,7 +87,7 @@ Facts you need:
 ### 18c-5 Watchdog cron
 - Goal: the gateway comes back by itself and after a reboot.
 - PROMPT: "Add two crontab lines for user aisocial (do not touch other lines): `@reboot` and `* * * * *`, both calling `run_gateway.sh ensure`, with output appended to `~/tsetmc-gateway/cron.log`. Show the final `crontab -l`."
-- Acceptance: **(server360)** `crontab -l | grep -c run_gateway` -> `2`; `kill $(cat ~/tsetmc-gateway/gateway.pid)`; wait 70 s; `~/AlertG1/AlertG/scripts/bourse/run_gateway.sh status` -> `running` with a **new** pid; `cron.log` has no errors.
+- Acceptance: **(server360)** `crontab -l | grep -c run_gateway` -> `2`; `kill $(cat ~/tsetmc-gateway/gateway.pid)`; wait 70 s; `~/b/scripts/bourse/run_gateway.sh status` -> `running` with a **new** pid; `cron.log` has no errors.
 - Note: keep this cron pointing at port 8098 until phase 18d moves it.
 
 ---
@@ -105,10 +105,10 @@ The owner must be present for 18d. Do it when the market is closed or quiet (Thu
 - Acceptance **(server360)**: `(echo > /dev/tcp/127.0.0.1/8099) 2>/dev/null && echo open || echo CLOSED` -> `CLOSED` (the tunnel is gone; port 8099 is free).
 
 ### 18d-3 Move the server gateway to 8099
-- **(server360)** `sed -i 's/^TSETMC_PORT=.*/TSETMC_PORT=8099/' ~/tsetmc-gateway/gateway.env && ~/AlertG1/AlertG/scripts/bourse/run_gateway.sh restart` and wait for `/health` = 200 on port 8099 (use the same loop as 18c-4 step 2 with port 8099).
+- **(server360)** `sed -i 's/^TSETMC_PORT=.*/TSETMC_PORT=8099/' ~/tsetmc-gateway/gateway.env && ~/b/scripts/bourse/run_gateway.sh restart` and wait for `/health` = 200 on port 8099 (use the same loop as 18c-4 step 2 with port 8099).
 - Acceptance (all **(server360)**):
   1. `curl -s -m 10 -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" http://127.0.0.1:8099/v1/market` -> `200` (same command the owner used before).
-  2. `A=$(grep '^ADMIN_KEY=' ~/AlertG1/AlertG/.env | cut -d= -f2-); curl -s -H "X-Admin-Key: $A" "http://127.0.0.1:8000/api/iran-bourse/status?probe=true" | python3 -m json.tool` shows `enabled: true`, the poller not failing, the gateway probe OK.
+  2. `A=$(grep '^ADMIN_KEY=' ~/b/.env | cut -d= -f2-); curl -s -H "X-Admin-Key: $A" "http://127.0.0.1:8000/api/iran-bourse/status?probe=true" | python3 -m json.tool` shows `enabled: true`, the poller not failing, the gateway probe OK.
   3. `curl -s -H "X-API-Key: <API_KEY from .env>" "http://127.0.0.1:8000/api/iran-bourse/board?limit=3"` returns 3 rows with `price` and `session`.
   4. In the app (owner): Create alert -> Bourse card -> the list opens with rows; open "عیار" and the price appears.
 - If it fails: run the rollback of 18d-1 immediately and report.

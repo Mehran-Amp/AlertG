@@ -44,7 +44,7 @@ For iOS, if applicable, test on the latest stable iOS.
 | 3.2 | Ack latency | `/api/status` → `ack_latency_avg_ms`, `ack_latency_p95_ms` | < 5000 ms for delivered |
 | 3.3 | Outbox | `/api/outbox` | empty for successful deliveries |
 | 3.4 | Deep health | `/health/deep` | HTTP 200, `status: ok` |
-| 3.5 | Health check cron | `tail -20 ~/AlertG1/AlertG/health_check.log` | `✅ [health_check] ok` within last 10 min |
+| 3.5 | Health check cron | `tail -20 ~/b/health_check.log` | `✅ [health_check] ok` within last 10 min |
 
 ## 4. Rollback Readiness
 

@@ -1,4 +1,4 @@
-AlertG x Iranian Bourse (TSETMC) - Phase 0 baseline
+ANI PriceAlert x Iranian Bourse (TSETMC) - Phase 0 baseline
 ====================================================
 
 Clean checkout (main at 45fd2cd, before any Bourse work), `python -m pytest tests -q`:

@@ -231,6 +231,17 @@ if (-not $Only -and (Test-Path 'scripts/check_android_consistency.ps1')) {
     }
 }
 
+# ---------------- 4c) Brand gate (REL15 cleanup): no legacy names may return ----------------
+if (-not $Only -and (Test-Path 'scripts/check_brand.ps1')) {
+    & '.\scripts\check_brand.ps1' -Fail | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $allGreen = $false
+        $summary += '[FAIL] brand    : legacy brand strings found (run scripts/check_brand.ps1 -Detail)'
+    } else {
+        $summary += '[OK]   brand    : no legacy brand strings'
+    }
+}
+
 # ---------------- 5) summary ----------------
 $timer.Stop()
 $secs = [int]$timer.Elapsed.TotalSeconds

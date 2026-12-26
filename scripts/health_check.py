@@ -3,7 +3,7 @@
 Phase 3E-2: Deep health check + auto-restart + admin alert.
 
 Runs from cron every 5 minutes:
-  */5 * * * * /home/aisocial/AlertG1/AlertG/scripts/run_health_check.sh >> /home/aisocial/AlertG1/AlertG/health_check.log 2>&1
+  */5 * * * * /home/aisocial/b/scripts/run_health_check.sh >> /home/aisocial/b/health_check.log 2>&1
 
 Behaviour:
   - 200 OK        -> log "ok", reset failure counter, clear alert state
