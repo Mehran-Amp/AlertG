@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.Context
 
@@ -6,12 +6,12 @@ import android.content.Context
  * Home Screen Widget 3: Tehran Bourse (TSETMC) Active Alerts Only (`tehran_bourse`).
  * Zero extra server load — filters shared cached widget JSON client-side.
  */
-class AlarmerBourseWidgetProvider : BaseMarketWidgetProvider() {
+class AniPriceAlertBourseWidgetProvider : BaseMarketWidgetProvider() {
 
     override val marketSpec: MarketWidgetSupport.MarketSpec = SPEC
 
     companion object {
-        const val ACTION_REFRESH = "com.example.bitcoin_checker.ACTION_BOURSE_REFRESH"
+        const val ACTION_REFRESH = "com.faridamp.anipricealert.ACTION_BOURSE_REFRESH"
 
         val SPEC = MarketWidgetSupport.MarketSpec(
             group = MarketWidgetSupport.MARKET_TEHRAN_BOURSE,
@@ -26,7 +26,7 @@ class AlarmerBourseWidgetProvider : BaseMarketWidgetProvider() {
         fun updateAllWidgets(context: Context) {
             MarketWidgetSupport.updateAllWidgets(
                 context,
-                AlarmerBourseWidgetProvider::class.java,
+                AniPriceAlertBourseWidgetProvider::class.java,
                 SPEC
             )
         }

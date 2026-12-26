@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -30,13 +30,13 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
- * Native Android Home Screen AppWidget Provider for Alarmer Pro.
+ * Native Android Home Screen AppWidget Provider for ANI PriceAlert.
  * - 1:1 semantic parity with WatchlistPage (true baseline % change, directional/both-way/volume progress bar)
  * - Full Iran Bourse (`tsetmc` Rial / ریال, volume, market open/closed) + Iran Domestic (Toman) + Global support
  * - Fast Parallel Silent Background Refresh ('⟳') AND automatic periodic refresh in `onUpdate`
  * - Direct Deep-Link Quick Add ('＋') that opens CreateAlertFlow immediately
  */
-class AlarmerAppWidgetProvider : AppWidgetProvider() {
+class AniPriceAlertAppWidgetProvider : AppWidgetProvider() {
 
     private data class LiveQuote(
         val price: Double,
@@ -118,11 +118,11 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        const val ACTION_REFRESH_WIDGET = "com.example.bitcoin_checker.ACTION_REFRESH_WIDGET"
-        const val ACTION_WIDGET_DATA_UPDATED = "com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED"
-        const val ACTION_OPEN_CREATE_ALERT = "com.example.bitcoin_checker.ACTION_OPEN_CREATE_ALERT"
+        const val ACTION_REFRESH_WIDGET = "com.faridamp.anipricealert.ACTION_REFRESH_WIDGET"
+        const val ACTION_WIDGET_DATA_UPDATED = "com.faridamp.anipricealert.ACTION_WIDGET_DATA_UPDATED"
+        const val ACTION_OPEN_CREATE_ALERT = "com.faridamp.anipricealert.ACTION_OPEN_CREATE_ALERT"
         const val EXTRA_OPEN_CREATE_ALERT = "open_create_alert"
-        const val ACTION_OPEN_SUBSCRIPTION_PLANS = "com.example.bitcoin_checker.ACTION_OPEN_SUBSCRIPTION_PLANS"
+        const val ACTION_OPEN_SUBSCRIPTION_PLANS = "com.faridamp.anipricealert.ACTION_OPEN_SUBSCRIPTION_PLANS"
         const val EXTRA_OPEN_SUBSCRIPTION_PLANS = "open_subscription_plans"
 
         private const val AUTO_REFRESH_MIN_INTERVAL_MS = 60_000L
@@ -202,11 +202,11 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         private fun setRefreshingState(context: Context, refreshing: Boolean) {
             try {
                 val appWidgetManager = AppWidgetManager.getInstance(context)
-                val componentName = ComponentName(context, AlarmerAppWidgetProvider::class.java)
+                val componentName = ComponentName(context, AniPriceAlertAppWidgetProvider::class.java)
                 val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
                 if (appWidgetIds != null && appWidgetIds.isNotEmpty()) {
                     for (appWidgetId in appWidgetIds) {
-                        val views = RemoteViews(context.packageName, R.layout.alarmer_appwidget_layout)
+                        val views = RemoteViews(context.packageName, R.layout.anipricealert_appwidget_layout)
                         views.setTextViewText(
                             R.id.widget_refresh_btn,
                             if (refreshing) "⟳ ..." else "⟳ بروزرسانی"
@@ -220,11 +220,11 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         private fun showCooldownHint(context: Context, remainingSec: Int) {
             try {
                 val appWidgetManager = AppWidgetManager.getInstance(context)
-                val componentName = ComponentName(context, AlarmerAppWidgetProvider::class.java)
+                val componentName = ComponentName(context, AniPriceAlertAppWidgetProvider::class.java)
                 val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
                 if (appWidgetIds != null && appWidgetIds.isNotEmpty()) {
                     for (appWidgetId in appWidgetIds) {
-                        val views = RemoteViews(context.packageName, R.layout.alarmer_appwidget_layout)
+                        val views = RemoteViews(context.packageName, R.layout.anipricealert_appwidget_layout)
                         views.setTextViewText(R.id.widget_refresh_btn, "⏳ ${remainingSec}s")
                         appWidgetManager.partiallyUpdateAppWidget(appWidgetId, views)
                     }
@@ -727,9 +727,9 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         fun invalidateBoundState() {
             lastBoundStructuralState.clear()
             lastNotifiedListSignature.clear()
-            AlarmerBentoWidgetProvider.invalidateBoundState()
+            AniPriceAlertBentoWidgetProvider.invalidateBoundState()
             MarketWidgetSupport.invalidateBoundState()
-            AlarmerDateTickerWidgetProvider.invalidateBoundState()
+            AniPriceAlertDateTickerWidgetProvider.invalidateBoundState()
         }
 
         internal fun computeListItemsVisualSignature(root: JSONObject?): String {
@@ -844,11 +844,11 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 val listSig = "$isDark|${computeListItemsVisualSignature(root)}"
 
                 if (!forceFullRebind && !isLocked && lastBoundStructuralState[appWidgetId] == structuralState) {
-                    val partialViews = RemoteViews(context.packageName, R.layout.alarmer_appwidget_layout)
+                    val partialViews = RemoteViews(context.packageName, R.layout.anipricealert_appwidget_layout)
                     if (root != null) {
                         try {
                             val activeCount = root.optInt("activeCount", 0)
-                            val headerTitle = root.optString("title", "Alarmer Pro")
+                            val headerTitle = root.optString("title", "ANI PriceAlert")
                             val subtitle = root.optString("subtitle", "$activeCount آلارم فعال")
                             val refreshText = root.optString("refreshText", "⟳ بروزرسانی")
 
@@ -866,10 +866,10 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     return
                 }
 
-                val views = RemoteViews(context.packageName, R.layout.alarmer_appwidget_layout)
+                val views = RemoteViews(context.packageName, R.layout.anipricealert_appwidget_layout)
 
                 // 1. Silent Background Refresh Button ('⟳ بروزرسانی') -> Broadcast only, does NOT open app!
-                val refreshIntent = Intent(context, AlarmerAppWidgetProvider::class.java).apply {
+                val refreshIntent = Intent(context, AniPriceAlertAppWidgetProvider::class.java).apply {
                     action = ACTION_REFRESH_WIDGET
                 }
                 val refreshPendingIntent = PendingIntent.getBroadcast(
@@ -956,7 +956,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 if (root != null) {
                     try {
                         val activeCount = root.optInt("activeCount", 0)
-                        val headerTitle = root.optString("title", "Alarmer Pro")
+                        val headerTitle = root.optString("title", "ANI PriceAlert")
                         val subtitle = root.optString("subtitle", "$activeCount آلارم فعال")
                         val refreshText = root.optString("refreshText", "⟳ بروزرسانی")
 
@@ -1020,7 +1020,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_live_dot, "● LIVE")
 
                 // Bind RemoteViewsService adapter for the scrollable ListView
-                val serviceIntent = Intent(context, AlarmerWidgetService::class.java).apply {
+                val serviceIntent = Intent(context, AniPriceAlertWidgetService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                     data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
                 }
@@ -1051,7 +1051,7 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
         fun updateAllWidgets(context: Context) {
             try {
                 val appWidgetManager = AppWidgetManager.getInstance(context)
-                val componentName = ComponentName(context, AlarmerAppWidgetProvider::class.java)
+                val componentName = ComponentName(context, AniPriceAlertAppWidgetProvider::class.java)
                 val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
                 if (appWidgetIds != null && appWidgetIds.isNotEmpty()) {
                     for (appWidgetId in appWidgetIds) {
@@ -1059,12 +1059,12 @@ class AlarmerAppWidgetProvider : AppWidgetProvider() {
                     }
                 }
             } catch (_: Exception) {}
-            AlarmerBentoWidgetProvider.updateAllWidgets(context)
-            AlarmerCryptoWidgetProvider.updateAllWidgets(context)
-            AlarmerStocksWidgetProvider.updateAllWidgets(context)
-            AlarmerBourseWidgetProvider.updateAllWidgets(context)
-            AlarmerGoldFxWidgetProvider.updateAllWidgets(context)
-            AlarmerDateTickerWidgetProvider.updateAllWidgets(context)
+            AniPriceAlertBentoWidgetProvider.updateAllWidgets(context)
+            AniPriceAlertCryptoWidgetProvider.updateAllWidgets(context)
+            AniPriceAlertStocksWidgetProvider.updateAllWidgets(context)
+            AniPriceAlertBourseWidgetProvider.updateAllWidgets(context)
+            AniPriceAlertGoldFxWidgetProvider.updateAllWidgets(context)
+            AniPriceAlertDateTickerWidgetProvider.updateAllWidgets(context)
         }
     }
 }

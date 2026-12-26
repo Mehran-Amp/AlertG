@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
 
 class _CapturingClient extends http.BaseClient {
   String? lastRequestBody;

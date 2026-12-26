@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/theme/tokens.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/widgets/alert_status_dot.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart'
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/theme/tokens.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/widgets/alert_status_dot.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart'
     show bourseExchangeId;
 
 AlertRule _makeRule({

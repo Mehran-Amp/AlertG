@@ -83,7 +83,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  static const _widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+  static const _widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
   bool _isOpeningCreateAlert = false;
   bool _isShowingTransferredDialog = false;
 

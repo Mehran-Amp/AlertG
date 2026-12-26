@@ -58,9 +58,9 @@ class WidgetAlertItemViewModel {
 /// - Full metadata is passed to Kotlin for accurate periodic & manual background refresh
 class NativeWidgetSyncService {
   static const _appLifecycleChannel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
   static const _widgetChannel =
-      MethodChannel('com.example.bitcoin_checker/widget');
+      MethodChannel('com.faridamp.anipricealert/widget');
 
   static List<AlertRule> _cachedRules = [];
   static bool _isDarkTheme = true;
@@ -1425,7 +1425,7 @@ class NativeWidgetSyncService {
         'themeOnly': themeOnly,
       };
 
-      // 1. Primary: AlarmerNativePlugin (registered on all isolates: UI + Background + FCM)
+      // 1. Primary: AniPriceAlertNativePlugin (registered on all isolates: UI + Background + FCM)
       var delivered = false;
       try {
         await _appLifecycleChannel.invokeMethod('updateWidgetList', channelArgs);

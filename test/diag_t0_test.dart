@@ -6,20 +6,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/alert_engine/scheduler/condition_evaluator.dart';
-import 'package:bitcoin_checker/features/alert_engine/scheduler/scheduler_service.dart';
-import 'package:bitcoin_checker/features/exchanges/base/currency_pair.dart';
-import 'package:bitcoin_checker/features/exchanges/base/exchange.dart';
-import 'package:bitcoin_checker/features/exchanges/base/models/market_ticker.dart';
-import 'package:bitcoin_checker/features/exchanges/registry/exchange_registry.dart';
-import 'package:bitcoin_checker/features/notifications/models/alert_dispatch_result.dart';
-import 'package:bitcoin_checker/features/notifications/repositories/notification_repository.dart';
-import 'package:bitcoin_checker/features/notifications/services/notification_service.dart';
-import 'package:bitcoin_checker/features/notifications/services/notification_service_interface.dart';
+import 'package:anipricealert/core/services/fcm_notification_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/alert_engine/scheduler/condition_evaluator.dart';
+import 'package:anipricealert/features/alert_engine/scheduler/scheduler_service.dart';
+import 'package:anipricealert/features/exchanges/base/currency_pair.dart';
+import 'package:anipricealert/features/exchanges/base/exchange.dart';
+import 'package:anipricealert/features/exchanges/base/models/market_ticker.dart';
+import 'package:anipricealert/features/exchanges/registry/exchange_registry.dart';
+import 'package:anipricealert/features/notifications/models/alert_dispatch_result.dart';
+import 'package:anipricealert/features/notifications/repositories/notification_repository.dart';
+import 'package:anipricealert/features/notifications/services/notification_service.dart';
+import 'package:anipricealert/features/notifications/services/notification_service_interface.dart';
 
 class _CapturingNotificationService implements NotificationServiceInterface {
   int? lastId;
@@ -491,8 +491,8 @@ void main() {
     //    (lib/features/notifications/background/background_service_manager.dart:555-567) اجرا می‌شود و
     //    به سرویس پس‌زمینه‌ی واقعی اندروید (FlutterBackgroundService / ServiceInstance) وابسته است.
     // ۲) «قیمت تازه‌ی ویجت» در SharedPreferences اندروید ("FlutterSharedPreferences", کلید "flutter.widget_alerts_json")
-    //    توسط کد کاتلین AlarmerAppWidgetProvider.kt نوشته می‌شود و بازنویسی آن داخل handler کاتلینی
-    //    updateWidgetList در AlarmerNativePlugin.kt:217-240 و MainActivity.kt:166 انجام می‌گردد که در Dart VM
+    //    توسط کد کاتلین AniPriceAlertAppWidgetProvider.kt نوشته می‌شود و بازنویسی آن داخل handler کاتلینی
+    //    updateWidgetList در AniPriceAlertNativePlugin.kt:217-240 و MainActivity.kt:166 انجام می‌گردد که در Dart VM
     //    (flutter test) قابل اجرا و راستی‌آزمایی end-to-end نیست؛ نیاز به Android Instrumented Test یا دستگاه واقعی دارد.
   });
 }

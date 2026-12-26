@@ -8,13 +8,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/config.dart';
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/notifications/repositories/notification_repository.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/core/config.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/notifications/repositories/notification_repository.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,8 +23,8 @@ void main() {
   const audioChannel = MethodChannel('xyz.luan/audioplayers');
   const audioGlobalChannel = MethodChannel('xyz.luan/audioplayers.global');
   const permissionChannel = MethodChannel('flutter.baseflow.com/permissions/methods');
-  const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
-  const lifecycleChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+  const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
+  const lifecycleChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   late Directory tempDir;
   final List<String> launchedUrls = <String>[];

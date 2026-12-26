@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/device_health_service.dart';
-import 'package:bitcoin_checker/features/settings/pages/notification_health_page.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/device_health_service.dart';
+import 'package:anipricealert/features/settings/pages/notification_health_page.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+  const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
   const permissionChannel =
       MethodChannel('flutter.baseflow.com/permissions/methods');
   const pathChannel = MethodChannel('plugins.flutter.io/path_provider');

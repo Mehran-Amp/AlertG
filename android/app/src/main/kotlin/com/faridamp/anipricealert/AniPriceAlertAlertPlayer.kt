@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -12,11 +12,11 @@ import android.os.Vibrator
 import android.os.VibratorManager
 
 /**
- * Universal Native Alert Audio & Vibration Player for Alarmer.
+ * Universal Native Alert Audio & Vibration Player for ANI PriceAlert.
  * Plays high-priority audible alarms on STREAM_ALARM (alarm speaker channel)
  * and triggers physical hardware vibration even on lockscreen or in background.
  */
-object AlarmerAlertPlayer {
+object AniPriceAlertAlertPlayer {
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -101,7 +101,7 @@ object AlarmerAlertPlayer {
             }
         } catch (e: Exception) {
             releaseWakeLock()
-            android.util.Log.e("AlarmerAlertPlayer", "Error playing alarm sound: $e")
+            android.util.Log.e("AniPriceAlertAlertPlayer", "Error playing alarm sound: $e")
         }
     }
 
@@ -122,7 +122,7 @@ object AlarmerAlertPlayer {
                 vibrator?.vibrate(pattern, -1)
             }
         } catch (e: Exception) {
-            android.util.Log.e("AlarmerAlertPlayer", "Error triggering vibration: $e")
+            android.util.Log.e("AniPriceAlertAlertPlayer", "Error triggering vibration: $e")
         }
     }
 
@@ -158,7 +158,7 @@ object AlarmerAlertPlayer {
         try {
             if (wakeLock == null) {
                 val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bitcoin_checker:alert_audio_lock")
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "anipricealert:alert_audio_lock")
             }
             wakeLock?.acquire(15000) // 15 seconds auto release
         } catch (_: Exception) {}

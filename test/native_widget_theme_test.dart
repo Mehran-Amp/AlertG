@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
-import 'package:bitcoin_checker/features/widgets/alert_home_widget.dart';
+import 'package:anipricealert/core/services/native_widget_sync_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/subscription/models/subscription_tier.dart';
+import 'package:anipricealert/features/widgets/alert_home_widget.dart';
 
 class _InMemoryRepo extends JsonAlertRuleRepository {
   final List<AlertRule> _rules;
@@ -44,8 +44,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const lifecycleChannel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
-  const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
+  const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
 
   final List<Map<String, dynamic>> sentPayloads = [];
 
@@ -156,11 +156,11 @@ void main() {
 
       // 4. Verify all 5 native Android files enforce authoritative flutter.widget_is_dark
       const nativePaths = [
-        'plugins/alarmer_native/android/src/main/kotlin/com/example/alarmer_native/AlarmerNativePlugin.kt',
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/MainActivity.kt',
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt',
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt',
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerBentoWidgetProvider.kt',
+        'plugins/alarmer_native/android/src/main/kotlin/com/faridamp/anipricealert_native/AniPriceAlertNativePlugin.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/MainActivity.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertAppWidgetProvider.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertWidgetService.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertBentoWidgetProvider.kt',
       ];
       for (final path in nativePaths) {
         final content = File(path).readAsStringSync();

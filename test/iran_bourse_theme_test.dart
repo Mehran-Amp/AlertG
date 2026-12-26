@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_form_page.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_board.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
-import 'package:bitcoin_checker/features/iran_bourse/widgets/bourse_board_row.dart';
-import 'package:bitcoin_checker/features/iran_bourse/widgets/bourse_quote_card.dart';
-import 'package:bitcoin_checker/features/iran_bourse/widgets/bourse_session_banner.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_form_page.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_board.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/features/iran_bourse/widgets/bourse_board_row.dart';
+import 'package:anipricealert/features/iran_bourse/widgets/bourse_quote_card.dart';
+import 'package:anipricealert/features/iran_bourse/widgets/bourse_session_banner.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
 
 /// Every text on the Bourse screens must be readable on every app theme (light and dark):
 /// text colour against the page and card background. Catches "white text on white" bugs.

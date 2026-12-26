@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/scheduler/condition_evaluator.dart';
-import 'package:bitcoin_checker/features/exchanges/base/currency_pair.dart';
-import 'package:bitcoin_checker/features/notifications/models/notification_log.dart';
-import 'package:bitcoin_checker/features/notifications/utils/history_log_presenter.dart';
-import 'package:bitcoin_checker/features/notifications/utils/notification_banner_presenter.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/scheduler/condition_evaluator.dart';
+import 'package:anipricealert/features/exchanges/base/currency_pair.dart';
+import 'package:anipricealert/features/notifications/models/notification_log.dart';
+import 'package:anipricealert/features/notifications/utils/history_log_presenter.dart';
+import 'package:anipricealert/features/notifications/utils/notification_banner_presenter.dart';
 
 void main() {
   group('ConditionEvaluator notification redesign', () {

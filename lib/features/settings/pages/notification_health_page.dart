@@ -263,7 +263,7 @@ class _NotificationHealthPageState extends State<NotificationHealthPage> {
     final isFa = widget.lang == 'fa' || widget.lang == 'ar' || widget.lang == 'ckb';
     String result = '';
     try {
-      const mChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      const mChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
       await mChannel.invokeMethod('startFlashSOS');
       result = isFa ? '✅ فلش SOS روشن شد (۵ ثانیه)' : '✅ SOS flash started (5s)';
       await Future.delayed(const Duration(seconds: 5));

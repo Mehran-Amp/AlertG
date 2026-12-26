@@ -1,4 +1,4 @@
-package com.example.alarmer_native
+package com.faridamp.anipricealert_native
 
 import android.app.Activity
 import android.content.Context
@@ -17,11 +17,11 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Registers the com.example.bitcoin_checker/app_lifecycle channel on every
+ * Registers the com.faridamp.anipricealert/app_lifecycle channel on every
  * FlutterEngine (main UI, FCM background, foreground service). This is what
  * MainActivity used to do, but only for its own engine.
  */
-class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
+class AniPriceAlertNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
     ActivityAware, PluginRegistry.ActivityResultListener {
     private var channel: MethodChannel? = null
     private var context: Context? = null
@@ -45,12 +45,12 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
-        channel = MethodChannel(binding.binaryMessenger, "com.example.bitcoin_checker/app_lifecycle")
+        channel = MethodChannel(binding.binaryMessenger, "com.faridamp.anipricealert/app_lifecycle")
         channel?.setMethodCallHandler(this)
         context?.let { ctx ->
             // Delay TTS init slightly so the engine is fully bound in FCM isolates
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                AlarmerTtsEngine.init(ctx)
+                AniPriceAlertTtsEngine.init(ctx)
             }, 500)
         }
     }
@@ -227,12 +227,12 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 val rate = (call.argument<Double>("rate") ?: 1.0).toFloat()
                 val pitch = (call.argument<Double>("pitch") ?: 1.0).toFloat()
                 context?.let { ctx ->
-                    AlarmerTtsEngine.speak(ctx, text, langCode, rate, pitch)
+                    AniPriceAlertTtsEngine.speak(ctx, text, langCode, rate, pitch)
                 }
                 result.success(true)
             }
             "stopSpeak" -> {
-                AlarmerTtsEngine.stop()
+                AniPriceAlertTtsEngine.stop()
                 result.success(true)
             }
             "playAlarm" -> {
@@ -241,7 +241,7 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 val soundEnabled = call.argument<Boolean>("soundEnabled") ?: true
                 context?.let { ctx ->
                     // Always 1.0f so alarm loudness strictly follows the device's Alarm Volume.
-                    AlarmerAlertPlayer.playAlarm(ctx, soundName, vibrate, 1.0f, soundEnabled)
+                    AniPriceAlertAlertPlayer.playAlarm(ctx, soundName, vibrate, 1.0f, soundEnabled)
                 }
                 result.success(true)
             }
@@ -327,13 +327,13 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
             }
             "vibrate" -> {
                 context?.let { ctx ->
-                    AlarmerAlertPlayer.triggerVibration(ctx)
+                    AniPriceAlertAlertPlayer.triggerVibration(ctx)
                 }
                 result.success(true)
             }
             "stopAlarm" -> {
-                AlarmerAlertPlayer.stop(context)
-                AlarmerTtsEngine.stop()
+                AniPriceAlertAlertPlayer.stop(context)
+                AniPriceAlertTtsEngine.stop()
                 result.success(true)
             }
             "startFlashSOS" -> {
@@ -534,10 +534,10 @@ class AlarmerNativePlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
 
                     editor.putString("flutter.widget_alerts_json", finalJson).apply()
                     try {
-                        val updateIntent = android.content.Intent("com.example.bitcoin_checker.ACTION_WIDGET_DATA_UPDATED").apply {
+                        val updateIntent = android.content.Intent("com.faridamp.anipricealert.ACTION_WIDGET_DATA_UPDATED").apply {
                             component = android.content.ComponentName(
                                 ctx.packageName,
-                                "com.example.bitcoin_checker.AlarmerAppWidgetProvider"
+                                "com.faridamp.anipricealert.AniPriceAlertAppWidgetProvider"
                             )
                         }
                         ctx.sendBroadcast(updateIntent)

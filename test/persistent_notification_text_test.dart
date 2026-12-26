@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bitcoin_checker/features/notifications/background/persistent_notification_text.dart';
+import 'package:anipricealert/features/notifications/background/persistent_notification_text.dart';
 
 /// Expected values below were cross-checked with the Python libraries
 /// `jdatetime` (Jalali, 1950-2100 day by day), `convertdate` (astronomical

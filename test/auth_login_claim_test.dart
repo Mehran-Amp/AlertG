@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bitcoin_checker/app/navigation/app_shell.dart';
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/app/navigation/app_shell.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/core/services/fcm_notification_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,7 +74,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
-  const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+  const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
 
   late Directory rootTempDir;
   late Directory activeDocsDir;

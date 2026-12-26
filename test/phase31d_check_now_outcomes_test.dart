@@ -9,23 +9,23 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/alert_engine/scheduler/scheduler_service.dart';
-import 'package:bitcoin_checker/features/exchanges/base/currency_pair.dart';
-import 'package:bitcoin_checker/features/exchanges/base/exchange.dart';
-import 'package:bitcoin_checker/features/exchanges/base/models/market_ticker.dart';
-import 'package:bitcoin_checker/features/exchanges/base/models/price_snapshot.dart';
-import 'package:bitcoin_checker/features/exchanges/registry/exchange_registry.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart'
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/alert_engine/scheduler/scheduler_service.dart';
+import 'package:anipricealert/features/exchanges/base/currency_pair.dart';
+import 'package:anipricealert/features/exchanges/base/exchange.dart';
+import 'package:anipricealert/features/exchanges/base/models/market_ticker.dart';
+import 'package:anipricealert/features/exchanges/base/models/price_snapshot.dart';
+import 'package:anipricealert/features/exchanges/registry/exchange_registry.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart'
     show bourseExchangeId;
-import 'package:bitcoin_checker/features/notifications/models/alert_dispatch_result.dart';
-import 'package:bitcoin_checker/features/notifications/services/notification_service_interface.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/watchlist/pages/watchlist_page.dart';
+import 'package:anipricealert/features/notifications/models/alert_dispatch_result.dart';
+import 'package:anipricealert/features/notifications/services/notification_service_interface.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/watchlist/pages/watchlist_page.dart';
 
 class _ConfigurableFakeExchange extends Exchange {
   @override

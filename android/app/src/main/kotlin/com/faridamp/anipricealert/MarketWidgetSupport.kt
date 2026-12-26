@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -25,9 +25,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ZERO EXTRA SERVER LOAD:
  * - Reads exclusively from the single shared `FlutterSharedPreferences["flutter.widget_alerts_json"]` cache
- * - All manual refresh taps go through `AlarmerAppWidgetProvider.refreshPricesInBackground(isManual = true)`
+ * - All manual refresh taps go through `AniPriceAlertAppWidgetProvider.refreshPricesInBackground(isManual = true)`
  *   using the exact same global 60s cooldown (`KEY_LAST_NETWORK_REFRESH_MS`).
- * - Scrollable `ListView` (`mkt_listview`) of fixed-height `76dp` 2-column Bento pair rows (`alarmer_bento_row_item.xml`)
+ * - Scrollable `ListView` (`mkt_listview`) of fixed-height `76dp` 2-column Bento pair rows (`anipricealert_bento_row_item.xml`)
  *   with zero pagination buttons or tabs.
  */
 object MarketWidgetSupport {
@@ -175,7 +175,7 @@ object MarketWidgetSupport {
             val ids = manager.getAppWidgetIds(ComponentName(context, providerClass))
             if (ids != null && ids.isNotEmpty()) {
                 for (id in ids) {
-                    val views = RemoteViews(context.packageName, R.layout.alarmer_market_widget_layout)
+                    val views = RemoteViews(context.packageName, R.layout.anipricealert_market_widget_layout)
                     views.setTextViewText(R.id.mkt_refresh_btn, if (refreshing) "…" else "⟳")
                     manager.partiallyUpdateAppWidget(id, views)
                 }
@@ -192,7 +192,7 @@ object MarketWidgetSupport {
             val ids = manager.getAppWidgetIds(ComponentName(context, providerClass))
             if (ids != null && ids.isNotEmpty()) {
                 for (id in ids) {
-                    val views = RemoteViews(context.packageName, R.layout.alarmer_market_widget_layout)
+                    val views = RemoteViews(context.packageName, R.layout.anipricealert_market_widget_layout)
                     views.setTextViewText(R.id.mkt_refresh_btn, "⏳")
                     manager.partiallyUpdateAppWidget(id, views)
                 }
@@ -243,15 +243,15 @@ object MarketWidgetSupport {
             }
 
             val rawCount = marketItems.size.toString()
-            val countStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(rawCount) else rawCount
-            val timeStr = if (usePersianDigits) AlarmerCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
+            val countStr = if (usePersianDigits) AniPriceAlertCalendarHelper.toPersianDigits(rawCount) else rawCount
+            val timeStr = if (usePersianDigits) AniPriceAlertCalendarHelper.toPersianDigits(lastUpdated) else lastUpdated
             val metaText = if (timeStr.isNotEmpty()) {
                 "• $countStr فعال • $timeStr"
             } else {
                 "• $countStr فعال"
             }
 
-            val isLocked = AlarmerAppWidgetProvider.isWidgetLocked(context)
+            val isLocked = AniPriceAlertAppWidgetProvider.isWidgetLocked(context)
             val isEmpty = marketItems.isEmpty()
             val structuralState = "${spec.group}|$isDark|$isLocked|$isEmpty"
             val listSig = buildString(marketItems.size * 48 + 16) {
@@ -269,7 +269,7 @@ object MarketWidgetSupport {
             }
 
             if (!forceFullRebind && !isLocked && !isEmpty && lastBoundStructuralState[appWidgetId] == structuralState) {
-                val partialViews = RemoteViews(context.packageName, R.layout.alarmer_market_widget_layout)
+                val partialViews = RemoteViews(context.packageName, R.layout.anipricealert_market_widget_layout)
                 partialViews.setTextViewText(R.id.mkt_header_title, spec.titleFa)
                 partialViews.setTextViewText(R.id.mkt_time_text, metaText)
                 partialViews.setTextViewText(R.id.mkt_refresh_btn, "⟳")
@@ -281,7 +281,7 @@ object MarketWidgetSupport {
                 return
             }
 
-            val views = RemoteViews(context.packageName, R.layout.alarmer_market_widget_layout)
+            val views = RemoteViews(context.packageName, R.layout.anipricealert_market_widget_layout)
 
             val refreshIntent = Intent(context, providerClass).apply {
                 action = spec.actionRefresh
@@ -295,8 +295,8 @@ object MarketWidgetSupport {
             views.setOnClickPendingIntent(R.id.mkt_refresh_btn, refreshPending)
 
             val addIntent = Intent(context, MainActivity::class.java).apply {
-                action = AlarmerAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
-                putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
+                action = AniPriceAlertAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
+                putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -358,8 +358,8 @@ object MarketWidgetSupport {
 
             if (isLocked) {
                 val openPlansIntent = Intent(context, MainActivity::class.java).apply {
-                    action = AlarmerAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
-                    putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
+                    action = AniPriceAlertAppWidgetProvider.ACTION_OPEN_SUBSCRIPTION_PLANS
+                    putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_SUBSCRIPTION_PLANS, true)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -423,10 +423,10 @@ object MarketWidgetSupport {
             views.setViewVisibility(R.id.mkt_empty_container, View.GONE)
             views.setViewVisibility(R.id.mkt_grid_container, View.VISIBLE)
 
-            val serviceIntent = Intent(context, AlarmerWidgetService::class.java).apply {
+            val serviceIntent = Intent(context, AniPriceAlertWidgetService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                putExtra(AlarmerWidgetService.EXTRA_WIDGET_MODE, AlarmerWidgetService.MODE_MARKET)
-                putExtra(AlarmerWidgetService.EXTRA_MARKET_GROUP, spec.group)
+                putExtra(AniPriceAlertWidgetService.EXTRA_WIDGET_MODE, AniPriceAlertWidgetService.MODE_MARKET)
+                putExtra(AniPriceAlertWidgetService.EXTRA_MARKET_GROUP, spec.group)
                 data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
             views.setRemoteAdapter(R.id.mkt_listview, serviceIntent)
@@ -461,11 +461,11 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             marketSpec.actionRefresh -> {
-                if (AlarmerAppWidgetProvider.isWidgetLocked(context)) {
-                    AlarmerAppWidgetProvider.updateAllWidgets(context)
+                if (AniPriceAlertAppWidgetProvider.isWidgetLocked(context)) {
+                    AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                     return
                 }
-                val cooldownSec = AlarmerAppWidgetProvider.remainingManualCooldownSec(context)
+                val cooldownSec = AniPriceAlertAppWidgetProvider.remainingManualCooldownSec(context)
                 if (cooldownSec > 0) {
                     MarketWidgetSupport.showCooldownHint(context, this::class.java)
                     return
@@ -474,17 +474,17 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
                 val pendingResult = goAsync()
                 Thread {
                     try {
-                        AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
+                        AniPriceAlertAppWidgetProvider.refreshPricesInBackground(context, isManual = true)
                     } catch (_: Exception) {
                     } finally {
-                        AlarmerAppWidgetProvider.updateAllWidgets(context)
+                        AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                         try {
                             pendingResult.finish()
                         } catch (_: Exception) {}
                     }
                 }.start()
             }
-            AlarmerAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
+            AniPriceAlertAppWidgetProvider.ACTION_WIDGET_DATA_UPDATED -> {
                 MarketWidgetSupport.updateAllWidgets(context, this::class.java, marketSpec)
             }
         }
@@ -506,7 +506,7 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
                 forceFullRebind = true
             )
         }
-        if (AlarmerAppWidgetProvider.shouldAutoRefresh(context)) {
+        if (AniPriceAlertAppWidgetProvider.shouldAutoRefresh(context)) {
             val pendingResult = try {
                 goAsync()
             } catch (_: Exception) {
@@ -516,11 +516,11 @@ abstract class BaseMarketWidgetProvider : AppWidgetProvider() {
                 Thread {
                     var changed = false
                     try {
-                        changed = AlarmerAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
+                        changed = AniPriceAlertAppWidgetProvider.refreshPricesInBackground(context, isManual = false)
                     } catch (_: Exception) {
                     } finally {
                         if (changed) {
-                            AlarmerAppWidgetProvider.updateAllWidgets(context)
+                            AniPriceAlertAppWidgetProvider.updateAllWidgets(context)
                         }
                         try {
                             pendingResult.finish()

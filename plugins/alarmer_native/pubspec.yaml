@@ -1,5 +1,5 @@
 name: alarmer_native
-description: Native TTS, alarm, and vibration handlers for Alarmer (registered on every FlutterEngine).
+description: Native TTS, alarm, and vibration handlers for ANI PriceAlert (registered on every FlutterEngine).
 version: 1.0.0
 publish_to: 'none'
 
@@ -15,5 +15,5 @@ flutter:
   plugin:
     platforms:
       android:
-        package: com.example.alarmer_native
-        pluginClass: AlarmerNativePlugin
+        package: com.faridamp.anipricealert_native
+        pluginClass: AniPriceAlertNativePlugin

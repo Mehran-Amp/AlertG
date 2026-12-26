@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/watchlist/pages/watchlist_page.dart';
-import 'package:bitcoin_checker/features/widgets/alert_home_widget.dart';
+import 'package:anipricealert/core/services/native_widget_sync_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/watchlist/pages/watchlist_page.dart';
+import 'package:anipricealert/features/widgets/alert_home_widget.dart';
 
 class _InMemoryRepo extends JsonAlertRuleRepository {
   final List<AlertRule> _rules;
@@ -169,9 +169,9 @@ void main() {
       );
 
       for (final path in const [
-        'android/app/src/main/res/layout/alarmer_date_ticker_row_item.xml',
-        'android/app/src/main/res/layout/alarmer_widget_row_item.xml',
-        'android/app/src/main/res/layout/alarmer_bento_row_item.xml',
+        'android/app/src/main/res/layout/anipricealert_date_ticker_row_item.xml',
+        'android/app/src/main/res/layout/anipricealert_widget_row_item.xml',
+        'android/app/src/main/res/layout/anipricealert_bento_row_item.xml',
       ]) {
         final xml = File(path).readAsStringSync();
         expect(xml, contains('android:layoutDirection="ltr"'));
@@ -242,8 +242,8 @@ void main() {
 
     test('serializes full both-way, delta, volume, and Bourse Rial metadata for Kotlin refresh', () async {
       const lifecycleChannel =
-          MethodChannel('com.example.bitcoin_checker/app_lifecycle');
-      const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+          MethodChannel('com.faridamp.anipricealert/app_lifecycle');
+      const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
       final List<Map<String, dynamic>> sent = [];
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

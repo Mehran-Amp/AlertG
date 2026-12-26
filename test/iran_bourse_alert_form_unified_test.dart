@@ -5,14 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_api.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_form_page.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_text.dart';
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_api.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_form_page.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_text.dart';
+import 'package:anipricealert/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
 
 const String _ayarId = '34144395039913458';
 

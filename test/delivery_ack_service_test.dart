@@ -4,8 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bitcoin_checker/core/services/delivery_ack_service.dart';
-import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
+import 'package:anipricealert/core/services/delivery_ack_service.dart';
+import 'package:anipricealert/core/services/fcm_notification_service.dart';
 
 Future<List<String>> _captureAckLogs(Future<void> Function() action) async {
   final captured = <String>[];

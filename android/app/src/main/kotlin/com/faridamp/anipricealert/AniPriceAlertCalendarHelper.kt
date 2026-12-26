@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.Context
 import org.json.JSONObject
@@ -11,7 +11,7 @@ import java.util.TimeZone
  * Computes Jalali, Gregorian, and Hijri (Umm al-Qura) dates offline with zero server calls
  * and zero risk of crash in Home Screen AppWidget RemoteViews.
  */
-object AlarmerCalendarHelper {
+object AniPriceAlertCalendarHelper {
 
     private val WEEKDAYS_EN = arrayOf(
         "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"

@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bitcoin_checker/core/services/websocket_client_service.dart';
-import 'package:bitcoin_checker/features/notifications/models/alert_dispatch_result.dart';
-import 'package:bitcoin_checker/features/notifications/services/notification_service.dart';
+import 'package:anipricealert/core/services/websocket_client_service.dart';
+import 'package:anipricealert/features/notifications/models/alert_dispatch_result.dart';
+import 'package:anipricealert/features/notifications/services/notification_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

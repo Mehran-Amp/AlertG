@@ -5,23 +5,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/utils/oem_reliability_guide.dart';
-import 'package:bitcoin_checker/features/settings/pages/debug_diagnostics_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/notification_health_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/reliability_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/telegram_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/settings/widgets/device_health_card.dart';
-import 'package:bitcoin_checker/features/settings/widgets/first_launch_onboarding_wizard.dart';
-import 'package:bitcoin_checker/features/widgets/server_status_button.dart';
+import 'package:anipricealert/core/utils/oem_reliability_guide.dart';
+import 'package:anipricealert/features/settings/pages/debug_diagnostics_page.dart';
+import 'package:anipricealert/features/settings/pages/notification_health_page.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/reliability_settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/telegram_settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/settings/widgets/device_health_card.dart';
+import 'package:anipricealert/features/settings/widgets/first_launch_onboarding_wizard.dart';
+import 'package:anipricealert/features/widgets/server_status_button.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+  const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
   const appLifecycleChannel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
   const permissionChannel =
       MethodChannel('flutter.baseflow.com/permissions/methods');
   const audioChannel = MethodChannel('xyz.luan/audioplayers');

@@ -1,4 +1,4 @@
-package com.example.bitcoin_checker
+package com.faridamp.anipricealert
 
 import android.content.Context
 import android.content.Intent
@@ -9,7 +9,7 @@ import android.widget.RemoteViewsService
 import org.json.JSONArray
 import org.json.JSONObject
 
-class AlarmerWidgetService : RemoteViewsService() {
+class AniPriceAlertWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
         return when (intent.getStringExtra(EXTRA_WIDGET_MODE)) {
             MODE_DATE_TICKER -> DateTickerRemoteViewsFactory(this.applicationContext)
@@ -23,13 +23,13 @@ class AlarmerWidgetService : RemoteViewsService() {
                 mode = MODE_MARKET,
                 marketGroup = intent.getStringExtra(EXTRA_MARKET_GROUP)
             )
-            else -> AlarmerListRemoteViewsFactory(this.applicationContext, intent)
+            else -> AniPriceAlertListRemoteViewsFactory(this.applicationContext, intent)
         }
     }
 
     companion object {
-        const val EXTRA_WIDGET_MODE = "com.example.bitcoin_checker.EXTRA_WIDGET_MODE"
-        const val EXTRA_MARKET_GROUP = "com.example.bitcoin_checker.EXTRA_MARKET_GROUP"
+        const val EXTRA_WIDGET_MODE = "com.faridamp.anipricealert.EXTRA_WIDGET_MODE"
+        const val EXTRA_MARKET_GROUP = "com.faridamp.anipricealert.EXTRA_MARKET_GROUP"
         const val MODE_DATE_TICKER = "date_ticker"
         const val MODE_BENTO = "bento"
         const val MODE_MARKET = "market"
@@ -67,7 +67,7 @@ class DateTickerRemoteViewsFactory(
     override fun getCount(): Int = activeItems.size
 
     override fun getViewAt(position: Int): RemoteViews {
-        val rowView = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_row_item)
+        val rowView = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_row_item)
         if (position < 0 || position >= activeItems.size) {
             return rowView
         }
@@ -174,7 +174,7 @@ class DateTickerRemoteViewsFactory(
     }
 
     override fun getLoadingView(): RemoteViews {
-        val loadingView = RemoteViews(context.packageName, R.layout.alarmer_date_ticker_row_item)
+        val loadingView = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_row_item)
         loadingView.setInt(
             R.id.dt_row_root,
             "setBackgroundResource",
@@ -191,7 +191,7 @@ class DateTickerRemoteViewsFactory(
     override fun hasStableIds(): Boolean = true
 }
 
-class AlarmerListRemoteViewsFactory(
+class AniPriceAlertListRemoteViewsFactory(
     private val context: Context,
     private val intent: Intent
 ) : RemoteViewsService.RemoteViewsFactory {
@@ -241,7 +241,7 @@ class AlarmerListRemoteViewsFactory(
     override fun getCount(): Int = items.length()
 
     override fun getViewAt(position: Int): RemoteViews {
-        val rowView = RemoteViews(context.packageName, R.layout.alarmer_widget_row_item)
+        val rowView = RemoteViews(context.packageName, R.layout.anipricealert_widget_row_item)
         if (position < 0 || position >= items.length()) {
             return rowView
         }
@@ -411,7 +411,7 @@ class AlarmerListRemoteViewsFactory(
     }
 
     override fun getLoadingView(): RemoteViews {
-        val loadingView = RemoteViews(context.packageName, R.layout.alarmer_widget_row_item)
+        val loadingView = RemoteViews(context.packageName, R.layout.anipricealert_widget_row_item)
         loadingView.setInt(
             R.id.item_root,
             "setBackgroundResource",
@@ -466,7 +466,7 @@ class BentoPairRemoteViewsFactory(
 
     private fun loadData() {
         try {
-            if (mode == AlarmerWidgetService.MODE_MARKET) {
+            if (mode == AniPriceAlertWidgetService.MODE_MARKET) {
                 val (dark, _, activeItems) = MarketWidgetSupport.readThemeAndPayload(context)
                 isDark = dark
                 val targetGroup = marketGroup.orEmpty()
@@ -520,7 +520,7 @@ class BentoPairRemoteViewsFactory(
     }
 
     override fun getViewAt(position: Int): RemoteViews {
-        val rowView = RemoteViews(context.packageName, R.layout.alarmer_bento_row_item)
+        val rowView = RemoteViews(context.packageName, R.layout.anipricealert_bento_row_item)
         val leftIdx = position * 2
         if (position < 0 || leftIdx >= items.size) {
             return rowView
@@ -659,7 +659,7 @@ class BentoPairRemoteViewsFactory(
         views.setProgressBar(activeBarId, 100, proximity, false)
 
         val openAppFillIn = Intent().apply {
-            putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, false)
+            putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, false)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         views.setOnClickFillInIntent(slot.tileId, openAppFillIn)
@@ -681,15 +681,15 @@ class BentoPairRemoteViewsFactory(
         views.setTextColor(slot.emptyLabelId, mutedColor)
 
         val addFillIn = Intent().apply {
-            action = AlarmerAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
-            putExtra(AlarmerAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
+            action = AniPriceAlertAppWidgetProvider.ACTION_OPEN_CREATE_ALERT
+            putExtra(AniPriceAlertAppWidgetProvider.EXTRA_OPEN_CREATE_ALERT, true)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         views.setOnClickFillInIntent(slot.tileId, addFillIn)
     }
 
     override fun getLoadingView(): RemoteViews {
-        val loadingView = RemoteViews(context.packageName, R.layout.alarmer_bento_row_item)
+        val loadingView = RemoteViews(context.packageName, R.layout.anipricealert_bento_row_item)
         val bgRes = if (isDark) R.drawable.bento_tile_neutral_dark else R.drawable.bento_tile_neutral_light
         loadingView.setInt(R.id.bento_row_tile_0, "setBackgroundResource", bgRes)
         loadingView.setInt(R.id.bento_row_tile_1, "setBackgroundResource", bgRes)

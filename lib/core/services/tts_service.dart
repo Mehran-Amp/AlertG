@@ -14,7 +14,7 @@ class TtsService {
   static final TtsService instance = TtsService._();
   TtsService._();
 
-  static const MethodChannel _channel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+  static const MethodChannel _channel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   // -------------------------------------------------------------
   // 1. MACRO YIELDS, INDICES, COMMODITIES & FOREX DICTIONARY

@@ -66,7 +66,7 @@ class SoundManager {
   SoundManager._internal();
 
   static const MethodChannel _nativeChannel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   static const int kMaxCustomSounds = 5;
   static const int kMaxCustomSoundBytes = 3 * 1024 * 1024; // 3 MB
@@ -322,7 +322,7 @@ class SoundManager {
       } catch (assetErr) {
         debugPrint('Asset playback error: $assetErr, trying file synthesis...');
         final tempDir = await getTemporaryDirectory();
-        final soundFile = File('${tempDir.path}/alarmer_${preset.id}.wav');
+        final soundFile = File('${tempDir.path}/anipricealert_${preset.id}.wav');
         if (!await soundFile.exists()) {
           final wavBytes = _generateWavBytes(
             freq1: preset.baseFreq,

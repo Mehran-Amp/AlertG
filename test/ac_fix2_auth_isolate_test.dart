@@ -6,13 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/core/services/device_health_service.dart';
-import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/notifications/background/background_service_manager.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/core/services/device_health_service.dart';
+import 'package:anipricealert/core/services/fcm_notification_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/notifications/background/background_service_manager.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 class _InMemoryAuthStorage implements AuthSecureStorage {
   final Map<String, String> store = <String, String>{};

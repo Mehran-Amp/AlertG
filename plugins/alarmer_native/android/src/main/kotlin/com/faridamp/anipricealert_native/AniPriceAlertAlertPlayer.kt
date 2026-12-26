@@ -1,4 +1,4 @@
-package com.example.alarmer_native
+package com.faridamp.anipricealert_native
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -26,7 +26,7 @@ import java.io.File
  * - "custom:<abs-path>"    -> user-imported audio copied into filesDir/custom_sounds
  * - "<raw_name>"           -> bundled res/raw/<raw_name> preset
  */
-object AlarmerAlertPlayer {
+object AniPriceAlertAlertPlayer {
     private const val MAX_PLAYBACK_MS = 20_000L
 
     private var mediaPlayer: MediaPlayer? = null
@@ -80,7 +80,7 @@ object AlarmerAlertPlayer {
                 }
             }
         } catch (e: Exception) {
-            android.util.Log.e("AlarmerAlertPlayer", "Error playing alarm sound: $e")
+            android.util.Log.e("AniPriceAlertAlertPlayer", "Error playing alarm sound: $e")
             if (!playSystemDefaultFallback(context)) {
                 releaseWakeLock()
             }
@@ -90,13 +90,13 @@ object AlarmerAlertPlayer {
     private fun playFromFileOrFallback(context: Context, filePath: String): Boolean {
         val file = File(filePath)
         if (!file.exists() || !file.canRead() || file.length() <= 0L) {
-            android.util.Log.w("AlarmerAlertPlayer", "Custom sound missing/unreadable: $filePath")
+            android.util.Log.w("AniPriceAlertAlertPlayer", "Custom sound missing/unreadable: $filePath")
             return playBundledRaw(context, "alarm_siren")
         }
         return try {
             startMediaPlayer { mp -> mp.setDataSource(file.absolutePath) }
         } catch (e: Exception) {
-            android.util.Log.w("AlarmerAlertPlayer", "Custom sound failed ($filePath): $e")
+            android.util.Log.w("AniPriceAlertAlertPlayer", "Custom sound failed ($filePath): $e")
             playBundledRaw(context, "alarm_siren")
         }
     }
@@ -107,7 +107,7 @@ object AlarmerAlertPlayer {
             val uri = Uri.parse(uriString)
             startMediaPlayer { mp -> mp.setDataSource(context, uri) }
         } catch (e: Exception) {
-            android.util.Log.w("AlarmerAlertPlayer", "System ringtone failed ($uriString): $e")
+            android.util.Log.w("AniPriceAlertAlertPlayer", "System ringtone failed ($uriString): $e")
             playBundledRaw(context, "alarm_siren")
         }
     }
@@ -220,7 +220,7 @@ object AlarmerAlertPlayer {
                 vibrator?.vibrate(pattern, -1)
             }
         } catch (e: Exception) {
-            android.util.Log.e("AlarmerAlertPlayer", "Error triggering vibration: $e")
+            android.util.Log.e("AniPriceAlertAlertPlayer", "Error triggering vibration: $e")
         }
     }
 

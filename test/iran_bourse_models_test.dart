@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_instrument.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_instrument.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
 
 /// IB-11a: models. Values come from the real gateway capture of 2026-11-14 (Ayar gold fund).
 const String ayarId = '34144395039913458'; // > 2^53: must never become a number

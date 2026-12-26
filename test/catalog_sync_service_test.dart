@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/core/services/catalog_sync_service.dart';
+import 'package:anipricealert/core/services/catalog_sync_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
