@@ -9,17 +9,17 @@
 
 ### ۱. افزودن ۵ ویجت جدید بدون خطای «Can't load widget»
 - **کار:** لانچر گوشی را باز کنید، وارد بخش Widgets شوید و هر ۵ ویجت جدید را یکی‌یکی روی صفحه‌ی اصلی قرار دهید:
-  1. `ANI PriceAlert کریپتو (Crypto)` (`AlarmerCryptoWidgetProvider`)
-  2. `ANI PriceAlert سهام آمریکا (US Stocks)` (`AlarmerStocksWidgetProvider`)
-  3. `ANI PriceAlert بورس تهران (TSETMC)` (`AlarmerBourseWidgetProvider`)
-  4. `ANI PriceAlert طلا و ارز (Gold & FX)` (`AlarmerGoldFxWidgetProvider`)
-  5. `ANI PriceAlert ساعت، تاریخ و تیکر فعال` (`AlarmerDateTickerWidgetProvider`)
+  1. `ANI PriceAlert کریپتو (Crypto)` (`AniPriceAlertCryptoWidgetProvider`)
+  2. `ANI PriceAlert سهام آمریکا (US Stocks)` (`AniPriceAlertStocksWidgetProvider`)
+  3. `ANI PriceAlert بورس تهران (TSETMC)` (`AniPriceAlertBourseWidgetProvider`)
+  4. `ANI PriceAlert طلا و ارز (Gold & FX)` (`AniPriceAlertGoldFxWidgetProvider`)
+  5. `ANI PriceAlert ساعت، تاریخ و تیکر فعال` (`AniPriceAlertDateTickerWidgetProvider`)
 - **نتیجه‌ی مورد انتظار:** هر ۵ ویجت بدون پیام خطای «Can't load widget» یا کرش لانچر روی صفحه‌ی اصلی رندر شوند؛ ویجت‌های تخصصی هرکدام تیتر بازار مربوطه (یا وضعیت خالی با دکمه‌ی افزودن) را نمایش دهند و ویجت ساعت و تاریخ، ساعت بزرگ سیستم، تاریخ روز و ردیف‌های دوتایی تیکر را سالم نشان دهد.
 
 ---
 
-### ۲. عملکرد صحیح ویجت قدیمی `AlarmerAppWidgetProvider` مثل قبل
-- **کار:** ویجت قدیمی `Alarmer Live Widget` (`AlarmerAppWidgetProvider`) را هم روی صفحه‌ی اصلی بگذارید، لیست آلارم‌ها را اسکرول کنید، دکمه‌ی رفرش (`⟳ بروزرسانی`) را بزنید (و بار دوم زیر ۶۰ ثانیه دوباره بزنید) و دکمه‌ی `+` را بررسی کنید.
+### ۲. عملکرد صحیح ویجت قدیمی `AniPriceAlertAppWidgetProvider` مثل قبل
+- **کار:** ویجت قدیمی `AniPriceAlert Live Widget` (`AniPriceAlertAppWidgetProvider`) را هم روی صفحه‌ی اصلی بگذارید، لیست آلارم‌ها را اسکرول کنید، دکمه‌ی رفرش (`⟳ بروزرسانی`) را بزنید (و بار دوم زیر ۶۰ ثانیه دوباره بزنید) و دکمه‌ی `+` را بررسی کنید.
 - **نتیجه‌ی مورد انتظار:** لیست اسکرول‌پذیر مثل قبل کار کند، نمایش `● LIVE`، نام نماد، منبع، هدف، درصد تغییر و نوار پیشرفت (proximity) دست‌نخورده و سالم باشد؛ زدن رفرش داخل پنجره‌ی ۶۰ ثانیه شمارشگر `⏳ ...s` نشان دهد و درخواست اضافی به سرور نفرستد.
 
 ---
@@ -105,5 +105,5 @@
 ## دستور مشاهده‌ی لاگ در زمان تست
 
 ```bash
-adb logcat | findstr bitcoin_checker
+adb logcat | findstr anipricealert
 ```

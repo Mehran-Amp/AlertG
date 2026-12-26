@@ -49,7 +49,7 @@ if ($Term) {
 }
 
 $skipDirRegex = '(^|/)\.git(/|$)|(^|/)build(/|$)|(^|/)\.dart_tool(/|$)|(^|/)node_modules(/|$)|(^|/)dist(/|$)|(^|/)\.aistudio(/|$)|(^|/)__pycache__(/|$)|(^|/)\.pytest_cache(/|$)|(^|/)docs/phase_reports(/|$)'
-$skipFileRegex = '(^|/)docs/REBRAND_ANI_PRICEALERT\.md$|(^|/)scripts/check_brand\.ps1$|(^|/)(\.env(\..+)?|google-services\.json|serviceAccountKey\.json|key\.properties)$|\.(jks|keystore|pem|key|png|jpg|jpeg|gif|webp|ico|bmp|svg|ttf|otf|woff|woff2|mp3|wav|ogg|m4a|zip|tar|gz|jar|apk|aab|so|dll|exe|pdf|db|sqlite|pyc|lock)$'
+$skipFileRegex = '(^|/)docs/REBRAND_ANI_PRICEALERT\.md$|(^|/)scripts/check_brand\.ps1$|(^|/)snapshots/|(^|/)tests/test_iran_bourse_messages\.py$|(^|/)(\.env(\..+)?|google-services\.json|serviceAccountKey\.json|key\.properties)$|\.(jks|keystore|pem|key|png|jpg|jpeg|gif|webp|ico|bmp|svg|ttf|otf|woff|woff2|mp3|wav|ogg|m4a|zip|tar|gz|jar|apk|aab|so|dll|exe|pdf|db|sqlite|pyc|lock)$'
 
 $root = (Get-Location).Path
 $allFiles = @()

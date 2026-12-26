@@ -122,7 +122,7 @@
 
 ## REL12 ✅ منبع واحد هویت اپ + گزارش برند
 - **فایل‌ها:** جدید `docs/RELEASE_IDENTITY.md` و `scripts/check_identity_text.py` (فقط گزارش؛ بدون تغییر در صفحات حقوقی).
-- **کار:** `RELEASE_IDENTITY.md` جدولی از مقادیر نهایی با placeholder بسازد: نام اپ، `applicationId` (`com.faridamp.pricealarm`)، نام کاربری بات تلگرام، ایمیل پشتیبانی، دامنه‌ی صفحات حقوقی، لینک‌ها. اسکریپت در `docs/*.html`، `lib/` و `android/` رشته‌های قدیمی را گزارش دهد (`AlertG`، `24Alarm`، `@Profi_car_bot`، `com.example`) با شماره‌ی خط. حالت پیش‌فرض فقط هشدار است (exit 0) و با `--strict` ناموفق شود.
+- **کار:** `RELEASE_IDENTITY.md` جدولی از مقادیر نهایی با placeholder بسازد: نام اپ، `applicationId` (`com.faridamp.anipricealert`)، نام کاربری بات تلگرام، ایمیل پشتیبانی، دامنه‌ی صفحات حقوقی، لینک‌ها. اسکریپت در `docs/*.html`، `lib/` و `android/` رشته‌های قدیمی را گزارش دهد با شماره‌ی خط. (انجام‌شده در REL12 و `scripts/check_brand.ps1 -Fail` که اکنون جزو `check.ps1` است.)
 - **پذیرش:** اجرای اسکریپت فهرست قابل‌اتکا بدهد؛ هیچ فایل دیگری تغییر نکرده باشد.
 
 ## REL13 ✅🔒 پیکربندی امضای release (PR لازم: gradle)

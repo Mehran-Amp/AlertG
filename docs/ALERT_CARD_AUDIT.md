@@ -280,7 +280,7 @@
 
 #### 1.4 Optional Owner Command to Capture Redacted Live Samples on `server360`
 ```bash
-K=$(grep '^API_KEY=' ~/AlertG1/AlertG/.env | cut -d= -f2-)
+K=$(grep '^API_KEY=' ~/b/.env | cut -d= -f2-)
 curl -s -H "X-API-Key: $K" "http://127.0.0.1:8000/api/alerts/<USER_ID>" | python3 -c "
 import sys, json
 rows = json.load(sys.stdin)

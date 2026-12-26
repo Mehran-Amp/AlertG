@@ -14,7 +14,7 @@ On `server360` (user `aisocial`, no sudo, no systemd):
 
 ```bash
 crontab -e
-*/5 * * * * /home/aisocial/AlertG1/AlertG/scripts/run_health_check.sh >> /home/aisocial/AlertG1/AlertG/health_check.log 2>&1
+*/5 * * * * /home/aisocial/b/scripts/run_health_check.sh >> /home/aisocial/b/health_check.log 2>&1
 ```
 
 ## Phase 26 — Bourse Health Log, Outage Alert, Disk Guard & Log Rotation
@@ -29,9 +29,9 @@ When `IRAN_BOURSE_ENABLED=true`, `app/markets/iran_bourse/monitor.py` emits one 
 During Tehran Bourse hours (Sat–Wed 08:30–19:00), if `gateway` or the Iranian `bridge` errors continuously for `>= IRAN_BOURSE_OUTAGE_ALERT_SECONDS` (default `600s` = 10 min), ANI PriceAlert sends a Telegram message to `TELEGRAM_ADMIN_CHAT_ID` (repeat rate-limited to `1800s`) and a recovery notice once healthy again. Outside market hours, outage alerts are suppressed.
 
 **Manual live test (during market hours):**
-1. Stop the gateway: `~/AlertG1/AlertG/scripts/bourse/run_gateway.sh stop`
+1. Stop the gateway: `~/b/scripts/bourse/run_gateway.sh stop`
 2. Wait ~10–13 minutes (or set `IRAN_BOURSE_OUTAGE_ALERT_SECONDS=60` temporarily for a quick check) → verify admin Telegram receives `هشدار اختلال بورس ایران`.
-3. Start the gateway again: `~/AlertG1/AlertG/scripts/bourse/run_gateway.sh start` → verify admin Telegram receives `بازیابی سرویس بورس ایران`.
+3. Start the gateway again: `~/b/scripts/bourse/run_gateway.sh start` → verify admin Telegram receives `بازیابی سرویس بورس ایران`.
 
 ### 26c: Low-disk / user-quota alert & copytruncate log rotation
 Each run of `scripts/health_check.py` (every 5 min via cron):

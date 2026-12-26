@@ -65,7 +65,7 @@
            bool.fromEnvironment('ENFORCE_SUBSCRIPTION', defaultValue: false);
        ```
      - یعنی به صورت پیش‌فرض (`defaultValue: false`) محدودیت‌ها روی کاربر فعلی قفل نمی‌شوند تا زمانی که اپ با `--dart-define=ENFORCE_SUBSCRIPTION=true` بیلد شود (یا در تست‌ها `enforceOverride: true` داده شود).
-     - **نکته مهم درباره ویجت صفحه اصلی:** سرویس `NativeWidgetSyncService` وضعیت `widgetLocked` را بر اساس `SubscriptionPolicy.checkHomeWidget(tier)` به کدهای Kotlin (`AlarmerAppWidgetProvider.kt` و `AlarmerBentoWidgetProvider.kt`) می‌فرستد؛ وقتی فلگ `ENFORCE_SUBSCRIPTION=true` باشد و پلن کاربر `free` باشد، ویجت اندروید نمای قفل نمایش می‌دهد و با لمس آن از طریق متد `openSubscriptionPlans` در `MainActivity.kt` و `app_shell.dart` مستقیماً صفحه `SubscriptionPlansPage` را باز می‌کند.
+     - **نکته مهم درباره ویجت صفحه اصلی:** سرویس `NativeWidgetSyncService` وضعیت `widgetLocked` را بر اساس `SubscriptionPolicy.checkHomeWidget(tier)` به کدهای Kotlin (`AniPriceAlertAppWidgetProvider.kt` و `AniPriceAlertBentoWidgetProvider.kt`) می‌فرستد؛ وقتی فلگ `ENFORCE_SUBSCRIPTION=true` باشد و پلن کاربر `free` باشد، ویجت اندروید نمای قفل نمایش می‌دهد و با لمس آن از طریق متد `openSubscriptionPlans` در `MainActivity.kt` و `app_shell.dart` مستقیماً صفحه `SubscriptionPlansPage` را باز می‌کند.
 
 3. **وضعیت پرداخت استورها (`lib/features/subscription/services/billing_adapter.dart`):**
    - کاتالوگ SKUها (`anipricealert_plus_monthly`, `anipricealert_plus_yearly`, `anipricealert_premium_monthly`, `anipricealert_premium_yearly`) و کلاس‌های آداپتور برای **کافه‌بازار (`CafeBazaarBillingAdapter`)، مایکت (`MyketBillingAdapter`)، گوگل‌پلی (`GooglePlayBillingAdapter`) و اپ‌استور (`AppStoreBillingAdapter`)** پیاده‌سازی شده‌اند.

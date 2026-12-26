@@ -339,7 +339,7 @@ class BourseHealthMonitor:
                     f"منبع خطا: <b>{html.escape(source_fa)}</b>\n"
                     f"مدت اختلال وسط بازار: <code>{mins} دقیقه</code>\n"
                     f"جزئیات: <code>{html.escape(fault_detail or gateway_detail)}</code>\n"
-                    f"بررسی سریع: <code>~/AlertG1/AlertG/scripts/bourse/run_gateway.sh status</code>"
+                    f"بررسی سریع: <code>~/b/scripts/bourse/run_gateway.sh status</code>"
                     f"</blockquote>"
                 )
                 try:

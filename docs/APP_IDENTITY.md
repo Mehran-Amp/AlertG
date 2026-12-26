@@ -46,7 +46,7 @@
    - ویژگی `package="..."` در `AndroidManifest.xml` طبق الزام AGP 8+ حذف شده است (`REMOVED_AGP8`).
    - پوشه و `pubspec.yaml` پلاگین `plugins/alarmer_native` عمداً ثابت نگه داشته شده، ولی `group`/`namespace`/`package` اندروید و نام کلاس آن به `com.faridamp.anipricealert_native` / `AniPriceAlertNativePlugin` منتقل شده است.
    - `scripts/check_android_consistency.ps1 -Fail` روی PC سبز است (`Warnings: 0 | Issues: 0`).
-   - `scripts/check_brand.ps1` دارای ۰ مورد در کد اجرایی است (۱۴۴ خط باقی‌مانده فقط در اسناد تاریخی، `docs/patches/`، `snapshots/`، مسیر سرور `~/AlertG1/AlertG` و تست نرمال‌سازی `tests/test_iran_bourse_messages.py:181` است)؛ به همین دلیل `check_brand.ps1 -Fail` هنوز در `check.ps1` وصل نشده تا بیلد سبز را قرمز نکند.
+   - `scripts/check_brand.ps1 -Fail` اکنون جزو `check.ps1` است؛ هر رشته‌ی ممنوع (نام قدیمی) در مخزن، بیلد را قرمز می‌کند. استثناهای مجاز فقط در لیست `skipFileRegex` همان اسکریپت و `docs/REBRAND_ANI_PRICEALERT.md` تعریف می‌شوند.
 5. **Firebase:** پروژه فعال محلی روی PC `ani-pricealert` است و `google-services.json` فقط به‌صورت محلی (gitignored) نگهداری می‌شود (هرگز commit نشود).
 
 ---
