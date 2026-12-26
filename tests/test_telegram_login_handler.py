@@ -189,7 +189,7 @@ class TestTelegramLoginBotHandlerAC3b(unittest.IsolatedAsyncioTestCase):
                 for btn in row
             ]
             labels = [b["text"] for b in buttons]
-            self.assertEqual(labels, ["Google Play", "Cafe Bazaar", "Myket"])
+            self.assertEqual(labels, ["Google Play", "Myket", "Cafe Bazaar"])
             self.assertIn("App Store: <i>Coming soon</i>", payload["text"])
 
         with patch.dict(
@@ -217,7 +217,7 @@ class TestTelegramLoginBotHandlerAC3b(unittest.IsolatedAsyncioTestCase):
             by_label = {b["text"]: b["url"] for b in buttons}
             self.assertEqual(
                 list(by_label.keys()),
-                ["Google Play", "Cafe Bazaar", "Myket", "App Store"],
+                ["App Store", "Google Play", "Myket", "Cafe Bazaar"],
             )
             self.assertEqual(
                 by_label["App Store"], "https://apps.apple.com/app/id123456789"

@@ -31,10 +31,10 @@ TELEGRAM_BOT_KEYBOARD = {
 }
 
 _DOWNLOAD_STORES = (
-    ("googleplay", "Google Play"),
-    ("cafebazaar", "Cafe Bazaar"),
-    ("myket", "Myket"),
     ("appstore", "App Store"),
+    ("googleplay", "Google Play"),
+    ("myket", "Myket"),
+    ("cafebazaar", "Cafe Bazaar"),
 )
 
 
