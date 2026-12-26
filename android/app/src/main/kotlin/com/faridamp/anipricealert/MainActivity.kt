@@ -417,6 +417,7 @@ class MainActivity : FlutterActivity() {
                         calendarExplicit ||
                         hijriOffsetExplicit ||
                         secondaryCalendarsExplicit ||
+                        showDateTimeExplicit ||
                         langExplicit ||
                         themeOnly
                     val previousVisualSig = AniPriceAlertAppWidgetProvider.computeVisualSignature(existingJson)

@@ -371,7 +371,7 @@ void main() {
       expect(manifest, isNot(contains('android:name=".AniPriceAlertBourseWidgetProvider"')));
       expect(manifest, isNot(contains('android:name=".AniPriceAlertGoldFxWidgetProvider"')));
       expect(dateTickerProvider, contains('readShowDateTimeEnabled'));
-      expect(dateTickerProvider, contains('View.INVISIBLE'));
+      expect(dateTickerProvider, contains('View.GONE'));
 
       const allSevenXmlInfos = [
         'android/app/src/main/res/xml/anipricealert_widget_info.xml',

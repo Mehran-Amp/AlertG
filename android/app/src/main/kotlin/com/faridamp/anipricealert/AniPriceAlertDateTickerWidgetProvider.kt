@@ -262,7 +262,7 @@ class AniPriceAlertDateTickerWidgetProvider : AppWidgetProvider() {
                     val partialViews = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_widget_layout)
                     partialViews.setViewVisibility(
                         R.id.dt_clock_date_card,
-                        if (showDateTime) View.VISIBLE else View.INVISIBLE
+                        if (showDateTime) View.VISIBLE else View.GONE
                     )
                     partialViews.setTextViewTextSize(R.id.dt_clock, TypedValue.COMPLEX_UNIT_SP, clockSp)
                     partialViews.setTextViewText(R.id.dt_date_title, styledDate)
@@ -382,11 +382,11 @@ class AniPriceAlertDateTickerWidgetProvider : AppWidgetProvider() {
                     openAppIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                // Keep exact reserved height (View.INVISIBLE, NOT View.GONE) when date & time are disabled
-                // so the controls bar and symbol row heights remain strictly unchanged.
+                // Collapse the clock/date header (View.GONE) when disabled so the controls bar
+                // and ListView shift up cleanly to fill the space; individual ListView row heights stay fixed.
                 views.setViewVisibility(
                     R.id.dt_clock_date_card,
-                    if (showDateTime) View.VISIBLE else View.INVISIBLE
+                    if (showDateTime) View.VISIBLE else View.GONE
                 )
                 views.setOnClickPendingIntent(
                     R.id.dt_clock_date_card,
