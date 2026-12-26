@@ -15,17 +15,56 @@ from app.engine.formatter import format_exact_decimal, format_display_price
 
 _LOGIN_START_RE = re.compile(r"^/start login_([A-Za-z0-9_-]{4,64})$")
 
-# Two-button persistent menu keyboard for Telegram Bot
+# Persistent menu keyboard for Telegram Bot
 TELEGRAM_BOT_KEYBOARD = {
     "keyboard": [
         [
             {"text": "START"},
             {"text": "Get Telegram ID"}
+        ],
+        [
+            {"text": "Download App"}
         ]
     ],
     "resize_keyboard": True,
     "is_persistent": True
 }
+
+_DOWNLOAD_STORES = (
+    ("googleplay", "Google Play"),
+    ("cafebazaar", "Cafe Bazaar"),
+    ("myket", "Myket"),
+    ("appstore", "App Store"),
+)
+
+
+def build_download_reply() -> tuple[str, Optional[dict]]:
+    """Builds the English download message and inline store buttons from app config."""
+    stores = (config.get_store_release_metadata() or {}).get("stores") or {}
+    buttons = []
+    coming_soon = []
+
+    for store_key, label in _DOWNLOAD_STORES:
+        url = str((stores.get(store_key) or {}).get("store_url") or "").strip()
+        if url.startswith(("https://", "http://")):
+            buttons.append({"text": label, "url": url})
+        else:
+            coming_soon.append(label)
+
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+    lines = [
+        "📲 <b>Download ANI PriceAlert</b>",
+        "",
+        "<blockquote>",
+        "Choose your preferred store below to install or update the app.",
+        "</blockquote>",
+    ]
+    if coming_soon:
+        soon_lines = "\n".join(f"• {name}: <i>Coming soon</i>" for name in coming_soon)
+        lines.extend(["", f"<blockquote>{soon_lines}</blockquote>"])
+
+    reply_markup = {"inline_keyboard": rows} if rows else None
+    return "\n".join(lines), reply_markup
 
 def get_exchange_display_name(exchange_id: str) -> str:
     mapping = {
@@ -473,14 +512,15 @@ async def init_telegram_bot(client: httpx.AsyncClient):
             TELEGRAM_BOT_METADATA["is_connected"] = True
             print(f"🤖 [Telegram Bot] Connected to @{TELEGRAM_BOT_METADATA['username']} ({TELEGRAM_BOT_METADATA['first_name']})")
 
-            # Register Bot Command Menu (START & Get Telegram ID)
+            # Register Bot Command Menu (START, Get Telegram ID & Download)
             try:
                 await client.post(
                     f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/setMyCommands",
                     json={
                         "commands": [
                             {"command": "start", "description": "Start & Main Menu"},
-                            {"command": "id", "description": "Get Telegram Chat ID"}
+                            {"command": "id", "description": "Get Telegram Chat ID"},
+                            {"command": "download", "description": "Download ANI PriceAlert App"}
                         ]
                     },
                     timeout=6.0
@@ -570,8 +610,17 @@ async def handle_telegram_bot_update(update: Dict[str, Any], client: Optional[An
         "get telegram id" in text_lower or
         text_lower in ("/id", "id", "chat_id", "myid", "my_id", "get_id", "cmd_id")
     )
+    is_download_request = (
+        "download app" in text_lower or
+        text_lower in ("/download", "download", "get app", "cmd_download")
+    )
 
-    if is_id_request:
+    reply_markup: dict = TELEGRAM_BOT_KEYBOARD
+    if is_download_request:
+        reply_text, inline_markup = build_download_reply()
+        if inline_markup is not None:
+            reply_markup = inline_markup
+    elif is_id_request:
         reply_text = (
             f"<blockquote>"
             f"🆔 <b>Your Telegram Chat ID:</b>\n"
@@ -602,17 +651,17 @@ async def handle_telegram_bot_update(update: Dict[str, Any], client: Optional[An
         "text": reply_text,
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
-        "reply_markup": TELEGRAM_BOT_KEYBOARD
+        "reply_markup": reply_markup
     }, timeout=5.0)
     return True
 
 
 async def telegram_bot_polling_loop():
-    """Background listener for user interactions with two-button menu and quote layout."""
+    """Background listener for user interactions with persistent menu and quote layout."""
     if not TELEGRAM_BOT_TOKEN:
         return
     offset = 0
-    print("📡 [Telegram Bot] Polling listener active with persistent menu [START, Get Telegram ID].")
+    print("📡 [Telegram Bot] Polling listener active with persistent menu [START, Get Telegram ID, Download App].")
     while True:
         try:
             if state.http_client is None:

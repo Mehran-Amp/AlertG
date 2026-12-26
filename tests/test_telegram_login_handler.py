@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 import tempfile
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import app.auth_telegram_state as tg_state
 import app.config as config
@@ -161,6 +162,67 @@ class TestTelegramLoginBotHandlerAC3b(unittest.IsolatedAsyncioTestCase):
         id_payload = mock_http.post.call_args.kwargs["json"]
         self.assertIn("<code>112233</code>", id_payload["text"])
         self.assertEqual(id_payload["reply_markup"], tg_bot.TELEGRAM_BOT_KEYBOARD)
+
+    async def test_download_app_button_and_command_inline_store_links(self):
+        mock_http = AsyncMock()
+        clean_env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith("APP_STORE_URL_")
+        }
+        with patch.dict(os.environ, clean_env, clear=True):
+            await tg_bot.handle_telegram_bot_update(
+                {
+                    "update_id": 1006,
+                    "message": {
+                        "chat": {"id": 112233, "type": "private", "first_name": "Sara"},
+                        "from": {"id": 112233},
+                        "text": "Download App",
+                    },
+                },
+                client=mock_http,
+            )
+            payload = mock_http.post.call_args.kwargs["json"]
+            buttons = [
+                btn
+                for row in payload["reply_markup"]["inline_keyboard"]
+                for btn in row
+            ]
+            labels = [b["text"] for b in buttons]
+            self.assertEqual(labels, ["Google Play", "Cafe Bazaar", "Myket"])
+            self.assertIn("App Store: <i>Coming soon</i>", payload["text"])
+
+        with patch.dict(
+            os.environ,
+            {"APP_STORE_URL_APPSTORE": "https://apps.apple.com/app/id123456789"},
+            clear=False,
+        ):
+            await tg_bot.handle_telegram_bot_update(
+                {
+                    "update_id": 1007,
+                    "message": {
+                        "chat": {"id": 112233, "type": "private", "first_name": "Sara"},
+                        "from": {"id": 112233},
+                        "text": "/download",
+                    },
+                },
+                client=mock_http,
+            )
+            payload = mock_http.post.call_args.kwargs["json"]
+            buttons = [
+                btn
+                for row in payload["reply_markup"]["inline_keyboard"]
+                for btn in row
+            ]
+            by_label = {b["text"]: b["url"] for b in buttons}
+            self.assertEqual(
+                list(by_label.keys()),
+                ["Google Play", "Cafe Bazaar", "Myket", "App Store"],
+            )
+            self.assertEqual(
+                by_label["App Store"], "https://apps.apple.com/app/id123456789"
+            )
+            self.assertNotIn("Coming soon", payload["text"])
 
 
 if __name__ == "__main__":
