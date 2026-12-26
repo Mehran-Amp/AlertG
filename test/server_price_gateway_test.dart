@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/exchanges/base/currency_pair.dart';
-import 'package:bitcoin_checker/features/exchanges/base/server_price_gateway.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/exchanges/base/currency_pair.dart';
+import 'package:anipricealert/features/exchanges/base/server_price_gateway.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

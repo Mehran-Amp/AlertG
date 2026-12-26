@@ -8,15 +8,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/services/app_update_service.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/watchlist/widgets/announcement_banner_card.dart';
+import 'package:anipricealert/core/services/app_update_service.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/watchlist/widgets/announcement_banner_card.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const widgetChannel = MethodChannel('com.example.bitcoin_checker/widget');
+  const widgetChannel = MethodChannel('com.faridamp.anipricealert/widget');
   late Directory tempDir;
 
   setUp(() {

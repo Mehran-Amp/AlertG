@@ -5,13 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/exchanges/registry/exchange_registry.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/settings/widgets/first_launch_onboarding_wizard.dart';
-import 'package:bitcoin_checker/features/watchlist/pages/create_alert_flow.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/exchanges/registry/exchange_registry.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/settings/widgets/first_launch_onboarding_wizard.dart';
+import 'package:anipricealert/features/watchlist/pages/create_alert_flow.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

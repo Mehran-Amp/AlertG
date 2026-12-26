@@ -73,7 +73,7 @@ class NotificationBannerPresenter {
   NotificationBannerPresenter._();
 
   /// Unified Android groupKey & iOS threadIdentifier for price alerts (never used by ID 777).
-  static const String alertGroupKey = 'alarmer_price_alerts_group';
+  static const String alertGroupKey = 'anipricealert_price_alerts_group';
 
   /// Stable notification ID for the silent Android InboxStyle group summary card.
   static const int alertGroupSummaryId = 776;

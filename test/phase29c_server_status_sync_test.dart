@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
 
 AlertRule _baseRule({
   required String uuid,

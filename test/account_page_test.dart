@@ -8,18 +8,18 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/notifications/models/notification_log.dart';
-import 'package:bitcoin_checker/features/notifications/repositories/notification_repository.dart';
-import 'package:bitcoin_checker/features/settings/pages/settings_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/account_page.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/device_transfer_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/core/services/fcm_notification_service.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/notifications/models/notification_log.dart';
+import 'package:anipricealert/features/notifications/repositories/notification_repository.dart';
+import 'package:anipricealert/features/settings/pages/settings_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/account_page.dart';
+import 'package:anipricealert/features/settings/pages/subpages/device_transfer_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 const String _kInitialToken =
     'fcm_test_ac6b_initial_token_1111222233334444555566667777';

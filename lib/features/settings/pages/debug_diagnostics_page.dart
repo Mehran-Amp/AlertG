@@ -49,7 +49,7 @@ class DebugDiagnosticsPage extends StatefulWidget {
 class _DebugDiagnosticsPageState extends State<DebugDiagnosticsPage>
     with SingleTickerProviderStateMixin {
   static const MethodChannel _nativeChannel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   late final TabController _tabController;
 

@@ -1,4 +1,4 @@
-group 'com.example.alarmer_native'
+group 'com.faridamp.anipricealert_native'
 version '1.0.0'
 
 buildscript {
@@ -23,7 +23,7 @@ apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
 
 android {
-    namespace 'com.example.alarmer_native'
+    namespace 'com.faridamp.anipricealert_native'
     compileSdk 35
 
     compileOptions {

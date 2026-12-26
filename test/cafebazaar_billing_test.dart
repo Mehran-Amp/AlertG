@@ -7,13 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
-import 'package:bitcoin_checker/features/subscription/pages/subscription_plans_page.dart';
-import 'package:bitcoin_checker/features/subscription/services/billing_adapter.dart';
-import 'package:bitcoin_checker/features/subscription/services/billing_verification_client.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/subscription/models/subscription_tier.dart';
+import 'package:anipricealert/features/subscription/pages/subscription_plans_page.dart';
+import 'package:anipricealert/features/subscription/services/billing_adapter.dart';
+import 'package:anipricealert/features/subscription/services/billing_verification_client.dart';
 
 class _InMemoryAuthStorage implements AuthSecureStorage {
   final Map<String, String> _data = {};

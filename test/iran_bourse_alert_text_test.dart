@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_text.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_text.dart';
 
 /// IB-11f: wording of Bourse alerts in the alert list.
 const String ayarId = '34144395039913458';

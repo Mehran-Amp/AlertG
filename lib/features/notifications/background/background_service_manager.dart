@@ -30,7 +30,7 @@ import 'persistent_notification_text.dart';
 /// even when the app UI is closed by the user.
 @pragma('vm:entry-point')
 class BackgroundServiceManager {
-  static const String notificationChannelId = 'alarmer_foreground_service';
+  static const String notificationChannelId = 'anipricealert_foreground_service';
   static const int notificationId = 777;
   static bool _lastPriceFromServer = false;
   // Permanent-notification date style & app language (kept in sync across UI & service isolates).

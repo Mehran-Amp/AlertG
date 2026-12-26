@@ -5,17 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/pages/subpages/alarm_sound_settings_page.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
-import 'package:bitcoin_checker/features/settings/services/sound_manager.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/pages/subpages/alarm_sound_settings_page.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/settings/services/sound_manager.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const lifecycleChannel =
-      MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+      MethodChannel('com.faridamp.anipricealert/app_lifecycle');
   const audioChannel = MethodChannel('xyz.luan/audioplayers');
   const audioGlobalChannel = MethodChannel('xyz.luan/audioplayers.global');
 

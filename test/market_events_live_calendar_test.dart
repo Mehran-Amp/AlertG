@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:bitcoin_checker/features/market_events/models/market_event.dart';
-import 'package:bitcoin_checker/features/market_events/services/market_events_service.dart';
-import 'package:bitcoin_checker/features/market_events/utils/event_schedule_formatter.dart';
-import 'package:bitcoin_checker/features/market_events/widgets/market_event_banner.dart';
-import 'package:bitcoin_checker/features/notifications/background/persistent_notification_text.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/settings/services/settings_service.dart';
+import 'package:anipricealert/features/market_events/models/market_event.dart';
+import 'package:anipricealert/features/market_events/services/market_events_service.dart';
+import 'package:anipricealert/features/market_events/utils/event_schedule_formatter.dart';
+import 'package:anipricealert/features/market_events/widgets/market_event_banner.dart';
+import 'package:anipricealert/features/notifications/background/persistent_notification_text.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/settings/services/settings_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

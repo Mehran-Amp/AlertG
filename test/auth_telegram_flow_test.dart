@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/core/services/auth_service.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
 
 class _FakeAuthSecureStorage implements AuthSecureStorage {
   final Map<String, String> data = <String, String>{};

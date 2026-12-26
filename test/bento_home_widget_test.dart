@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/native_widget_sync_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/alert_engine/repositories/json_alert_rule_repository.dart';
-import 'package:bitcoin_checker/features/widgets/alert_bento_home_widget.dart';
-import 'package:bitcoin_checker/features/widgets/alert_home_widget.dart';
+import 'package:anipricealert/core/services/native_widget_sync_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/alert_engine/repositories/json_alert_rule_repository.dart';
+import 'package:anipricealert/features/widgets/alert_bento_home_widget.dart';
+import 'package:anipricealert/features/widgets/alert_home_widget.dart';
 
 class _InMemoryRepo extends JsonAlertRuleRepository {
   final List<AlertRule> _rules;
@@ -365,41 +365,41 @@ void main() {
       final strings =
           File('android/app/src/main/res/values/strings.xml').readAsStringSync();
       final providerInfo = File(
-        'android/app/src/main/res/xml/alarmer_bento_widget_info.xml',
+        'android/app/src/main/res/xml/anipricealert_bento_widget_info.xml',
       ).readAsStringSync();
       final listProvider = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerAppWidgetProvider.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertAppWidgetProvider.kt',
       ).readAsStringSync();
       final bentoProvider = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerBentoWidgetProvider.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertBentoWidgetProvider.kt',
       ).readAsStringSync();
       final widgetService = File(
-        'android/app/src/main/kotlin/com/example/bitcoin_checker/AlarmerWidgetService.kt',
+        'android/app/src/main/kotlin/com/faridamp/anipricealert/AniPriceAlertWidgetService.kt',
       ).readAsStringSync();
       final listLayout = File(
-        'android/app/src/main/res/layout/alarmer_appwidget_layout.xml',
+        'android/app/src/main/res/layout/anipricealert_appwidget_layout.xml',
       ).readAsStringSync();
       final listRowItem = File(
-        'android/app/src/main/res/layout/alarmer_widget_row_item.xml',
+        'android/app/src/main/res/layout/anipricealert_widget_row_item.xml',
       ).readAsStringSync();
       final bentoLayout = File(
-        'android/app/src/main/res/layout/alarmer_bento_widget_layout.xml',
+        'android/app/src/main/res/layout/anipricealert_bento_widget_layout.xml',
       ).readAsStringSync();
       final bentoRowItem = File(
-        'android/app/src/main/res/layout/alarmer_bento_row_item.xml',
+        'android/app/src/main/res/layout/anipricealert_bento_row_item.xml',
       ).readAsStringSync();
 
-      expect(manifest, contains('android:name=".AlarmerBentoWidgetProvider"'));
+      expect(manifest, contains('android:name=".AniPriceAlertBentoWidgetProvider"'));
       expect(manifest, contains('ACTION_BENTO_REFRESH'));
       expect(manifest, isNot(contains('ACTION_BENTO_NEXT_PAGE')));
       expect(manifest, isNot(contains('ACTION_BENTO_PREV_PAGE')));
-      expect(manifest, contains('@xml/alarmer_bento_widget_info'));
+      expect(manifest, contains('@xml/anipricealert_bento_widget_info'));
 
       expect(strings, contains('name="widget_bento_name"'));
       expect(strings, contains('name="widget_bento_desc"'));
 
-      expect(providerInfo, contains('@layout/alarmer_bento_widget_layout'));
-      expect(providerInfo, contains('@layout/alarmer_bento_widget_preview'));
+      expect(providerInfo, contains('@layout/anipricealert_bento_widget_layout'));
+      expect(providerInfo, contains('@layout/anipricealert_bento_widget_preview'));
       expect(providerInfo, contains('@string/widget_bento_desc'));
 
       expect(listProvider, contains('internal fun shouldAutoRefresh'));
@@ -409,9 +409,9 @@ void main() {
       expect(listProvider, contains('MANUAL_REFRESH_COOLDOWN_MS = 60_000L'));
       expect(listProvider, contains('internal fun isNonCryptoMarket'));
       expect(listProvider, contains('ACTION_OPEN_SUBSCRIPTION_PLANS'));
-      expect(listProvider, contains('AlarmerBentoWidgetProvider.updateAllWidgets(context)'));
+      expect(listProvider, contains('AniPriceAlertBentoWidgetProvider.updateAllWidgets(context)'));
 
-      expect(bentoProvider, contains('class AlarmerBentoWidgetProvider'));
+      expect(bentoProvider, contains('class AniPriceAlertBentoWidgetProvider'));
       expect(bentoProvider, contains('isWidgetLocked(context)'));
       expect(bentoProvider, contains('remainingManualCooldownSec(context)'));
       expect(bentoProvider, contains('R.id.bento_listview'));

@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/fcm_notification_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/notifications/services/notification_service.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
+import 'package:anipricealert/core/services/fcm_notification_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/notifications/services/notification_service.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
 
 AlertRule _makeRule({
   required String uuid,
@@ -39,7 +39,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
-  const lifecycleChannel = MethodChannel('com.example.bitcoin_checker/app_lifecycle');
+  const lifecycleChannel = MethodChannel('com.faridamp.anipricealert/app_lifecycle');
 
   late Directory tempDir;
   final List<MethodCall> lifecycleCalls = <MethodCall>[];

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/services/auth_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
-import 'package:bitcoin_checker/features/subscription/models/subscription_tier.dart';
-import 'package:bitcoin_checker/features/subscription/services/subscription_policy.dart';
+import 'package:anipricealert/core/services/auth_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
+import 'package:anipricealert/features/subscription/models/subscription_tier.dart';
+import 'package:anipricealert/features/subscription/services/subscription_policy.dart';
 
 const AuthState _kGuestAuth = AuthState.guest();
 

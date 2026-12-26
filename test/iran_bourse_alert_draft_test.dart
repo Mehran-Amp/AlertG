@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:bitcoin_checker/core/services/server_alert_service.dart';
-import 'package:bitcoin_checker/features/alert_engine/models/alert_rule.dart';
-import 'package:bitcoin_checker/features/iran_bourse/alerts/bourse_alert_draft.dart';
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/core/services/server_alert_service.dart';
+import 'package:anipricealert/features/alert_engine/models/alert_rule.dart';
+import 'package:anipricealert/features/iran_bourse/alerts/bourse_alert_draft.dart';
+import 'package:anipricealert/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
 
 /// IB-11d-1: the alert draft, the rule it builds, and proof that the app's normal sync sends
 /// exactly what the server's Bourse validation expects. Values: real Ayar capture.

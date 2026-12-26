@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_quote.dart';
-import 'package:bitcoin_checker/features/iran_bourse/services/iran_bourse_service.dart';
-import 'package:bitcoin_checker/features/iran_bourse/utils/bourse_format.dart';
+import 'package:anipricealert/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_quote.dart';
+import 'package:anipricealert/features/iran_bourse/services/iran_bourse_service.dart';
+import 'package:anipricealert/features/iran_bourse/utils/bourse_format.dart';
 
 /// IB-11b: Rial formatting and Persian texts.
 void main() {

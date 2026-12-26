@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:bitcoin_checker/features/iran_bourse/localization/bourse_strings.dart';
-import 'package:bitcoin_checker/features/iran_bourse/models/bourse_board.dart';
-import 'package:bitcoin_checker/features/iran_bourse/pages/bourse_browse_page.dart';
-import 'package:bitcoin_checker/features/iran_bourse/services/iran_bourse_service.dart';
+import 'package:anipricealert/features/iran_bourse/localization/bourse_strings.dart';
+import 'package:anipricealert/features/iran_bourse/models/bourse_board.dart';
+import 'package:anipricealert/features/iran_bourse/pages/bourse_browse_page.dart';
+import 'package:anipricealert/features/iran_bourse/services/iran_bourse_service.dart';
 
 /// IB-16c-2: the browse list page against a fake server (no network).
 String idOf(int n) => '10000000000${n.toString().padLeft(6, '0')}';

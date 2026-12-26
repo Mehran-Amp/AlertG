@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bitcoin_checker/core/localization/app_strings.dart';
-import 'package:bitcoin_checker/core/localization/symbol_localizer.dart';
-import 'package:bitcoin_checker/core/utils/symbol_filter_helper.dart';
-import 'package:bitcoin_checker/features/exchanges/base/currency_pair.dart';
-import 'package:bitcoin_checker/features/market_events/models/market_event.dart';
-import 'package:bitcoin_checker/features/market_events/utils/event_schedule_formatter.dart';
-import 'package:bitcoin_checker/features/settings/models/app_settings.dart';
+import 'package:anipricealert/core/localization/app_strings.dart';
+import 'package:anipricealert/core/localization/symbol_localizer.dart';
+import 'package:anipricealert/core/utils/symbol_filter_helper.dart';
+import 'package:anipricealert/features/exchanges/base/currency_pair.dart';
+import 'package:anipricealert/features/market_events/models/market_event.dart';
+import 'package:anipricealert/features/market_events/utils/event_schedule_formatter.dart';
+import 'package:anipricealert/features/settings/models/app_settings.dart';
 
 void main() {
   const expectedLanguages = [
