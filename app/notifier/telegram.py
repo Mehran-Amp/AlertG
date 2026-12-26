@@ -11,7 +11,7 @@ from app.security import _scrub
 from app.state import METRICS
 import app.state as state
 import app.storage as storage
-from app.engine.formatter import format_exact_decimal, format_display_price
+from app.engine.formatter import format_exact_decimal, format_display_price, format_percent_display
 
 _LOGIN_START_RE = re.compile(r"^/start login_([A-Za-z0-9_-]{4,64})$")
 
@@ -369,13 +369,7 @@ def format_telegram_history_card(
         diff = current_price - ref_price
         is_upward = diff >= 0
         move_pct = (diff / ref_price) * 100.0
-        sign = "+" if is_upward else ""
-        if abs(move_pct) >= 0.01:
-            pct_str = f"{sign}{move_pct:.2f}%"
-        elif abs(move_pct) > 0:
-            pct_str = f"{sign}{format_exact_decimal(abs(move_pct))}%"
-        else:
-            pct_str = f"{sign}0.00%"
+        pct_str = format_percent_display(move_pct, sign="+" if is_upward else "-")
         arrow_icon = "🟢 ▲" if is_upward else "🔴 ▼"
     else:
         arrow_icon = "🟢" if direction_raw in ('above', 'up') else "🔴"

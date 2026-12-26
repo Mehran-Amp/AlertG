@@ -49,7 +49,7 @@ from app.engine.categories import (
     get_category_outlier_threshold
 )
 from app.engine.calendar import is_market_open
-from app.engine.formatter import format_exact_decimal, format_display_price
+from app.engine.formatter import format_exact_decimal, format_display_price, format_percent_display
 from app.notifier import (
     get_exchange_display_name, enqueue_alert_push,
     send_telegram_alert, send_webhook_alert,
@@ -447,12 +447,7 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
             )
             if pct_ref and pct_ref > 0:
                 diff_pct = abs(((current_price - pct_ref) / pct_ref) * 100.0)
-                if diff_pct >= 0.01:
-                    pct_str = f"{sign}{diff_pct:.2f}%"
-                elif diff_pct > 0:
-                    pct_str = f"{sign}{format_exact_decimal(diff_pct)}%"
-                else:
-                    pct_str = f"{sign}0.00%"
+                pct_str = format_percent_display(diff_pct, sign=sign)
             else:
                 pct_str = ""
 
