@@ -672,6 +672,13 @@ class SettingsService extends ChangeNotifier {
     await update(_settings.copyWith(dismissedAnnouncementIds: List.unmodifiable(capped)));
   }
 
+  /// Marks an optional app update build number's Watchlist banner as dismissed.
+  /// Keeps the highest dismissed build so a newer release re-shows the banner.
+  Future<void> dismissUpdateBanner(int buildNumber) async {
+    if (buildNumber <= 0 || buildNumber <= settings.dismissedUpdateBuild) return;
+    await update(_settings.copyWith(dismissedUpdateBuild: buildNumber));
+  }
+
   /// Phase D2: Wipes `settings.json` and resets all in-memory settings to factory
   /// defaults (`hasCompletedLanguageSetup: false`), returning the user to first-launch onboarding.
   Future<void> resetToFactoryDefaults() async {

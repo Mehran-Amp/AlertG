@@ -146,6 +146,10 @@ class AppSettings {
   /// Capped to the most recent 50 IDs in `settings.json`.
   final List<String> dismissedAnnouncementIds;
 
+  /// Highest app update build number whose dismissible Watchlist banner was
+  /// explicitly closed by the user. A newer server build re-shows the banner.
+  final int dismissedUpdateBuild;
+
   const AppSettings({
     this.themePalette = AppThemePalette.lightPurpleBlue,
     this.language = 'en',
@@ -195,6 +199,7 @@ class AppSettings {
     this.signInPromptDismissCount = 0,
     this.signInPromptDismissedAtAlertCount = 0,
     this.dismissedAnnouncementIds = const [],
+    this.dismissedUpdateBuild = 0,
   });
 
   /// Helper whether user is logged in with Google
@@ -340,6 +345,7 @@ class AppSettings {
     int? signInPromptDismissCount,
     int? signInPromptDismissedAtAlertCount,
     List<String>? dismissedAnnouncementIds,
+    int? dismissedUpdateBuild,
   }) {
     return AppSettings(
       themePalette: themePalette ?? this.themePalette,
@@ -407,6 +413,7 @@ class AppSettings {
           this.signInPromptDismissedAtAlertCount,
       dismissedAnnouncementIds:
           dismissedAnnouncementIds ?? this.dismissedAnnouncementIds,
+      dismissedUpdateBuild: dismissedUpdateBuild ?? this.dismissedUpdateBuild,
     );
   }
 
@@ -468,6 +475,8 @@ class AppSettings {
           'signInPromptDismissedAtAlertCount': signInPromptDismissedAtAlertCount,
         if (dismissedAnnouncementIds.isNotEmpty)
           'dismissedAnnouncementIds': dismissedAnnouncementIds,
+        if (dismissedUpdateBuild > 0)
+          'dismissedUpdateBuild': dismissedUpdateBuild,
       };
 
   static String _sanitizeCalendarPref(Object? v) {
@@ -633,6 +642,9 @@ class AppSettings {
         }
         return List<String>.unmodifiable(cleaned);
       }(),
+      dismissedUpdateBuild: ((json['dismissedUpdateBuild'] as num?)?.toInt() ?? 0)
+          .clamp(0, 1000000000)
+          .toInt(),
     );
   }
 

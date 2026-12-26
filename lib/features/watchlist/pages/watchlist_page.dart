@@ -23,6 +23,7 @@ import '../../widgets/server_status_button.dart';
 import '../../market_events/widgets/market_event_banner.dart';
 import '../utils/check_now_feedback_helper.dart';
 import '../widgets/announcement_banner_card.dart';
+import '../widgets/app_update_banner_card.dart';
 import 'create_alert_flow.dart';
 
 /// The Main Screen of ANI PriceAlert: Personal Price Alerts.
@@ -579,6 +580,7 @@ class _WatchlistPageState extends State<WatchlistPage>
       body: Column(
         children: [
           const MarketEventBanner(),
+          const AppUpdateBannerCard(),
           const AnnouncementBannerCard(),
           Expanded(
             child: Stack(

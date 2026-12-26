@@ -6,6 +6,7 @@ import '../../../core/services/app_update_service.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/utils/app_lifecycle_helper.dart';
 import '../../settings/services/settings_service.dart';
+import 'app_update_banner_card.dart';
 
 /// Dismissible, clickable in-app announcement banner fed by `GET /api/app-version`.
 /// Renders compactly below [MarketEventBanner] and collapses smoothly when empty,
@@ -24,7 +25,8 @@ class AnnouncementBannerCard extends StatelessWidget {
       valueListenable: AppUpdateService.instance.state,
       builder: (context, updateState, _) {
         final announcement = updateState.announcement;
-        final isVisible = announcement != null &&
+        final isVisible = !AppUpdateBannerCard.isVisibleFor(updateState, settings) &&
+            announcement != null &&
             announcement.isVisibleFor(
               lang: lang,
               dismissedIds: settings.dismissedAnnouncementIds,
