@@ -110,25 +110,190 @@ const bonbastPlugin = () => ({
   },
 });
 
-const createProxyOptions = (target: string, pathPrefix: string) => ({
-  target,
-  changeOrigin: true,
-  secure: false,
-  timeout: 8000,
-  proxyTimeout: 8000,
-  rewrite: (p: string) => p.replace(new RegExp(`^${pathPrefix}`), ''),
-  headers: {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-    'Accept': 'application/json, text/plain, */*',
-  },
-  configure: (proxy: any) => {
-    proxy.on('error', (err: any, _req: any, res: any) => {
-      if (res && !res.headersSent) {
-        res.writeHead(502, {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
+interface ProxyRoute {
+  prefix: string;
+  target: string;
+}
+
+const EXCHANGE_PROXY_ROUTES: ProxyRoute[] = [
+  // Longest prefixes first so /api/tabdeal-plots matches before /api/tabdeal
+  { prefix: '/api/tabdeal-plots', target: 'https://api1.tabdeal.org/r/plots' },
+  { prefix: '/api/tabdeal', target: 'https://api1.tabdeal.org/r/api/v1' },
+  { prefix: '/api/kifpool', target: 'https://api.kifpool.app/api' },
+  // Canonical 16 International Spot Exchanges
+  { prefix: '/api/binance', target: 'https://api.binance.com/api/v3' },
+  { prefix: '/api/kucoin', target: 'https://api.kucoin.com/api/v1' },
+  { prefix: '/api/mexc', target: 'https://api.mexc.com/api/v3' },
+  { prefix: '/api/gateio', target: 'https://api.gateio.ws/api/v4' },
+  { prefix: '/api/bybit', target: 'https://api.bybit.com/v5' },
+  { prefix: '/api/okx', target: 'https://www.okx.com/api/v5' },
+  { prefix: '/api/bitget', target: 'https://api.bitget.com/api/v2' },
+  { prefix: '/api/lbank', target: 'https://api.lbank.info/v2' },
+  { prefix: '/api/kraken', target: 'https://api.kraken.com' },
+  { prefix: '/api/htx', target: 'https://api.huobi.pro' },
+  { prefix: '/api/bingx', target: 'https://open-api.bingx.com/openApi' },
+  { prefix: '/api/coinbase', target: 'https://api.exchange.coinbase.com' },
+  { prefix: '/api/poloniex', target: 'https://api.poloniex.com' },
+  { prefix: '/api/toobit', target: 'https://api.toobit.com/quote/v1' },
+  { prefix: '/api/xt', target: 'https://sapi.xt.com/v4' },
+  { prefix: '/api/bitfinex', target: 'https://api-pub.bitfinex.com/v2' },
+];
+
+const PROXY_CACHE_TTL_MS = 20_000;
+const PROXY_CACHE_MAX_ENTRIES = 64;
+const PROXY_TIMEOUT_MS = 8_000;
+const proxyResponseCache = new Map<string, { body: Buffer; contentType: string; timestamp: number }>();
+
+const setProxyCache = (key: string, body: Buffer, contentType: string) => {
+  if (proxyResponseCache.size >= PROXY_CACHE_MAX_ENTRIES) {
+    const oldestKey = proxyResponseCache.keys().next().value;
+    if (oldestKey) proxyResponseCache.delete(oldestKey);
+  }
+  proxyResponseCache.set(key, { body, contentType, timestamp: Date.now() });
+};
+
+const fetchUpstream = async (urlStr: string, method: string): Promise<{ statusCode: number; contentType: string; body: Buffer }> => {
+  const https = await import('https');
+  return new Promise((resolve, reject) => {
+    const targetUrl = new URL(urlStr);
+    const req = https.request(
+      {
+        hostname: targetUrl.hostname,
+        port: targetUrl.port || 443,
+        path: targetUrl.pathname + targetUrl.search,
+        method,
+        agent: false, // Fresh socket avoids stale keep-alive ECONNRESET drops
+        timeout: PROXY_TIMEOUT_MS,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+          'Accept': 'application/json, text/plain, */*',
+          'Connection': 'close',
+        },
+      },
+      (upstreamRes) => {
+        const chunks: Buffer[] = [];
+        upstreamRes.on('data', (chunk: Buffer) => chunks.push(chunk));
+        upstreamRes.on('end', () => {
+          resolve({
+            statusCode: upstreamRes.statusCode || 502,
+            contentType: String(upstreamRes.headers['content-type'] || 'application/json'),
+            body: Buffer.concat(chunks),
+          });
         });
-        res.end(JSON.stringify({ error: 'Proxy upstream unavailable', details: err?.message || 'Connection reset' }));
+        upstreamRes.on('error', reject);
+      },
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error('Upstream timeout'));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+};
+
+const isTransientNetworkError = (err: any): boolean => {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  return (
+    code === 'ECONNRESET' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ECONNREFUSED' ||
+    code === 'EPIPE' ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('socket hang up') ||
+    msg.includes('timeout')
+  );
+};
+
+const exchangeProxyPlugin = () => ({
+  name: 'resilient-exchange-proxy-middleware',
+  configureServer(server: any) {
+    server.middlewares.use(async (req: any, res: any, next: any) => {
+      const rawUrl: string = req.url || '';
+      const qIndex = rawUrl.indexOf('?');
+      const pathname = qIndex >= 0 ? rawUrl.slice(0, qIndex) : rawUrl;
+      const search = qIndex >= 0 ? rawUrl.slice(qIndex) : '';
+
+      const route = EXCHANGE_PROXY_ROUTES.find(
+        (r) => pathname === r.prefix || pathname.startsWith(`${r.prefix}/`),
+      );
+      if (!route) return next();
+
+      const method = (req.method || 'GET').toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD') {
+        res.statusCode = 405;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: 'Method not allowed' }));
+        return;
+      }
+
+      const suffix = pathname.slice(route.prefix.length);
+      if (suffix.includes('..') || suffix.includes('\\')) {
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: 'Invalid proxy path' }));
+        return;
+      }
+
+      const base = new URL(route.target);
+      const safePath = `${base.pathname.replace(/\/+$/, '')}${suffix.startsWith('/') || !suffix ? suffix : `/${suffix}`}`;
+      const upstreamUrl = `${base.origin}${safePath}${search}`;
+      const cacheKey = upstreamUrl;
+
+      const cached = proxyResponseCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < PROXY_CACHE_TTL_MS) {
+        if (!res.headersSent && !res.writableEnded) {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', cached.contentType);
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.setHeader('X-Proxy-Cache', 'HIT');
+          res.end(cached.body);
+        }
+        return;
+      }
+
+      let lastErr: any = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const result = await fetchUpstream(upstreamUrl, method);
+          if (result.statusCode >= 200 && result.statusCode < 300 && method === 'GET' && result.body.length <= 2_500_000) {
+            setProxyCache(cacheKey, result.body, result.contentType);
+          }
+          if (!res.headersSent && !res.writableEnded) {
+            res.statusCode = result.statusCode;
+            res.setHeader('Content-Type', result.contentType);
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.end(method === 'HEAD' ? undefined : result.body);
+          }
+          return;
+        } catch (err: any) {
+          lastErr = err;
+          if (attempt === 0 && isTransientNetworkError(err)) {
+            continue;
+          }
+          break;
+        }
+      }
+
+      if (cached && !res.headersSent && !res.writableEnded) {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', cached.contentType);
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('X-Proxy-Cache', 'STALE');
+        res.end(cached.body);
+        return;
+      }
+
+      if (!res.headersSent && !res.writableEnded) {
+        res.statusCode = 502;
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.end(
+          JSON.stringify({
+            error: 'Proxy upstream unavailable',
+            details: lastErr?.message || 'Connection reset',
+          }),
+        );
       }
     });
   },
@@ -136,7 +301,7 @@ const createProxyOptions = (target: string, pathPrefix: string) => ({
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), bonbastPlugin()],
+    plugins: [react(), tailwindcss(), bonbastPlugin(), exchangeProxyPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
@@ -151,29 +316,6 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
-      proxy: {
-        // Iranian Tier 1 Exchanges
-        '/api/tabdeal-plots': createProxyOptions('https://api1.tabdeal.org/r/plots', '/api/tabdeal-plots'),
-        '/api/tabdeal': createProxyOptions('https://api1.tabdeal.org/r/api/v1', '/api/tabdeal'),
-        '/api/kifpool': createProxyOptions('https://api.kifpool.app/api', '/api/kifpool'),
-        // Canonical 16 International Spot Exchanges
-        '/api/binance': createProxyOptions('https://api.binance.com/api/v3', '/api/binance'),
-        '/api/kucoin': createProxyOptions('https://api.kucoin.com/api/v1', '/api/kucoin'),
-        '/api/mexc': createProxyOptions('https://api.mexc.com/api/v3', '/api/mexc'),
-        '/api/gateio': createProxyOptions('https://api.gateio.ws/api/v4', '/api/gateio'),
-        '/api/bybit': createProxyOptions('https://api.bybit.com/v5', '/api/bybit'),
-        '/api/okx': createProxyOptions('https://www.okx.com/api/v5', '/api/okx'),
-        '/api/bitget': createProxyOptions('https://api.bitget.com/api/v2', '/api/bitget'),
-        '/api/lbank': createProxyOptions('https://api.lbank.info/v2', '/api/lbank'),
-        '/api/kraken': createProxyOptions('https://api.kraken.com', '/api/kraken'),
-        '/api/htx': createProxyOptions('https://api.huobi.pro', '/api/htx'),
-        '/api/bingx': createProxyOptions('https://open-api.bingx.com/openApi', '/api/bingx'),
-        '/api/coinbase': createProxyOptions('https://api.exchange.coinbase.com', '/api/coinbase'),
-        '/api/poloniex': createProxyOptions('https://api.poloniex.com', '/api/poloniex'),
-        '/api/toobit': createProxyOptions('https://api.toobit.com/quote/v1', '/api/toobit'),
-        '/api/xt': createProxyOptions('https://sapi.xt.com/v4', '/api/xt'),
-        '/api/bitfinex': createProxyOptions('https://api-pub.bitfinex.com/v2', '/api/bitfinex'),
-      },
     },
   };
 });
