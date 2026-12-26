@@ -698,6 +698,8 @@ const Map<String, String> stringsAr = {
   'nh_hb_err_unknown': 'تعذر الإرسال',
   'widget_secondary_calendars_title': 'إظهار التقويمين الآخرين في الودجت',
   'widget_secondary_calendars_desc': 'عرض التاريخين الآخرين بخط رفيع أسفل التاريخ الرئيسي',
+  'widget_date_time_title': 'إظهار التاريخ والساعة في الودجت',
+  'widget_date_time_desc': 'عند الإيقاف، يُخفى التاريخ والساعة مع بقاء ارتفاع الصفوف ثابتاً',
   'sound_trend_up_title': 'صوت ارتفاع السعر / الاتجاه الإيجابي',
   'sound_trend_down_title': 'صوت انخفاض السعر / الاتجاه السلبي',
   'sound_global_override_hint': 'تتبع جميع التنبيهات هذين الصوتين تلقائياً. تستخدم التنبيهات المحايدة صوت الاتجاه الإيجابي.',

@@ -69,6 +69,7 @@ class NativeWidgetSyncService {
   static String _calendarPref = PersistentNotificationText.prefAuto;
   static int _hijriOffsetDays = 0;
   static bool _showSecondaryCalendars = true;
+  static bool _showDateTime = true;
   static String _language = 'fa';
   static bool _showMarketEventsBanner = true;
   static bool _eventsCryptoEnabled = true;
@@ -133,6 +134,9 @@ class NativeWidgetSyncService {
   /// Current resolved multi-calendar widget toggle.
   static bool get currentShowSecondaryCalendars => _showSecondaryCalendars;
 
+  /// Current resolved Clock & Date header visibility toggle for the Home Screen widget.
+  static bool get currentShowDateTime => _showDateTime;
+
   /// Current resolved widget display language code.
   static String get currentLanguage => _language;
 
@@ -158,11 +162,15 @@ class NativeWidgetSyncService {
     int hijriOffsetDays, {
     String? lang,
     bool? showSecondaryCalendars,
+    bool? showDateTime,
   }) {
     _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
     _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
     if (showSecondaryCalendars != null) {
       _showSecondaryCalendars = showSecondaryCalendars;
+    }
+    if (showDateTime != null) {
+      _showDateTime = showDateTime;
     }
     if (lang != null && lang.trim().isNotEmpty) {
       _language = lang.trim();
@@ -1268,6 +1276,7 @@ class NativeWidgetSyncService {
     String? calendarPref,
     int? hijriOffsetDays,
     bool? showSecondaryCalendars,
+    bool? showDateTime,
     bool themeOnly = false,
   }) async {
     try {
@@ -1300,6 +1309,10 @@ class NativeWidgetSyncService {
       final bool showSecondaryCalendarsExplicit = showSecondaryCalendars != null;
       if (showSecondaryCalendars != null) {
         _showSecondaryCalendars = showSecondaryCalendars;
+      }
+      final bool showDateTimeExplicit = showDateTime != null;
+      if (showDateTime != null) {
+        _showDateTime = showDateTime;
       }
       final bool langExplicit = lang != null && lang.trim().isNotEmpty;
       if (langExplicit) {
@@ -1398,6 +1411,8 @@ class NativeWidgetSyncService {
         'hijriOffsetExplicit': hijriOffsetExplicit,
         'showSecondaryCalendars': _showSecondaryCalendars,
         'showSecondaryCalendarsExplicit': showSecondaryCalendarsExplicit,
+        'showDateTime': _showDateTime,
+        'showDateTimeExplicit': showDateTimeExplicit,
         'lang': _language,
         'langExplicit': langExplicit,
         'theme': buildWidgetThemeMap(isDark: _isDarkTheme),
@@ -1420,6 +1435,8 @@ class NativeWidgetSyncService {
         'hijriOffsetDays': _hijriOffsetDays,
         'showSecondaryCalendarsExplicit': showSecondaryCalendarsExplicit,
         'showSecondaryCalendars': _showSecondaryCalendars,
+        'showDateTimeExplicit': showDateTimeExplicit,
+        'showDateTime': _showDateTime,
         'langExplicit': langExplicit,
         'lang': _language,
         'themeOnly': themeOnly,
@@ -1483,12 +1500,16 @@ class NativeWidgetSyncService {
     required String calendarPref,
     required int hijriOffsetDays,
     bool? showSecondaryCalendars,
+    bool? showDateTime,
     String? lang,
   }) async {
     _calendarPref = PersistentNotificationText.sanitizePref(calendarPref);
     _hijriOffsetDays = hijriOffsetDays.clamp(-1, 1).toInt();
     if (showSecondaryCalendars != null) {
       _showSecondaryCalendars = showSecondaryCalendars;
+    }
+    if (showDateTime != null) {
+      _showDateTime = showDateTime;
     }
     if (lang != null && lang.trim().isNotEmpty) {
       _language = lang.trim();
@@ -1498,6 +1519,7 @@ class NativeWidgetSyncService {
       calendarPref: _calendarPref,
       hijriOffsetDays: _hijriOffsetDays,
       showSecondaryCalendars: showSecondaryCalendars,
+      showDateTime: showDateTime,
       lang: _language,
       themeOnly: _cachedRules.isEmpty,
     );
@@ -1512,6 +1534,7 @@ class NativeWidgetSyncService {
     String? calendarPref,
     int? hijriOffsetDays,
     bool? showSecondaryCalendars,
+    bool? showDateTime,
     String? lang,
   }) async {
     _isDarkTheme = isDarkPalette(palette);
@@ -1529,6 +1552,9 @@ class NativeWidgetSyncService {
     if (showSecondaryCalendars != null) {
       _showSecondaryCalendars = showSecondaryCalendars;
     }
+    if (showDateTime != null) {
+      _showDateTime = showDateTime;
+    }
     if (lang != null && lang.trim().isNotEmpty) {
       _language = lang.trim();
     }
@@ -1541,6 +1567,7 @@ class NativeWidgetSyncService {
       calendarPref: calendarPref,
       hijriOffsetDays: hijriOffsetDays,
       showSecondaryCalendars: showSecondaryCalendars,
+      showDateTime: showDateTime,
       lang: lang,
       themeOnly: _cachedRules.isEmpty,
     );

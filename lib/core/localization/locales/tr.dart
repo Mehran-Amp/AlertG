@@ -698,6 +698,8 @@ const Map<String, String> stringsTr = {
   'nh_hb_err_unknown': 'Gönderim başarısız',
   'widget_secondary_calendars_title': 'Widget\'ta Diğer 2 Takvimi Göster',
   'widget_secondary_calendars_desc': 'Diğer iki takvim tarihini ana tarihin altında ince fontla göster',
+  'widget_date_time_title': 'Widget\'ta Tarih ve Saati Göster',
+  'widget_date_time_desc': 'Kapatıldığında satır yükseklikleri sabit kalır, tarih ve saat gizlenir',
   'sound_trend_up_title': 'Fiyat Artışı / Pozitif Trend',
   'sound_trend_down_title': 'Fiyat Düşüşü / Negatif Trend',
   'sound_global_override_hint': 'Tüm alarmlar otomatik olarak bu iki sesi kullanır. Nötr uyarılar pozitif trend sesini kullanır.',

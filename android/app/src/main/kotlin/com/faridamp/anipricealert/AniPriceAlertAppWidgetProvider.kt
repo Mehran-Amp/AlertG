@@ -779,6 +779,7 @@ class AniPriceAlertAppWidgetProvider : AppWidgetProvider() {
                     .append('|').append(root.optString("calendarPref", "auto"))
                     .append('|').append(root.optInt("hijriOffsetDays", 0))
                     .append('|').append(root.optBoolean("showSecondaryCalendars", true))
+                    .append('|').append(root.optBoolean("showDateTime", true))
                     .append('|').append(root.optString("lang", "fa"))
                     .append('|').append(root.optInt("activeCount", 0))
                     .append('|').append(root.optInt("hitCount", 0))

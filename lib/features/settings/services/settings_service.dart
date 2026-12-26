@@ -55,6 +55,7 @@ class SettingsService extends ChangeNotifier {
             calendarPref: _settings.notificationCalendar,
             hijriOffsetDays: _settings.hijriOffsetDays,
             showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
+            showDateTime: _settings.showDateTimeInWidget,
             lang: _settings.language,
           );
           BackgroundServiceManager.updateWidgetTheme(
@@ -66,6 +67,7 @@ class SettingsService extends ChangeNotifier {
             calendarPref: _settings.notificationCalendar,
             hijriOffsetDays: _settings.hijriOffsetDays,
             showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
+            showDateTime: _settings.showDateTimeInWidget,
             lang: _settings.language,
             isSilentMode: isSilentNow(_settings, DateTime.now()),
           );
@@ -97,6 +99,7 @@ class SettingsService extends ChangeNotifier {
       _settings.notificationCalendar,
       _settings.hijriOffsetDays,
       showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
+      showDateTime: _settings.showDateTimeInWidget,
       lang: _settings.language,
     );
   }
@@ -112,6 +115,7 @@ class SettingsService extends ChangeNotifier {
             _settings.hijriOffsetDays != newSettings.hijriOffsetDays ||
             _settings.showSecondaryCalendarsInWidget !=
                 newSettings.showSecondaryCalendarsInWidget ||
+            _settings.showDateTimeInWidget != newSettings.showDateTimeInWidget ||
             _settings.language != newSettings.language;
     final silentChanged =
         _settings.silentModeUntilUtc != newSettings.silentModeUntilUtc ||
@@ -150,6 +154,7 @@ class SettingsService extends ChangeNotifier {
           calendarPref: _settings.notificationCalendar,
           hijriOffsetDays: _settings.hijriOffsetDays,
           showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
+          showDateTime: _settings.showDateTimeInWidget,
           lang: _settings.language,
         );
       } else if (tierChanged) {
@@ -167,6 +172,7 @@ class SettingsService extends ChangeNotifier {
         calendarPref: _settings.notificationCalendar,
         hijriOffsetDays: _settings.hijriOffsetDays,
         showSecondaryCalendars: _settings.showSecondaryCalendarsInWidget,
+        showDateTime: _settings.showDateTimeInWidget,
         lang: _settings.language,
         isSilentMode: isSilentNow(_settings, DateTime.now()),
       );
@@ -239,6 +245,12 @@ class SettingsService extends ChangeNotifier {
   /// Toggles displaying the other two calendars below the primary date in the Clock & Date widget.
   Future<void> setShowSecondaryCalendarsInWidget(bool enabled) async {
     await update(_settings.copyWith(showSecondaryCalendarsInWidget: enabled));
+  }
+
+  /// Toggles displaying the Clock & Date header card in the home screen widget.
+  /// When disabled, the widget hides the header with reserved space so row heights stay identical.
+  Future<void> setShowDateTimeInWidget(bool enabled) async {
+    await update(_settings.copyWith(showDateTimeInWidget: enabled));
   }
 
   /// Toggles visibility of Iran Markets (Tehran Bourse + Gold/Coins/FX + Iran Events) for non-Persian languages.

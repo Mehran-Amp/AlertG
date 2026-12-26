@@ -119,6 +119,7 @@ class AppSettings {
   /// Whether the Date & Ticker home widget displays the other two calendars
   /// in smaller, lighter typography below the primary selected calendar.
   final bool showSecondaryCalendarsInWidget;
+  final bool showDateTimeInWidget;
   /// Opt-in flag to show Iran Markets (Iran Bourse + Gold/Coins/FX) when app language is not Persian ('fa').
   /// For Persian ('fa'), Iran Markets are always enabled via [showIranMarkets].
   final bool iranMarketsEnabledForNonPersian;
@@ -188,6 +189,7 @@ class AppSettings {
     this.notificationCalendar = 'auto',
     this.hijriOffsetDays = 0,
     this.showSecondaryCalendarsInWidget = true,
+    this.showDateTimeInWidget = true,
     this.iranMarketsEnabledForNonPersian = false,
     this.persianPriceDigits = true,
     this.silentModeUntilUtc,
@@ -334,6 +336,7 @@ class AppSettings {
     String? notificationCalendar,
     int? hijriOffsetDays,
     bool? showSecondaryCalendarsInWidget,
+    bool? showDateTimeInWidget,
     bool? iranMarketsEnabledForNonPersian,
     bool? persianPriceDigits,
     Object? silentModeUntilUtc = _sentinel,
@@ -395,6 +398,7 @@ class AppSettings {
       hijriOffsetDays: hijriOffsetDays ?? this.hijriOffsetDays,
       showSecondaryCalendarsInWidget:
           showSecondaryCalendarsInWidget ?? this.showSecondaryCalendarsInWidget,
+      showDateTimeInWidget: showDateTimeInWidget ?? this.showDateTimeInWidget,
       iranMarketsEnabledForNonPersian: iranMarketsEnabledForNonPersian ?? this.iranMarketsEnabledForNonPersian,
       persianPriceDigits: persianPriceDigits ?? this.persianPriceDigits,
       silentModeUntilUtc: identical(silentModeUntilUtc, _sentinel)
@@ -457,6 +461,7 @@ class AppSettings {
         'notificationCalendar': notificationCalendar,
         'hijriOffsetDays': hijriOffsetDays,
         'showSecondaryCalendarsInWidget': showSecondaryCalendarsInWidget,
+        'showDateTimeInWidget': showDateTimeInWidget,
         'iranMarketsEnabledForNonPersian': iranMarketsEnabledForNonPersian,
         'persianPriceDigits': persianPriceDigits,
         'silentModeUntilUtc': silentModeUntilUtc?.toUtc().toIso8601String(),
@@ -596,6 +601,7 @@ class AppSettings {
       hijriOffsetDays: ((json['hijriOffsetDays'] as num?)?.toInt() ?? 0).clamp(-1, 1).toInt(),
       showSecondaryCalendarsInWidget:
           (json['showSecondaryCalendarsInWidget'] as bool?) ?? true,
+      showDateTimeInWidget: (json['showDateTimeInWidget'] as bool?) ?? true,
       iranMarketsEnabledForNonPersian: (json['iranMarketsEnabledForNonPersian'] as bool?) ?? false,
       persianPriceDigits: (json['persianPriceDigits'] as bool?) ?? true,
       silentModeUntilUtc: () {

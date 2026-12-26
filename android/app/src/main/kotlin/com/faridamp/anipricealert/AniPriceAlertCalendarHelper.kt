@@ -260,6 +260,24 @@ object AniPriceAlertCalendarHelper {
         }
     }
 
+    fun readShowDateTimeEnabled(
+        context: Context,
+        root: JSONObject? = null
+    ): Boolean {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        return try {
+            when {
+                prefs.contains("flutter.widget_show_date_time") ->
+                    prefs.getBoolean("flutter.widget_show_date_time", true)
+                root != null && root.has("showDateTime") ->
+                    root.optBoolean("showDateTime", true)
+                else -> true
+            }
+        } catch (_: Exception) {
+            true
+        }
+    }
+
     fun formatDateOnly(
         nowCal: Calendar,
         calendarType: String,

@@ -226,10 +226,12 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       const SizedBox(height: 8),
                       // Live Mini Clock & Multi-Calendar Widget Preview Card
-                      Container(
-                        key: const Key('calendar_picker_widget_preview'),
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      Opacity(
+                        opacity: s.showDateTimeInWidget ? 1.0 : 0.22,
+                        child: Container(
+                          key: const Key('calendar_picker_widget_preview'),
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                         decoration: BoxDecoration(
                           color: isDark
                               ? const Color(0xFF0B1220)
@@ -359,6 +361,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             ],
                           ),
                         ),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       for (final entry in entries.entries)
@@ -404,10 +407,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         color: theme.dividerColor.withValues(alpha: 0.65),
                       ),
                       SwitchListTile.adaptive(
-                        key: const Key('settings_secondary_calendars_switch'),
+                        key: const Key('settings_date_time_in_widget_switch'),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                         title: Text(
-                          AppStrings.get('widget_secondary_calendars_title', lang),
+                          AppStrings.get('widget_date_time_title', lang),
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 13.5,
@@ -415,15 +418,43 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                         subtitle: Text(
-                          AppStrings.get('widget_secondary_calendars_desc', lang),
+                          AppStrings.get('widget_date_time_desc', lang),
                           style: TextStyle(
                             fontSize: 11.5,
                             color: theme.colorScheme.onSurface.withValues(alpha: 0.58),
                           ),
                         ),
-                        value: s.showSecondaryCalendarsInWidget,
+                        value: s.showDateTimeInWidget,
                         onChanged: (val) =>
-                            settingsService.setShowSecondaryCalendarsInWidget(val),
+                            settingsService.setShowDateTimeInWidget(val),
+                      ),
+                      SwitchListTile.adaptive(
+                        key: const Key('settings_secondary_calendars_switch'),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        title: Text(
+                          AppStrings.get('widget_secondary_calendars_title', lang),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                            color: s.showDateTimeInWidget
+                                ? theme.colorScheme.onSurface
+                                : theme.colorScheme.onSurface.withValues(alpha: 0.40),
+                          ),
+                        ),
+                        subtitle: Text(
+                          AppStrings.get('widget_secondary_calendars_desc', lang),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: s.showDateTimeInWidget ? 0.58 : 0.32,
+                            ),
+                          ),
+                        ),
+                        value: s.showSecondaryCalendarsInWidget,
+                        onChanged: s.showDateTimeInWidget
+                            ? (val) =>
+                                settingsService.setShowSecondaryCalendarsInWidget(val)
+                            : null,
                       ),
                       if (showHijriOffset) ...[
                         const SizedBox(height: 10),

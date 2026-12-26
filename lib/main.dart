@@ -144,6 +144,7 @@ void main() async {
     calendarPref: settingsService.settings.notificationCalendar,
     hijriOffsetDays: settingsService.settings.hijriOffsetDays,
     showSecondaryCalendars: settingsService.settings.showSecondaryCalendarsInWidget,
+    showDateTime: settingsService.settings.showDateTimeInWidget,
     lang: settingsService.settings.language,
   );
 

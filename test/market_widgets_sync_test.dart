@@ -360,9 +360,18 @@ void main() {
         '.AniPriceAlertDateTickerWidgetProvider',
       ];
       for (final p in expectedProviders) {
-        expect(manifest, contains('android:name="$p"'));
         expect(listProvider, contains('${p.substring(1)}.updateAllWidgets(context)'));
       }
+      // Only the Calendar & Ticker widget is exposed in the Android widget picker.
+      expect(manifest, contains('android:name=".AniPriceAlertDateTickerWidgetProvider"'));
+      expect(manifest, isNot(contains('android:name=".AniPriceAlertAppWidgetProvider"')));
+      expect(manifest, isNot(contains('android:name=".AniPriceAlertBentoWidgetProvider"')));
+      expect(manifest, isNot(contains('android:name=".AniPriceAlertCryptoWidgetProvider"')));
+      expect(manifest, isNot(contains('android:name=".AniPriceAlertStocksWidgetProvider"')));
+      expect(manifest, isNot(contains('android:name=".AniPriceAlertBourseWidgetProvider"')));
+      expect(manifest, isNot(contains('android:name=".AniPriceAlertGoldFxWidgetProvider"')));
+      expect(dateTickerProvider, contains('readShowDateTimeEnabled'));
+      expect(dateTickerProvider, contains('View.INVISIBLE'));
 
       const allSevenXmlInfos = [
         'android/app/src/main/res/xml/anipricealert_widget_info.xml',

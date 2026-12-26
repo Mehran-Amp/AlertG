@@ -698,6 +698,8 @@ const Map<String, String> stringsDe = {
   'nh_hb_err_unknown': 'Senden fehlgeschlagen',
   'widget_secondary_calendars_title': 'Weitere 2 Kalender im Widget anzeigen',
   'widget_secondary_calendars_desc': 'Die beiden anderen Kalenderdaten dezent unter dem Hauptdatum anzeigen',
+  'widget_date_time_title': 'Datum & Uhrzeit im Widget anzeigen',
+  'widget_date_time_desc': 'Ausblendung ohne Veränderung der Zeilenhöhen der Symbole',
   'sound_trend_up_title': 'Preisanstieg / Positiver Trend',
   'sound_trend_down_title': 'Preisrückgang / Negativer Trend',
   'sound_global_override_hint': 'Alle Alarme nutzen automatisch diese beiden Töne. Neutrale Alarme verwenden den positiven Trendton.',

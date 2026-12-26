@@ -206,6 +206,8 @@ class MainActivity : FlutterActivity() {
                     val explicitHijriOffset = call.argument<Int>("hijriOffsetDays")
                     val secondaryCalendarsExplicit = call.argument<Boolean>("showSecondaryCalendarsExplicit") ?: false
                     val explicitShowSecondaryCalendars = call.argument<Boolean>("showSecondaryCalendars")
+                    val showDateTimeExplicit = call.argument<Boolean>("showDateTimeExplicit") ?: false
+                    val explicitShowDateTime = call.argument<Boolean>("showDateTime")
                     val langExplicit = call.argument<Boolean>("langExplicit") ?: false
                     val explicitLang = call.argument<String>("lang")
                     val themeOnly = call.argument<Boolean>("themeOnly") ?: false
@@ -345,6 +347,31 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    val resolvedShowDateTime: Boolean = when {
+                        showDateTimeExplicit && explicitShowDateTime != null -> {
+                            editor.putBoolean(
+                                "flutter.widget_show_date_time",
+                                explicitShowDateTime
+                            )
+                            explicitShowDateTime
+                        }
+                        prefs.contains("flutter.widget_show_date_time") -> {
+                            prefs.getBoolean("flutter.widget_show_date_time", true)
+                        }
+                        else -> {
+                            try {
+                                val parsed = org.json.JSONObject(json)
+                                if (parsed.has("showDateTime")) {
+                                    parsed.optBoolean("showDateTime", true)
+                                } else {
+                                    explicitShowDateTime ?: true
+                                }
+                            } catch (_: Exception) {
+                                explicitShowDateTime ?: true
+                            }
+                        }
+                    }
+
                     val existingJson = prefs.getString("flutter.widget_alerts_json", null)
                     val finalJson = try {
                         val baseJson = if (themeOnly && !existingJson.isNullOrEmpty()) existingJson else json
@@ -356,6 +383,7 @@ class MainActivity : FlutterActivity() {
                             root.put("calendarPref", resolvedCalendarPref)
                             root.put("hijriOffsetDays", resolvedHijriOffset)
                             root.put("showSecondaryCalendars", resolvedShowSecondaryCalendars)
+                            root.put("showDateTime", resolvedShowDateTime)
                             root.put("lang", resolvedLang)
                             if (themeOnly && json.isNotEmpty()) {
                                 try {

@@ -698,6 +698,8 @@ const Map<String, String> stringsCkb = {
   'nh_hb_err_unknown': 'ناردن شکستی هێنا',
   'widget_secondary_calendars_title': 'پیشاندانی دوو ڕۆژژمێرەکەی تر لە ویجێتدا',
   'widget_secondary_calendars_desc': 'دوو بەروارەکەی تر بە فۆنتێکی بچووک لە ژێر بەرواری سەرەکی پیشان دەدرێن',
+  'widget_date_time_title': 'پیشاندانی بەروار و کاتژمێر لە ویجێتدا',
+  'widget_date_time_desc': 'بە کوژاندنەوەی، بەروار و کاتژمێر دەشاردرێتەوە بەبێ گۆڕینی بەرزیی ڕیزەکان',
   'sound_trend_up_title': 'دەنگی بەرزبوونەوەی نرخ / ڕەوتی ئەرێنی',
   'sound_trend_down_title': 'دەنگی دابەزینی نرخ / ڕەوتی نەرێنی',
   'sound_global_override_hint': 'هەموو ئاگادارکردنەوەکان بە خۆکار لەم دوو دەنگە شوێن دەکەون. هۆشدارییە بێلایەنەکان دەنگی ڕەوتی ئەرێنی بەکاردەهێنن.',

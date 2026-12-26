@@ -698,6 +698,8 @@ const Map<String, String> stringsEs = {
   'nh_hb_err_unknown': 'Envío fallido',
   'widget_secondary_calendars_title': 'Mostrar los otros 2 calendarios en el widget',
   'widget_secondary_calendars_desc': 'Muestra las otras dos fechas con letra sutil debajo de la principal',
+  'widget_date_time_title': 'Mostrar fecha y hora en el widget',
+  'widget_date_time_desc': 'Al desactivar, se ocultan fecha y hora manteniendo fija la altura de las filas',
   'sound_trend_up_title': 'Subida de precio / Tendencia positiva',
   'sound_trend_down_title': 'Bajada de precio / Tendencia negativa',
   'sound_global_override_hint': 'Todas las alertas usan estos dos sonidos automáticamente. Las alertas neutrales usan el sonido de tendencia positiva.',

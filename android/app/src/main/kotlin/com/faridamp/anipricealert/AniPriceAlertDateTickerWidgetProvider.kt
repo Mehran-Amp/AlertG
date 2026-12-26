@@ -200,6 +200,7 @@ class AniPriceAlertDateTickerWidgetProvider : AppWidgetProvider() {
                 val lastUpdated = root?.optString("lastUpdated", "").orEmpty()
                 val fullDateText = AniPriceAlertCalendarHelper.formatTodayTitle(context, root)
                 val showSecondary = AniPriceAlertCalendarHelper.readSecondaryCalendarsEnabled(context, root)
+                val showDateTime = AniPriceAlertCalendarHelper.readShowDateTimeEnabled(context, root)
                 val minWidthDp = try {
                     appWidgetManager.getAppWidgetOptions(appWidgetId)
                         .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
@@ -254,11 +255,15 @@ class AniPriceAlertDateTickerWidgetProvider : AppWidgetProvider() {
                 val isFa = lang.lowercase() == "fa"
                 val isLocked = AniPriceAlertAppWidgetProvider.isWidgetLocked(context)
                 val isEmpty = activeItems.isEmpty()
-                val structuralState = "$isDark|$isLocked|$isEmpty|$lang|$showSecondary|$compactSecondary"
+                val structuralState = "$isDark|$isLocked|$isEmpty|$lang|$showDateTime|$showSecondary|$compactSecondary"
                 val listSig = "$isDark|${AniPriceAlertAppWidgetProvider.computeListItemsVisualSignature(root)}"
 
                 if (!forceFullRebind && !isLocked && !isEmpty && lastBoundStructuralState[appWidgetId] == structuralState) {
                     val partialViews = RemoteViews(context.packageName, R.layout.anipricealert_date_ticker_widget_layout)
+                    partialViews.setViewVisibility(
+                        R.id.dt_clock_date_card,
+                        if (showDateTime) View.VISIBLE else View.INVISIBLE
+                    )
                     partialViews.setTextViewTextSize(R.id.dt_clock, TypedValue.COMPLEX_UNIT_SP, clockSp)
                     partialViews.setTextViewText(R.id.dt_date_title, styledDate)
                     partialViews.setTextViewTextSize(R.id.dt_date_title, TypedValue.COMPLEX_UNIT_SP, dateSp)
@@ -377,7 +382,16 @@ class AniPriceAlertDateTickerWidgetProvider : AppWidgetProvider() {
                     openAppIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                views.setOnClickPendingIntent(R.id.dt_clock_date_card, openAppPending)
+                // Keep exact reserved height (View.INVISIBLE, NOT View.GONE) when date & time are disabled
+                // so the controls bar and symbol row heights remain strictly unchanged.
+                views.setViewVisibility(
+                    R.id.dt_clock_date_card,
+                    if (showDateTime) View.VISIBLE else View.INVISIBLE
+                )
+                views.setOnClickPendingIntent(
+                    R.id.dt_clock_date_card,
+                    if (showDateTime) openAppPending else null
+                )
                 views.setOnClickPendingIntent(R.id.dt_sub_meta, openAppPending)
                 views.setOnClickPendingIntent(R.id.dt_live_dot, openAppPending)
 

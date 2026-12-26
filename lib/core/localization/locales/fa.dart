@@ -698,6 +698,8 @@ const Map<String, String> stringsFa = {
   'nh_hb_err_unknown': 'ارسال انجام نشد',
   'widget_secondary_calendars_title': 'نمایش دو تقویم دیگر در ویجت',
   'widget_secondary_calendars_desc': 'دو تاریخ دیگر با فونت ظریف زیر تاریخ اصلی نمایش داده می‌شوند',
+  'widget_date_time_title': 'نمایش تاریخ و ساعت در ویجت',
+  'widget_date_time_desc': 'با خاموش کردن آن، تاریخ و ساعت پنهان می‌شود اما ارتفاع نمادها ثابت می‌ماند',
   'sound_trend_up_title': 'صدای افزایش قیمت / روند مثبت',
   'sound_trend_down_title': 'صدای کاهش قیمت / روند منفی',
   'sound_global_override_hint': 'همه آلارم‌ها به صورت خودکار از این دو صدا استفاده می‌کنند. هشدارهای خنثی از صدای روند مثبت پخش می‌شوند.',

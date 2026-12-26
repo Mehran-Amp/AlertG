@@ -245,6 +245,7 @@ class BackgroundServiceManager {
     String? calendarPref,
     int? hijriOffsetDays,
     bool? showSecondaryCalendars,
+    bool? showDateTime,
     String? lang,
     bool? isSilentMode,
   }) {
@@ -279,12 +280,15 @@ class BackgroundServiceManager {
       if (calendarPref != null ||
           hijriOffsetDays != null ||
           showSecondaryCalendars != null ||
+          showDateTime != null ||
           lang != null) {
         NativeWidgetSyncService.setCachedCalendarPref(
           calendarPref ?? NativeWidgetSyncService.currentCalendarPref,
           hijriOffsetDays ?? NativeWidgetSyncService.currentHijriOffsetDays,
           showSecondaryCalendars: showSecondaryCalendars ??
               NativeWidgetSyncService.currentShowSecondaryCalendars,
+          showDateTime:
+              showDateTime ?? NativeWidgetSyncService.currentShowDateTime,
           lang: lang ?? _lastLang,
         );
       }
@@ -313,6 +317,7 @@ class BackgroundServiceManager {
         if (hijriOffsetDays != null) 'hijriOffsetDays': hijriOffsetDays,
         if (showSecondaryCalendars != null)
           'showSecondaryCalendars': showSecondaryCalendars,
+        if (showDateTime != null) 'showDateTime': showDateTime,
         if (lang != null) 'lang': lang,
         if (isSilentMode != null) 'isSilentMode': isSilentMode,
       });
@@ -593,14 +598,19 @@ class BackgroundServiceManager {
           final showSecondary = event['showSecondaryCalendars'] is bool
               ? event['showSecondaryCalendars'] as bool
               : null;
+          final showDateTime = event['showDateTime'] is bool
+              ? event['showDateTime'] as bool
+              : null;
           if (event['calendarPref'] is String ||
               event['hijriOffsetDays'] is num ||
               showSecondary != null ||
+              showDateTime != null ||
               eventLang != null) {
             NativeWidgetSyncService.setCachedCalendarPref(
               _calendarPref,
               _hijriOffset,
               showSecondaryCalendars: showSecondary,
+              showDateTime: showDateTime,
               lang: _lastLang,
             );
           }

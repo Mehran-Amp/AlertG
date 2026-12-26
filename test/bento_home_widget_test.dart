@@ -389,11 +389,11 @@ void main() {
         'android/app/src/main/res/layout/anipricealert_bento_row_item.xml',
       ).readAsStringSync();
 
-      expect(manifest, contains('android:name=".AniPriceAlertBentoWidgetProvider"'));
-      expect(manifest, contains('ACTION_BENTO_REFRESH'));
+      expect(manifest, isNot(contains('android:name=".AniPriceAlertBentoWidgetProvider"')));
+      expect(manifest, isNot(contains('ACTION_BENTO_REFRESH')));
       expect(manifest, isNot(contains('ACTION_BENTO_NEXT_PAGE')));
       expect(manifest, isNot(contains('ACTION_BENTO_PREV_PAGE')));
-      expect(manifest, contains('@xml/anipricealert_bento_widget_info'));
+      expect(manifest, contains('android:name=".AniPriceAlertDateTickerWidgetProvider"'));
 
       expect(strings, contains('name="widget_bento_name"'));
       expect(strings, contains('name="widget_bento_desc"'));
