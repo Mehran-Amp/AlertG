@@ -577,7 +577,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
 
   Future<void> _onIranDomesticAssetChosen(Map<String, dynamic> asset) async {
     final sym = asset['symbol'] as String;
-    final initialLivePrice = _iranLivePrices[sym] ?? (asset['price'] as num?)?.toDouble();
+    final initialLivePrice = _iranLivePrices[sym];
     setState(() {
       _selectedIranDomesticAsset = asset;
       _selectedIranExchange = null;
@@ -588,6 +588,8 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
       _currentPrice = initialLivePrice;
       if (_currentPrice != null && _currentPrice! > 0) {
         _targetPriceController.text = _formatSmartNumber(_currentPrice!);
+      } else {
+        _targetPriceController.clear();
       }
     });
 
@@ -2997,7 +2999,7 @@ class _CreateAlertFlowState extends State<CreateAlertFlow> {
               final asset = filtered[index];
               final sym = asset['symbol'] as String;
               final unit = (asset['unit'] as String?) ?? 'تومان';
-              final livePrice = _iranLivePrices[sym] ?? (asset['price'] as num?)?.toDouble();
+              final livePrice = _iranLivePrices[sym];
               final displayName = asset['nameFa'] as String? ?? asset['name'] as String;
               final iconStr = asset['icon']?.toString() ?? '🪙';
               final cat = asset['cat'] as String? ?? '';

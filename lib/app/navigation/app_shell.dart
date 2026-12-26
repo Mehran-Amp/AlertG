@@ -115,20 +115,32 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ServerAlertService.sessionExpiredNoticePending.addListener(_onSessionExpiredNoticeChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        final settingsService = context.read<SettingsService>();
+        ServerAlertService.registerActiveLanguageProvider(
+          () => settingsService.settings.language,
+        );
         try {
-          ServerAlertService.repositoryForSync =
-              context.read<JsonAlertRuleRepository>();
+          final repo = context.read<JsonAlertRuleRepository>();
+          ServerAlertService.repositoryForSync = repo;
+          SettingsService.registerRulesLanguageUpdater(
+            repo.updateAllRulesLanguage,
+          );
+          repo.updateAllRulesLanguage(
+            settingsService.settings.language,
+            syncToServer: false,
+          );
         } catch (_) {}
         FirstLaunchOnboardingWizard.showIfNeeded(context);
         _consumePendingWidgetAction();
         _onTransferredNoticeChanged();
         _onClaimedAlertsNoticeChanged();
         _onSessionExpiredNoticeChanged();
-        final settings = context.read<SettingsService>().settings;
+        final settings = settingsService.settings;
         MarketEventsService.instance.ensureFreshForLanguage(
           settings.language,
           includeIran: settings.showIranMarkets,
         );
+        settingsService.syncLanguageToServer();
         _checkAppUpdateInBackground();
       }
     });

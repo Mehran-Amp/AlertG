@@ -52,12 +52,23 @@ async def send_telegram_test_message(req: TelegramTestRequest):
         note="Breakout above resistance confirmed! Looking for 70k."
     )
 
+    from app.i18n import resolve_user_lang
+    import app.storage as storage
+    prof = None
+    if req.user_id and req.user_id.strip():
+        prof = storage.USER_PROFILES_DB.get(req.user_id.strip().lower())
+    if req.language and req.language.strip():
+        test_lang = resolve_user_lang(user_profile={"language": req.language.strip()}, default="fa")
+    else:
+        test_lang = resolve_user_lang(user_profile=prof, default="fa")
+
     test_msg = format_telegram_history_card(
         alert=sample_alert,
         current_price=68450.0,
         triggered_target=68000.0,
         previous_price=67200.0,
-        custom_note="Breakout above resistance confirmed! Looking for 70k."
+        custom_note="Breakout above resistance confirmed! Looking for 70k.",
+        lang=test_lang,
     )
 
     try:

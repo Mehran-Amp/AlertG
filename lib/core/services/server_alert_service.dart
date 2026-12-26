@@ -174,6 +174,13 @@ class ServerAlertService {
     _loadFailedProvider = provider;
   }
 
+  /// Optional provider returning the user's current app language code (e.g. 'fa', 'en', 'ckb')
+  /// so rule syncs always carry the live app language instead of a stale per-rule value.
+  static String? Function()? _activeLanguageProvider;
+  static void registerActiveLanguageProvider(String? Function() provider) {
+    _activeLanguageProvider = provider;
+  }
+
   /// Phase C3: handler invoked when the server confirms (`409 {"status":"transferred"}`)
   /// that this device's alerts were transferred to a new phone.
   static Future<void> Function()? _clearLocalRulesHandler;
@@ -1291,7 +1298,11 @@ class ServerAlertService {
           'sound': rule.customSound ?? 'alarm_siren',
           if (rule.upperSound != null) 'upper_sound': rule.upperSound,
           if (rule.lowerSound != null) 'lower_sound': rule.lowerSound,
-          'language': rule.language ?? 'fa',
+          'language': () {
+            final activeLang = _activeLanguageProvider?.call()?.trim().toLowerCase();
+            if (activeLang != null && activeLang.isNotEmpty) return activeLang;
+            return rule.language ?? 'fa';
+          }(),
           'prefer_server_proxy': rule.preferServerProxy,
           'is_active': rule.isActive,
           'fcm_token': fcmToken,
@@ -2527,7 +2538,10 @@ class ServerAlertService {
   }
 
   /// Dispatches a real test message to verify the user's Telegram Chat ID connection
-  static Future<Map<String, dynamic>> sendTelegramTestAlert(String chatId) async {
+  static Future<Map<String, dynamic>> sendTelegramTestAlert(
+    String chatId, {
+    String? language,
+  }) async {
     final cleanId = chatId.trim();
     if (cleanId.isEmpty) {
       debugPrint('⚠️ [Telegram Test] Chat ID is empty, aborted.');
@@ -2541,10 +2555,15 @@ class ServerAlertService {
       try {
         final serverEndpoint = '$effectiveBaseUrl/api/telegram/test-message';
         debugPrint('🌐 [Telegram Test] Attempting via Python Server: $serverEndpoint');
+        final effectiveLang = (language ?? _activeLanguageProvider?.call() ?? '').trim().toLowerCase();
+        final body = <String, dynamic>{
+          'chat_id': cleanId,
+          if (effectiveLang.isNotEmpty) 'language': effectiveLang,
+        };
         final response = await http.post(
           Uri.parse(serverEndpoint),
           headers: _buildHeaders(),
-          body: jsonEncode({'chat_id': cleanId}),
+          body: jsonEncode(body),
         ).timeout(const Duration(seconds: 8));
 
         debugPrint('📥 [Telegram Test] Server response status: ${response.statusCode}, body: ${utf8.decode(response.bodyBytes)}');

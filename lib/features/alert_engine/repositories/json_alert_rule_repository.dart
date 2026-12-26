@@ -373,6 +373,36 @@ class JsonAlertRuleRepository {
     return updated;
   }
 
+  /// Updates the saved `language` field on all local alert rules when the user
+  /// changes the app language so subsequent rule syncs never push a stale language.
+  Future<int> updateAllRulesLanguage(
+    String langCode, {
+    bool syncToServer = true,
+  }) async {
+    final cleanLang = langCode.trim().toLowerCase();
+    if (cleanLang.isEmpty) return 0;
+    if (!_isLoaded) await load();
+
+    var changedCount = 0;
+    await _withFileLock(() async {
+      await _reloadFromDiskUnderLock();
+      for (var i = 0; i < _rules.length; i++) {
+        if ((_rules[i].language ?? '').trim().toLowerCase() != cleanLang) {
+          _rules[i] = _rules[i].copyWith(language: cleanLang);
+          changedCount++;
+        }
+      }
+      if (changedCount > 0) {
+        await _persistRawLocked();
+      }
+    });
+
+    if (changedCount > 0) {
+      _notify(syncToServer: syncToServer);
+    }
+    return changedCount;
+  }
+
   /// Clear all rules in local storage only (used when switching accounts/sign out without deleting from cloud server)
   Future<void> clearLocalOnly() async {
     _rules.clear();

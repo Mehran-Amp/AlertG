@@ -263,6 +263,7 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
     BuildContext context,
     String targetChatId,
     bool isFa,
+    String lang,
   ) async {
     if (_isSendingTest) return;
     setState(() {
@@ -282,7 +283,10 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
       ),
     );
 
-    final res = await ServerAlertService.sendTelegramTestAlert(targetChatId);
+    final res = await ServerAlertService.sendTelegramTestAlert(
+      targetChatId,
+      language: lang,
+    );
     if (!mounted) return;
 
     final ok = res['success'] == true;
@@ -916,7 +920,7 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                           key: const Key('telegram_test_alert_button'),
                           onPressed: (!telegramAllowed || _isSendingTest)
                               ? null
-                              : () => _sendTestMessage(context, activeChatId, isFa),
+                              : () => _sendTestMessage(context, activeChatId, isFa, lang),
                           icon: _isSendingTest
                               ? const SizedBox(
                                   width: 14,
@@ -987,6 +991,7 @@ class _TelegramSettingsPageState extends State<TelegramSettingsPage> {
                       userId: targetUid,
                       chatId: settings.telegramChatId,
                       isConnected: settings.telegramAlertsEnabled,
+                      language: settings.language,
                       eventsTelegramEnabled: val,
                     );
                   },

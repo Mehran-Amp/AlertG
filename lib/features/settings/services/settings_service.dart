@@ -20,6 +20,16 @@ class SettingsService extends ChangeNotifier {
 
   SettingsService(this._storageDirectoryPath);
 
+  static Future<int> Function(String langCode, {bool syncToServer})? _rulesLanguageUpdater;
+
+  /// Registers a callback (typically wired to JsonAlertRuleRepository.updateAllRulesLanguage)
+  /// so changing the app language also updates all local alert rules.
+  static void registerRulesLanguageUpdater(
+    Future<int> Function(String langCode, {bool syncToServer}) updater,
+  ) {
+    _rulesLanguageUpdater = updater;
+  }
+
   AppSettings get settings => _settings;
 
   File get _file => File('$_storageDirectoryPath/settings.json');
@@ -178,26 +188,40 @@ class SettingsService extends ChangeNotifier {
   }
 
   Future<void> setLanguage(String langCode) async {
-    await update(_settings.copyWith(language: langCode));
+    final cleanLang = langCode.trim().toLowerCase();
+    await update(_settings.copyWith(language: cleanLang));
     MarketEventsService.instance.ensureFreshForLanguage(
-      langCode,
+      cleanLang,
       includeIran: _settings.showIranMarkets,
     );
+    await syncLanguageToServer(langOverride: cleanLang);
+    final updater = _rulesLanguageUpdater;
+    if (updater != null) {
+      await updater(cleanLang, syncToServer: true);
+    }
+  }
+
+  /// Syncs the active app language to the backend Telegram/user profile
+  /// (and keeps local rule languages aligned) so server notifications never
+  /// revert to a previous language.
+  Future<void> syncLanguageToServer({String? langOverride}) async {
+    final cleanLang = (langOverride ?? _settings.language).trim().toLowerCase();
+    if (cleanLang.isEmpty) return;
     final targetUid = _resolvedCloudUserId;
     final hasTelegram = _settings.telegramAlertsEnabled &&
         (_settings.telegramChatId?.isNotEmpty ?? false);
-    ServerAlertService.saveUserTelegramStatus(
+    await ServerAlertService.saveUserTelegramStatus(
       userId: targetUid,
       chatId: _settings.telegramChatId,
       isConnected: hasTelegram,
-      language: langCode,
+      language: cleanLang,
     );
     if (targetUid != 'user_default') {
-      ServerAlertService.saveUserTelegramStatus(
+      await ServerAlertService.saveUserTelegramStatus(
         userId: 'user_default',
         chatId: _settings.telegramChatId,
         isConnected: hasTelegram,
-        language: langCode,
+        language: cleanLang,
       );
     }
   }
@@ -451,12 +475,14 @@ class SettingsService extends ChangeNotifier {
       userId: targetUid,
       chatId: cleanId,
       isConnected: cleanId != null,
+      language: _settings.language,
     );
     if (targetUid != 'user_default') {
       ServerAlertService.saveUserTelegramStatus(
         userId: 'user_default',
         chatId: cleanId,
         isConnected: cleanId != null,
+        language: _settings.language,
       );
     }
   }
@@ -470,12 +496,14 @@ class SettingsService extends ChangeNotifier {
         userId: targetUid,
         chatId: cleanId,
         isConnected: enabled,
+        language: _settings.language,
       );
       if (targetUid != 'user_default') {
         ServerAlertService.saveUserTelegramStatus(
           userId: 'user_default',
           chatId: cleanId,
           isConnected: enabled,
+          language: _settings.language,
         );
       }
     }

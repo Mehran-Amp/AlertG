@@ -178,11 +178,17 @@ async def notify_admin_telegram(message: str, client: Optional[httpx.AsyncClient
         c = _FallbackClient()
     await send_telegram_alert(c, target_chat, message)
 
-def format_alert_registered_telegram_msg(alert: Any) -> str:
+def format_alert_registered_telegram_msg(alert: Any, lang: Optional[str] = None) -> str:
     """Formats a sleek confirmation message when an alert is added to the server using quotes."""
+    from app.i18n import resolve_user_lang, t
+    eff_lang = resolve_user_lang(
+        alert=alert,
+        user_profile={"language": lang} if (lang and str(lang).strip()) else None,
+        default="fa",
+    )
     if str(getattr(alert, 'exchange', '') or '').lower() == 'tsetmc':
         from app.markets.iran_bourse.messages import telegram_registered
-        return telegram_registered(alert)
+        return telegram_registered(alert, lang=eff_lang)
     display_symbol = getattr(alert, 'symbol', '') or ''
     if '/' not in display_symbol and len(display_symbol) > 3:
         for q in ['USDT', 'USDC', 'BUSD', 'FDUSD', 'EUR', 'USD', 'TMN', 'IRT', 'BTC', 'ETH']:
@@ -200,6 +206,7 @@ def format_alert_registered_telegram_msg(alert: Any) -> str:
     percent_val = getattr(alert, 'percent', None)
     delta_abs_val = getattr(alert, 'delta_absolute', None)
     target_price = getattr(alert, 'target_price', 0.0) or 0.0
+    tmn_lbl = t(eff_lang, 'toman')
 
     if cond_type == "percentChange" and percent_val:
         target_repr = f"{percent_val:g}%"
@@ -207,14 +214,14 @@ def format_alert_registered_telegram_msg(alert: Any) -> str:
         counter = (getattr(alert, 'counter_currency', '') or '').strip().upper()
         sym_raw = (getattr(alert, 'symbol', '') or '').strip().upper()
         is_tmn = counter in ('TMN', 'IRT', 'RLS') or sym_raw.endswith(('TMN', 'IRT', 'RLS')) or getattr(alert, 'exchange', '').lower() in ('tse', 'iran_market')
-        delta_str = format_display_price(delta_abs_val, currency_prefix="$", is_tmn=is_tmn, tmn_label="تومان")
+        delta_str = format_display_price(delta_abs_val, currency_prefix="$", is_tmn=is_tmn, tmn_label=tmn_lbl)
         prefix = "±" if condition == "BOTHSIDES" else ("+" if condition == "ABOVE" else "-")
         target_repr = f"{prefix}{delta_str}"
     else:
         counter = (getattr(alert, 'counter_currency', '') or '').strip().upper()
         sym_raw = (getattr(alert, 'symbol', '') or '').strip().upper()
         is_tmn = counter in ('TMN', 'IRT', 'RLS') or sym_raw.endswith(('TMN', 'IRT', 'RLS')) or getattr(alert, 'exchange', '').lower() in ('tse', 'iran_market')
-        target_repr = format_display_price(target_price, currency_prefix="$", is_tmn=is_tmn, tmn_label="تومان")
+        target_repr = format_display_price(target_price, currency_prefix="$", is_tmn=is_tmn, tmn_label=tmn_lbl)
 
     features = []
     interval_sec = getattr(alert, 'check_interval_seconds', 180)
@@ -269,7 +276,7 @@ def format_telegram_history_card(
     """
     if str(getattr(alert, 'exchange', '') or '').lower() == 'tsetmc':
         from app.markets.iran_bourse.messages import telegram_history_card
-        return telegram_history_card(alert, current_price, triggered_target, previous_price, cached_meta, custom_note)
+        return telegram_history_card(alert, current_price, triggered_target, previous_price, cached_meta, custom_note, lang=lang)
     from datetime import datetime, timezone
     from app.i18n import normalize_lang, t
 

@@ -134,8 +134,9 @@ def trigger_payload(alert: Any, meta: Optional[dict] = None) -> Dict[str, str]:
     return out
 
 
-def _lang(alert: Any) -> str:
-    return "en" if (getattr(alert, "language", "fa") or "fa").lower().startswith("en") else "fa"
+def _lang(alert: Any, override_lang: Optional[str] = None) -> str:
+    raw = (override_lang if (override_lang and str(override_lang).strip()) else (getattr(alert, "language", "fa") or "fa"))
+    return "en" if str(raw).strip().lower().startswith("en") else "fa"
 
 
 def _kind(alert: Any, meta: Optional[dict] = None) -> str:
@@ -143,8 +144,8 @@ def _kind(alert: Any, meta: Optional[dict] = None) -> str:
     return f"{n} ({t})" if t and t != n else n
 
 
-def telegram_registered(alert: Any) -> str:
-    lang = _lang(alert)
+def telegram_registered(alert: Any, lang: Optional[str] = None) -> str:
+    lang = _lang(alert, override_lang=lang)
     fa = lang == "fa"
     ctype = getattr(alert, "condition_type", "") or ""
     cond = (getattr(alert, "condition", "ABOVE") or "ABOVE").upper()
@@ -178,8 +179,9 @@ def telegram_registered(alert: Any) -> str:
 
 
 def telegram_history_card(alert: Any, current_price: float, triggered_target: Optional[float],
-                          previous_price: Optional[float], meta: Optional[dict], custom_note: Optional[str]) -> str:
-    lang = _lang(alert)
+                          previous_price: Optional[float], meta: Optional[dict], custom_note: Optional[str],
+                          lang: Optional[str] = None) -> str:
+    lang = _lang(alert, override_lang=lang)
     fa = lang == "fa"
     ctype = getattr(alert, "condition_type", "") or ""
     from app.engine.calendar import get_tehran_now

@@ -346,12 +346,14 @@ async def create_alert(
     # Dispatch Telegram confirmation message with alert features upon registration
     try:
         effective_chat_id = (new_alert.telegram_chat_id or "").strip()
+        user_prof = storage.USER_PROFILES_DB.get(new_alert.user_id.lower(), {})
         if not effective_chat_id:
-            user_prof = storage.USER_PROFILES_DB.get(new_alert.user_id.lower(), {})
             effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
 
         if effective_chat_id and state.http_client is not None:
-            tg_conf_msg = format_alert_registered_telegram_msg(new_alert)
+            from app.i18n import resolve_user_lang
+            user_lang = resolve_user_lang(alert=new_alert, user_profile=user_prof, default="fa")
+            tg_conf_msg = format_alert_registered_telegram_msg(new_alert, lang=user_lang)
             _spawn(send_telegram_alert(state.http_client, effective_chat_id, tg_conf_msg))
             print(f"🤖 [Telegram Confirmation] Sent for {new_alert.symbol} to chat {mask_identifier(effective_chat_id)}")
     except Exception as e:
@@ -558,7 +560,12 @@ async def sync_user_alerts(
                 base_currency=item.get('base_currency'),
                 counter_currency=item.get('counter_currency'),
                 market_symbol=item.get('market_symbol'),
-                language=item.get('language') or 'fa',
+                language=(
+                    item.get('language')
+                    or (existing.language if existing else None)
+                    or (storage.USER_PROFILES_DB.get(user_id.lower(), {}) or {}).get('language')
+                    or 'fa'
+                ),
                 prefer_server_proxy=bool(item.get('prefer_server_proxy', False)),
                 raw_rule=item.get('raw_rule'),
                 fcm_token=item.get('fcm_token') or fcm_token,

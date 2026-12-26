@@ -1184,33 +1184,9 @@ class IranDomesticExchange implements Exchange {
       }
     }
 
-    // 3. Predefined Fallback Baseline (only if server is offline)
-
-    final baselinePrice = (matched['price'] as num?)?.toDouble() ?? 0.0;
-    if (baselinePrice > 0) {
-      final cat = matched['cat'] as String? ?? '';
-      String sourceName = 'بازار ایران';
-      if (cat == 'Bourse' || cat == 'GoldFunds' || cat == 'LeveragedFunds' || cat == 'IndexFunds' || cat == 'TopStocks') {
-        sourceName = 'سامانه بورس تهران (TSETMC)';
-      } else if (cat == 'Gold' || cat == 'Coins' || cat == 'Currencies') {
-        sourceName = 'بازار آزاد تهران (Bonbast)';
-      } else if (cat == 'Tether' || cat == 'DigitalGold') {
-        sourceName = 'صرافی‌های ایرانی';
-      }
-
-      return MarketTicker(
-        exchangeId: id,
-        pair: pair,
-        lastPrice: baselinePrice,
-        volume24h: 0.0,
-        timestamp: DateTime.now(),
-        asOf: DateTime.now(),
-        state: 'live',
-        quoteUnit: matched['unit'] as String? ?? 'تومان',
-        source: sourceName,
-      );
-    }
-
+    // 3. Offline / unreachable: NEVER return hardcoded predefinedAssets static prices
+    //    as 'live' (that corrupts rule.basePrice and fires false ±10% alerts offline
+    //    and again when reconnecting). Return honest no_data state instead.
     return MarketTicker(
       exchangeId: id,
       pair: pair,
@@ -1219,8 +1195,8 @@ class IranDomesticExchange implements Exchange {
       timestamp: DateTime.now(),
       asOf: DateTime.now(),
       state: 'no_data',
-      quoteUnit: matched['unit'] as String? ?? 'تومان',
-      source: 'سامانه بورس تهران (TSETMC)',
+      quoteUnit: unitLabel,
+      source: 'بازار ایران',
     );
   }
 

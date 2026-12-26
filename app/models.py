@@ -155,3 +155,5 @@ class UserTelegramUpdateRequest(BaseModel):
 
 class TelegramTestRequest(BaseModel):
     chat_id: str
+    language: Optional[str] = None
+    user_id: Optional[str] = None

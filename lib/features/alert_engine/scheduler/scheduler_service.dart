@@ -138,7 +138,7 @@ class SchedulerService {
     if (exchange != null) {
       try {
         final localTicker = await exchange.fetchTicker(rule.pair).timeout(const Duration(seconds: 8));
-        if (localTicker.lastPrice > 0) {
+        if (_isUsableLiveTicker(localTicker)) {
           BackgroundServiceManager.updatePriceSource(isFromServer: !isNonCryptoMarket);
           _recentTickers[cacheKey] = (localTicker, now);
           return localTicker;
@@ -218,11 +218,23 @@ class SchedulerService {
     }
   }
 
+  static bool _isUsableLiveTicker(MarketTicker? ticker) {
+    if (ticker == null || ticker.lastPrice <= 0) return false;
+    final st = ticker.state?.trim().toLowerCase();
+    if (st == 'no_data' || st == 'offline' || st == 'stale' || st == 'error') {
+      return false;
+    }
+    return true;
+  }
+
   Future<bool> _applyValidTickerToRule(
     AlertRule rule,
     MarketTicker ticker,
     DateTime now,
   ) async {
+    if (!_isUsableLiveTicker(ticker)) {
+      return false;
+    }
     // 2. Evaluate condition synchronously (pure functions, zero I/O)
     final result = ConditionEvaluator.evaluate(
       rule: rule,

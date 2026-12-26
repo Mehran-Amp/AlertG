@@ -100,6 +100,42 @@ class TestBackendMultilingualNotifications(unittest.TestCase):
         card = format_telegram_history_card(alert, 91000.0, 90000.0)
         self.assertIn("ALERT TRIGGERED | HISTORY CARD", card)
 
+    def test_profile_lang_override_beats_stale_alert_lang(self):
+        from app.notifier.telegram import format_alert_registered_telegram_msg
+        from app.markets.iran_bourse.messages import telegram_history_card
+
+        stale_alert = Alert(
+            id="a3",
+            user_id="u1",
+            exchange="nobitex",
+            symbol="USDTTMN",
+            counter_currency="TMN",
+            target_price=100000.0,
+            condition="ABOVE",
+            trigger_mode="oneShot",
+            language="ckb",
+        )
+        # Registered confirmation in fa must use Persian currency unit, not stale ckb
+        conf_fa = format_alert_registered_telegram_msg(stale_alert, lang="fa")
+        self.assertIn(t("fa", "toman"), conf_fa)
+
+        # Triggered history card in fa must render Persian header even when alert.language is ckb
+        card_fa = format_telegram_history_card(stale_alert, 105000.0, 100000.0, 99000.0, lang="fa")
+        self.assertIn(t("fa", "alert_triggered_header"), card_fa)
+
+        # Iran Bourse card honors lang override
+        bourse_alert = Alert(
+            id="b1",
+            user_id="u1",
+            exchange="tsetmc",
+            symbol="FOOLAD",
+            target_price=5000.0,
+            condition="ABOVE",
+            language="en",
+        )
+        bourse_fa = telegram_history_card(bourse_alert, 5100.0, 5000.0, 4900.0, None, None, lang="fa")
+        self.assertIn("هشدار فعال شد", bourse_fa)
+
 
 if __name__ == "__main__":
     unittest.main()

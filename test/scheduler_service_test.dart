@@ -42,7 +42,8 @@ class _FakeNotificationService implements NotificationServiceInterface {
 /// Fake exchange that returns a fixed ticker (price > target).
 class _FakeExchange extends Exchange {
   final double price;
-  _FakeExchange(this.price);
+  final String? state;
+  _FakeExchange(this.price, {this.state});
 
   @override
   String get id => 'binance';
@@ -61,6 +62,7 @@ class _FakeExchange extends Exchange {
       lastPrice: price,
       volume24h: 0,
       timestamp: DateTime.now(),
+      state: state,
     );
   }
 
@@ -228,6 +230,45 @@ void main() {
       // Must NOT be resurrected on disk
       await repo.load();
       expect(repo.allRules.any((r) => r.uuid == 'rule-deleted-in-flight'), isFalse);
+    });
+
+    test('stale or no_data ticker never triggers percentChange or corrupts basePrice', () async {
+      await repo.load();
+      final rule = AlertRule(
+        uuid: 'rule-offline-stale',
+        baseCurrency: 'BTC',
+        counterCurrency: 'USDT',
+        marketSymbol: 'BTCUSDT',
+        exchangeId: 'binance',
+        checkIntervalSeconds: 60,
+        conditionType: AlertConditionType.percentChange,
+        direction: AlertDirection.bothSides,
+        triggerMode: TriggerMode.recurring,
+        percent: 10,
+        basePrice: 100000,
+        lastCheckedPrice: 100000,
+        isActive: true,
+        isTriggered: false,
+        createdAt: DateTime.now(),
+      );
+      await repo.saveRule(rule, syncToServer: false);
+
+      final fakeNotif = _FakeNotificationService(AlertDispatchResult.shown);
+      for (final badState in ['no_data', 'stale', 'offline', 'error']) {
+        final fakeExchange = _FakeExchange(125000, state: badState);
+        final scheduler = SchedulerService(
+          alertRuleRepository: repo,
+          exchangeRegistry: _FakeExchangeRegistry(fakeExchange),
+          notificationService: fakeNotif,
+        );
+
+        final triggered = await scheduler.evaluateSingleRule(rule, DateTime.now());
+        expect(triggered, isFalse, reason: 'state=$badState must not trigger');
+        final onDisk = repo.allRules.firstWhere((r) => r.uuid == 'rule-offline-stale');
+        expect(onDisk.basePrice, 100000, reason: 'state=$badState must not corrupt basePrice');
+        expect(onDisk.lastCheckedPrice, 100000, reason: 'state=$badState must not corrupt lastCheckedPrice');
+      }
+      expect(fakeNotif.callCount, 0);
     });
   });
 }
