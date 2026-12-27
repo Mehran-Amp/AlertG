@@ -126,6 +126,36 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('CafeBazaarBillingAdapter (Poolakey)', () {
+    test('canonicalCatalog exposes exact 6 prepaid SKUs and durationDays', () {
+      expect(BillingPeriod.values, [
+        BillingPeriod.quarterly,
+        BillingPeriod.semiannual,
+        BillingPeriod.yearly,
+      ]);
+      expect(BillingPeriod.quarterly.durationDays, 90);
+      expect(BillingPeriod.semiannual.durationDays, 180);
+      expect(BillingPeriod.yearly.durationDays, 365);
+      expect(SubscriptionProduct.canonicalCatalog.length, 6);
+      expect(
+        SubscriptionProduct.canonicalCatalog.map((p) => p.skuId).toList(),
+        const [
+          'anipricealert_plus_quarterly',
+          'anipricealert_plus_semiannual',
+          'anipricealert_plus_yearly',
+          'anipricealert_premium_quarterly',
+          'anipricealert_premium_semiannual',
+          'anipricealert_premium_yearly',
+        ],
+      );
+      expect(
+        SubscriptionProduct.forSelection(
+          SubscriptionTier.plus,
+          BillingPeriod.semiannual,
+        ).durationDays,
+        180,
+      );
+    });
+
     test('fails safe when RSA key or gateway is missing', () async {
       final noGateway = CafeBazaarBillingAdapter(rsaPublicKey: 'MIIBIjAN...');
       expect(noGateway.isConfigured, isFalse);
@@ -145,8 +175,8 @@ void main() {
       final gw = _FakePoolakeyGateway()
         ..skuDetails = const [
           PoolakeySkuDetail(
-            productId: SubscriptionProduct.skuPlusMonthly,
-            price: '99,000 تومان',
+            productId: SubscriptionProduct.skuPlusQuarterly,
+            price: '249,000 تومان',
           ),
         ];
       final adapter = CafeBazaarBillingAdapter(
@@ -157,10 +187,10 @@ void main() {
       expect(adapter.isConfigured, isTrue);
 
       final products = await adapter.fetchProducts();
-      final plusMonthly = products.firstWhere(
-        (p) => p.skuId == SubscriptionProduct.skuPlusMonthly,
+      final plusQuarterly = products.firstWhere(
+        (p) => p.skuId == SubscriptionProduct.skuPlusQuarterly,
       );
-      expect(plusMonthly.localizedPrice, '99,000 تومان');
+      expect(plusQuarterly.localizedPrice, '249,000 تومان');
       expect(gw.connectCount, 1);
       expect(gw.disconnectCount, 1);
     });
@@ -168,7 +198,7 @@ void main() {
     test('subscription purchase returns pendingVerification without granting client tier', () async {
       final gw = _FakePoolakeyGateway()
         ..nextPurchaseInfo = const PoolakeyPurchaseInfo(
-          productId: SubscriptionProduct.skuPlusMonthly,
+          productId: SubscriptionProduct.skuPlusQuarterly,
           purchaseToken: 'bazaar_tok_123',
           orderId: 'ord_99',
         );
@@ -179,7 +209,7 @@ void main() {
       );
 
       final out = await adapter.purchase(
-        SubscriptionProduct.forSelection(SubscriptionTier.plus, BillingPeriod.monthly),
+        SubscriptionProduct.forSelection(SubscriptionTier.plus, BillingPeriod.quarterly),
         developerPayload: 'acct_1',
       );
       expect(out.status, PurchaseStatus.pendingVerification);
@@ -187,7 +217,7 @@ void main() {
       expect(out.receiptToken, 'bazaar_tok_123');
       expect(out.orderId, 'ord_99');
       expect(out.productType, 'subscription');
-      expect(gw.subscribedSkus, [SubscriptionProduct.skuPlusMonthly]);
+      expect(gw.subscribedSkus, [SubscriptionProduct.skuPlusQuarterly]);
       expect(gw.purchasedSkus, isEmpty);
       expect(gw.disconnectCount, 1);
     });
@@ -213,7 +243,7 @@ void main() {
       final gw = _FakePoolakeyGateway()
         ..subscribedInventory = const [
           PoolakeyPurchaseInfo(
-            productId: SubscriptionProduct.skuPremiumMonthly,
+            productId: SubscriptionProduct.skuPremiumQuarterly,
             purchaseToken: 'tok_restore_1',
           ),
         ];
@@ -254,7 +284,7 @@ void main() {
       final okRes = await okClient.verifyPurchase(
         sessionToken: 'sess_1',
         store: StoreChannel.cafeBazaar,
-        skuId: SubscriptionProduct.skuPlusMonthly,
+        skuId: SubscriptionProduct.skuPlusQuarterly,
         purchaseToken: 'tok_1',
       );
       expect(okRes.status, BillingVerifyStatus.verified);
@@ -272,7 +302,7 @@ void main() {
       final replayRes = await replayClient.verifyPurchase(
         sessionToken: 'sess_1',
         store: StoreChannel.cafeBazaar,
-        skuId: SubscriptionProduct.skuPlusMonthly,
+        skuId: SubscriptionProduct.skuPlusQuarterly,
         purchaseToken: 'tok_1',
       );
       expect(replayRes.status, BillingVerifyStatus.rejected);
@@ -286,7 +316,7 @@ void main() {
       final pendingRes = await pendingClient.verifyPurchase(
         sessionToken: 'sess_1',
         store: StoreChannel.cafeBazaar,
-        skuId: SubscriptionProduct.skuPlusMonthly,
+        skuId: SubscriptionProduct.skuPlusQuarterly,
         purchaseToken: 'tok_1',
       );
       expect(pendingRes.status, BillingVerifyStatus.pendingVerification);
@@ -299,7 +329,7 @@ void main() {
       final unauthRes = await unauthClient.verifyPurchase(
         sessionToken: 'sess_bad',
         store: StoreChannel.cafeBazaar,
-        skuId: SubscriptionProduct.skuPlusMonthly,
+        skuId: SubscriptionProduct.skuPlusQuarterly,
         purchaseToken: 'tok_1',
       );
       expect(unauthRes.status, BillingVerifyStatus.unauthorized);
@@ -331,7 +361,7 @@ void main() {
 
       final gw = _FakePoolakeyGateway()
         ..nextPurchaseInfo = const PoolakeyPurchaseInfo(
-          productId: SubscriptionProduct.skuPlusMonthly,
+          productId: SubscriptionProduct.skuPlusQuarterly,
           purchaseToken: 'tok_cons_99',
         );
       final adapter = CafeBazaarBillingAdapter(
@@ -343,7 +373,7 @@ void main() {
         verifyResult: BillingVerifyResult(
           status: BillingVerifyStatus.verified,
           tier: SubscriptionTier.plus,
-          expiresAtUtc: DateTime.now().toUtc().add(const Duration(days: 30)),
+          expiresAtUtc: DateTime.now().toUtc().add(const Duration(days: 90)),
           shouldConsume: true,
         ),
       );
@@ -387,7 +417,7 @@ void main() {
 
       final gw = _FakePoolakeyGateway()
         ..nextPurchaseInfo = const PoolakeyPurchaseInfo(
-          productId: SubscriptionProduct.skuPlusMonthly,
+          productId: SubscriptionProduct.skuPlusQuarterly,
           purchaseToken: 'tok_pending_77',
         );
       final adapter = CafeBazaarBillingAdapter(

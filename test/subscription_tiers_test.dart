@@ -108,10 +108,16 @@ class _FakePurchasingAdapter implements BillingAdapter {
   @override
   Future<List<SubscriptionProduct>> fetchProducts() async => const [
         SubscriptionProduct(
-          skuId: SubscriptionProduct.skuPlusMonthly,
+          skuId: SubscriptionProduct.skuPlusQuarterly,
           tier: SubscriptionTier.plus,
-          period: BillingPeriod.monthly,
-          localizedPrice: r'$4.99 / mo',
+          period: BillingPeriod.quarterly,
+          localizedPrice: r'$12.99 / 3 mo',
+        ),
+        SubscriptionProduct(
+          skuId: SubscriptionProduct.skuPlusSemiannual,
+          tier: SubscriptionTier.plus,
+          period: BillingPeriod.semiannual,
+          localizedPrice: r'$22.99 / 6 mo',
         ),
         SubscriptionProduct(
           skuId: SubscriptionProduct.skuPlusYearly,
@@ -120,10 +126,16 @@ class _FakePurchasingAdapter implements BillingAdapter {
           localizedPrice: r'$39.99 / yr',
         ),
         SubscriptionProduct(
-          skuId: SubscriptionProduct.skuPremiumMonthly,
+          skuId: SubscriptionProduct.skuPremiumQuarterly,
           tier: SubscriptionTier.premium,
-          period: BillingPeriod.monthly,
-          localizedPrice: r'$9.99 / mo',
+          period: BillingPeriod.quarterly,
+          localizedPrice: r'$24.99 / 3 mo',
+        ),
+        SubscriptionProduct(
+          skuId: SubscriptionProduct.skuPremiumSemiannual,
+          tier: SubscriptionTier.premium,
+          period: BillingPeriod.semiannual,
+          localizedPrice: r'$44.99 / 6 mo',
         ),
         SubscriptionProduct(
           skuId: SubscriptionProduct.skuPremiumYearly,
@@ -661,7 +673,12 @@ void main() {
       expect(find.byKey(const Key('sub_tier_tab_premium')), findsOneWidget);
       expect(find.textContaining('کافه‌بازار'), findsWidgets);
 
-      // Switch to Yearly & Premium tab
+      // Verify 3-segment period toggle (default quarterly) and switch periods
+      expect(find.byKey(const Key('sub_period_quarterly_btn')), findsOneWidget);
+      expect(find.byKey(const Key('sub_period_semiannual_btn')), findsOneWidget);
+      expect(find.byKey(const Key('sub_period_yearly_btn')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('sub_period_semiannual_btn')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('sub_period_yearly_btn')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('sub_tier_tab_premium')));
@@ -697,14 +714,14 @@ void main() {
         await authService.setSession('sess_test_1', 'acct_test_1', const ['google']);
       });
 
-      final plusExpiry = DateTime.now().toUtc().add(const Duration(days: 30));
+      final plusExpiry = DateTime.now().toUtc().add(const Duration(days: 90));
       final premiumExpiry = DateTime.now().toUtc().add(const Duration(days: 365));
 
       final fakeAdapter = _FakePurchasingAdapter(
         channel: StoreChannel.googlePlay,
         purchaseOutcome: PurchaseOutcome(
           status: PurchaseStatus.pendingVerification,
-          skuId: SubscriptionProduct.skuPlusMonthly,
+          skuId: SubscriptionProduct.skuPlusQuarterly,
           receiptToken: 'tok_test_plus',
         ),
         restoreOutcome: RestoreOutcome(
@@ -754,14 +771,14 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // Price loaded from adapter
-      expect(find.text(r'$4.99 / mo'), findsOneWidget);
+      // Price loaded from adapter (default quarterly period)
+      expect(find.text(r'$12.99 / 3 mo'), findsOneWidget);
 
       // Purchase Plus -> updates SettingsService (flush multi-step File.writeAsString I/O)
       await tester.tap(find.byKey(const Key('sub_primary_cta_btn')));
       await waitUntilNotBusy();
       expect(fakeAdapter.purchasedProducts.length, 1);
-      expect(fakeAdapter.purchasedProducts.first.skuId, SubscriptionProduct.skuPlusMonthly);
+      expect(fakeAdapter.purchasedProducts.first.skuId, SubscriptionProduct.skuPlusQuarterly);
       expect(settings.settings.effectiveSubscriptionTier, SubscriptionTier.plus);
       expect(settings.settings.subscriptionStoreChannel, StoreChannel.googlePlay);
 

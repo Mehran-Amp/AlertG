@@ -1,7 +1,22 @@
 import '../models/subscription_tier.dart';
 
-/// Billing period options for Plus and Premium plans.
-enum BillingPeriod { monthly, yearly }
+/// Billing period options for Plus and Premium prepaid plans.
+enum BillingPeriod {
+  quarterly,
+  semiannual,
+  yearly;
+
+  int get durationDays {
+    switch (this) {
+      case BillingPeriod.quarterly:
+        return 90;
+      case BillingPeriod.semiannual:
+        return 180;
+      case BillingPeriod.yearly:
+        return 365;
+    }
+  }
+}
 
 /// Store-agnostic product catalog descriptor mapped to each store's SKU ID.
 class SubscriptionProduct {
@@ -17,16 +32,25 @@ class SubscriptionProduct {
     this.localizedPrice,
   });
 
-  static const String skuPlusMonthly = 'anipricealert_plus_monthly';
+  int get durationDays => period.durationDays;
+
+  static const String skuPlusQuarterly = 'anipricealert_plus_quarterly';
+  static const String skuPlusSemiannual = 'anipricealert_plus_semiannual';
   static const String skuPlusYearly = 'anipricealert_plus_yearly';
-  static const String skuPremiumMonthly = 'anipricealert_premium_monthly';
+  static const String skuPremiumQuarterly = 'anipricealert_premium_quarterly';
+  static const String skuPremiumSemiannual = 'anipricealert_premium_semiannual';
   static const String skuPremiumYearly = 'anipricealert_premium_yearly';
 
   static const List<SubscriptionProduct> canonicalCatalog = [
     SubscriptionProduct(
-      skuId: skuPlusMonthly,
+      skuId: skuPlusQuarterly,
       tier: SubscriptionTier.plus,
-      period: BillingPeriod.monthly,
+      period: BillingPeriod.quarterly,
+    ),
+    SubscriptionProduct(
+      skuId: skuPlusSemiannual,
+      tier: SubscriptionTier.plus,
+      period: BillingPeriod.semiannual,
     ),
     SubscriptionProduct(
       skuId: skuPlusYearly,
@@ -34,9 +58,14 @@ class SubscriptionProduct {
       period: BillingPeriod.yearly,
     ),
     SubscriptionProduct(
-      skuId: skuPremiumMonthly,
+      skuId: skuPremiumQuarterly,
       tier: SubscriptionTier.premium,
-      period: BillingPeriod.monthly,
+      period: BillingPeriod.quarterly,
+    ),
+    SubscriptionProduct(
+      skuId: skuPremiumSemiannual,
+      tier: SubscriptionTier.premium,
+      period: BillingPeriod.semiannual,
     ),
     SubscriptionProduct(
       skuId: skuPremiumYearly,

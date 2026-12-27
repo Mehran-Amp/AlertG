@@ -41,7 +41,7 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
   late BillingVerificationClient _verifier;
   late PlanConfigService _planConfigService;
   late SubscriptionTier _selectedTier;
-  BillingPeriod _selectedPeriod = BillingPeriod.monthly;
+  BillingPeriod _selectedPeriod = BillingPeriod.quarterly;
   List<SubscriptionProduct> _products = SubscriptionProduct.canonicalCatalog;
   bool _busy = false;
   bool _initializedTier = false;
@@ -588,7 +588,7 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
             ),
             const SizedBox(height: 14),
 
-            // Monthly / Yearly toggle
+            // Quarterly / Semiannual / Yearly toggle
             _buildBillingPeriodToggle(theme, lang),
             const SizedBox(height: 14),
 
@@ -668,7 +668,7 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           onTap: () => setState(() => _selectedPeriod = period),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
             decoration: BoxDecoration(
               color: selected ? theme.colorScheme.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(9),
@@ -679,7 +679,7 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 12.0,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                 color: selected
                     ? theme.colorScheme.onPrimary
@@ -701,9 +701,14 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
       child: Row(
         children: [
           buildSegment(
-            BillingPeriod.monthly,
-            AppStrings.get('sub_period_monthly', lang),
-            const Key('sub_period_monthly_btn'),
+            BillingPeriod.quarterly,
+            AppStrings.get('sub_period_quarterly', lang),
+            const Key('sub_period_quarterly_btn'),
+          ),
+          buildSegment(
+            BillingPeriod.semiannual,
+            AppStrings.get('sub_period_semiannual', lang),
+            const Key('sub_period_semiannual_btn'),
           ),
           buildSegment(
             BillingPeriod.yearly,
