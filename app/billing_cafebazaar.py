@@ -174,41 +174,127 @@ def _empty_store() -> Dict[str, Any]:
     return {"schema_version": 1, "entitlements": {}, "used_tokens": {}}
 
 
+def _parse_valid_store_bytes(raw: bytes) -> Optional[Dict[str, Any]]:
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    ents = data.get("entitlements")
+    used = data.get("used_tokens")
+    if not isinstance(ents, dict) or not isinstance(used, dict):
+        return None
+    return {
+        "schema_version": 1,
+        "entitlements": ents,
+        "used_tokens": used,
+    }
+
+
+def _write_bytes_atomic(target_path: str, raw: bytes) -> None:
+    parent = os.path.dirname(target_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = f"{target_path}.tmp"
+    with open(tmp, "wb") as f:
+        f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, target_path)
+
+
+def _quarantine_corrupt_file(path: str) -> Optional[str]:
+    epoch = int(time.time())
+    bad_path = f"{path}.bad.{epoch}"
+    suffix = 1
+    while os.path.exists(bad_path):
+        bad_path = f"{path}.bad.{epoch}.{suffix}"
+        suffix += 1
+    try:
+        os.replace(path, bad_path)
+        return bad_path
+    except OSError as exc:
+        logger.error("🔴 [Billing] Failed to rename corrupt store %s: %s", path, exc)
+        return None
+
+
+def _list_backup_candidates(path: str) -> List[str]:
+    candidates: List[str] = [f"{path}.prev"]
+    base_dir = os.path.dirname(path) or "."
+    backups_dir = os.path.join(base_dir, "backups")
+    if os.path.isdir(backups_dir):
+        try:
+            names = [
+                name
+                for name in os.listdir(backups_dir)
+                if name.startswith("entitlements-") and name.endswith(".json")
+            ]
+        except OSError:
+            names = []
+        for name in sorted(names, reverse=True):
+            full = os.path.join(backups_dir, name)
+            if os.path.isfile(full):
+                candidates.append(full)
+    return candidates
+
+
 def _load_store_unlocked(path: str) -> Dict[str, Any]:
     if not os.path.exists(path):
         return _empty_store()
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if not isinstance(data, dict):
-            return _empty_store()
-        ents = data.get("entitlements")
-        used = data.get("used_tokens")
-        return {
-            "schema_version": 1,
-            "entitlements": ents if isinstance(ents, dict) else {},
-            "used_tokens": used if isinstance(used, dict) else {},
-        }
+        with open(path, "rb") as f:
+            raw = f.read()
+        parsed = _parse_valid_store_bytes(raw)
+        if parsed is not None:
+            return parsed
+        reason = "invalid store schema or JSON"
     except Exception as exc:
-        logger.warning("⚠️ [Billing] Failed to read %s: %s (starting fresh copy)", path, exc)
+        reason = str(exc)
+
+    bad_path = _quarantine_corrupt_file(path)
+    for candidate in _list_backup_candidates(path):
+        if not os.path.isfile(candidate):
+            continue
         try:
-            os.replace(path, f"{path}.bad")
+            with open(candidate, "rb") as f:
+                cand_raw = f.read()
         except OSError:
-            pass
-        return _empty_store()
+            continue
+        recovered = _parse_valid_store_bytes(cand_raw)
+        if recovered is None:
+            continue
+        payload = json.dumps(recovered, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+        try:
+            _write_bytes_atomic(path, payload)
+        except OSError as exc:
+            logger.error("🔴 [Billing] Failed to persist recovered store %s: %s", path, exc)
+        logger.error("🔴 [Billing] entitlements recovered from %s", os.path.basename(candidate))
+        return recovered
+
+    logger.error(
+        "🔴 [Billing] CRITICAL: entitlements store %s corrupted (%s, quarantined=%s) and no valid backup found; starting empty!",
+        path,
+        reason,
+        bad_path,
+    )
+    return _empty_store()
 
 
 def _save_store_atomic_unlocked(path: str, data: Dict[str, Any]) -> None:
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    tmp = f"{path}.tmp"
-    payload = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(payload)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    if os.path.isfile(path):
+        try:
+            with open(path, "rb") as f:
+                prev_raw = f.read()
+            if _parse_valid_store_bytes(prev_raw) is not None:
+                _write_bytes_atomic(f"{path}.prev", prev_raw)
+        except OSError as exc:
+            logger.warning("⚠️ [Billing] Failed to update .prev backup for %s: %s", path, exc)
+    payload = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+    _write_bytes_atomic(path, payload)
 
 
 def _utc_now(now_utc: Optional[datetime] = None) -> datetime:

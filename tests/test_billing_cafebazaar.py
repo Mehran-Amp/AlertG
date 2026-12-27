@@ -660,6 +660,165 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "token_already_used")
         self.assertEqual(len(http_calls), 1)
 
+    def _make_store_dict(self, acct_id: str, tier: str, expires_at: datetime) -> dict:
+        return {
+            "schema_version": 1,
+            "entitlements": {
+                acct_id: {
+                    "tier": tier,
+                    "source": "cafebazaar",
+                    "sku_id": f"anipricealert_{tier}_quarterly",
+                    "product_type": "consumable",
+                    "token_hash": f"hash_{acct_id}_{tier}",
+                    "expires_at": billing._format_utc(expires_at),
+                    "auto_renewing": False,
+                    "updated_at": billing._format_utc(self.now),
+                }
+            },
+            "used_tokens": {
+                f"hash_{acct_id}_{tier}": {
+                    "acct_id": acct_id,
+                    "tier": tier,
+                    "expires_at": billing._format_utc(expires_at),
+                }
+            },
+        }
+
+    def test_s4a_1_corrupt_main_recovers_from_prev_and_keeps_bad_epoch(self):
+        good_data = self._make_store_dict("acct_s4a_prev", "premium", self.now + timedelta(days=30))
+        prev_path = f"{billing.ENTITLEMENTS_FILE}.prev"
+        with open(prev_path, "w", encoding="utf-8") as f:
+            json.dump(good_data, f)
+        with open(billing.ENTITLEMENTS_FILE, "w", encoding="utf-8") as f:
+            f.write("{not valid json!!!")
+
+        with self.assertLogs("anipricealert.billing", level="ERROR") as cm:
+            ent = billing.get_entitlement("acct_s4a_prev", now_utc=self.now)
+
+        self.assertEqual(ent["tier"], "premium")
+        joined_logs = "\n".join(cm.output)
+        self.assertIn("entitlements recovered from entitlements.json.prev", joined_logs)
+
+        bad_files = [
+            name for name in os.listdir(self._tmp_dir.name)
+            if name.startswith("entitlements.json.bad.")
+        ]
+        self.assertEqual(len(bad_files), 1)
+        epoch_part = bad_files[0].split("entitlements.json.bad.", 1)[1]
+        self.assertTrue(epoch_part.isdigit())
+        with open(os.path.join(self._tmp_dir.name, bad_files[0]), "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), "{not valid json!!!")
+
+        # Main file must now be atomically restored as valid JSON.
+        with open(billing.ENTITLEMENTS_FILE, "r", encoding="utf-8") as f:
+            restored = json.load(f)
+        self.assertIn("acct_s4a_prev", restored["entitlements"])
+
+    def test_s4a_2_main_and_prev_corrupt_recovers_from_newest_daily_backup(self):
+        backups_dir = os.path.join(self._tmp_dir.name, "backups")
+        os.makedirs(backups_dir, exist_ok=True)
+        older_data = self._make_store_dict("acct_s4a_bkp", "plus", self.now + timedelta(days=5))
+        newer_data = self._make_store_dict("acct_s4a_bkp", "premium", self.now + timedelta(days=60))
+        with open(os.path.join(backups_dir, "entitlements-20261225.json"), "w", encoding="utf-8") as f:
+            json.dump(older_data, f)
+        with open(os.path.join(backups_dir, "entitlements-20261226.json"), "w", encoding="utf-8") as f:
+            json.dump(newer_data, f)
+        # Newest backup is corrupt -> must fall through to 20261226.
+        with open(os.path.join(backups_dir, "entitlements-20261227.json"), "w", encoding="utf-8") as f:
+            f.write('{"only_wrong_key": true}')
+
+        with open(f"{billing.ENTITLEMENTS_FILE}.prev", "w", encoding="utf-8") as f:
+            f.write("[1, 2, 3]")
+        with open(billing.ENTITLEMENTS_FILE, "w", encoding="utf-8") as f:
+            f.write("corrupt main")
+
+        with self.assertLogs("anipricealert.billing", level="ERROR") as cm:
+            ent = billing.get_entitlement("acct_s4a_bkp", now_utc=self.now)
+
+        self.assertEqual(ent["tier"], "premium")
+        self.assertIn("entitlements recovered from entitlements-20261226.json", "\n".join(cm.output))
+        with open(billing.ENTITLEMENTS_FILE, "r", encoding="utf-8") as f:
+            restored = json.load(f)
+        self.assertEqual(restored["entitlements"]["acct_s4a_bkp"]["tier"], "premium")
+
+    def test_s4a_3_all_corrupt_returns_empty_and_logs_error(self):
+        backups_dir = os.path.join(self._tmp_dir.name, "backups")
+        os.makedirs(backups_dir, exist_ok=True)
+        with open(billing.ENTITLEMENTS_FILE, "w", encoding="utf-8") as f:
+            f.write("not-json")
+        with open(f"{billing.ENTITLEMENTS_FILE}.prev", "w", encoding="utf-8") as f:
+            f.write('{"entitlements": {}}')  # missing used_tokens
+        with open(os.path.join(backups_dir, "entitlements-20261227.json"), "w", encoding="utf-8") as f:
+            f.write("null")
+
+        with self.assertLogs("anipricealert.billing", level="ERROR") as cm:
+            ent = billing.get_entitlement("acct_s4a_none", now_utc=self.now)
+
+        self.assertEqual(ent["tier"], "free")
+        joined_logs = "\n".join(cm.output)
+        self.assertIn("CRITICAL", joined_logs)
+        self.assertNotIn("recovered from", joined_logs)
+        bad_files = [
+            name for name in os.listdir(self._tmp_dir.name)
+            if name.startswith("entitlements.json.bad.")
+        ]
+        self.assertEqual(len(bad_files), 1)
+
+    def test_s4a_4_successful_save_creates_and_updates_prev_atomically(self):
+        prev_path = f"{billing.ENTITLEMENTS_FILE}.prev"
+        save_1 = self._make_store_dict("acct_s4a_save", "plus", self.now + timedelta(days=10))
+        save_2 = self._make_store_dict("acct_s4a_save", "premium", self.now + timedelta(days=90))
+
+        # First save creates main file (no previous valid main file yet).
+        billing._save_store_atomic_unlocked(billing.ENTITLEMENTS_FILE, save_1)
+        self.assertTrue(os.path.isfile(billing.ENTITLEMENTS_FILE))
+        self.assertFalse(os.path.exists(prev_path))
+
+        # Second save copies previous valid main file atomically to .prev before replacing main.
+        billing._save_store_atomic_unlocked(billing.ENTITLEMENTS_FILE, save_2)
+        self.assertTrue(os.path.isfile(prev_path))
+        self.assertFalse(os.path.exists(f"{prev_path}.tmp"))
+        self.assertFalse(os.path.exists(f"{billing.ENTITLEMENTS_FILE}.tmp"))
+
+        with open(prev_path, "r", encoding="utf-8") as f:
+            prev_disk = json.load(f)
+        with open(billing.ENTITLEMENTS_FILE, "r", encoding="utf-8") as f:
+            main_disk = json.load(f)
+        self.assertEqual(prev_disk["entitlements"]["acct_s4a_save"]["tier"], "plus")
+        self.assertEqual(main_disk["entitlements"]["acct_s4a_save"]["tier"], "premium")
+
+        # Corrupting main must NOT overwrite the valid .prev on save.
+        with open(billing.ENTITLEMENTS_FILE, "w", encoding="utf-8") as f:
+            f.write("{corrupt")
+        save_3 = self._make_store_dict("acct_s4a_save", "plus", self.now + timedelta(days=15))
+        billing._save_store_atomic_unlocked(billing.ENTITLEMENTS_FILE, save_3)
+        with open(prev_path, "r", encoding="utf-8") as f:
+            prev_after = json.load(f)
+        self.assertEqual(prev_after["entitlements"]["acct_s4a_save"]["tier"], "plus")
+
+    def test_s4a_5_quarantine_never_overwrites_existing_bad_file(self):
+        # Corrupt twice rapidly (same epoch second) -> both .bad files must survive.
+        with open(billing.ENTITLEMENTS_FILE, "w", encoding="utf-8") as f:
+            f.write("bad-first")
+        with self.assertLogs("anipricealert.billing", level="ERROR"):
+            billing.get_entitlement("acct_x", now_utc=self.now)
+
+        with open(billing.ENTITLEMENTS_FILE, "w", encoding="utf-8") as f:
+            f.write("bad-second")
+        with self.assertLogs("anipricealert.billing", level="ERROR"):
+            billing.get_entitlement("acct_x", now_utc=self.now)
+
+        bad_files = sorted(
+            name for name in os.listdir(self._tmp_dir.name)
+            if name.startswith("entitlements.json.bad.")
+        )
+        self.assertEqual(len(bad_files), 2)
+        contents = set()
+        for name in bad_files:
+            with open(os.path.join(self._tmp_dir.name, name), "r", encoding="utf-8") as f:
+                contents.add(f.read())
+        self.assertEqual(contents, {"bad-first", "bad-second"})
+
 
 try:
     from fastapi import FastAPI
