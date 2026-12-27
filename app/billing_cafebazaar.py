@@ -141,8 +141,8 @@ def load_config_from_env() -> CafeBazaarConfig:
         or os.getenv("APP_ANDROID_PACKAGE_ID", "").strip()
         or DEFAULT_PACKAGE_NAME
     )
-    raw_type = os.getenv("CAFEBAZAAR_PRODUCT_TYPE", "subscription").strip().lower()
-    product_type = raw_type if raw_type in SUPPORTED_PRODUCT_TYPES else "subscription"
+    raw_type = os.getenv("CAFEBAZAAR_PRODUCT_TYPE", "consumable").strip().lower()
+    product_type = raw_type if raw_type in SUPPORTED_PRODUCT_TYPES else "consumable"
     return CafeBazaarConfig(
         package_name=pkg,
         product_type=product_type,
@@ -428,11 +428,25 @@ def validate_verify_inputs(
 
     clean_order = (order_id or "").strip()[:MAX_ORDER_ID_LEN]
 
-    clean_type = (product_type or default_product_type or "subscription").strip().lower()
-    if clean_type not in SUPPORTED_PRODUCT_TYPES:
-        raise BillingError(400, "invalid_product_type", "Product type must be subscription or consumable.")
+    raw_server_type = (default_product_type or "consumable").strip().lower()
+    server_type = (
+        raw_server_type if raw_server_type in SUPPORTED_PRODUCT_TYPES else "consumable"
+    )
 
-    return clean_store, clean_sku, clean_token, clean_order, clean_type
+    requested_type = (product_type or "").strip().lower()
+    if requested_type and requested_type != server_type:
+        safe_requested = (
+            "".join(ch for ch in requested_type[:32] if ch.isalnum() or ch in ("_", "-"))
+            or "<invalid>"
+        )
+        logger.warning(
+            "⚠️ [Billing] Client product_type=%s ignored; using server configured product_type=%s sku=%s",
+            safe_requested,
+            server_type,
+            clean_sku,
+        )
+
+    return clean_store, clean_sku, clean_token, clean_order, server_type
 
 
 def verify_and_record_purchase(

@@ -22,6 +22,14 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             refresh_token="rtok",
             pishkhan_api_secret="",
         )
+        self.cfg_consumable = billing.CafeBazaarConfig(
+            package_name="com.faridamp.anipricealert",
+            product_type="consumable",
+            client_id="cid",
+            client_secret="csecret",
+            refresh_token="rtok",
+            pishkhan_api_secret="",
+        )
 
     def tearDown(self):
         billing.ENTITLEMENTS_FILE = self._orig_file
@@ -226,6 +234,97 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
                 self.assertEqual(ctx.exception.status_code, 400)
                 self.assertEqual(ctx.exception.code, "invalid_sku")
 
+    def test_load_config_from_env_defaults_to_consumable(self):
+        orig_env = os.environ.get("CAFEBAZAAR_PRODUCT_TYPE")
+        try:
+            os.environ.pop("CAFEBAZAAR_PRODUCT_TYPE", None)
+            self.assertEqual(billing.load_config_from_env().product_type, "consumable")
+
+            for val in ("", "   ", "invalid_mode", "monthly"):
+                os.environ["CAFEBAZAAR_PRODUCT_TYPE"] = val
+                with self.subTest(env_val=val):
+                    self.assertEqual(billing.load_config_from_env().product_type, "consumable")
+
+            os.environ["CAFEBAZAAR_PRODUCT_TYPE"] = "subscription"
+            self.assertEqual(billing.load_config_from_env().product_type, "subscription")
+
+            os.environ["CAFEBAZAAR_PRODUCT_TYPE"] = "consumable"
+            self.assertEqual(billing.load_config_from_env().product_type, "consumable")
+        finally:
+            if orig_env is None:
+                os.environ.pop("CAFEBAZAAR_PRODUCT_TYPE", None)
+            else:
+                os.environ["CAFEBAZAAR_PRODUCT_TYPE"] = orig_env
+
+    def test_server_product_type_overrides_client_and_warns_without_token(self):
+        # Case 1: client sends subscription, server cfg is consumable -> inapp endpoint
+        calls_cons = []
+        raw_tok_1 = "secret_override_tok_cons_1"
+        with self.assertLogs("anipricealert.billing", level="WARNING") as cm_cons:
+            res_cons = billing.verify_and_record_purchase(
+                acct_id="acct_ovr_1",
+                store="cafebazaar",
+                sku_id="anipricealert_plus_quarterly",
+                purchase_token=raw_tok_1,
+                product_type="subscription",
+                cfg=self.cfg_consumable,
+                http_get=lambda u, h, t: (calls_cons.append(u) or (200, json.dumps({"purchaseState": 0, "consumptionState": 1}))),
+                http_post_form=self._oauth_poster([]),
+                now_utc=self.now,
+            )
+        self.assertTrue(res_cons.verified)
+        self.assertTrue(res_cons.should_consume)
+        self.assertIn("/api/validate/com.faridamp.anipricealert/inapp/anipricealert_plus_quarterly/purchases/", calls_cons[0])
+        joined_cons = "\n".join(cm_cons.output)
+        self.assertIn("product_type=subscription", joined_cons)
+        self.assertIn("product_type=consumable", joined_cons)
+        self.assertNotIn(raw_tok_1, joined_cons)
+
+        # Case 2: client sends consumable, server cfg is subscription -> subscription endpoint
+        calls_sub = []
+        raw_tok_2 = "secret_override_tok_sub_2"
+        valid_until_ms = int((self.now + timedelta(days=90)).timestamp() * 1000)
+        with self.assertLogs("anipricealert.billing", level="WARNING") as cm_sub:
+            res_sub = billing.verify_and_record_purchase(
+                acct_id="acct_ovr_2",
+                store="cafebazaar",
+                sku_id="anipricealert_plus_quarterly",
+                purchase_token=raw_tok_2,
+                product_type="consumable",
+                cfg=self.cfg_oauth,
+                http_get=lambda u, h, t: (calls_sub.append(u) or (200, json.dumps({"validUntilTimestampMsec": str(valid_until_ms), "autoRenewing": True}))),
+                http_post_form=self._oauth_poster([]),
+                now_utc=self.now,
+            )
+        self.assertTrue(res_sub.verified)
+        self.assertFalse(res_sub.should_consume)
+        self.assertIn("/api/applications/com.faridamp.anipricealert/subscriptions/anipricealert_plus_quarterly/purchases/", calls_sub[0])
+        joined_sub = "\n".join(cm_sub.output)
+        self.assertIn("product_type=consumable", joined_sub)
+        self.assertIn("product_type=subscription", joined_sub)
+        self.assertNotIn(raw_tok_2, joined_sub)
+
+        # Case 3: client sends invalid product_type, server cfg is consumable -> warns and still uses consumable endpoint
+        calls_inv = []
+        raw_tok_3 = "secret_override_tok_inv_3"
+        with self.assertLogs("anipricealert.billing", level="WARNING") as cm_inv:
+            res_inv = billing.verify_and_record_purchase(
+                acct_id="acct_ovr_3",
+                store="cafebazaar",
+                sku_id="anipricealert_plus_quarterly",
+                purchase_token=raw_tok_3,
+                product_type="bogus\ntype",
+                cfg=self.cfg_consumable,
+                http_get=lambda u, h, t: (calls_inv.append(u) or (200, json.dumps({"purchaseState": 0, "consumptionState": 1}))),
+                http_post_form=self._oauth_poster([]),
+                now_utc=self.now,
+            )
+        self.assertTrue(res_inv.verified)
+        self.assertIn("/api/validate/com.faridamp.anipricealert/inapp/anipricealert_plus_quarterly/purchases/", calls_inv[0])
+        joined_inv = "\n".join(cm_inv.output)
+        self.assertNotIn(raw_tok_3, joined_inv)
+        self.assertNotIn("bogus\ntype", joined_inv)
+
     def test_canceled_consumable_rejected(self):
         with self.assertRaises(billing.BillingError) as ctx:
             billing.verify_and_record_purchase(
@@ -233,8 +332,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
                 store="cafebazaar",
                 sku_id="anipricealert_plus_quarterly",
                 purchase_token="canceled_tok",
-                product_type="consumable",
-                cfg=self.cfg_oauth,
+                cfg=self.cfg_consumable,
                 http_get=lambda u, h, t: (200, json.dumps({"purchaseState": 1, "consumptionState": 1})),
                 http_post_form=self._oauth_poster([]),
                 now_utc=self.now,
