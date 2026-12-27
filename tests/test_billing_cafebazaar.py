@@ -417,6 +417,249 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.check_verify_rate_limit("acct_rl", now_ts=1010.0)
         self.assertEqual(ctx.exception.status_code, 429)
 
+    def _seed_entitlement(self, acct_id: str, tier: str, sku_id: str, expires_at: datetime, token_hash: str = "seed_hash"):
+        data = {
+            "schema_version": 1,
+            "entitlements": {
+                acct_id: {
+                    "tier": tier,
+                    "source": "cafebazaar",
+                    "sku_id": sku_id,
+                    "product_type": "consumable",
+                    "token_hash": token_hash,
+                    "expires_at": billing._format_utc(expires_at),
+                    "auto_renewing": False,
+                    "updated_at": billing._format_utc(self.now),
+                }
+            },
+            "used_tokens": {},
+        }
+        with open(billing.ENTITLEMENTS_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, sort_keys=True)
+
+    def test_s3_1_no_plan_starts_plus_90_days_from_now(self):
+        res = billing.verify_and_record_purchase(
+            acct_id="acct_s3_1",
+            store="cafebazaar",
+            sku_id="anipricealert_plus_quarterly",
+            purchase_token="tok_s3_1",
+            cfg=self.cfg_consumable,
+            http_get=lambda u, h, t: (200, json.dumps({"purchaseState": 0, "consumptionState": 1})),
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now,
+        )
+        expected_exp = billing._format_utc(self.now + timedelta(days=90))
+        self.assertTrue(res.verified)
+        self.assertEqual(res.tier, "plus")
+        self.assertEqual(res.expires_at, expected_exp)
+        self.assertIsNone(res.previous_tier)
+        self.assertEqual(res.replaced_days, 0)
+        payload = res.to_dict()
+        self.assertIn("previous_tier", payload)
+        self.assertIsNone(payload["previous_tier"])
+        self.assertEqual(payload["replaced_days"], 0)
+
+    def test_s3_2_active_plus_renewal_extends_from_existing_expiry(self):
+        existing_exp = self.now + timedelta(days=10)
+        self._seed_entitlement("acct_s3_2", "plus", "anipricealert_plus_quarterly", existing_exp)
+
+        res = billing.verify_and_record_purchase(
+            acct_id="acct_s3_2",
+            store="cafebazaar",
+            sku_id="anipricealert_plus_quarterly",
+            purchase_token="tok_s3_2",
+            cfg=self.cfg_consumable,
+            http_get=lambda u, h, t: (200, json.dumps({"purchaseState": 0, "consumptionState": 1})),
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now,
+        )
+        expected_exp = billing._format_utc(existing_exp + timedelta(days=90))
+        self.assertTrue(res.verified)
+        self.assertEqual(res.tier, "plus")
+        self.assertEqual(res.expires_at, expected_exp)
+        self.assertEqual(res.previous_tier, "plus")
+        self.assertEqual(res.replaced_days, 0)
+        payload = res.to_dict()
+        self.assertEqual(payload["previous_tier"], "plus")
+        self.assertEqual(payload["replaced_days"], 0)
+
+    def test_s3_3_active_plus_upgrade_to_premium_replaces_10_days(self):
+        existing_exp = self.now + timedelta(days=10)
+        self._seed_entitlement("acct_s3_3", "plus", "anipricealert_plus_quarterly", existing_exp)
+
+        res = billing.verify_and_record_purchase(
+            acct_id="acct_s3_3",
+            store="cafebazaar",
+            sku_id="anipricealert_premium_quarterly",
+            purchase_token="tok_s3_3",
+            cfg=self.cfg_consumable,
+            http_get=lambda u, h, t: (200, json.dumps({"purchaseState": 0, "consumptionState": 1})),
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now,
+        )
+        expected_exp = billing._format_utc(self.now + timedelta(days=90))
+        self.assertTrue(res.verified)
+        self.assertEqual(res.tier, "premium")
+        self.assertEqual(res.expires_at, expected_exp)
+        self.assertEqual(res.previous_tier, "plus")
+        self.assertEqual(res.replaced_days, 10)
+        payload = res.to_dict()
+        self.assertEqual(payload["previous_tier"], "plus")
+        self.assertEqual(payload["replaced_days"], 10)
+
+    def test_s3_4_active_premium_downgrade_rejected_409_no_http_no_write(self):
+        existing_exp = self.now + timedelta(days=45)
+        self._seed_entitlement("acct_s3_4", "premium", "anipricealert_premium_quarterly", existing_exp)
+        with open(billing.ENTITLEMENTS_FILE, "r", encoding="utf-8") as f:
+            before_raw = f.read()
+
+        http_calls = []
+
+        def _fail_get(url, headers, timeout):
+            http_calls.append(("GET", url))
+            raise AssertionError("HTTP GET must not be called on downgrade")
+
+        def _fail_post(url, form, headers, timeout):
+            http_calls.append(("POST", url))
+            raise AssertionError("HTTP POST must not be called on downgrade")
+
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_s3_4",
+                store="cafebazaar",
+                sku_id="anipricealert_plus_quarterly",
+                purchase_token="tok_s3_4_downgrade",
+                cfg=self.cfg_consumable,
+                http_get=_fail_get,
+                http_post_form=_fail_post,
+                now_utc=self.now,
+            )
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.code, "lower_tier_active")
+        self.assertEqual(http_calls, [])
+
+        with open(billing.ENTITLEMENTS_FILE, "r", encoding="utf-8") as f:
+            after_raw = f.read()
+        self.assertEqual(after_raw, before_raw)
+
+        ent = billing.get_entitlement("acct_s3_4", now_utc=self.now)
+        self.assertEqual(ent["tier"], "premium")
+        self.assertEqual(ent["expires_at"], billing._format_utc(existing_exp))
+
+        after_json = json.loads(after_raw)
+        self.assertEqual(after_json["used_tokens"], {})
+
+    def test_s3_4b_downgrade_race_under_lock_rejected_409(self):
+        # User starts with no plan; during outbound HTTP verification, another request upgrades them to premium.
+        def _concurrent_upgrade_get(url, headers, timeout):
+            self._seed_entitlement(
+                "acct_s3_race",
+                "premium",
+                "anipricealert_premium_yearly",
+                self.now + timedelta(days=365),
+                token_hash="concurrent_tok_hash",
+            )
+            return 200, json.dumps({"purchaseState": 0, "consumptionState": 1})
+
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_s3_race",
+                store="cafebazaar",
+                sku_id="anipricealert_plus_quarterly",
+                purchase_token="tok_s3_race_plus",
+                cfg=self.cfg_consumable,
+                http_get=_concurrent_upgrade_get,
+                http_post_form=self._oauth_poster([]),
+                now_utc=self.now,
+            )
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.code, "lower_tier_active")
+        self.assertEqual(billing.get_entitlement("acct_s3_race", now_utc=self.now)["tier"], "premium")
+        with open(billing.ENTITLEMENTS_FILE, "r", encoding="utf-8") as f:
+            disk = json.load(f)
+        self.assertNotIn(billing.hash_purchase_token("tok_s3_race_plus"), disk["used_tokens"])
+
+    def test_s3_5_expired_plus_renewal_starts_from_now(self):
+        expired_at = self.now - timedelta(days=5)
+        self._seed_entitlement("acct_s3_5", "plus", "anipricealert_plus_quarterly", expired_at)
+
+        res = billing.verify_and_record_purchase(
+            acct_id="acct_s3_5",
+            store="cafebazaar",
+            sku_id="anipricealert_plus_quarterly",
+            purchase_token="tok_s3_5",
+            cfg=self.cfg_consumable,
+            http_get=lambda u, h, t: (200, json.dumps({"purchaseState": 0, "consumptionState": 1})),
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now,
+        )
+        expected_exp = billing._format_utc(self.now + timedelta(days=90))
+        self.assertTrue(res.verified)
+        self.assertEqual(res.tier, "plus")
+        self.assertEqual(res.expires_at, expected_exp)
+        self.assertIsNone(res.previous_tier)
+        self.assertEqual(res.replaced_days, 0)
+
+    def test_s3_6_replay_after_upgrade_same_and_other_account(self):
+        existing_exp = self.now + timedelta(days=10)
+        self._seed_entitlement("acct_s3_6", "plus", "anipricealert_plus_quarterly", existing_exp)
+
+        http_calls = []
+
+        def _get(url, headers, timeout):
+            http_calls.append(url)
+            return 200, json.dumps({"purchaseState": 0, "consumptionState": 1})
+
+        upgrade = billing.verify_and_record_purchase(
+            acct_id="acct_s3_6",
+            store="cafebazaar",
+            sku_id="anipricealert_premium_quarterly",
+            purchase_token="tok_s3_6_upgrade",
+            cfg=self.cfg_consumable,
+            http_get=_get,
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now,
+        )
+        self.assertEqual(upgrade.tier, "premium")
+        self.assertEqual(upgrade.previous_tier, "plus")
+        self.assertEqual(upgrade.replaced_days, 10)
+        self.assertEqual(len(http_calls), 1)
+
+        # Replay same token on same account -> already_processed, no expiry change, no HTTP call.
+        replay = billing.verify_and_record_purchase(
+            acct_id="acct_s3_6",
+            store="cafebazaar",
+            sku_id="anipricealert_premium_quarterly",
+            purchase_token="tok_s3_6_upgrade",
+            cfg=self.cfg_consumable,
+            http_get=_get,
+            http_post_form=self._oauth_poster([]),
+            now_utc=self.now + timedelta(days=3),
+        )
+        self.assertTrue(replay.verified)
+        self.assertEqual(replay.status, "already_processed")
+        self.assertTrue(replay.already_processed)
+        self.assertEqual(replay.expires_at, upgrade.expires_at)
+        self.assertEqual(replay.previous_tier, "plus")
+        self.assertEqual(replay.replaced_days, 10)
+        self.assertEqual(len(http_calls), 1)
+
+        # Replay same token on another account -> 409 token_already_used, no HTTP call.
+        with self.assertRaises(billing.BillingError) as ctx:
+            billing.verify_and_record_purchase(
+                acct_id="acct_s3_6_other",
+                store="cafebazaar",
+                sku_id="anipricealert_premium_quarterly",
+                purchase_token="tok_s3_6_upgrade",
+                cfg=self.cfg_consumable,
+                http_get=_get,
+                http_post_form=self._oauth_poster([]),
+                now_utc=self.now + timedelta(days=3),
+            )
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.code, "token_already_used")
+        self.assertEqual(len(http_calls), 1)
+
 
 try:
     from fastapi import FastAPI

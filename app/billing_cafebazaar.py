@@ -114,6 +114,8 @@ class VerificationResult:
     auto_renewing: bool
     should_consume: bool
     already_processed: bool = False
+    previous_tier: Optional[str] = None
+    replaced_days: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -127,6 +129,8 @@ class VerificationResult:
             "auto_renewing": self.auto_renewing,
             "should_consume": self.should_consume,
             "already_processed": self.already_processed,
+            "previous_tier": self.previous_tier,
+            "replaced_days": self.replaced_days,
         }
 
 
@@ -234,6 +238,30 @@ def _parse_utc(raw: Optional[str]) -> Optional[datetime]:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _resolve_active_entitlement(
+    existing_ent: Any,
+    now: datetime,
+) -> Tuple[Optional[str], Optional[datetime]]:
+    if not isinstance(existing_ent, dict):
+        return None, None
+    raw_tier = str(existing_ent.get("tier") or "free").strip().lower()
+    if raw_tier not in TIER_RANK or raw_tier == "free":
+        return None, None
+    exp = _parse_utc(existing_ent.get("expires_at"))
+    if exp is None or exp <= now:
+        return None, None
+    return raw_tier, exp
+
+
+def _remaining_days(expires_at: datetime, now: datetime) -> int:
+    remaining = expires_at - now
+    if remaining <= timedelta(0):
+        return 0
+    total_micros = (remaining.days * 86400 + remaining.seconds) * 1_000_000 + remaining.microseconds
+    day_micros = 86400 * 1_000_000
+    return (total_micros + day_micros - 1) // day_micros
 
 
 def check_verify_rate_limit(acct_id: str, now_ts: Optional[float] = None) -> None:
@@ -479,6 +507,7 @@ def verify_and_record_purchase(
     now = _utc_now(now_utc)
     token_hash = hash_purchase_token(clean_token)
     sku_info = SKU_CATALOG[clean_sku]
+    new_tier = str(sku_info["tier"])
     store_path = _get_entitlements_path()
 
     # Fast replay / idempotency check before making outbound call.
@@ -492,7 +521,12 @@ def verify_and_record_purchase(
                 raise BillingError(409, "token_already_used", "Purchase token is already bound to another account.")
             if prev_owner == clean_acct and clean_type == "consumable":
                 prev_exp = existing_tok.get("expires_at")
-                prev_tier = str(existing_tok.get("tier") or sku_info["tier"])
+                prev_tier = str(existing_tok.get("tier") or new_tier)
+                prev_plan_tier = existing_tok.get("previous_tier")
+                try:
+                    prev_replaced_days = int(existing_tok.get("replaced_days") or 0)
+                except (TypeError, ValueError):
+                    prev_replaced_days = 0
                 return VerificationResult(
                     verified=True,
                     status="already_processed",
@@ -504,7 +538,17 @@ def verify_and_record_purchase(
                     auto_renewing=False,
                     should_consume=bool(existing_tok.get("should_consume", True)),
                     already_processed=True,
+                    previous_tier=prev_plan_tier if isinstance(prev_plan_tier, str) else None,
+                    replaced_days=prev_replaced_days,
                 )
+
+        active_tier, _ = _resolve_active_entitlement(snapshot["entitlements"].get(clean_acct), now)
+        if active_tier is not None and TIER_RANK[new_tier] < TIER_RANK[active_tier]:
+            raise BillingError(
+                409,
+                "lower_tier_active",
+                f"Cannot purchase {new_tier} while {active_tier} is active.",
+            )
 
     if not active_cfg.is_configured:
         raise BillingError(503, "billing_not_configured", "CafeBazaar server credentials are not configured.")
@@ -554,30 +598,54 @@ def verify_and_record_purchase(
             if prev_owner and prev_owner != clean_acct:
                 raise BillingError(409, "token_already_used", "Purchase token is already bound to another account.")
             if prev_owner == clean_acct and clean_type == "consumable":
+                prev_plan_tier = existing_tok.get("previous_tier")
+                try:
+                    prev_replaced_days = int(existing_tok.get("replaced_days") or 0)
+                except (TypeError, ValueError):
+                    prev_replaced_days = 0
                 return VerificationResult(
                     verified=True,
                     status="already_processed",
                     acct_id=clean_acct,
                     store=clean_store,
                     sku_id=clean_sku,
-                    tier=str(existing_tok.get("tier") or sku_info["tier"]),
+                    tier=str(existing_tok.get("tier") or new_tier),
                     expires_at=existing_tok.get("expires_at"),
                     auto_renewing=False,
                     should_consume=bool(existing_tok.get("should_consume", True)),
                     already_processed=True,
+                    previous_tier=prev_plan_tier if isinstance(prev_plan_tier, str) else None,
+                    replaced_days=prev_replaced_days,
                 )
 
         existing_ent = data["entitlements"].get(clean_acct)
-        existing_exp = _parse_utc(existing_ent.get("expires_at")) if isinstance(existing_ent, dict) else None
+        active_tier, active_exp = _resolve_active_entitlement(existing_ent, now)
+        if active_tier is not None and TIER_RANK[new_tier] < TIER_RANK[active_tier]:
+            raise BillingError(
+                409,
+                "lower_tier_active",
+                f"Cannot purchase {new_tier} while {active_tier} is active.",
+            )
+
+        if active_tier is not None:
+            previous_tier: Optional[str] = active_tier
+            if TIER_RANK[new_tier] > TIER_RANK[active_tier] and active_exp is not None:
+                replaced_days = _remaining_days(active_exp, now)
+            else:
+                replaced_days = 0
+        else:
+            previous_tier = None
+            replaced_days = 0
 
         if clean_type == "subscription":
             expires_at, auto_renewing, should_consume = _parse_subscription_response(payload, now)
         else:
+            same_tier_exp = active_exp if (active_tier == new_tier) else None
             expires_at, auto_renewing, should_consume = _parse_consumable_response(
-                payload, sku_info, existing_exp, now
+                payload, sku_info, same_tier_exp, now
             )
 
-        tier = str(sku_info["tier"])
+        tier = new_tier
         expires_iso = _format_utc(expires_at)
         now_iso = _format_utc(now)
 
@@ -591,6 +659,8 @@ def verify_and_record_purchase(
             "verified_at": now_iso,
             "expires_at": expires_iso,
             "should_consume": should_consume,
+            "previous_tier": previous_tier,
+            "replaced_days": replaced_days,
         }
         data["entitlements"][clean_acct] = {
             "tier": tier,
@@ -623,6 +693,8 @@ def verify_and_record_purchase(
         auto_renewing=auto_renewing,
         should_consume=should_consume,
         already_processed=False,
+        previous_tier=previous_tier,
+        replaced_days=replaced_days,
     )
 
 
