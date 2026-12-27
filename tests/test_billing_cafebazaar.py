@@ -36,7 +36,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
 
     def test_valid_subscription_persists_hashed_token_and_caches_oauth(self):
         calls = []
-        valid_until_ms = int((self.now + timedelta(days=30)).timestamp() * 1000)
+        valid_until_ms = int((self.now + timedelta(days=90)).timestamp() * 1000)
 
         def _get(url, headers, timeout):
             calls.append(("GET", url, headers))
@@ -49,7 +49,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         res = billing.verify_and_record_purchase(
             acct_id="acct_alice",
             store="cafebazaar",
-            sku_id="anipricealert_plus_monthly",
+            sku_id="anipricealert_plus_quarterly",
             purchase_token="raw_secret_tok_abc",
             order_id="ord_1",
             cfg=self.cfg_oauth,
@@ -61,7 +61,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         self.assertEqual(res.tier, "plus")
         self.assertTrue(res.auto_renewing)
         self.assertFalse(res.should_consume)
-        self.assertIn("/api/applications/com.faridamp.anipricealert/subscriptions/anipricealert_plus_monthly/purchases/raw_secret_tok_abc", calls[1][1])
+        self.assertIn("/api/applications/com.faridamp.anipricealert/subscriptions/anipricealert_plus_quarterly/purchases/raw_secret_tok_abc", calls[1][1])
         self.assertEqual(calls[1][2]["Authorization"], "Bearer acc_123")
 
         # Raw token must NEVER be written to disk.
@@ -75,7 +75,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         self.assertFalse(ent["expired"])
 
         # Expired entitlement resolves back to free.
-        ent_after = billing.get_entitlement("acct_alice", now_utc=self.now + timedelta(days=31))
+        ent_after = billing.get_entitlement("acct_alice", now_utc=self.now + timedelta(days=91))
         self.assertEqual(ent_after["tier"], "free")
         self.assertTrue(ent_after["expired"])
 
@@ -95,14 +95,14 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         self.assertEqual(len(post_calls), 1)
 
     def test_replay_across_accounts_rejected_409(self):
-        valid_until_ms = int((self.now + timedelta(days=30)).timestamp() * 1000)
+        valid_until_ms = int((self.now + timedelta(days=90)).timestamp() * 1000)
         getter = lambda u, h, t: (200, json.dumps({"validUntilTimestampMsec": valid_until_ms}))
         poster = self._oauth_poster([])
 
         billing.verify_and_record_purchase(
             acct_id="acct_a",
             store="cafebazaar",
-            sku_id="anipricealert_plus_monthly",
+            sku_id="anipricealert_plus_quarterly",
             purchase_token="shared_tok_xyz",
             cfg=self.cfg_oauth,
             http_get=getter,
@@ -114,7 +114,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_b",
                 store="cafebazaar",
-                sku_id="anipricealert_plus_monthly",
+                sku_id="anipricealert_plus_quarterly",
                 purchase_token="shared_tok_xyz",
                 cfg=self.cfg_oauth,
                 http_get=getter,
@@ -143,7 +143,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         first = billing.verify_and_record_purchase(
             acct_id="acct_c",
             store="cafebazaar",
-            sku_id="anipricealert_plus_monthly",
+            sku_id="anipricealert_plus_quarterly",
             purchase_token="cons_tok_1",
             cfg=cfg_cons,
             http_get=_get,
@@ -152,13 +152,13 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         )
         self.assertTrue(first.should_consume)
         self.assertFalse(first.already_processed)
-        self.assertIn("/api/validate/com.faridamp.anipricealert/inapp/anipricealert_plus_monthly/purchases/cons_tok_1/", calls[0])
+        self.assertIn("/api/validate/com.faridamp.anipricealert/inapp/anipricealert_plus_quarterly/purchases/cons_tok_1/", calls[0])
 
         # Retry same token on same account must NOT double-extend expiry.
         second = billing.verify_and_record_purchase(
             acct_id="acct_c",
             store="cafebazaar",
-            sku_id="anipricealert_plus_monthly",
+            sku_id="anipricealert_plus_quarterly",
             purchase_token="cons_tok_1",
             cfg=cfg_cons,
             http_get=_get,
@@ -170,12 +170,68 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         self.assertTrue(second.should_consume)
         self.assertEqual(len(calls), 1)
 
+    def test_all_six_consumable_skus_grant_expected_durations(self):
+        cfg_cons = billing.CafeBazaarConfig(
+            package_name="com.faridamp.anipricealert",
+            product_type="consumable",
+            client_id="cid",
+            client_secret="csecret",
+            refresh_token="rtok",
+            pishkhan_api_secret="",
+        )
+        self.assertEqual(billing.TIER_RANK, {"free": 0, "plus": 1, "premium": 2})
+        self.assertEqual(len(billing.SKU_CATALOG), 6)
+
+        expected = [
+            ("anipricealert_plus_quarterly", "plus", "quarterly", 90),
+            ("anipricealert_plus_semiannual", "plus", "semiannual", 180),
+            ("anipricealert_plus_yearly", "plus", "yearly", 365),
+            ("anipricealert_premium_quarterly", "premium", "quarterly", 90),
+            ("anipricealert_premium_semiannual", "premium", "semiannual", 180),
+            ("anipricealert_premium_yearly", "premium", "yearly", 365),
+        ]
+        poster = self._oauth_poster([])
+        getter = lambda u, h, t: (200, json.dumps({"purchaseState": 0, "consumptionState": 1}))
+
+        for idx, (sku_id, tier, period, days) in enumerate(expected):
+            with self.subTest(sku_id=sku_id):
+                self.assertEqual(billing.SKU_CATALOG[sku_id]["period"], period)
+                res = billing.verify_and_record_purchase(
+                    acct_id=f"acct_sku_{idx}",
+                    store="cafebazaar",
+                    sku_id=sku_id,
+                    purchase_token=f"tok_sku_{idx}",
+                    cfg=cfg_cons,
+                    http_get=getter,
+                    http_post_form=poster,
+                    now_utc=self.now,
+                )
+                expected_exp = (self.now + timedelta(days=days)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+                self.assertTrue(res.verified)
+                self.assertEqual(res.tier, tier)
+                self.assertEqual(res.expires_at, expected_exp)
+                self.assertTrue(res.should_consume)
+
+    def test_monthly_skus_rejected_400_invalid_sku(self):
+        for old_sku in ("anipricealert_plus_monthly", "anipricealert_premium_monthly"):
+            with self.subTest(sku_id=old_sku):
+                with self.assertRaises(billing.BillingError) as ctx:
+                    billing.verify_and_record_purchase(
+                        acct_id="acct_old_sku",
+                        store="cafebazaar",
+                        sku_id=old_sku,
+                        purchase_token="tok_old",
+                        cfg=self.cfg_oauth,
+                    )
+                self.assertEqual(ctx.exception.status_code, 400)
+                self.assertEqual(ctx.exception.code, "invalid_sku")
+
     def test_canceled_consumable_rejected(self):
         with self.assertRaises(billing.BillingError) as ctx:
             billing.verify_and_record_purchase(
                 acct_id="acct_d",
                 store="cafebazaar",
-                sku_id="anipricealert_plus_monthly",
+                sku_id="anipricealert_plus_quarterly",
                 purchase_token="canceled_tok",
                 product_type="consumable",
                 cfg=self.cfg_oauth,
@@ -202,7 +258,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_e",
                 store="zarinpal",
-                sku_id="anipricealert_plus_monthly",
+                sku_id="anipricealert_plus_quarterly",
                 purchase_token="tok",
                 cfg=self.cfg_oauth,
             )
@@ -210,11 +266,11 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
         self.assertEqual(ctx2.exception.code, "unsupported_store")
 
     def test_transient_store_error_returns_503_and_preserves_entitlement(self):
-        valid_until_ms = int((self.now + timedelta(days=30)).timestamp() * 1000)
+        valid_until_ms = int((self.now + timedelta(days=90)).timestamp() * 1000)
         billing.verify_and_record_purchase(
             acct_id="acct_f",
             store="cafebazaar",
-            sku_id="anipricealert_premium_monthly",
+            sku_id="anipricealert_premium_quarterly",
             purchase_token="good_tok",
             cfg=self.cfg_oauth,
             http_get=lambda u, h, t: (200, json.dumps({"validUntilTimestampMsec": valid_until_ms})),
@@ -226,7 +282,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_f",
                 store="cafebazaar",
-                sku_id="anipricealert_premium_monthly",
+                sku_id="anipricealert_premium_quarterly",
                 purchase_token="second_tok",
                 cfg=self.cfg_oauth,
                 http_get=lambda u, h, t: (502, "bad gateway"),
@@ -249,7 +305,7 @@ class TestBillingCafeBazaarCore(unittest.TestCase):
             billing.verify_and_record_purchase(
                 acct_id="acct_g",
                 store="cafebazaar",
-                sku_id="anipricealert_plus_monthly",
+                sku_id="anipricealert_plus_quarterly",
                 purchase_token="tok_g",
                 cfg=empty_cfg,
             )

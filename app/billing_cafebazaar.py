@@ -41,11 +41,15 @@ SUPPORTED_PRODUCT_TYPES = frozenset({"subscription", "consumable"})
 
 # Canonical SKU catalog matching lib/features/subscription/services/billing_adapter.dart
 SKU_CATALOG: Dict[str, Dict[str, Any]] = {
-    "anipricealert_plus_monthly": {"tier": "plus", "period": "monthly", "duration_days": 30},
+    "anipricealert_plus_quarterly": {"tier": "plus", "period": "quarterly", "duration_days": 90},
+    "anipricealert_plus_semiannual": {"tier": "plus", "period": "semiannual", "duration_days": 180},
     "anipricealert_plus_yearly": {"tier": "plus", "period": "yearly", "duration_days": 365},
-    "anipricealert_premium_monthly": {"tier": "premium", "period": "monthly", "duration_days": 30},
+    "anipricealert_premium_quarterly": {"tier": "premium", "period": "quarterly", "duration_days": 90},
+    "anipricealert_premium_semiannual": {"tier": "premium", "period": "semiannual", "duration_days": 180},
     "anipricealert_premium_yearly": {"tier": "premium", "period": "yearly", "duration_days": 365},
 }
+
+TIER_RANK: Dict[str, int] = {"free": 0, "plus": 1, "premium": 2}
 
 MAX_PURCHASE_TOKEN_LEN = 1024
 MAX_ORDER_ID_LEN = 128
