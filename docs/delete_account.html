@@ -113,13 +113,14 @@
       </ol>
       <p><strong>برای کاربران مهمان (Guest):</strong></p>
       <ol>
-        <li>به بخش <strong>تنظیمات ← داده و پشتیبان</strong> بروید.</li>
+        <li>به بخش <strong>تنظیمات ← حقوقی و درباره برنامه</strong> بروید.</li>
         <li>گزینه‌ی <strong>«حذف همه‌ی داده‌های من»</strong> را بزنید و دو مرحله تأیید را کامل کنید (درخواست <code>POST /api/device/erase</code> ارسال می‌شود).</li>
       </ol>
 
       <div class="danger-box">
-        <strong>داده‌هایی که بلافاصله حذف می‌شوند:</strong> اطلاعات حساب (<code>acct_id</code>)، پیوندهای Google و Telegram، تمامی نشست‌های فعال، تمام آلارم‌های ذخیره‌شده روی سرور و گوشی، شناسه‌ی ربات تلگرام، صف و گزارش تحویل اعلان، تاریخچه اعلان‌ها و تنظیمات محلی. همچنین توکن FCM دستگاه بازنشانی می‌شود. هیچ داده‌ای پس از حذف حساب نگه داشته نمی‌شود.
+        <strong>داده‌هایی که بلافاصله حذف می‌شوند:</strong> اطلاعات حساب (<code>acct_id</code>)، پیوندهای Google و Telegram، تمامی نشست‌های فعال، تمام آلارم‌های ذخیره‌شده روی سرور و گوشی، شناسه‌ی ربات تلگرام، صف و گزارش تحویل اعلان، تاریخچه اعلان‌ها و تنظیمات محلی. همچنین توکن FCM دستگاه بازنشانی می‌شود.
       </div>
+      <p><strong>نگه‌داری محدود پس از حذف:</strong> سوابق خرید (شناسه‌ی طرح، سطح پلن، تاریخ انقضا و هش توکن خرید) که پس از حذف دیگر به هویت شما وصل نیستند، تا حداکثر ۲ سال برای جلوگیری از تقلب و حسابداری؛ پشتیبان‌های هشدار و داده‌های فنی هش‌شده حداکثر ۷ روز؛ پشتیبان‌های روزانه‌ی سوابق خرید حداکثر ۱۴ روز؛ و یک رکورد حداقلی «حذف‌شده» بدون هیچ هویت. جزئیات در <a href="privacy_policy.html">سیاست حریم خصوصی</a>.</p>
 
       <h2>روش ۲: درخواست حذف حساب بدون دسترسی به گوشی (از طریق ایمیل)</h2>
       <p>اگر اپلیکیشن را پاک کرده‌اید یا به گوشی خود دسترسی ندارید، یک ایمیل به نشانی زیر ارسال کنید:</p>
@@ -145,13 +146,14 @@
       </ol>
       <p><strong>For guest-mode devices:</strong></p>
       <ol>
-        <li>Open <strong>Settings &rarr; Data &amp; Backup</strong>.</li>
+        <li>Open <strong>Settings &rarr; Legal &amp; About</strong>.</li>
         <li>Tap <strong>Delete all my data</strong> and complete the two-step confirmation (sends <code>POST /api/device/erase</code>).</li>
       </ol>
 
       <div class="danger-box">
-        <strong>What is permanently deleted:</strong> Account record (<code>acct_id</code>), linked Google and Telegram identities, all active session tokens, all server and local alert rules, linked Telegram bot chat ID, pending push outbox and delivery journal entries, notification history, and app preferences. The device FCM token is rotated. Zero personal data is retained after deletion.
+        <strong>What is permanently deleted:</strong> Account record (<code>acct_id</code>), linked Google and Telegram identities, all active session tokens, all server and local alert rules, linked Telegram bot chat ID, pending push outbox and delivery journal entries, notification history, and app preferences. The device FCM token is rotated.
       </div>
+      <p><strong>Limited retention after deletion:</strong> purchase records (plan SKU, tier, expiry date and purchase-token hash), which after deletion are no longer linked to your identity, are kept for up to 2 years for fraud prevention and accounting; alert backups and hashed technical data for at most 7 days; daily purchase-record backups for at most 14 days; and a minimal "deleted" marker with no identity. Details are in the <a href="privacy_policy.html">Privacy Policy</a>.</p>
 
       <h2>Method 2: Request Deletion via Email (When App Access Is Unavailable)</h2>
       <p>If you uninstalled the app or lost access to your device, send a deletion request by email:</p>

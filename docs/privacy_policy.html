@@ -129,6 +129,7 @@
           </ul>
         </li>
         <li><strong>قوانین هشدار و تنظیمات اعلان:</strong> نمادهای معاملاتی، صرافی/منبع، قیمت هدف، نوع شرط، یادداشت دلخواه و تنظیمات زنگ/لرزش/فلش/گفتار هر هشدار برای پایش شبانه‌روزی در سرور و روی گوشی ذخیره می‌شوند.</li>
+        <li><strong>اطلاعات خرید (فقط در صورت خرید پلن):</strong> شناسه‌ی طرح (SKU)، شناسه‌ی سفارش، سطح پلن، تاریخ انقضا و هش یک‌طرفه‌ی SHA-256 توکن خرید ذخیره می‌شود؛ توکن خام خرید ذخیره نمی‌شود. پرداخت کاملاً در درگاه رسمی کافه‌بازار انجام می‌شود و ما هیچ اطلاعات کارت یا حساب بانکی شما را دریافت یا نگهداری نمی‌کنیم.</li>
         <li><strong>شناسه چت تلگرام (<code>telegram_chat_id</code>):</strong> در صورت مجاز بودن در پلن اشتراک یا اتصال دستی بخش «اعلان تلگرام»، شناسه‌ی عددی چت تلگرام برای ارسال هشدارها از طریق ربات <code>@ANIPriceAlert_bot</code> ذخیره می‌شود.</li>
         <li><strong>تاریخچه اعلان و گزارش سلامت دستگاه:</strong> تا ۲۰۰ مورد از تاریخچه‌ی هشدارها در گوشی نگهداری می‌شود و سرور فقط گزارش تحویل حداکثر ۲۴ ساعته (<code>delivery_journal</code>) و وضعیت کلی سرویس (۶ کاراکتر انتهایی توکن، نسخه‌ی اپ و وضعیت باتری/سرویس) را دریافت می‌کند. فایل گزارش عیب‌یابی محلی (<code>service_log.txt</code>، حداکثر ۲۰۰ کیلوبایت) هرگز به‌صورت خودکار به سرور ارسال نمی‌شود.</li>
       </ul>
@@ -139,23 +140,31 @@
         <li><strong>Firebase Cloud Messaging (Google):</strong> فقط توکن FCM و متن هشدار قیمتی برای تحویل اعلان به گوشی.</li>
         <li><strong>Telegram Bot API:</strong> فقط در صورت فعال بودن اعلان تلگرام، شناسه‌ی عددی چت و متن هشدار به بات ارسال می‌شود.</li>
         <li><strong>تأیید هویت Google OAuth:</strong> صرفاً در صورت انتخاب «ادامه با Google» برای بررسی اعتبار توکن هویت.</li>
-        <li><strong>تأمین‌کنندگان نرخ بازار:</strong> برای دریافت قیمت‌های لحظه‌ای فقط نمادهای عمومی بازار ارسال می‌شوند و <strong>هیچ‌گونه داده‌ی کاربر</strong> (توکن، ایمیل یا شناسه) به این منابع فرستاده نمی‌شود.</li>
+        <li><strong>کافه‌بازار (Poolakey و API رسمی پرداخت):</strong> هنگام خرید یا بازیابی خرید، شناسه‌ی طرح، شناسه‌ی سفارش و توکن خرید برای تأیید پرداخت با سرور رسمی کافه‌بازار بررسی می‌شود.</li>
+        <li><strong>تأمین‌کنندگان نرخ بازار:</strong> برای دریافت قیمت‌های لحظه‌ای فقط نمادهای عمومی بازار ارسال می‌شوند و <strong>هیچ‌گونه داده‌ی کاربر</strong> (توکن، ایمیل یا شناسه) به این منابع فرستاده نمی‌شود. آیکون برخی ارزهای دیجیتال مستقیماً از سرویس عمومی CoinGecko بارگذاری می‌شود؛ مانند هر درخواست اینترنتی، نشانی IP گوشی برای آن سرویس قابل مشاهده است.</li>
       </ul>
 
-      <h2>۳. امنیت و سیاست تک‌دستگاهی</h2>
-      <p>تمامی ارتباطات اپلیکیشن با سرور از طریق رمزنگاری انتقال (HTTPS و WSS) و کلید احراز هویت انجام می‌شود. هر حساب کاربری در یک لحظه فقط روی یک گوشی فعال است؛ با ورود در گوشی دوم، نشست قبلی باطل و هشدارهای روی گوشی اول به‌صورت خودکار پاک‌سازی می‌شوند تا اعلان تکراری ارسال نشود.</p>
+      <h2>۳. امنیت و استفاده روی چند گوشی</h2>
+      <p>تمامی ارتباطات اپلیکیشن با سرور از طریق رمزنگاری انتقال (HTTPS و WSS) و کلید احراز هویت انجام می‌شود. نشست ورود هر گوشی تا ۱۸۰ روز (با هر بار استفاده تمدید می‌شود) یا تا زمان خروج از حساب یا حذف حساب معتبر می‌ماند. هشدارهای شما به حساب متصل‌اند و پس از ورود روی گوشی جدید بازیابی می‌شوند. برای جلوگیری از اعلان تکراری توصیه می‌کنیم هر حساب را فقط روی یک گوشی فعال استفاده کنید و در گوشی قبلی از حساب خارج شوید.</p>
 
       <h2>۴. حقوق شما و حذف کامل حساب و داده‌ها</h2>
       <p>شما در هر زمان می‌توانید تمامی داده‌های خود را به یکی از دو روش زیر به‌طور دائمی حذف کنید:</p>
       <ul>
         <li><strong>روش ۱ — حذف فوری از داخل اپلیکیشن:</strong>
-          اگر وارد حساب شده‌اید از مسیر <strong>تنظیمات ← حساب کاربری ← حذف حساب</strong> و در حالت مهمان از مسیر <strong>تنظیمات ← داده و پشتیبان ← حذف همه‌ی داده‌های من</strong> اقدام کنید. با تأیید دومرحله‌ای، تمام هشدارها، اطلاعات حساب، پیوندهای Google/Telegram، توکن‌های نشست، پیوند ربات تلگرام و داده‌های محلی دستگاه بلافاصله و غیرقابل بازگشت حذف می‌شوند.</li>
+          اگر وارد حساب شده‌اید از مسیر <strong>تنظیمات ← حساب کاربری ← حذف حساب</strong> و در حالت مهمان از مسیر <strong>تنظیمات ← حقوقی و درباره برنامه ← حذف همه‌ی داده‌های من</strong> اقدام کنید. با تأیید دومرحله‌ای، هشدارها، اطلاعات حساب، پیوندهای Google/Telegram، توکن‌های نشست، پیوند ربات تلگرام و داده‌های محلی دستگاه حذف می‌شوند (به استثنای موارد زیر).</li>
         <li><strong>روش ۲ — درخواست ایمیلی:</strong>
           اگر به گوشی دسترسی ندارید، به نشانی <a href="mailto:mehran.aminpoor@gmail.com">mehran.aminpoor@gmail.com</a> با عنوان <code>Delete Account Request</code> از ایمیل ثبت‌شده (یا با ذکر نام کاربری/شناسه‌ی تلگرام خود) پیام بفرستید تا حداکثر ظرف ۷ روز کاری حساب و تمامی داده‌های مرتبط حذف شوند.</li>
       </ul>
 
+      <p><strong>استثناها و نگه‌داری محدود پس از حذف:</strong></p>
+      <ul>
+        <li><strong>سوابق خرید:</strong> شناسه‌ی طرح، سطح پلن، تاریخ انقضا و هش توکن خرید، که فقط به یک شناسه‌ی داخلی تصادفی متصل‌اند و پس از حذف حساب دیگر به هویت شما (ایمیل یا تلگرام) وصل نیستند، برای جلوگیری از تقلب، رسیدگی به اختلاف‌ها و حسابداری تا <strong>حداکثر ۲ سال</strong> نگه‌داری می‌شوند.</li>
+        <li><strong>نسخه‌های پشتیبان و داده‌های فنی:</strong> پشتیبان‌های هشدارها و گزارش‌های فنی سلامت دستگاه (فقط شناسه‌ی هش‌شده) حداکثر ۷ روز، و پشتیبان‌های روزانه‌ی سوابق خرید حداکثر ۱۴ روز نگه‌داری و سپس خودکار حذف می‌شوند.</li>
+        <li>یک رکورد حداقلی «حذف‌شده» (بدون ایمیل، نام کاربری یا هر هویت دیگر) در سرور باقی می‌ماند.</li>
+      </ul>
+
       <h2>۵. لاگ‌های سرور و نگهداری</h2>
-      <p>سرور برای عیب‌یابی و امنیت لاگ‌های فنی تولید می‌کند که ممکن است شامل نشانی IP درخواست‌دهنده و شناسه‌های ماسک‌شده باشد. این لاگ‌ها بر اساس حجم چرخانده می‌شوند و فقط چند نسخه‌ی اخیر نگه داشته می‌شود. لاگ‌ها برای تبلیغات یا تحلیل رفتار کاربر استفاده نمی‌شوند.</p>
+      <p>سرور برای عیب‌یابی و امنیت لاگ‌های فنی تولید می‌کند که ممکن است شامل نشانی IP درخواست‌دهنده و شناسه‌های ماسک‌شده باشد. این لاگ‌ها بر اساس حجم چرخانده می‌شوند و فقط چند نسخه‌ی فشرده‌ی اخیر نگه داشته می‌شود. ارائه‌دهنده‌ی زیرساخت یا شبکه‌ی توزیع (در صورت استفاده) ممکن است لاگ‌های شبکه‌ای مستقل خود را مطابق سیاست خود نگه دارد. لاگ‌ها برای تبلیغات یا تحلیل رفتار کاربر استفاده نمی‌شوند.</p>
 
       <h2>۶. کودکان</h2>
       <p>این اپلیکیشن برای کودکان زیر ۱۳ سال طراحی نشده است و آگاهانه اطلاعات آن‌ها را جمع‌آوری نمی‌کنیم.</p>
@@ -183,6 +192,7 @@
           </ul>
         </li>
         <li><strong>User Alert Rules &amp; Preferences:</strong> Market symbols, exchange/feed IDs, target prices, conditions, optional alert notes, and alert notification flags needed for 24/7 monitoring.</li>
+        <li><strong>Purchase Records (only if you buy a plan):</strong> Plan SKU, order ID, plan tier, expiry date and a one-way SHA-256 hash of the purchase token are stored; the raw purchase token is never stored. Payment is handled entirely by the official CafeBazaar checkout; we never receive or keep your card or bank details.</li>
         <li><strong>Telegram Bot Chat ID (<code>telegram_chat_id</code>):</strong> Stored when enabled in Telegram settings or auto-linked during Telegram sign-in (subject to your subscription tier) to deliver triggered alerts via <code>@ANIPriceAlert_bot</code>.</li>
         <li><strong>Notification History &amp; Health Heartbeat:</strong> Up to 200 recent notification logs are stored locally on your device. The server keeps a 24-hour delivery deduplication journal and a minimal device heartbeat record (account/device ID, last 6 characters of FCM token, app version, service flags). Local diagnostic logs (<code>service_log.txt</code>, capped at 200 KB) are never uploaded automatically.</li>
       </ul>
@@ -193,23 +203,31 @@
         <li><strong>Firebase Cloud Messaging (Google):</strong> FCM device token and alert message text solely for push delivery.</li>
         <li><strong>Telegram Bot API:</strong> Numeric <code>telegram_chat_id</code> and formatted alert text solely when Telegram delivery is enabled.</li>
         <li><strong>Google OAuth Verification:</strong> ID token verification only when you choose "Continue with Google".</li>
-        <li><strong>Market Data Providers:</strong> Only public market ticker symbols are queried; <strong>no user data</strong> (no tokens, emails, or account IDs) is ever sent to market feeds.</li>
+        <li><strong>CafeBazaar (Poolakey &amp; official billing API):</strong> When you buy or restore a plan, the SKU, order ID and purchase token are verified against CafeBazaar's official servers.</li>
+        <li><strong>Market Data Providers:</strong> Only public market ticker symbols are queried; <strong>no user data</strong> (no tokens, emails, or account IDs) is ever sent to market feeds. Some cryptocurrency icons are loaded directly from the public CoinGecko service, so, as with any internet request, your phone's IP address is visible to that service.</li>
       </ul>
 
-      <h2>3. Security &amp; Single-Device Session Model</h2>
-      <p>All traffic uses TLS encryption (<code>HTTPS</code> and <code>WSS</code>). Signed-in accounts allow one active device at a time: signing in on a second device revokes prior device tokens and clears alerts on the old phone to avoid duplicate push notifications.</p>
+      <h2>3. Security &amp; Using Multiple Phones</h2>
+      <p>All traffic uses TLS encryption (<code>HTTPS</code> and <code>WSS</code>). A device's sign-in session stays valid for up to 180 days (renewed on use) or until you sign out or delete your account. Your alerts are tied to your account and restored when you sign in on a new phone. To avoid duplicate notifications we recommend keeping an account active on one phone only and signing out on the old one.</p>
 
       <h2>4. Your Rights &amp; Data / Account Deletion</h2>
       <p>You may permanently delete all of your data at any time using either method below:</p>
       <ul>
         <li><strong>Method 1 — In-App Instant Deletion:</strong>
-          For signed-in accounts, open <strong>Settings &rarr; Account &rarr; Delete Account</strong> and complete the two-step confirmation. For guest mode, open <strong>Settings &rarr; Data &amp; Backup &rarr; Delete all my data</strong>. Server account identities, active sessions, alerts, Telegram links, outbox/journal entries, and local files are wiped immediately, and your device FCM token is rotated.</li>
+          For signed-in accounts, open <strong>Settings &rarr; Account &rarr; Delete Account</strong> and complete the two-step confirmation. For guest mode, open <strong>Settings &rarr; Legal &amp; About &rarr; Delete all my data</strong>. Server account identities, active sessions, alerts, Telegram links, outbox/journal entries, and local files are deleted, and your device FCM token is rotated (except for the items listed below).</li>
         <li><strong>Method 2 — Email Request:</strong>
           If you no longer have access to the app, email <a href="mailto:mehran.aminpoor@gmail.com">mehran.aminpoor@gmail.com</a> with subject <code>Delete Account Request</code> from your registered Google email or include your Telegram username / numeric ID. Requests are processed within 7 business days.</li>
       </ul>
 
+      <p><strong>Exceptions &amp; limited retention after deletion:</strong></p>
+      <ul>
+        <li><strong>Purchase records:</strong> plan SKU, tier, expiry date and the hash of the purchase token. They are linked only to a random internal ID and, after deletion, no longer to your identity (email or Telegram). They are kept for <strong>up to 2 years</strong> for fraud prevention, dispute handling and accounting.</li>
+        <li><strong>Backups &amp; technical data:</strong> alert backups and device-health technical records (hashed identifiers only) are kept for at most 7 days, and daily purchase-record backups for at most 14 days, then deleted automatically.</li>
+        <li>A minimal "deleted" marker (no email, username or other identity) remains on the server.</li>
+      </ul>
+
       <h2>5. Server Logs &amp; Retention</h2>
-      <p>The server produces technical logs for troubleshooting and security that may include the requester's IP address and masked identifiers. Logs are rotated by size and only a few recent files are kept. Logs are never used for advertising or behavioral analytics.</p>
+      <p>The server produces technical logs for troubleshooting and security that may include the requester's IP address and masked identifiers. Logs are rotated by size and only a few recent compressed files are kept. The infrastructure or network provider (if any) may keep its own network logs under its own policy. Logs are never used for advertising or behavioral analytics.</p>
 
       <h2>6. Children</h2>
       <p>This app is not designed for children under 13 and we do not knowingly collect their data.</p>
