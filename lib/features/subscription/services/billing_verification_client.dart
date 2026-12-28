@@ -20,6 +20,9 @@ enum BillingVerifyStatus {
 
   /// Missing or expired user session (`401` / `403`).
   unauthorized,
+
+  /// Higher tier is already active on the server (`409 lower_tier_active`).
+  lowerTierActive,
 }
 
 /// Verified server response for `POST /api/billing/verify`.
@@ -31,6 +34,8 @@ class BillingVerifyResult {
   final bool autoRenewing;
   final bool alreadyProcessed;
   final String? errorCode;
+  final String? previousTier;
+  final int? replacedDays;
 
   const BillingVerifyResult({
     required this.status,
@@ -40,6 +45,8 @@ class BillingVerifyResult {
     this.autoRenewing = false,
     this.alreadyProcessed = false,
     this.errorCode,
+    this.previousTier,
+    this.replacedDays,
   });
 
   bool get isVerified =>
@@ -136,6 +143,19 @@ class BillingVerificationClient {
     return null;
   }
 
+  String? _parseOptionalString(dynamic raw) {
+    if (raw is! String) return null;
+    final clean = raw.trim();
+    return clean.isEmpty ? null : clean;
+  }
+
+  int? _parseOptionalInt(dynamic raw) {
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw.trim());
+    return null;
+  }
+
   Future<BillingVerifyResult> verifyPurchase({
     required String sessionToken,
     required StoreChannel store,
@@ -197,23 +217,32 @@ class BillingVerificationClient {
           shouldConsume: decoded['should_consume'] == true,
           autoRenewing: decoded['auto_renewing'] == true,
           alreadyProcessed: decoded['already_processed'] == true,
+          previousTier: _parseOptionalString(decoded['previous_tier']),
+          replacedDays: _parseOptionalInt(decoded['replaced_days']),
+        );
+      }
+      final errorCode = _extractErrorCode(decoded);
+      if (resp.statusCode == 409 && errorCode == 'lower_tier_active') {
+        return const BillingVerifyResult(
+          status: BillingVerifyStatus.lowerTierActive,
+          errorCode: 'lower_tier_active',
         );
       }
       if (resp.statusCode == 401 || resp.statusCode == 403) {
         return BillingVerifyResult(
           status: BillingVerifyStatus.unauthorized,
-          errorCode: _extractErrorCode(decoded) ?? 'unauthorized',
+          errorCode: errorCode ?? 'unauthorized',
         );
       }
       if (resp.statusCode == 429 || resp.statusCode >= 500) {
         return BillingVerifyResult(
           status: BillingVerifyStatus.pendingVerification,
-          errorCode: _extractErrorCode(decoded) ?? 'store_unavailable',
+          errorCode: errorCode ?? 'store_unavailable',
         );
       }
       return BillingVerifyResult(
         status: BillingVerifyStatus.rejected,
-        errorCode: _extractErrorCode(decoded) ?? 'purchase_rejected',
+        errorCode: errorCode ?? 'purchase_rejected',
       );
     } on SocketException {
       return const BillingVerifyResult(

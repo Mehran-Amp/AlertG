@@ -164,6 +164,84 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     );
   }
 
+  int _remainingDays(DateTime? expiresAtUtc) {
+    if (expiresAtUtc == null) return 0;
+    final diff = expiresAtUtc.toUtc().difference(DateTime.now().toUtc());
+    if (diff.isNegative || diff == Duration.zero) return 0;
+    const dayMicros = Duration.microsecondsPerDay;
+    return (diff.inMicroseconds + dayMicros - 1) ~/ dayMicros;
+  }
+
+  Future<bool> _showUpgradeConfirmDialog(
+    String lang,
+    SubscriptionTier currentTier,
+    int remainingDays,
+  ) async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        bool confirmed = false;
+        return Directionality(
+          textDirection:
+              AppStrings.isRtl(lang) ? TextDirection.rtl : TextDirection.ltr,
+          child: StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              return AlertDialog(
+                key: const Key('sub_upgrade_confirm_dialog'),
+                title: Text(AppStrings.get('sub_upgrade_confirm_title', lang)),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      AppStrings.tr('sub_upgrade_confirm_body', lang, {
+                        'days': remainingDays.toString(),
+                        'tier': _tierLabel(currentTier, lang),
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      key: const Key('sub_upgrade_confirm_checkbox'),
+                      value: confirmed,
+                      onChanged: (val) =>
+                          setDialogState(() => confirmed = val ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        AppStrings.get('sub_upgrade_confirm_checkbox', lang),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    key: const Key('sub_upgrade_confirm_cancel_btn'),
+                    onPressed: () => Navigator.of(dialogCtx).pop(false),
+                    child: Text(
+                      AppStrings.get('sub_upgrade_confirm_cancel', lang),
+                    ),
+                  ),
+                  ElevatedButton(
+                    key: const Key('sub_upgrade_confirm_continue_btn'),
+                    onPressed: confirmed
+                        ? () => Navigator.of(dialogCtx).pop(true)
+                        : null,
+                    child: Text(
+                      AppStrings.get('sub_upgrade_confirm_continue', lang),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+    return result == true;
+  }
+
   Future<bool> _verifyAndApplyReceipt({
     required AuthService authService,
     required SettingsService settingsService,
@@ -217,6 +295,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     if (showFeedback) {
       if (verifyResult.status == BillingVerifyStatus.pendingVerification) {
         _showSnack(AppStrings.get('sub_verify_pending_snack', lang));
+      } else if (verifyResult.status == BillingVerifyStatus.lowerTierActive) {
+        _showSnack(AppStrings.get('sub_lower_tier_active_snack', lang));
       } else if (verifyResult.status == BillingVerifyStatus.unauthorized) {
         _showSnack(AppStrings.get('sub_login_required_snack', lang));
       } else {
@@ -228,6 +308,14 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
 
   Future<void> _handlePurchase(String lang) async {
     if (_busy || _selectedTier == SubscriptionTier.free) return;
+    final settingsService = context.read<SettingsService>();
+    final initialTier = settingsService.settings.effectiveSubscriptionTier;
+    if (initialTier != SubscriptionTier.free &&
+        _selectedTier.rank < initialTier.rank) {
+      _showSnack(AppStrings.get('sub_downgrade_blocked_desc', lang));
+      return;
+    }
+
     final product = _productFor(_selectedTier, _selectedPeriod);
     if (product == null) return;
 
@@ -239,7 +327,6 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     }
 
     final authService = _resolveAuthService();
-    final settingsService = context.read<SettingsService>();
 
     final allowed = await SubscriptionPolicy.guardSubscriptionPurchase(
       authState: authService.state.value,
@@ -254,6 +341,22 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     if (!allowed || !authService.isSignedIn) {
       _showSnack(AppStrings.get('sub_login_required_snack', lang));
       return;
+    }
+
+    final currentSettings = settingsService.settings;
+    final currentTier = currentSettings.effectiveSubscriptionTier;
+    if (currentTier != SubscriptionTier.free &&
+        _selectedTier.rank < currentTier.rank) {
+      _showSnack(AppStrings.get('sub_downgrade_blocked_desc', lang));
+      return;
+    }
+    if (currentTier != SubscriptionTier.free &&
+        _selectedTier.rank > currentTier.rank) {
+      final remainingDays =
+          _remainingDays(currentSettings.subscriptionExpiresAtUtc);
+      final confirmed =
+          await _showUpgradeConfirmDialog(lang, currentTier, remainingDays);
+      if (!mounted || !confirmed) return;
     }
 
     setState(() => _busy = true);
@@ -302,6 +405,7 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
       SubscriptionTier bestTier = SubscriptionTier.free;
       DateTime? bestExpiry;
       bool sawPending = false;
+      bool sawLowerTierActive = false;
 
       // 1. Pull server-authoritative entitlement first (handles cross-device restores).
       if (authService.isSignedIn && (authService.sessionToken?.isNotEmpty ?? false)) {
@@ -324,9 +428,10 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           _showSnack(AppStrings.get('sub_login_required_snack', lang));
           return;
         }
+        final seenTokens = <String>{};
         for (final receipt in outcome.pendingReceipts) {
           final token = receipt.receiptToken?.trim() ?? '';
-          if (token.isEmpty) continue;
+          if (token.isEmpty || !seenTokens.add(token)) continue;
           final verifyRes = await _verifier.verifyPurchase(
             sessionToken: authService.sessionToken!,
             store: _adapter.channel,
@@ -346,6 +451,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
             }
           } else if (verifyRes.status == BillingVerifyStatus.pendingVerification) {
             sawPending = true;
+          } else if (verifyRes.status == BillingVerifyStatus.lowerTierActive) {
+            sawLowerTierActive = true;
           }
         }
       }
@@ -356,7 +463,13 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           expiresAtUtc: bestExpiry,
           storeChannel: _adapter.channel,
         );
-        _showSnack('${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(bestTier, lang)}');
+        if (sawLowerTierActive) {
+          _showSnack(AppStrings.get('sub_lower_tier_active_snack', lang));
+        } else {
+          _showSnack('${AppStrings.get('sub_badge_current', lang)}: ${_tierLabel(bestTier, lang)}');
+        }
+      } else if (sawLowerTierActive) {
+        _showSnack(AppStrings.get('sub_lower_tier_active_snack', lang));
       } else if (sawPending) {
         _showSnack(AppStrings.get('sub_verify_pending_snack', lang));
       } else {
@@ -1116,14 +1229,24 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
   }) {
     final isCurrent = _selectedTier == currentTier;
     final isFreeSelected = _selectedTier == SubscriptionTier.free;
-    final canUpgrade = !isCurrent && !isFreeSelected;
-    final ctaLabel = isCurrent
-        ? AppStrings.get('sub_cta_current', lang)
-        : isFreeSelected
-            ? _tierLabel(SubscriptionTier.free, lang)
-            : AppStrings.tr('sub_cta_upgrade', lang, {
+    final isDowngrade = currentTier != SubscriptionTier.free &&
+        !isFreeSelected &&
+        _selectedTier.rank < currentTier.rank;
+    final isRenewal = currentTier != SubscriptionTier.free && isCurrent;
+    final canTapCta = !isFreeSelected && !isDowngrade;
+    final ctaLabel = isFreeSelected
+        ? (isCurrent
+            ? AppStrings.get('sub_cta_current', lang)
+            : _tierLabel(SubscriptionTier.free, lang))
+        : isRenewal
+            ? AppStrings.tr('sub_cta_renew', lang, {
                 'tier': _tierLabel(_selectedTier, lang),
-              });
+              })
+            : isDowngrade
+                ? _tierLabel(_selectedTier, lang)
+                : AppStrings.tr('sub_cta_upgrade', lang, {
+                    'tier': _tierLabel(_selectedTier, lang),
+                  });
 
     return Container(
       decoration: BoxDecoration(
@@ -1139,17 +1262,30 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (isDowngrade) ...[
+                Text(
+                  AppStrings.get('sub_downgrade_blocked_desc', lang),
+                  key: const Key('sub_downgrade_blocked_text'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               SizedBox(
                 width: double.infinity,
                 height: 46,
                 child: ElevatedButton(
                   key: const Key('sub_primary_cta_btn'),
-                  onPressed: (canUpgrade && !_busy) ? () => _handlePurchase(lang) : null,
+                  onPressed: (canTapCta && !_busy) ? () => _handlePurchase(lang) : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: canUpgrade
+                    backgroundColor: canTapCta
                         ? accent
                         : theme.colorScheme.surfaceContainerHighest,
-                    foregroundColor: canUpgrade
+                    foregroundColor: canTapCta
                         ? (_selectedTier == SubscriptionTier.premium
                             ? Colors.black
                             : theme.colorScheme.onPrimary)
