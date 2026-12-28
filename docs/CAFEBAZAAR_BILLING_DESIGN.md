@@ -1,5 +1,7 @@
 # طراحی پرداخت درون‌برنامه‌ای کافه‌بازار (Poolakey) — ANI PriceAlert
 
+> **به‌روزرسانی (Dec 28): مدل نهایی = پیش‌پرداخت (Consumable)، ۶ SKU (۳ ماهه/۶ ماهه/سالانه) و قوانین ارتقا/تنزل.** منبع حقیقت برای این موارد `docs/BILLING_PREPAID_PHASES.md` است. هر جای این سند که از «Subscription»، «تمدید خودکار» یا SKUهای `*_monthly` حرف می‌زند منسوخ است.
+
 > **وضعیت:** زیرساخت غیر PR-gated (سرور، کلاینت، گارد ورود، تست‌ها) پیاده‌سازی شد — فعال‌سازی نهایی نیازمند تأیید مالک/مدیر برای ۴ فایل PR-gated و کلیدهای پیشخان است.
 > **تصمیم محصول:** انتشار در کافه‌بازار بدون پرداخت درون‌برنامه‌ای فعال انجام نمی‌شود.
 > **پکیج اندروید:** `com.faridamp.anipricealert`
@@ -125,7 +127,7 @@
 flutter build appbundle --release `
   --dart-define=STORE_CHANNEL=cafebazaar `
   --dart-define=ENFORCE_SUBSCRIPTION=true `
-  --dart-define=BAZAAR_PRODUCT_TYPE=subscription `
+  --dart-define=BAZAAR_PRODUCT_TYPE=consumable `
   --dart-define=BAZAAR_RSA_KEY=<RSA_KEY_FROM_PANEL>
 ```
 *(اگر `BAZAAR_RSA_KEY` خالی باشد یا بریج بومی وصل نباشد، `CafeBazaarBillingAdapter` به‌صورت fail-safe خرید را `PurchaseStatus.unavailable` برمی‌گرداند.)*
@@ -146,8 +148,9 @@ flutter build appbundle --release `
 
 ---
 
-## ۶. تصمیم‌های باز برای تأیید مالک/مدیر
-1. نوع محصولات در پیشخان کافه‌بازار: **Subscription** (تمدید خودکار) یا **Consumable** (خرید دوره‌ای ماهانه/سالانه)؟
-2. قیمت نهایی تومانی ۴ SKU و آیا قیمت‌ها باید روی سرور هم ذخیره شوند یا صرفاً از پیشخان کافه‌بازار نمایش داده شوند؟
-3. آیا برای **نسخه‌ی اول کافه‌بازار** فقط `cafebazaar` فعال شود و `myket` / `googleplay` / `appstore` در فاز بعدی بیایند؟
-4. تأیید مجوز تغییر ۴ فایل PR-gated (`server.py`, `pubspec.yaml`, `android/build.gradle`, `AndroidManifest.xml`).
+## ۶. تصمیم‌های مالک (بسته‌شده، Dec 28)
+1. نوع محصول: **Consumable (پیش‌پرداخت)**؛ `CAFEBAZAAR_PRODUCT_TYPE=consumable` در `.env` سرور و `BAZAAR_PRODUCT_TYPE=consumable` در بیلد.
+2. طرح‌ها: ۶ SKU (`anipricealert_{plus|premium}_{quarterly|semiannual|yearly}`)؛ قیمت‌ها فقط در پیشخان کافه‌بازار.
+3. نسخه‌ی اول فقط `cafebazaar`.
+4. تغییرات PR-gated اعمال شده‌اند (روتر در `server.py`، `flutter_poolakey` در `pubspec.yaml`، JitPack، مجوز manifest).
+5. قوانین پلن: تمدید همان tier = افزودن مدت؛ ارتقا = فوری با تأیید کاربر (روزهای باقی‌مانده می‌سوزد)؛ تنزل تا پایان پلن فعال ممنوع (409 `lower_tier_active`).
