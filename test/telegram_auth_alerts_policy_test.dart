@@ -312,7 +312,9 @@ void main() {
       expect((syncListOn?.first as Map?)?['telegram_chat_id'], '11223344');
     });
 
-    testWidgets('TelegramSettingsPage gates alert config when Free & enforced, allows when Plus', (tester) async {
+    testWidgets('TelegramSettingsPage allows Free under TG-FREE1 and gates when disabled remotely', (tester) async {
+      addTearDown(PlanEntitlements.clearRemoteOverrides);
+
       final settingsService = SettingsService(tempDir.path);
       await settingsService.load();
       await settingsService.setSubscriptionTier(SubscriptionTier.free);
@@ -336,11 +338,40 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('telegram_subscription_gate_card')), findsOneWidget);
-      final saveBtn = tester.widget<ElevatedButton>(
+      // TG-FREE1: Free users may configure Telegram (up to 2 alerts).
+      expect(find.byKey(const Key('telegram_subscription_gate_card')), findsNothing);
+      final freeSaveBtn = tester.widget<ElevatedButton>(
         find.byKey(const Key('telegram_save_connect_button')),
       );
-      expect(saveBtn.onPressed, isNull);
+      expect(freeSaveBtn.onPressed, isNotNull);
+
+      // Remote override disabling Free Telegram alerts still triggers the gate card.
+      PlanEntitlements.applyRemoteOverrides(<SubscriptionTier, PlanEntitlements>{
+        SubscriptionTier.free: PlanEntitlements.fromJson(
+          SubscriptionTier.free,
+          const <String, dynamic>{'allow_telegram_alerts': false, 'max_telegram_alerts': 0},
+        ),
+      });
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<SettingsService>.value(value: settingsService),
+            Provider<AuthService>.value(value: auth),
+          ],
+          child: const MaterialApp(
+            home: TelegramSettingsPage(subscriptionEnforceOverride: true),
+          ),
+        ),
+      );
+      // Force rebuild with updated remote override.
+      await settingsService.setSubscriptionTier(SubscriptionTier.free);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('telegram_subscription_gate_card')), findsOneWidget);
+      final gatedSaveBtn = tester.widget<ElevatedButton>(
+        find.byKey(const Key('telegram_save_connect_button')),
+      );
+      expect(gatedSaveBtn.onPressed, isNull);
 
       await settingsService.setSubscriptionTier(
         SubscriptionTier.plus,
