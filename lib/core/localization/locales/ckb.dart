@@ -715,5 +715,11 @@ const Map<String, String> stringsCkb = {
   'sound_test_up_btn': 'تاقیکردنەوەی ئەرێنی',
   'sound_test_down_btn': 'تاقیکردنەوەی نەرێنی',
   'alert_uses_global_sound_hint': 'دەنگی ئالارم لە دەنگی ڕەوتی ئەرێنی و نەرێنی لە ڕێکخستنەکان شوێن دەکەوێت (↑ / ↓).',
+
+  'sub_val_tg_free': 'تا {count} ئاگادارکردنەوە',
+  'sub_cmp_title': 'بەراوردی خێرا',
+  'sub_cmp_alerts': 'ئاگادارکردنەوەی چالاک',
+  'sub_cmp_bourse_queue': 'ڕیزی بۆرسە',
+  'sub_cmp_crypto_speed': 'خێرایی کریپتۆ',
 };
 

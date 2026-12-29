@@ -45,7 +45,8 @@ DEFAULT_PLANS: Dict[str, Dict[str, Any]] = {
         "allow_dual_ringtone": False,
         "allow_tts_voice": False,
         "allow_sos_flash": False,
-        "allow_telegram_alerts": False,
+        "allow_telegram_alerts": True,
+        "max_telegram_alerts": 2,
         "allow_telegram_fcm_fallback": False,
         "allow_event_card_share": True,
         "max_event_reminders": 0,
@@ -71,6 +72,7 @@ DEFAULT_PLANS: Dict[str, Dict[str, Any]] = {
         "allow_tts_voice": False,
         "allow_sos_flash": False,
         "allow_telegram_alerts": True,
+        "max_telegram_alerts": None,  # null = unlimited
         "allow_telegram_fcm_fallback": False,
         "allow_event_card_share": True,
         "max_event_reminders": 3,
@@ -96,6 +98,7 @@ DEFAULT_PLANS: Dict[str, Dict[str, Any]] = {
         "allow_tts_voice": True,
         "allow_sos_flash": True,
         "allow_telegram_alerts": True,
+        "max_telegram_alerts": None,  # null = unlimited
         "allow_telegram_fcm_fallback": True,
         "allow_event_card_share": True,
         "max_event_reminders": None,  # null = unlimited
@@ -175,6 +178,11 @@ def validate_tier_patch(tier: str, patch: Any, base: Dict[str, Any]) -> Dict[str
                 merged[key] = None
             else:
                 merged[key] = _validate_int(f"{tier}.{key}", val, 0, 1000)
+        elif key == "max_telegram_alerts":
+            if val is None:
+                merged[key] = None
+            else:
+                merged[key] = _validate_int(f"{tier}.{key}", val, 0, 500)
         elif key in _BOOL_KEYS:
             if not isinstance(val, bool):
                 raise PlanConfigError("invalid_field", f"{tier}.{key} must be a boolean.")

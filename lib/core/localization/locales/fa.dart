@@ -715,5 +715,11 @@ const Map<String, String> stringsFa = {
   'sound_test_up_btn': 'تست روند مثبت',
   'sound_test_down_btn': 'تست روند منفی',
   'alert_uses_global_sound_hint': 'صدای هشدار تابع تنظیمات کلی روند مثبت و منفی در بخش تنظیمات صدا است (↑ / ↓).',
+
+  'sub_val_tg_free': 'تا {count} آلارم تلگرامی',
+  'sub_cmp_title': 'مقایسه سریع',
+  'sub_cmp_alerts': 'آلارم هم‌زمان',
+  'sub_cmp_bourse_queue': 'هشدار صف بورس',
+  'sub_cmp_crypto_speed': 'سرعت کریپتو',
 };
 

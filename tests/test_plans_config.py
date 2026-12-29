@@ -25,6 +25,10 @@ class TestPlansConfigCore(unittest.TestCase):
         self.assertEqual(cfg["plans"]["plus"]["max_active_alerts"], 25)
         self.assertEqual(cfg["plans"]["premium"]["max_active_alerts"], 50)
         self.assertIsNone(cfg["plans"]["premium"]["max_event_reminders"])
+        self.assertTrue(cfg["plans"]["free"]["allow_telegram_alerts"])
+        self.assertEqual(cfg["plans"]["free"]["max_telegram_alerts"], 2)
+        self.assertIsNone(cfg["plans"]["plus"]["max_telegram_alerts"])
+        self.assertIsNone(cfg["plans"]["premium"]["max_telegram_alerts"])
 
     def test_partial_update_persists_atomically_and_bumps_version(self):
         updated = plans_cfg.update_plans_config(
@@ -82,6 +86,12 @@ class TestPlansConfigCore(unittest.TestCase):
             plans_cfg.update_plans_config({"plus": {"unknown_toggle": True}})
         with self.assertRaises(plans_cfg.PlanConfigError):
             plans_cfg.update_plans_config({"vip_ultra": {"max_active_alerts": 10}})
+        with self.assertRaises(plans_cfg.PlanConfigError):
+            plans_cfg.update_plans_config({"free": {"max_telegram_alerts": -1}})
+        with self.assertRaises(plans_cfg.PlanConfigError):
+            plans_cfg.update_plans_config({"free": {"max_telegram_alerts": True}})
+        with self.assertRaises(plans_cfg.PlanConfigError):
+            plans_cfg.update_plans_config({"free": {"max_telegram_alerts": 501}})
 
 
 try:

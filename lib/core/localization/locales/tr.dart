@@ -715,5 +715,11 @@ const Map<String, String> stringsTr = {
   'sound_test_up_btn': 'Pozitif Test',
   'sound_test_down_btn': 'Negatif Test',
   'alert_uses_global_sound_hint': 'Uyarı sesi Ayarlar\'daki genel trend seslerini takip eder (↑ / ↓).',
+
+  'sub_val_tg_free': 'En fazla {count} uyarı',
+  'sub_cmp_title': 'Hızlı Karşılaştır',
+  'sub_cmp_alerts': 'Aktif Uyarı',
+  'sub_cmp_bourse_queue': 'Borsa Sırası',
+  'sub_cmp_crypto_speed': 'Kripto Hızı',
 };
 

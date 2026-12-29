@@ -362,10 +362,11 @@ class SubscriptionPolicy {
     return const PlanGateDecision.allow();
   }
 
-  /// Checks Telegram alerting and auto-FCM-fallback entitlement.
+  /// Checks Telegram alerting quota and auto-FCM-fallback entitlement.
   static PlanGateDecision checkTelegram({
     required SubscriptionTier tier,
     bool requiresAutoFallback = false,
+    int? currentTelegramAlertCount,
     AuthState? authState,
     bool? enforceOverride,
   }) {
@@ -380,6 +381,16 @@ class SubscriptionPolicy {
       return PlanGateDecision.deny(
         gate: PlanFeatureGate.telegramAlerts,
         requiredTier: SubscriptionTier.plus,
+        requiresLogin: requiresLoginOnDeny,
+      );
+    }
+    if (ent.maxTelegramAlerts != null &&
+        currentTelegramAlertCount != null &&
+        currentTelegramAlertCount >= ent.maxTelegramAlerts!) {
+      return PlanGateDecision.deny(
+        gate: PlanFeatureGate.telegramAlerts,
+        requiredTier: SubscriptionTier.plus,
+        limitValue: ent.maxTelegramAlerts,
         requiresLogin: requiresLoginOnDeny,
       );
     }

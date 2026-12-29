@@ -94,6 +94,24 @@ class TestGoogleAuthAC2a:
         assert body2["created"] is False
         assert body2["session_token"] != body1["session_token"]
 
+        # Single-device login: previous session token must be revoked.
+        r_old = client.get(
+            "/api/account",
+            headers={
+                "X-API-Key": TEST_API_KEY,
+                "Authorization": f"Bearer {body1['session_token']}",
+            },
+        )
+        assert r_old.status_code == 401
+        r_new = client.get(
+            "/api/account",
+            headers={
+                "X-API-Key": TEST_API_KEY,
+                "Authorization": f"Bearer {body2['session_token']}",
+            },
+        )
+        assert r_new.status_code == 200
+
     @pytest.mark.parametrize(
         "bad_claims",
         [

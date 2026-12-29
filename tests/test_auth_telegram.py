@@ -292,3 +292,41 @@ class TestTelegramAuthAC3a:
         assert body["telegram_alerts_enabled"] is False
         assert storage.USER_PROFILES_DB[acct_opt.lower()]["is_connected"] is False
 
+    @pytest.mark.asyncio
+    async def test_second_telegram_login_revokes_previous_session(self):
+        client = _build_client()
+
+        r_start_1 = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        n1, s1 = r_start_1.json()["nonce"], r_start_1.json()["poll_secret"]
+        assert await tg_state.confirm_nonce(n1, 99887766, "single_dev_tg") is True
+        r1 = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": n1, "poll_secret": s1},
+        )
+        assert r1.status_code == 200
+        tok1 = r1.json()["session_token"]
+
+        r_start_2 = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
+        n2, s2 = r_start_2.json()["nonce"], r_start_2.json()["poll_secret"]
+        assert await tg_state.confirm_nonce(n2, 99887766, "single_dev_tg") is True
+        r2 = client.post(
+            "/api/auth/telegram/poll",
+            headers={"X-API-Key": TEST_API_KEY},
+            json={"nonce": n2, "poll_secret": s2},
+        )
+        assert r2.status_code == 200
+        tok2 = r2.json()["session_token"]
+        assert tok2 != tok1
+
+        r_old = client.get(
+            "/api/account",
+            headers={"X-API-Key": TEST_API_KEY, "Authorization": f"Bearer {tok1}"},
+        )
+        assert r_old.status_code == 401
+        r_new = client.get(
+            "/api/account",
+            headers={"X-API-Key": TEST_API_KEY, "Authorization": f"Bearer {tok2}"},
+        )
+        assert r_new.status_code == 200
+

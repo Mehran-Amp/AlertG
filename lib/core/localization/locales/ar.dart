@@ -715,5 +715,11 @@ const Map<String, String> stringsAr = {
   'sound_test_up_btn': 'اختبار تنبيه إيجابي',
   'sound_test_down_btn': 'اختبار تنبيه سلبي',
   'alert_uses_global_sound_hint': 'يتبع صوت التنبيه أصوات الاتجاه الإيجابي والسلبي في الإعدادات (↑ / ↓).',
+
+  'sub_val_tg_free': 'حتى {count} تنبيهات',
+  'sub_cmp_title': 'مقارنة سريعة',
+  'sub_cmp_alerts': 'تنبيهات نشطة',
+  'sub_cmp_bourse_queue': 'طابور البورصة',
+  'sub_cmp_crypto_speed': 'سرعة الكريبتو',
 };
 

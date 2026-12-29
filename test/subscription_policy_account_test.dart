@@ -202,6 +202,7 @@ PlanGateDecision _evaluateGate(
       return SubscriptionPolicy.checkTelegram(
         tier: purchasedTier,
         authState: authState,
+        currentTelegramAlertCount: 2,
         requiresAutoFallback: false,
         enforceOverride: enforceOverride,
       );
@@ -346,10 +347,7 @@ void main() {
               isFalse,
               reason: 'Guest with purchasedTier=$purchasedTier must be denied on $gate',
             );
-            final expectedGate = gate == PlanFeatureGate.telegramFcmFallback
-                ? PlanFeatureGate.telegramAlerts
-                : gate;
-            expect(decision.gate, expectedGate);
+            expect(decision.gate, gate);
             expect(
               decision.requiresLogin,
               isTrue,

@@ -715,5 +715,11 @@ const Map<String, String> stringsEs = {
   'sound_test_up_btn': 'Probar subida',
   'sound_test_down_btn': 'Probar bajada',
   'alert_uses_global_sound_hint': 'El sonido sigue los tonos globales de tendencia en Ajustes (↑ / ↓).',
+
+  'sub_val_tg_free': 'Hasta {count} alertas',
+  'sub_cmp_title': 'Comparativa rápida',
+  'sub_cmp_alerts': 'Alertas activas',
+  'sub_cmp_bourse_queue': 'Cola de bolsa',
+  'sub_cmp_crypto_speed': 'Velocidad cripto',
 };
 

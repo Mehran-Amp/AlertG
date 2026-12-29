@@ -53,8 +53,6 @@ class _ServerStatusButtonState extends State<ServerStatusButton> {
     final candidateUrls = [
       ServerAlertService.baseUrl,
       'https://aisocialfeed.com',
-      'http://5.9.73.43:8000',
-      'http://aisocialfeed.com:8000',
     ].toSet().toList();
 
     for (final testUrlStr in candidateUrls) {

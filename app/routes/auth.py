@@ -286,6 +286,7 @@ async def auth_google(
         email=email,
     )
     clean_fcm = str(req.fcm_token or "").strip() or None
+    await accounts.revoke_all_sessions(acct_id)
     session_token = await accounts.create_session(acct_id, fcm_token=clean_fcm)
     if clean_fcm:
         await rebind_account_alerts(acct_id, clean_fcm)
@@ -471,6 +472,7 @@ async def auth_telegram_poll(
         username=tg_username,
     )
     clean_fcm = str(req.fcm_token or "").strip() or None
+    await accounts.revoke_all_sessions(acct_id)
     session_token = await accounts.create_session(acct_id, fcm_token=clean_fcm)
     if clean_fcm:
         await rebind_account_alerts(acct_id, clean_fcm)

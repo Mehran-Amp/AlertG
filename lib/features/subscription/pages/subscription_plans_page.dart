@@ -525,10 +525,16 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     }
 
     final String telegramLabel;
-    if (!ent.allowTelegramAlerts) {
+    if (!ent.allowTelegramAlerts || ent.maxTelegramAlerts == 0) {
       telegramLabel = AppStrings.get('sub_val_none', lang);
     } else if (ent.allowTelegramFcmFallback) {
       telegramLabel = AppStrings.get('sub_val_tg_premium', lang);
+    } else if (ent.maxTelegramAlerts != null) {
+      telegramLabel = AppStrings.tr(
+        'sub_val_tg_free',
+        lang,
+        {'count': '${ent.maxTelegramAlerts}'},
+      );
     } else {
       telegramLabel = AppStrings.get('sub_val_tg_plus', lang);
     }
@@ -600,7 +606,7 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
         icon: Icons.send_rounded,
         label: AppStrings.get('sub_feat_telegram', lang),
         value: telegramLabel,
-        included: ent.allowTelegramAlerts,
+        included: ent.allowTelegramAlerts && ent.maxTelegramAlerts != 0,
         highlight: ent.allowTelegramFcmFallback,
       ),
       _PlanFeatureSpec(
@@ -707,6 +713,10 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
 
             // 3-tier selector bar (Free / Plus / Premium)
             _buildTierSelectorRow(theme, lang, currentTier),
+            const SizedBox(height: 12),
+
+            // Compact Plus vs Premium quick comparison summary card
+            _buildQuickCompareCard(theme, lang),
             const SizedBox(height: 14),
 
             // Selected tier hero summary card
@@ -948,6 +958,150 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  Widget _buildQuickCompareCard(ThemeData theme, String lang) {
+    final plusEnt = PlanEntitlements.forTier(SubscriptionTier.plus);
+    final premiumEnt = PlanEntitlements.forTier(SubscriptionTier.premium);
+    final plusAccent = _tierAccent(SubscriptionTier.plus, theme);
+    final premiumAccent = _tierAccent(SubscriptionTier.premium, theme);
+
+    String fmtSpeed(int sec) {
+      if (sec >= 60 && sec % 60 == 0) {
+        return '${sec ~/ 60}m';
+      }
+      return '${sec}s';
+    }
+
+    Widget buildBoolCell(bool allowed) {
+      return Icon(
+        allowed ? Icons.check_circle_rounded : Icons.remove_circle_outline_rounded,
+        size: 16,
+        color: allowed
+            ? AppTokens.positive
+            : theme.colorScheme.onSurface.withValues(alpha: 0.35),
+      );
+    }
+
+    Widget buildTextCell(String text, Color color) {
+      return Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      );
+    }
+
+    Widget buildRow({
+      required String label,
+      required Widget plusCell,
+      required Widget premiumCell,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.78),
+                ),
+              ),
+            ),
+            Expanded(flex: 2, child: Center(child: plusCell)),
+            Expanded(flex: 2, child: Center(child: premiumCell)),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      key: const Key('sub_quick_compare_card'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: Text(
+                  AppStrings.get('sub_cmp_title', lang),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  _tierLabel(SubscriptionTier.plus, lang),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: plusAccent,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  _tierLabel(SubscriptionTier.premium, lang),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: premiumAccent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.5)),
+          buildRow(
+            label: AppStrings.get('sub_cmp_alerts', lang),
+            plusCell: buildTextCell('${plusEnt.maxActiveAlerts}', plusAccent),
+            premiumCell: buildTextCell('${premiumEnt.maxActiveAlerts}', premiumAccent),
+          ),
+          buildRow(
+            label: AppStrings.get('sub_cmp_bourse_queue', lang),
+            plusCell: buildBoolCell(plusEnt.allowBourseQueueAlerts),
+            premiumCell: buildBoolCell(premiumEnt.allowBourseQueueAlerts),
+          ),
+          buildRow(
+            label: AppStrings.get('sub_cmp_crypto_speed', lang),
+            plusCell: buildTextCell(fmtSpeed(plusEnt.minCryptoIntervalSeconds), plusAccent),
+            premiumCell: buildTextCell(fmtSpeed(premiumEnt.minCryptoIntervalSeconds), premiumAccent),
+          ),
+        ],
+      ),
     );
   }
 

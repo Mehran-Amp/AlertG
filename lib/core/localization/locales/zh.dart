@@ -715,5 +715,11 @@ const Map<String, String> stringsZh = {
   'sound_test_up_btn': '测试上涨提示',
   'sound_test_down_btn': '测试下跌提示',
   'alert_uses_global_sound_hint': '警报提示音统一遵循设置中的正向/负向趋势提示音 (↑ / ↓)。',
+
+  'sub_val_tg_free': '最多 {count} 个提醒',
+  'sub_cmp_title': '快速对比',
+  'sub_cmp_alerts': '同时活跃提醒',
+  'sub_cmp_bourse_queue': '股市队列提醒',
+  'sub_cmp_crypto_speed': '加密检测速度',
 };
 

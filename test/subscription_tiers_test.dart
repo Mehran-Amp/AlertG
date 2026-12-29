@@ -184,7 +184,9 @@ void main() {
       expect(free.allowDualRingtone, isFalse);
       expect(free.allowTtsVoice, isFalse);
       expect(free.allowSosFlash, isFalse);
-      expect(free.allowTelegramAlerts, isFalse);
+      expect(free.allowTelegramAlerts, isTrue);
+      expect(free.maxTelegramAlerts, 2);
+      expect(free.hasUnlimitedTelegramAlerts, isFalse);
       expect(free.allowTelegramFcmFallback, isFalse);
       expect(free.allowEventCardShare, isTrue);
       expect(free.maxEventReminders, 0);
@@ -212,6 +214,8 @@ void main() {
       expect(plus.allowTtsVoice, isFalse);
       expect(plus.allowSosFlash, isFalse);
       expect(plus.allowTelegramAlerts, isTrue);
+      expect(plus.maxTelegramAlerts, isNull);
+      expect(plus.hasUnlimitedTelegramAlerts, isTrue);
       expect(plus.allowTelegramFcmFallback, isFalse);
       expect(plus.allowEventCardShare, isTrue);
       expect(plus.maxEventReminders, 3);
@@ -235,6 +239,8 @@ void main() {
       expect(premium.allowTtsVoice, isTrue);
       expect(premium.allowSosFlash, isTrue);
       expect(premium.allowTelegramAlerts, isTrue);
+      expect(premium.maxTelegramAlerts, isNull);
+      expect(premium.hasUnlimitedTelegramAlerts, isTrue);
       expect(premium.allowTelegramFcmFallback, isTrue);
       expect(premium.allowEventCardShare, isTrue);
       expect(premium.maxEventReminders, isNull);
@@ -363,10 +369,39 @@ void main() {
       expect(fastBourseFree.allowed, isFalse);
       expect(fastBourseFree.gate, PlanFeatureGate.nonCryptoIntervalTooFast);
 
-      // Telegram, Widget, Reminders, Themes
+      // Telegram (Free allows up to 2 alerts; 3rd requires Plus), Widget, Reminders, Themes
       expect(
-        SubscriptionPolicy.checkTelegram(tier: SubscriptionTier.free, enforceOverride: true).gate,
-        PlanFeatureGate.telegramAlerts,
+        SubscriptionPolicy.checkTelegram(
+          tier: SubscriptionTier.free,
+          currentTelegramAlertCount: 0,
+          enforceOverride: true,
+        ).allowed,
+        isTrue,
+      );
+      expect(
+        SubscriptionPolicy.checkTelegram(
+          tier: SubscriptionTier.free,
+          currentTelegramAlertCount: 1,
+          enforceOverride: true,
+        ).allowed,
+        isTrue,
+      );
+      final freeTgDenied = SubscriptionPolicy.checkTelegram(
+        tier: SubscriptionTier.free,
+        currentTelegramAlertCount: 2,
+        enforceOverride: true,
+      );
+      expect(freeTgDenied.allowed, isFalse);
+      expect(freeTgDenied.gate, PlanFeatureGate.telegramAlerts);
+      expect(freeTgDenied.limitValue, 2);
+      expect(freeTgDenied.requiredTier, SubscriptionTier.plus);
+      expect(
+        SubscriptionPolicy.checkTelegram(
+          tier: SubscriptionTier.plus,
+          currentTelegramAlertCount: 20,
+          enforceOverride: true,
+        ).allowed,
+        isTrue,
       );
       expect(
         SubscriptionPolicy.checkTelegram(
@@ -671,6 +706,7 @@ void main() {
       expect(find.byKey(const Key('sub_tier_tab_free')), findsOneWidget);
       expect(find.byKey(const Key('sub_tier_tab_plus')), findsOneWidget);
       expect(find.byKey(const Key('sub_tier_tab_premium')), findsOneWidget);
+      expect(find.byKey(const Key('sub_quick_compare_card')), findsOneWidget);
       expect(find.textContaining('کافه‌بازار'), findsWidgets);
 
       // Verify 3-segment period toggle (default quarterly) and switch periods

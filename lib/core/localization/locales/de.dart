@@ -715,5 +715,11 @@ const Map<String, String> stringsDe = {
   'sound_test_up_btn': 'Positiv testen',
   'sound_test_down_btn': 'Negativ testen',
   'alert_uses_global_sound_hint': 'Der Alarmton folgt Ihren globalen Trendtönen in den Einstellungen (↑ / ↓).',
+
+  'sub_val_tg_free': 'Bis zu {count} Alarme',
+  'sub_cmp_title': 'Kurzvergleich',
+  'sub_cmp_alerts': 'Aktive Alarme',
+  'sub_cmp_bourse_queue': 'Börsen-Queue',
+  'sub_cmp_crypto_speed': 'Krypto-Tempo',
 };
 

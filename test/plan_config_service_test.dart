@@ -172,7 +172,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('30'), findsOneWidget);
+      expect(find.text('30'), findsWidgets);
       expect(find.textContaining('Up to 30'), findsWidgets);
     });
   });

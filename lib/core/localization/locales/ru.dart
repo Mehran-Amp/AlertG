@@ -715,5 +715,11 @@ const Map<String, String> stringsRu = {
   'sound_test_up_btn': 'Тест роста',
   'sound_test_down_btn': 'Тест падения',
   'alert_uses_global_sound_hint': 'Звук сигнала следует общим звукам тренда в Настройках (↑ / ↓).',
+
+  'sub_val_tg_free': 'До {count} оповещений',
+  'sub_cmp_title': 'Быстрое сравнение',
+  'sub_cmp_alerts': 'Активные оповещения',
+  'sub_cmp_bourse_queue': 'Очередь биржи',
+  'sub_cmp_crypto_speed': 'Скорость крипто',
 };
 

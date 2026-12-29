@@ -226,8 +226,8 @@ void main() {
         tierOverride: SubscriptionTier.free,
         enforceOverride: true,
       );
-      expect(settingsService.settings.telegramChatId, isNull);
-      expect(settingsService.settings.telegramAlertsEnabled, isFalse);
+      expect(settingsService.settings.telegramChatId, '987654321');
+      expect(settingsService.settings.telegramAlertsEnabled, isTrue);
 
       await settingsService.syncTelegramAlertsFromAuth(
         chatId: '987654321',

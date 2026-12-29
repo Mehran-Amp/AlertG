@@ -99,10 +99,10 @@ enum StoreChannel {
 ///
 /// Single source of truth for both UI gating and downgrade auto-pause policy:
 /// - Free:    5 active alerts, all markets, price/percent/absolute/OCO, One-Shot only,
-///            min 5m crypto / 15m non-crypto, standard sound+vibrate, no Telegram,
+///            min 5m crypto / 15m non-crypto, standard sound+vibrate, up to 2 Telegram alerts,
 ///            events view+share (0 reminders), widget locked, 2 base themes.
 /// - Plus:    25 active alerts, all markets, price/percent/absolute/OCO, unlimited recurring,
-///            min 30s crypto / 3m non-crypto, custom & dual ringtones, Telegram alerts,
+///            min 30s crypto / 3m non-crypto, custom & dual ringtones, unlimited Telegram alerts,
 ///            events + up to 3 reminders, live widget, all 10 themes.
 /// - Premium: 50 active alerts, all markets, + Dual-Active channel / Bourse buy-sell queue /
 ///            volume / macro indicators, unlimited recurring + Dual-Active, min 2s crypto /
@@ -136,8 +136,9 @@ class PlanEntitlements {
   final bool allowTtsVoice;
   final bool allowSosFlash;
 
-  // Telegram delivery
+  // Telegram delivery (`maxTelegramAlerts == null` = unlimited)
   final bool allowTelegramAlerts;
+  final int? maxTelegramAlerts;
   final bool allowTelegramFcmFallback;
 
   // Economic calendar & reminders (`null` = unlimited)
@@ -168,6 +169,7 @@ class PlanEntitlements {
     required this.allowTtsVoice,
     required this.allowSosFlash,
     required this.allowTelegramAlerts,
+    this.maxTelegramAlerts,
     required this.allowTelegramFcmFallback,
     required this.allowEventCardShare,
     required this.maxEventReminders,
@@ -204,7 +206,8 @@ class PlanEntitlements {
     allowDualRingtone: false,
     allowTtsVoice: false,
     allowSosFlash: false,
-    allowTelegramAlerts: false,
+    allowTelegramAlerts: true,
+    maxTelegramAlerts: 2,
     allowTelegramFcmFallback: false,
     allowEventCardShare: true,
     maxEventReminders: 0,
@@ -232,6 +235,7 @@ class PlanEntitlements {
     allowTtsVoice: false,
     allowSosFlash: false,
     allowTelegramAlerts: true,
+    maxTelegramAlerts: null,
     allowTelegramFcmFallback: false,
     allowEventCardShare: true,
     maxEventReminders: 3,
@@ -259,6 +263,7 @@ class PlanEntitlements {
     allowTtsVoice: true,
     allowSosFlash: true,
     allowTelegramAlerts: true,
+    maxTelegramAlerts: null,
     allowTelegramFcmFallback: true,
     allowEventCardShare: true,
     maxEventReminders: null, // Unlimited
@@ -333,6 +338,16 @@ class PlanEntitlements {
       }
     }
 
+    int? tgLimit = base.maxTelegramAlerts;
+    if (json.containsKey('max_telegram_alerts')) {
+      final rawTgLimit = json['max_telegram_alerts'];
+      if (rawTgLimit == null) {
+        tgLimit = null;
+      } else if (rawTgLimit is int && rawTgLimit >= 0 && rawTgLimit <= 500) {
+        tgLimit = rawTgLimit;
+      }
+    }
+
     return PlanEntitlements(
       tier: tier,
       maxActiveAlerts: _parseClampedInt(json['max_active_alerts'], base.maxActiveAlerts, 1, 500),
@@ -363,6 +378,7 @@ class PlanEntitlements {
       allowTtsVoice: _parseBool(json['allow_tts_voice'], base.allowTtsVoice),
       allowSosFlash: _parseBool(json['allow_sos_flash'], base.allowSosFlash),
       allowTelegramAlerts: _parseBool(json['allow_telegram_alerts'], base.allowTelegramAlerts),
+      maxTelegramAlerts: tgLimit,
       allowTelegramFcmFallback: _parseBool(
         json['allow_telegram_fcm_fallback'],
         base.allowTelegramFcmFallback,
@@ -393,6 +409,7 @@ class PlanEntitlements {
         'allow_tts_voice': allowTtsVoice,
         'allow_sos_flash': allowSosFlash,
         'allow_telegram_alerts': allowTelegramAlerts,
+        'max_telegram_alerts': maxTelegramAlerts,
         'allow_telegram_fcm_fallback': allowTelegramFcmFallback,
         'allow_event_card_share': allowEventCardShare,
         'max_event_reminders': maxEventReminders,
@@ -403,6 +420,8 @@ class PlanEntitlements {
   bool allowsTheme(AppThemePalette palette) => allowedThemePalettes.contains(palette);
 
   bool get hasUnlimitedEventReminders => maxEventReminders == null;
+
+  bool get hasUnlimitedTelegramAlerts => allowTelegramAlerts && maxTelegramAlerts == null;
 }
 
 /// Point-in-time subscription state snapshot (store-agnostic).

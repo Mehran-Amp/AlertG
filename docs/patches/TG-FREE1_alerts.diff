@@ -1,0 +1,52 @@
+--- a/app/routes/alerts.py
++++ b/app/routes/alerts.py
+@@ -154,6 +154,25 @@
+     data["server_now_utc"] = server_now_utc
+     return AlertPublic(**data)
+ 
++def _max_telegram_alerts_for_user(user_id: str) -> Optional[int]:
++    """Returns per-user active Telegram alert limit (None = unlimited, 0 = disabled)."""
++    try:
++        from app.billing_cafebazaar import get_entitlement
++        from app.plans_config import get_plans_config
++
++        clean_uid = (user_id or "user_default").strip()
++        tier = "free" if clean_uid.lower() == "user_default" else str(get_entitlement(clean_uid).get("tier") or "free").lower()
++        plan = (get_plans_config().get("plans") or {}).get(tier) or {}
++        if not plan.get("allow_telegram_alerts", True):
++            return 0
++        raw_limit = plan.get("max_telegram_alerts")
++        if raw_limit is None:
++            return None
++        return max(0, int(raw_limit))
++    except Exception:
++        return None
++
++
+ @router.post("/api/alerts", response_model=AlertPublic, dependencies=API_DEP)
+ @router.post("/alerts", response_model=AlertPublic, dependencies=API_DEP)
+ async def create_alert(
+@@ -222,6 +241,23 @@
+     rule_id = (alert_in.id or str(uuid.uuid4()))[:128]
+     auth_enforced = bool(getattr(config, "AUTH_ENFORCE", True))
+     async with _db_lock:
++        if alert_in.telegram_chat_id:
++            tg_limit = _max_telegram_alerts_for_user(alert_in.user_id)
++            if tg_limit is not None:
++                owner_lower = alert_in.user_id.strip().lower()
++                active_tg_count = sum(
++                    1
++                    for a in storage.ALERTS_DB
++                    if a.id != rule_id
++                    and getattr(a, "is_active", True)
++                    and (getattr(a, "user_id", "") or "").strip().lower() == owner_lower
++                    and bool((getattr(a, "telegram_chat_id", None) or "").strip())
++                )
++                if active_tg_count >= tg_limit:
++                    raise HTTPException(
++                        status_code=403,
++                        detail={"status": "telegram_alert_limit", "limit": tg_limit},
++                    )
+         existing = next((a for a in storage.ALERTS_DB if a.id == rule_id), None)
+         if existing:
+             if auth_enforced:
