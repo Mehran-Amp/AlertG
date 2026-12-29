@@ -94,7 +94,7 @@ class TestGoogleAuthAC2a:
         assert body2["created"] is False
         assert body2["session_token"] != body1["session_token"]
 
-        # Single-device login: previous session token must be revoked.
+        # REL14c: new sign-in must NOT revoke the previous session token.
         r_old = client.get(
             "/api/account",
             headers={
@@ -102,7 +102,7 @@ class TestGoogleAuthAC2a:
                 "Authorization": f"Bearer {body1['session_token']}",
             },
         )
-        assert r_old.status_code == 401
+        assert r_old.status_code == 200
         r_new = client.get(
             "/api/account",
             headers={

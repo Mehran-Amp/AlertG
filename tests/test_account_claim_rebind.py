@@ -218,7 +218,7 @@ class TestClaimAndRebindAC4b:
         assert storage_transfer.is_token_transferred(FCM_A) is True
         assert storage_transfer.is_token_transferred(FCM_B) is False
 
-        # Old Phone A's session is revoked by single-device login enforcement -> 401
+        # Old Phone A syncing (even with session) hits 409 {"status": "transferred"}
         r_old_sync = client.post(
             "/api/alerts/sync",
             headers={"X-API-Key": TEST_API_KEY, "Authorization": f"Bearer {tok_sess_a}"},
@@ -229,22 +229,8 @@ class TestClaimAndRebindAC4b:
                 "alerts": [],
             },
         )
-        assert r_old_sync.status_code == 401
-        assert r_old_sync.json()["detail"]["status"] == "session_invalid"
-
-        # Unauthenticated sync referencing transferred FCM_A still hits 409 {"status": "transferred"}
-        r_guest_old_fcm = client.post(
-            "/api/alerts/sync",
-            headers={"X-API-Key": TEST_API_KEY},
-            json={
-                "user_id": "user_default",
-                "fcm_token": FCM_A,
-                "sync_mode": "mirror",
-                "alerts": [],
-            },
-        )
-        assert r_guest_old_fcm.status_code == 409
-        assert r_guest_old_fcm.json()["status"] == "transferred"
+        assert r_old_sync.status_code == 409
+        assert r_old_sync.json()["status"] == "transferred"
 
         # 3. User logs BACK in on Phone A -> alerts rebound back to FCM_A and FCM_A unblocked!
         token_updates.clear()

@@ -293,7 +293,7 @@ class TestTelegramAuthAC3a:
         assert storage.USER_PROFILES_DB[acct_opt.lower()]["is_connected"] is False
 
     @pytest.mark.asyncio
-    async def test_second_telegram_login_revokes_previous_session(self):
+    async def test_second_telegram_login_keeps_previous_session_valid(self):
         client = _build_client()
 
         r_start_1 = client.post("/api/auth/telegram/start", headers={"X-API-Key": TEST_API_KEY})
@@ -319,11 +319,12 @@ class TestTelegramAuthAC3a:
         tok2 = r2.json()["session_token"]
         assert tok2 != tok1
 
+        # REL14c: new Telegram sign-in must NOT revoke the previous session token.
         r_old = client.get(
             "/api/account",
             headers={"X-API-Key": TEST_API_KEY, "Authorization": f"Bearer {tok1}"},
         )
-        assert r_old.status_code == 401
+        assert r_old.status_code == 200
         r_new = client.get(
             "/api/account",
             headers={"X-API-Key": TEST_API_KEY, "Authorization": f"Bearer {tok2}"},
