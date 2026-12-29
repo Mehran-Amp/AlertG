@@ -1,6 +1,6 @@
 --- a/app/engine/checker.py
 +++ b/app/engine/checker.py
-@@ -197,6 +197,56 @@
+@@ -197,6 +197,60 @@
              break
      return None
  
@@ -8,7 +8,8 @@
 +    """Returns effective Telegram chat_id respecting plan max_telegram_alerts quota.
 +
 +    Includes the currently firing alert even when One-Shot logic just flipped
-+    `alert.is_active` to `False` earlier in the trigger handler.
++    `alert.is_active` to `False` earlier in the trigger handler, or when a
++    caller invokes `evaluate_ready_alerts` with alerts outside `ALERTS_DB`.
 +    """
 +    effective_chat_id = (getattr(alert, "telegram_chat_id", None) or "").strip()
 +    if not effective_chat_id:
@@ -32,22 +33,25 @@
 +            return ""
 +        owner_lower = raw_uid.lower()
 +        cur_id = str(getattr(alert, "id", "") or "")
++        candidates = [
++            a
++            for a in ALERTS_DB
++            if (
++                a is alert
++                or (cur_id and str(getattr(a, "id", "") or "") == cur_id)
++                or getattr(a, "is_active", True)
++            )
++            and (getattr(a, "user_id", None) or "").strip().lower() == owner_lower
++            and bool((getattr(a, "telegram_chat_id", None) or "").strip() or (user_prof.get("telegram_chat_id") or "").strip())
++        ]
++        if not any(a is alert or (cur_id and str(getattr(a, "id", "") or "") == cur_id) for a in candidates):
++            candidates.append(alert)
 +        eligible = sorted(
-+            [
-+                a
-+                for a in ALERTS_DB
-+                if (
-+                    a is alert
-+                    or (cur_id and str(getattr(a, "id", "") or "") == cur_id)
-+                    or getattr(a, "is_active", True)
-+                )
-+                and (getattr(a, "user_id", None) or "").strip().lower() == owner_lower
-+                and bool((getattr(a, "telegram_chat_id", None) or "").strip() or (user_prof.get("telegram_chat_id") or "").strip())
-+            ],
++            candidates,
 +            key=lambda a: (str(getattr(a, "created_at", "") or ""), str(getattr(a, "id", "") or "")),
 +        )
-+        allowed_ids = {str(getattr(a, "id", "") or "") for a in eligible[:limit]}
-+        if cur_id not in allowed_ids:
++        allowed_objs = eligible[:limit]
++        if not any(a is alert or (cur_id and str(getattr(a, "id", "") or "") == cur_id) for a in allowed_objs):
 +            return ""
 +    except Exception:
 +        return effective_chat_id
@@ -57,7 +61,7 @@
  async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: float, job_label: str = "Alert Job") -> None:
      if not ready_alerts:
          return
-@@ -424,9 +474,7 @@
+@@ -424,9 +478,7 @@
  
              # Compute the effective Telegram chat id & language once before formatting push + Telegram.
              user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
@@ -68,7 +72,7 @@
              from app.i18n import resolve_user_lang, t as i18n_t
              user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
  
-@@ -920,9 +968,7 @@
+@@ -920,9 +972,7 @@
  
              # Compute the effective Telegram chat id once, before both the
              # FCM enqueue (for ack-failure fallback) and the Telegram send.
