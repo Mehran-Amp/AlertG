@@ -197,6 +197,60 @@ async def get_cached_price(client: httpx.AsyncClient, exchange: str, symbol: str
             break
     return None
 
+def _resolve_telegram_chat_id_for_alert(alert, user_prof: dict) -> str:
+    """Returns effective Telegram chat_id respecting plan max_telegram_alerts quota.
+
+    Includes the currently firing alert even when One-Shot logic just flipped
+    `alert.is_active` to `False` earlier in the trigger handler, or when a
+    caller invokes `evaluate_ready_alerts` with alerts outside `ALERTS_DB`.
+    """
+    effective_chat_id = (getattr(alert, "telegram_chat_id", None) or "").strip()
+    if not effective_chat_id:
+        effective_chat_id = (user_prof.get("telegram_chat_id") or "").strip()
+    if not effective_chat_id:
+        return ""
+    try:
+        from app.billing_cafebazaar import get_entitlement
+        from app.plans_config import get_plans_config
+
+        raw_uid = (getattr(alert, "user_id", None) or "user_default").strip()
+        tier = "free" if raw_uid.lower() == "user_default" else str(get_entitlement(raw_uid).get("tier") or "free").lower()
+        plan = (get_plans_config().get("plans") or {}).get(tier) or {}
+        if not plan.get("allow_telegram_alerts", True):
+            return ""
+        raw_limit = plan.get("max_telegram_alerts")
+        if raw_limit is None:
+            return effective_chat_id
+        limit = max(0, int(raw_limit))
+        if limit == 0:
+            return ""
+        owner_lower = raw_uid.lower()
+        cur_id = str(getattr(alert, "id", "") or "")
+        candidates = [
+            a
+            for a in ALERTS_DB
+            if (
+                a is alert
+                or (cur_id and str(getattr(a, "id", "") or "") == cur_id)
+                or getattr(a, "is_active", True)
+            )
+            and (getattr(a, "user_id", None) or "").strip().lower() == owner_lower
+            and bool((getattr(a, "telegram_chat_id", None) or "").strip() or (user_prof.get("telegram_chat_id") or "").strip())
+        ]
+        if not any(a is alert or (cur_id and str(getattr(a, "id", "") or "") == cur_id) for a in candidates):
+            candidates.append(alert)
+        eligible = sorted(
+            candidates,
+            key=lambda a: (str(getattr(a, "created_at", "") or ""), str(getattr(a, "id", "") or "")),
+        )
+        allowed_objs = eligible[:limit]
+        if not any(a is alert or (cur_id and str(getattr(a, "id", "") or "") == cur_id) for a in allowed_objs):
+            return ""
+    except Exception:
+        return effective_chat_id
+    return effective_chat_id
+
+
 async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: float, job_label: str = "Alert Job") -> None:
     if not ready_alerts:
         return
@@ -424,9 +478,7 @@ async def evaluate_ready_alerts(client, ready_alerts: List[Any], current_time: f
 
             # Compute the effective Telegram chat id & language once before formatting push + Telegram.
             user_prof = USER_PROFILES_DB.get(alert.user_id.lower(), {})
-            effective_chat_id = (alert.telegram_chat_id or "").strip()
-            if not effective_chat_id:
-                effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
+            effective_chat_id = _resolve_telegram_chat_id_for_alert(alert, user_prof)
             from app.i18n import resolve_user_lang, t as i18n_t
             user_lang = resolve_user_lang(alert=alert, user_profile=user_prof, default="en")
 
@@ -920,9 +972,7 @@ async def check_macro_alerts_job():
 
             # Compute the effective Telegram chat id once, before both the
             # FCM enqueue (for ack-failure fallback) and the Telegram send.
-            effective_chat_id = (alert.telegram_chat_id or "").strip()
-            if not effective_chat_id:
-                effective_chat_id = (user_prof.get('telegram_chat_id') or "").strip()
+            effective_chat_id = _resolve_telegram_chat_id_for_alert(alert, user_prof)
 
             # 1. FCM Push
             macro_payload = {
