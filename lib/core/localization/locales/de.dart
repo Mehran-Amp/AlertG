@@ -691,7 +691,7 @@ const Map<String, String> stringsDe = {
   'nh_battery_guide_subtitle': 'Bei eingeschränktem Akku können Warnungen verspätet eintreffen.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: Autostart aktivieren, dann Energiesparen auf «No restrictions» stellen.',
   'nh_battery_guide_oppo': 'OPPO / Realme: «Auto-launch» und «Allow background activity» aktivieren und Akkulimit entfernen.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): App zu «Never sleeping apps» hinzufügen und Akku auf «Unrestricted» stellen.',
+  'nh_battery_guide_samsung': 'Samsung (One UI): Unter App-Info → Akku «Unrestricted» wählen. Danach blendet Samsung die App in «Never auto sleeping apps» aus, da sie bereits ausgeschlossen ist.',
   'nh_battery_guide_generic': 'Autostart / Hintergrundaktivität aktivieren und Akkuoptimierung auf «No restrictions» stellen.',
   'nh_battery_open_btn': 'Akkueinstellungen',
   'nh_autostart_open_btn': 'Autostart-Einstellungen',

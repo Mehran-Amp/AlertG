@@ -155,10 +155,12 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage>
     final isFa = lang == 'fa' || lang == 'ar' || lang == 'ckb';
     final theme = Theme.of(context);
 
+    final bool oemStepSatisfied =
+        _autostartVisited || (_batteryExempt && _oemGuide.batteryExemptCoversNeverSleep);
     final int totalCritical = _oemGuide.needsOemBackgroundStep ? 3 : 2;
     final int doneCount = (_notifGranted ? 1 : 0) +
         (_batteryExempt ? 1 : 0) +
-        (_oemGuide.needsOemBackgroundStep && _autostartVisited ? 1 : 0);
+        (_oemGuide.needsOemBackgroundStep && oemStepSatisfied ? 1 : 0);
     final bool coreReady = _notifGranted && _batteryExempt;
     final double progress = (doneCount / totalCritical).clamp(0.0, 1.0);
 
@@ -328,12 +330,17 @@ class _ReliabilitySettingsPageState extends State<ReliabilitySettingsPage>
               stepNum: isFa ? '۳' : '3',
               icon: Icons.power_settings_new_rounded,
               title: _oemGuide.autostartTitle(isFa: isFa),
-              description: _oemGuide.autostartInstruction(isFa: isFa),
-              isDone: _autostartVisited,
+              description: _oemGuide.autostartInstruction(
+                isFa: isFa,
+                batteryExempt: _batteryExempt,
+              ),
+              isDone: oemStepSatisfied,
               statusText: _autostartVisited
                   ? (isFa ? 'بررسی شد' : 'Opened')
-                  : _oemGuide.brandDisplayName(isFa: isFa),
-              isStatusNeutral: !_autostartVisited,
+                  : (oemStepSatisfied
+                      ? (isFa ? 'پوشش داده شده' : 'Covered')
+                      : _oemGuide.brandDisplayName(isFa: isFa)),
+              isStatusNeutral: !oemStepSatisfied,
               buttonLabel: _oemGuide.autostartButtonLabel(isFa: isFa),
               onTap: _openOemAutostart,
             ),

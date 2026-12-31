@@ -97,6 +97,11 @@ class OemDeviceGuide {
       family == OemFamily.vivo ||
       family == OemFamily.oneplus;
 
+  /// On Samsung One UI, granting "Unrestricted" battery usage automatically
+  /// hides the app from the "Never auto sleeping apps" picker because it is
+  /// already excluded from sleeping.
+  bool get batteryExemptCoversNeverSleep => family == OemFamily.samsung;
+
   /// Clean human-readable device name (e.g., "Samsung SM-S928B" or "Xiaomi Redmi Note 13").
   String deviceLabel({required bool isFa}) {
     final brandName = brandDisplayName(isFa: isFa);
@@ -167,12 +172,17 @@ class OemDeviceGuide {
   }
 
   /// Exact 1-2 line instruction telling the user what to tap on the opened screen.
-  String autostartInstruction({required bool isFa}) {
+  String autostartInstruction({required bool isFa, bool batteryExempt = false}) {
     switch (family) {
       case OemFamily.samsung:
+        if (batteryExempt) {
+          return isFa
+              ? 'چون مصرف باتری روی «بدون محدودیت (Unrestricted)» است، سامسونگ عمداً نام ANI PriceAlert را در لیست «برنامه‌هایی که هرگز به خواب نمی‌روند» نشان نمی‌دهد. این مرحله انجام شده است.'
+              : 'Because battery is already set to "Unrestricted", Samsung hides ANI PriceAlert from "Never auto sleeping apps". No extra step is needed.';
+        }
         return isFa
-            ? 'در صفحه بازشده، وارد «برنامه‌هایی که هرگز به خواب نمی‌روند» (یا شروع خودکار) شوید و ANI PriceAlert را اضافه کنید.'
-            : 'Open "Never sleeping apps" (or Auto-run list) and add ANI PriceAlert so One UI never puts it to sleep.';
+            ? 'اگر صفحه کلی باتری باز شد، وارد Background usage limits ← Never auto sleeping apps شوید و ANI PriceAlert را اضافه کنید. اگر نام اپ در لیست نیست، در اطلاعات برنامه ← باتری گزینه Unrestricted را بزنید.'
+            : 'If the Battery screen opens, go to Background usage limits → Never auto sleeping apps and add ANI PriceAlert. If it is missing from that list, set App info → Battery → Unrestricted instead.';
       case OemFamily.xiaomi:
         return isFa
             ? 'در لیست شروع خودکار (Autostart) که باز می‌شود، کلید ANI PriceAlert را روشن کنید.'
@@ -216,8 +226,8 @@ class OemDeviceGuide {
     switch (family) {
       case OemFamily.samsung:
         return isFa
-            ? 'با یک کلیک، مصرف باتری را روی «بدون محدودیت (Unrestricted)» قرار دهید تا در حالت قفل صفحه قطع نشود.'
-            : 'Tap once to grant unrestricted battery so Samsung Doze never pauses live alerts.';
+            ? 'مصرف باتری را روی «بدون محدودیت (Unrestricted)» بگذارید. در سامسونگ این گزینه از لیست خواب پس‌زمینه هم کامل‌تر است.'
+            : 'Set Battery to "Unrestricted". On Samsung One UI, this automatically keeps the app out of sleeping apps.';
       case OemFamily.xiaomi:
         return isFa
             ? 'معافیت باتری را تایید کنید (در MIUI گزینه «بدون محدودیت / No restrictions» را انتخاب نمایید).'

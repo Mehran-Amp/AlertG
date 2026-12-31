@@ -691,7 +691,7 @@ const Map<String, String> stringsFa = {
   'nh_battery_guide_subtitle': 'چون بهینه‌سازی باتری محدود است، اعلان‌ها ممکن است با تاخیر برسند.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: وارد Autostart شوید و اپ را روشن کنید؛ سپس در Battery saver گزینه‌ی «No restrictions» را بزنید.',
   'nh_battery_guide_oppo': 'OPPO / Realme: در تنظیمات برنامه، «Auto-launch» و «Allow background activity» را فعال کنید و محدودیت باتری را بردارید.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): اپ را به «Never sleeping apps» اضافه کنید و مصرف باتری را روی «Unrestricted» بگذارید.',
+  'nh_battery_guide_samsung': 'Samsung (One UI): در اطلاعات برنامه ← باتری گزینه «Unrestricted» را انتخاب کنید. در این حالت، سامسونگ اپ را از لیست «Never auto sleeping apps» مخفی می‌کند و نیازی به افزودن نیست.',
   'nh_battery_guide_generic': 'شروع خودکار (Autostart / اجرای پس‌زمینه) را فعال کنید و بهینه‌سازی باتری را روی «بدون محدودیت (No restrictions)» بگذارید.',
   'nh_battery_open_btn': 'تنظیمات باتری',
   'nh_autostart_open_btn': 'تنظیمات شروع خودکار',

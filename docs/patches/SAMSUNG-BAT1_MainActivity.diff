@@ -1,0 +1,16 @@
+--- a/android/app/src/main/kotlin/com/faridamp/anipricealert/MainActivity.kt
++++ b/android/app/src/main/kotlin/com/faridamp/anipricealert/MainActivity.kt
+@@ -519,12 +519,6 @@
+                 Intent().setComponent(ComponentName("com.samsung.android.sm_cn", "com.samsung.android.sm.ui.ram.AutoRunActivity")),
+                 // Samsung One UI 4/5/6/7 Background usage limits / Sleeping & Never sleeping apps
+                 Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.usage.UnusedAppActivity")),
+-                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.AppSleepListActivity")),
+-                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+-                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+-                Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+-                Intent().setComponent(ComponentName("com.samsung.android.sm_cn", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+-                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.dashboard.SmartManagerDashBoardActivity")),
+-                Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.app.dashboard.SmartManagerDashBoardActivity"))
++                Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.AppSleepListActivity"))
+             )
+             "xiaomi" -> listOf(

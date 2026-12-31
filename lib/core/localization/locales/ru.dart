@@ -691,7 +691,7 @@ const Map<String, String> stringsRu = {
   'nh_battery_guide_subtitle': 'Из-за ограничения батареи уведомления могут приходить с задержкой.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: включите Autostart, затем выберите «No restrictions» в режиме батареи.',
   'nh_battery_guide_oppo': 'OPPO / Realme: включите «Auto-launch» и «Allow background activity» и снимите ограничение батареи.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): добавьте приложение в «Never sleeping apps» и выберите «Unrestricted».',
+  'nh_battery_guide_samsung': 'Samsung (One UI): в «О приложении → Батарея» выберите «Unrestricted». После этого Samsung скрывает приложение из «Never auto sleeping apps», так как оно уже исключено.',
   'nh_battery_guide_generic': 'Включите Autostart / фоновую работу и выберите «No restrictions» для батареи.',
   'nh_battery_open_btn': 'Настройки батареи',
   'nh_autostart_open_btn': 'Настройки Autostart',

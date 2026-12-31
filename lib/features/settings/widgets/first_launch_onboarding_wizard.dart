@@ -165,7 +165,11 @@ class _FirstLaunchOnboardingWizardState
         await _requestBattery();
       }
       if (!mounted) return;
-      if (_notifGranted && _batteryExempt && _oemGuide.needsOemBackgroundStep && !_oemVisited) {
+      if (_notifGranted &&
+          _batteryExempt &&
+          _oemGuide.needsOemBackgroundStep &&
+          !_oemGuide.batteryExemptCoversNeverSleep &&
+          !_oemVisited) {
         await _openOemAutostart();
       }
     } finally {
@@ -469,12 +473,14 @@ class _FirstLaunchOnboardingWizardState
   // -------------------------------------------------------------
   Widget _buildOptimizationStep(BuildContext context, ThemeData theme) {
     final showOemStep = _oemGuide.needsOemBackgroundStep;
+    final bool oemStepSatisfied =
+        _oemVisited || (_batteryExempt && _oemGuide.batteryExemptCoversNeverSleep);
     final int totalSteps = showOemStep ? 3 : 2;
     final int completedSteps = (_notifGranted ? 1 : 0) +
         (_batteryExempt ? 1 : 0) +
-        (showOemStep && _oemVisited ? 1 : 0);
+        (showOemStep && oemStepSatisfied ? 1 : 0);
     final bool allCoreDone = _notifGranted && _batteryExempt;
-    final bool allDone = allCoreDone && (!showOemStep || _oemVisited);
+    final bool allDone = allCoreDone && (!showOemStep || oemStepSatisfied);
     final double progress = (completedSteps / totalSteps).clamp(0.0, 1.0);
 
     return Padding(
@@ -603,11 +609,16 @@ class _FirstLaunchOnboardingWizardState
                       title: _isFa
                           ? '۳. ${_oemGuide.autostartTitle(isFa: true)}'
                           : '3. ${_oemGuide.autostartTitle(isFa: false)}',
-                      subtitle: _oemGuide.autostartInstruction(isFa: _isFa),
-                      isDone: _oemVisited,
+                      subtitle: _oemGuide.autostartInstruction(
+                        isFa: _isFa,
+                        batteryExempt: _batteryExempt,
+                      ),
+                      isDone: oemStepSatisfied,
                       actionLabel: _oemVisited
                           ? (_isFa ? 'باز شد' : 'Opened')
-                          : (_isFa ? 'باز کردن' : 'Open'),
+                          : (oemStepSatisfied
+                              ? (_isFa ? 'آماده' : 'Covered')
+                              : (_isFa ? 'باز کردن' : 'Open')),
                       onTap: _openOemAutostart,
                     ),
                   ],

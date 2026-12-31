@@ -691,7 +691,7 @@ const Map<String, String> stringsTr = {
   'nh_battery_guide_subtitle': 'Pil optimizasyonu kısıtlı olduğu için bildirimler gecikebilir.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: Autostart iznini açın, ardından Pil tasarrufunu «No restrictions» yapın.',
   'nh_battery_guide_oppo': 'OPPO / Realme: «Auto-launch» ve «Allow background activity» izinlerini açıp pil kısıtlamasını kaldırın.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): Uygulamayı «Never sleeping apps» listesine ekleyin ve pili «Unrestricted» yapın.',
+  'nh_battery_guide_samsung': 'Samsung (One UI): Uygulama bilgileri → Pil bölümünden «Unrestricted» seçin. Bu durumda Samsung uygulamayı «Never auto sleeping apps» listesinden gizler; ek adım gerekmez.',
   'nh_battery_guide_generic': 'Otomatik başlatmayı (Autostart) açın ve pil optimizasyonunu «No restrictions» yapın.',
   'nh_battery_open_btn': 'Pil ayarları',
   'nh_autostart_open_btn': 'Autostart ayarları',

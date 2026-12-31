@@ -691,7 +691,7 @@ const Map<String, String> stringsEs = {
   'nh_battery_guide_subtitle': 'Con la batería restringida, las alertas pueden llegar con retraso.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: activa Autostart y luego pon Ahorro de batería en «No restrictions».',
   'nh_battery_guide_oppo': 'OPPO / Realme: activa «Auto-launch» y «Allow background activity», y quita la restricción de batería.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): añade la app a «Never sleeping apps» y pon la batería en «Unrestricted».',
+  'nh_battery_guide_samsung': 'Samsung (One UI): en Información de la app → Batería elige «Unrestricted». Así Samsung la oculta de «Never auto sleeping apps» porque ya está excluida.',
   'nh_battery_guide_generic': 'Activa Autostart / actividad en segundo plano y pon la batería en «No restrictions».',
   'nh_battery_open_btn': 'Ajustes de batería',
   'nh_autostart_open_btn': 'Ajustes de Autostart',

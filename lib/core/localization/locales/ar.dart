@@ -691,7 +691,7 @@ const Map<String, String> stringsAr = {
   'nh_battery_guide_subtitle': 'بسبب تقييد البطارية، قد تصل التنبيهات متأخرة.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: فعّل Autostart للتطبيق، ثم اضبط موفر البطارية على «No restrictions».',
   'nh_battery_guide_oppo': 'OPPO / Realme: فعّل «Auto-launch» و«Allow background activity»، وأزل قيود البطارية.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): أضف التطبيق إلى «Never sleeping apps» واضبط البطارية على «Unrestricted».',
+  'nh_battery_guide_samsung': 'Samsung (One UI): اضبط البطارية في معلومات التطبيق ← البطارية على «Unrestricted». عندها يُخفي سامسونج التطبيق من «Never auto sleeping apps» لأنه مستثنى بالفعل.',
   'nh_battery_guide_generic': 'فعّل التشغيل التلقائي (Autostart) واضبط تحسين البطارية على «No restrictions».',
   'nh_battery_open_btn': 'إعدادات البطارية',
   'nh_autostart_open_btn': 'إعدادات التشغيل التلقائي',

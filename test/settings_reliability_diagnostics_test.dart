@@ -78,11 +78,16 @@ void main() {
 
       expect(guide.family, OemFamily.samsung);
       expect(guide.needsOemBackgroundStep, isTrue);
+      expect(guide.batteryExemptCoversNeverSleep, isTrue);
       expect(guide.deviceLabel(isFa: true), contains('سامسونگ'));
       expect(guide.deviceLabel(isFa: true), contains('SM-S928B'));
       expect(guide.autostartTitle(isFa: true), contains('سامسونگ'));
       expect(guide.autostartButtonLabel(isFa: true), contains('سامسونگ'));
       expect(guide.autostartInstruction(isFa: true), contains('خواب'));
+      expect(guide.autostartInstruction(isFa: true), contains('Unrestricted'));
+      expect(guide.autostartInstruction(isFa: true), contains('Background usage limits'));
+      expect(guide.autostartInstruction(isFa: true, batteryExempt: true), contains('انجام شده'));
+      expect(guide.autostartInstruction(isFa: false, batteryExempt: true), contains('Unrestricted'));
     });
 
     test('detects Xiaomi / POCO and enables recent-apps lock tip', () {

@@ -691,7 +691,7 @@ const Map<String, String> stringsZh = {
   'nh_battery_guide_subtitle': '由于电池优化受限，提醒可能会延迟到达。',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO：开启自启动 (Autostart)，并将省电策略设为“No restrictions”。',
   'nh_battery_guide_oppo': 'OPPO / Realme：开启“Auto-launch”和“Allow background activity”，并取消电池限制。',
-  'nh_battery_guide_samsung': 'Samsung (One UI)：将应用加入“Never sleeping apps”，并将电池设为“Unrestricted”。',
+  'nh_battery_guide_samsung': 'Samsung (One UI)：在“应用信息 → 电池”中选择“Unrestricted”。设置后，三星会将该应用从“Never auto sleeping apps”列表中隐藏，无需再添加。',
   'nh_battery_guide_generic': '开启自启动/后台运行，并将电池优化设为“No restrictions”。',
   'nh_battery_open_btn': '电池设置',
   'nh_autostart_open_btn': '自启动设置',

@@ -691,7 +691,7 @@ const Map<String, String> stringsEn = {
   'nh_battery_guide_subtitle': 'Because battery optimization is restricted, alerts may arrive late.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: enable Autostart for this app, then set Battery saver to "No restrictions".',
   'nh_battery_guide_oppo': 'OPPO / Realme: enable "Auto-launch" and "Allow background activity", and remove battery restrictions.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): add this app to "Never sleeping apps" and set Battery usage to "Unrestricted".',
+  'nh_battery_guide_samsung': 'Samsung (One UI): set App info → Battery to "Unrestricted". Once set, Samsung hides the app from "Never auto sleeping apps" because it is already excluded.',
   'nh_battery_guide_generic': 'Enable Autostart / background activity and set battery optimization to "No restrictions".',
   'nh_battery_open_btn': 'Battery settings',
   'nh_autostart_open_btn': 'Autostart settings',

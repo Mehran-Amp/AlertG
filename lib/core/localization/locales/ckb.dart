@@ -691,7 +691,7 @@ const Map<String, String> stringsCkb = {
   'nh_battery_guide_subtitle': 'چونکە باتری سنووردارە، لەوانەیە ئاگادارییەکان بە دواکەوتن بگەن.',
   'nh_battery_guide_xiaomi': 'Xiaomi / Redmi / POCO: بژاردەی Autostart چالاک بکە، پاشان Battery saver بخەرە سەر «No restrictions».',
   'nh_battery_guide_oppo': 'OPPO / Realme: بژاردەی «Auto-launch» و «Allow background activity» چالاک بکە و سنووری باتری لاببە.',
-  'nh_battery_guide_samsung': 'Samsung (One UI): ئەپەکە زیاد بکە بۆ «Never sleeping apps» و باتری بخەرە سەر «Unrestricted».',
+  'nh_battery_guide_samsung': 'Samsung (One UI): لە زانیاری ئەپ ← باتری «Unrestricted» هەڵبژێرە. دوای ئەوە سامسۆنگ ئەپەکە لە لیستی «Never auto sleeping apps» دەشارێتەوە چونکە پێشتر لابراوە.',
   'nh_battery_guide_generic': 'دەستپێکردنی خۆکار (Autostart) چالاک بکە و باتری بخەرە سەر «No restrictions».',
   'nh_battery_open_btn': 'ڕێکخستنی باتری',
   'nh_autostart_open_btn': 'ڕێکخستنی Autostart',
